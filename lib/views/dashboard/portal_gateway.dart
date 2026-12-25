@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
@@ -7,6 +8,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window/window.dart';
 
 /// The portal itself, drawn the way the legacy PortalVPN gateway drew it: a
 /// breathing core with two rings turning in opposite directions.
@@ -58,15 +60,44 @@ class PortalGatewayCore extends StatefulWidget {
 }
 
 class _PortalGatewayCoreState extends State<PortalGatewayCore>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
   // An endless clock, not a cycle: nothing rewinds, so the sky never cuts back to a
   // beginning. Depth is a function of elapsed seconds.
   final ValueNotifier<double> _clock = ValueNotifier<double>(0);
   Ticker? _ticker;
+  bool _appIsOnScreen = true;
+  bool _windowIsOnScreen = true;
+  int _windowVisibilityRevision = 0;
+
+  Future<void> _readInitialWindowVisibility() async {
+    final revision = _windowVisibilityRevision;
+    try {
+      final visible = await desktopWindow.isVisible();
+      if (mounted && revision == _windowVisibilityRevision) {
+        _setWindowOnScreen(visible);
+      }
+    } on PlatformException {
+      // A window may not exist yet during startup; lifecycle and window events
+      // still keep its animation in sync once the platform is ready.
+    } on MissingPluginException {
+      // Widget tests and mobile builds need no native window query.
+    }
+  }
+
+  bool _isOnScreen(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive;
 
   @override
   void initState() {
     super.initState();
+    _appIsOnScreen = _isOnScreen(WidgetsBinding.instance.lifecycleState);
+    WidgetsBinding.instance.addObserver(this);
+    if (system.isDesktop) {
+      desktopWindow.addListener(this);
+      unawaited(_readInitialWindowVisibility());
+    }
     // A late field would only be created on first read — that is, in dispose.
     _ticker = createTicker((elapsed) {
       _clock.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
@@ -79,9 +110,36 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       _ticker?.stop();
       setState(() {});
     });
-    if (widget.isStart || _igniting() || _collapse() < 1.0) {
+    if (_appIsOnScreen &&
+        _windowIsOnScreen &&
+        (widget.isStart || _igniting() || _collapse() < 1.0)) {
       _ticker?.start();
     }
+  }
+
+  void _setWindowOnScreen(bool visible) {
+    _windowVisibilityRevision++;
+    if (_windowIsOnScreen == visible) return;
+    _windowIsOnScreen = visible;
+    _syncTicker();
+  }
+
+  @override
+  void onWindowHide() => _setWindowOnScreen(false);
+
+  @override
+  void onWindowShow() => _setWindowOnScreen(true);
+
+  @override
+  void onWindowMinimize() => _setWindowOnScreen(false);
+
+  @override
+  void onWindowRestore() => _setWindowOnScreen(true);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appIsOnScreen = _isOnScreen(state);
+    _syncTicker();
   }
 
   @override
@@ -112,11 +170,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
   void _syncTicker() {
     final ticker = _ticker;
     if (ticker == null) return;
-    // The page's own TickerMode is the authority on whether this subtree is
-    // visible: a kept-alive dashboard tab wrapped in TickerMode(enabled: false)
-    // must not keep a frame clock running off screen.
+    // A covered dashboard tab, a hidden app and a hidden or minimized desktop
+    // window all keep the widget mounted without showing it on screen.
     final tickerEnabled = TickerMode.getValuesNotifier(context).value.enabled;
     final wanted =
+        _appIsOnScreen &&
+        _windowIsOnScreen &&
         tickerEnabled &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
         (widget.isStart || _igniting() || _collapse() < 1.0);
@@ -129,6 +188,8 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
 
   @override
   void dispose() {
+    if (system.isDesktop) desktopWindow.removeListener(this);
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.dispose();
     _clock.dispose();
     super.dispose();
