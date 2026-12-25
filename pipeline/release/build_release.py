@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable release build driver for Portal 0.8.00.
+"""Portable release build driver for Portal 0.8.01.
 
 Builds the published artifact matrix from a clean Git checkout:
 
@@ -53,8 +53,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = '0.8.00'
-PATCH = 314
+VERSION = '0.8.01'
+PATCH = 315
 ANDROID_ABIS = ('arm64-v8a', 'armeabi-v7a', 'x86_64')
 ANDROID_TRIPLE = {
     'arm64-v8a': ('arm64', 'aarch64-linux-android'),
