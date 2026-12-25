@@ -386,6 +386,37 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return true
     }
 
+    /**
+     * A fresh Xray reading from the shared measurement session — the app's own
+     * sweep or the native chunked shade run — lands here while the Test is in
+     * flight. The notification shows the same number the dashboard's trail
+     * holds for the named node, and a previous failed Test's line is cleared
+     * by the same write. This is progress, not completion: the in-flight fence
+     * stays up until [reportPingResult] finishes the run.
+     */
+    @Synchronized
+    fun reportXrayProgress(latency: Int, leaf: String) {
+        if (host.runtime == null && !isRunRequested) return
+        if (latency <= 0) return
+        val targetLeaf = leaf.trim()
+        val beforeServer = sharedState.currentServer
+        if (targetLeaf.isNotEmpty() && targetLeaf != selectedLeafOf(sharedState)) {
+            sharedState = freshness.commitServer(sharedState, targetLeaf)
+        }
+        val line = "⚡ $latency ms"
+        sharedState = freshness.recordNativeLatency(sharedState, line)
+        pingError = ""
+        host.persistNotificationState(
+            currentServer = if (sharedState.currentServer != beforeServer) {
+                sharedState.currentServer
+            } else {
+                null
+            },
+            latency = line,
+        )
+        applySharedState()
+    }
+
     private fun takeFlutterStart(): RunRequest? {
         val live = flutterStarts.firstOrNull(arbiter::isLatestRequest)
         if (live == null) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fl_clash/common/constant.dart' show packageName;
 import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/android_manager.dart';
@@ -14,6 +15,7 @@ import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,19 +40,23 @@ void main() {
   late ProviderContainer container;
   late SharedPreferences store;
   var shadePings = 0;
+  late Future<void> Function({void Function()? onRequest}) shadePing;
 
   setUp(() async {
     await mockPreferences();
     store = await SharedPreferences.getInstance();
     _RecordingSetupAction.requests.clear();
     shadePings = 0;
+    shadePing = ({onRequest}) async {
+      shadePings++;
+    };
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
-        xrayBestAfterPingProvider.overrideWithValue(({onRequest}) async {
-          shadePings++;
-        }),
+        xrayBestAfterPingProvider.overrideWithValue(
+          ({onRequest}) => shadePing(onRequest: onRequest),
+        ),
         // Bypassing private addresses computes the routes in Isolate.run, which
         // the fake clock never lets finish.
         networkSettingProvider.overrideWithBuild(
@@ -148,6 +154,87 @@ void main() {
     expect(shadePings, 1);
     expect(_RecordingSetupAction.requests, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  /// The shade's number must never keep looking fresh after a failed Test:
+  /// an app-run sweep that fails reports the failure natively so the stale
+  /// latency is cleared and the localized failure line shows.
+  testWidgets('a failed app sweep reports the shade failure', (tester) async {
+    final reports = <String>[];
+    const channel = MethodChannel('$packageName/portal');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async {
+        if (call.method == 'reportXrayTestFailed') reports.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    shadePing = ({onRequest}) async {
+      throw StateError('the core refused every node');
+    };
+    await pumpAndroidManager(tester);
+    final listener =
+        tester.state(find.byType(AndroidManager)) as ServiceListener;
+    listener.onPingRequested();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(reports, ['reportXrayTestFailed']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    // The shared-state debounce timer must fire before the test ends.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  /// A cancelled run — the mode changed mid-sweep — is not a failure: the
+  /// machine already reset its state on the transition, and reporting here
+  /// would paint a false "Test failed" over a healthy portal.
+  testWidgets('a cancelled app sweep never reports a failure', (tester) async {
+    final reports = <String>[];
+    const channel = MethodChannel('$packageName/portal');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async {
+        if (call.method == 'reportXrayTestFailed') reports.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    shadePing = ({onRequest}) async {
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      throw StateError('cancelled by the mode switch');
+    };
+    await pumpAndroidManager(tester);
+    final listener =
+        tester.state(find.byType(AndroidManager)) as ServiceListener;
+    listener.onPingRequested();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(reports, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    // The mode change reschedules the shared-state debounce: let it fire.
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets(

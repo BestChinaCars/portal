@@ -43,6 +43,11 @@ void main() {
                 .read(tcpDelayProvider.notifier)
                 .record(entry.key, entry.value);
           }
+          return (
+            measured: results.values.where((v) => (v ?? 0) > 0).length,
+            cancelled: false,
+            failure: '',
+          );
         }),
         xrayServerSelectionProvider.overrideWithValue((server) async {
           picks.add(server.name);

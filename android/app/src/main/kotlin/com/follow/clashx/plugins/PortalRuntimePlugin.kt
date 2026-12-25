@@ -3,6 +3,7 @@ package com.follow.clashx.plugins
 import com.follow.clashx.AutoPingManualClock
 import com.follow.clashx.PortalOutcome
 import com.follow.clashx.PortalRuntimeCoordinator
+import com.follow.clashx.ServiceState
 import com.follow.clashx.common.Components
 import com.follow.clashx.common.GlobalState
 import com.follow.clashx.common.PortalMeasureBridge
@@ -166,6 +167,25 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "noteManualPing" -> {
                 val owner = PortalOwner.of(call.argument<String>("owner"))
                 if (owner != null) AutoPingManualClock.note(owner.label)
+                result.success(null)
+            }
+
+            // The shade's latency line, written from the same measurement the
+            // dashboard's trail holds: the app's own sweep reports the selected
+            // node's number here, and the native machine owns the notification
+            // line — one value, one owner, no second measurement.
+            "reportXrayLatency" -> {
+                val latency = (call.argument<Number>("latency") ?: 0).toInt()
+                val leaf = call.argument<String>("leaf") ?: ""
+                ServiceState.reportXrayProgress(latency, leaf)
+                result.success(null)
+            }
+
+            // An app-run sweep that failed after the shade deferred to it:
+            // the stale latency must not keep looking fresh. The machine
+            // clears the number and surfaces the localized failure line.
+            "reportXrayTestFailed" -> {
+                ServiceState.reportPingResult(ok = false)
                 result.success(null)
             }
 

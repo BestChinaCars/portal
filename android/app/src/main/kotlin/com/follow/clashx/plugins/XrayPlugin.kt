@@ -181,8 +181,15 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
             }
         }
         PortalMeasureBridge.stop = {
+            // The invalidation happens on the calling thread, and the native close is
+            // queued on the measurement executor itself — never on the start/stop queue,
+            // and never directly: `XrayMeasureStop` must not run while a measurement is
+            // still inside `XrayMeasure`, or the sweep's answer is garbage. Queued
+            // measures that were already submitted see the newer generation and answer
+            // "cancelled" without touching the core; the close behind them leaves the
+            // slot empty for the next sweep.
             measureGeneration.incrementAndGet()
-            val task = executor.submit(Callable { stopMeasure() })
+            val task = measureExecutor.submit(Callable { stopMeasure() })
             runCatching { task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
         }
         // Same thread discipline as a measurement: the Go entry point is entered on this
@@ -221,6 +228,10 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         measureGeneration.incrementAndGet()
         takeCore()
         requestNativeStop()
+        // The engine is gone: a measurement it queued is invalidated, and the
+        // instance it left behind is closed on the measurement queue, after any
+        // batch still running — never while `XrayMeasure` is inside the core.
+        measureExecutor.execute { stopMeasure() }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -317,13 +328,17 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     /// waiting see a newer command — and the native call is queued behind whatever the
     /// executor is doing, then waited for. Its own failure is reported as a failure: the
     /// plugin used to answer `ok` for a stop that was merely enqueued.
+    ///
+    /// The measurement slot is deliberately untouched: a sweep runs beside the tunnel, and
+    /// a switch that closes this child must let the sweep in flight finish and deliver its
+    /// numbers. Closing the measurement instance is the sweep's own business
+    /// ([PortalMeasureBridge.stop]), never a side effect of the child going away.
     override fun stop(): PortalChildStop {
         val token = nextOperation()
-        measureGeneration.incrementAndGet()
         val wasRunning = takeCore()
         val task = executor.submit(Callable {
             if (!wasRunning || !libraryLoaded) return@Callable Result.success(Unit)
-            runCatching { XrayMeasureStop(); XrayStop() }
+            runCatching { XrayStop() }
         })
         val outcome = try {
             task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS)
@@ -467,15 +482,26 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         return mapOf("ok" to true, "message" to "", "rows" to answer)
     }
 
-    /** A headless shade sweep shares the measurement executor with Flutter. */
-    fun measureForShade(config: String, tags: String, url: String): Map<String, Any> {
+    /**
+     * One batch of a headless shade sweep, on the measurement executor the app's own
+     * sweep shares. The coordinator calls this once per chunk of tags — the same
+     * `XrayMeasure` entry the Dart side drives through the bridge — so the shade and
+     * the dashboard measure with one mechanism and one slot.
+     */
+    fun measureForShade(
+        config: String,
+        tags: String,
+        url: String,
+        timeoutMs: Int,
+        limit: Int,
+    ): Map<String, Any> {
         val generation = measureGeneration.get()
         val task = measureExecutor.submit(Callable {
             if (generation != measureGeneration.get()) {
                 mapOf<String, Any>("ok" to false, "message" to "measurement cancelled")
             } else {
                 try {
-                    measure(config, tags, url, 8000, 4)
+                    measure(config, tags, url, timeoutMs, limit)
                 } finally {
                     stopMeasure()
                 }
@@ -487,6 +513,17 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
             task.cancel(true)
             mapOf("ok" to false, "message" to (error.message ?: "$error"))
         }
+    }
+
+    /**
+     * Closes the measurement instance after the shade's sweep ended. The
+     * close is queued on the measurement executor like every batch — never
+     * run inline on the caller's thread — so `XrayMeasureStop` can never
+     * race a batch that is still inside `XrayMeasure`, whoever started it.
+     */
+    fun stopMeasureForShade(): Boolean {
+        val task = measureExecutor.submit(Callable { stopMeasure() })
+        return runCatching { task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
     }
 
     /// What the tunnel's own core has timed so far, as JSON, without measuring anything.

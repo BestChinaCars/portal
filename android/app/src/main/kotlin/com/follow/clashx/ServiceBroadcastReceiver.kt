@@ -66,22 +66,35 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
             ServicePlugin.notifyPingStarted(owner.label)
         }
         var outcome: PortalOutcome? = null
+        // The simple portal's Test prefers the app's own sweep when an engine
+        // is attached: one shared measurement session drives the dashboard's
+        // trail and the shade's number, so the two can never disagree. The
+        // headless fallback below is only taken when no engine answers.
+        var deferredToApp = false
         try {
             context?.let { Haptics.tap(it) }
-            outcome = PortalRuntimeCoordinator.ping()
+            if (owner == PortalOwner.Xray && ServicePlugin.notifyPingRequested()) {
+                deferredToApp = true
+            } else {
+                outcome = PortalRuntimeCoordinator.ping()
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             GlobalState.log("Shade Test failed unexpectedly: ${error.message}")
         } finally {
             // The manual ping is complete now (not at its start): reset that core's
-            // auto-ping countdown from this completion, headless included.
-            notePingCompleted(owner?.label)
+            // auto-ping countdown from this completion, headless included. A run the
+            // app took over stamps its own completion when its sweep ends.
+            if (!deferredToApp) {
+                notePingCompleted(owner?.label)
+            }
             // Cancellation, a haptic failure or a native timeout must never leave
-            // the notification spinning or prevent the next Test from starting. The measured
-            // number is carried through so the shade shows the same result the dashboard holds.
+            // the notification spinning or prevent the next Test from starting. A run
+            // handed to the app is not a failure: the spinner clears here, and the
+            // measured number arrives through the app's own report.
             ServiceState.reportPingResult(
-                ok = outcome?.ok == true,
+                ok = deferredToApp || outcome?.ok == true,
                 latency = outcome?.latency,
                 recordId = outcome?.recordId,
                 leaf = outcome?.settledLeaf,

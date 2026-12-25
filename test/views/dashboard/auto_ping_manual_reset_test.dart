@@ -52,6 +52,7 @@ void main() {
         }),
         xrayManualSweepProvider.overrideWithValue((servers, {onRequest}) async {
           await manualRelease.future;
+          return (measured: 1, cancelled: false, failure: '');
         }),
         autoPingManualPingAtProvider.overrideWithValue(
           (core) async =>

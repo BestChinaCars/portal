@@ -367,6 +367,58 @@ class ServiceStateMachineTest {
     }
 
     @Test
+    fun `a fresh Xray reading writes its number and clears a failed Test line`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(pingFailedText = "Сбой")
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(host.storedSharedState)
+        machine.requestStart().await()
+        machine.reportPingResult(ok = false)
+        assertEquals("Сбой", host.notificationParams.last().pingError)
+
+        machine.reportXrayProgress(42, "node-a")
+
+        assertEquals("⚡ 42 ms", host.notificationParams.last().latency)
+        assertEquals("", host.notificationParams.last().pingError)
+        assertFalse(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `a fresh Xray reading for a new leaf commits the route too`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(
+            nextAction = true,
+            currentServer = "node-a",
+        )
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(host.storedSharedState)
+        machine.requestStart().await()
+
+        machine.reportXrayProgress(17, "node-b")
+
+        assertEquals("node-b", host.notificationParams.last().server)
+        assertEquals("⚡ 17 ms", host.notificationParams.last().latency)
+    }
+
+    @Test
+    fun `a non-positive Xray reading is dropped`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(
+            nextAction = true,
+            currentServer = "node-a",
+            latency = "⚡ 30 ms",
+        )
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(host.storedSharedState)
+        machine.requestStart().await()
+
+        machine.reportXrayProgress(0, "node-b")
+
+        assertEquals("⚡ 30 ms", host.notificationParams.last().latency)
+        assertEquals("node-a", host.notificationParams.last().server)
+    }
+
+    @Test
     fun `a repeat tap while a test is in flight is refused and starts no second request`() = runTest {
         val host = FakeHost(backgroundScope)
         val machine = ServiceStateMachine(host)

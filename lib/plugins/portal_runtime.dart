@@ -460,6 +460,47 @@ class PortalRuntime {
     }
   }
 
+  /// The shade's latency line, written from the same measurement the
+  /// dashboard's trail holds for the named node: the app's own sweep reports
+  /// its fresh number here so the notification and the list can never
+  /// disagree. A missing channel (desktop) is a no-op.
+  Future<void> reportXrayLatency({
+    required int latency,
+    String leaf = '',
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('reportXrayLatency', {
+        'latency': latency,
+        'leaf': leaf,
+      });
+    } on MissingPluginException {
+      // No portal runtime here: nothing to write.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal xray latency report failed: ${error.code}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
+  /// An app-run sweep failed after the shade deferred to it: the stale
+  /// latency must not keep looking fresh. The native machine clears the
+  /// number and surfaces the localized failure line. Cancellation is never
+  /// reported through this — the caller decides whether the run failed or
+  /// was merely superseded.
+  Future<void> reportXrayTestFailed() async {
+    try {
+      await _channel.invokeMethod<void>('reportXrayTestFailed');
+    } on MissingPluginException {
+      // No portal runtime here: nothing to write.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal xray test failure report failed: ${error.code}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   /// Records that a manual ping for [owner] finished at this moment.
   ///
   /// The native side keeps the completion stamp so a headless notification ping

@@ -448,12 +448,21 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
   /// The mode the newest sweep belongs to.
   Mode? get sweepMode => ledger.mode;
 
+  /// Picks this sweep attempted and the child refused: a refused node is not
+  /// retried within the same run, whatever later batches report for it. The
+  /// same refusal also keeps the end-of-sweep AUTO pass off that node.
+  final Set<String> failedPicks = {};
+
   /// Starts a sweep for [mode] and answers its number.
-  int beginSweep(Mode mode) => ledger.begin(mode);
+  int beginSweep(Mode mode) {
+    failedPicks.clear();
+    return ledger.begin(mode);
+  }
 
   /// Supersedes whatever is running — a mode switch, a new list.
   void cancelSweep() {
     ledger.cancel();
+    failedPicks.clear();
     _generation++;
   }
 
@@ -501,6 +510,7 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
   void resetForProfile() {
     ledger.reset();
     state = const {};
+    failedPicks.clear();
     _generation++;
   }
 
@@ -2468,9 +2478,11 @@ final xrayServerSelectionProvider =
     );
 
 /// A manual bolt press always requests fresh measurements, even with AUTO off.
+/// The answer says what the run actually produced: a press whose sweep
+/// measured no valid row at all is a failure, not a silent success.
 final xrayManualSweepProvider =
     Provider<
-      Future<void> Function(
+      Future<XraySweepOutcome> Function(
         List<XrayServerConfig>, {
         void Function()? onRequest,
       })
@@ -2517,9 +2529,20 @@ final xrayBestAfterPingProvider =
           final manual = read(autoPingManualProvider.notifier);
           manual.started(AutoPingCore.xray);
           try {
-            await read(xrayManualSweepProvider)(servers, onRequest: onRequest);
+            final outcome = await read(xrayManualSweepProvider)(
+              servers,
+              onRequest: onRequest,
+            );
             if (!current() ||
                 !identical(read(xrayServersProvider.future), list)) {
+              return;
+            }
+            // A sweep that measured no valid row at all — every batch failed
+            // or every row was dead — is a failure, not a silent success: the
+            // shade must not keep a stale number. A cancelled or superseded
+            // run is not a failure and reports nothing.
+            if (!outcome.cancelled && outcome.measured == 0) {
+              await _reportShadeXrayTestFailed();
               return;
             }
             final after = read(tcpDelayProvider);
@@ -2531,6 +2554,20 @@ final xrayBestAfterPingProvider =
                   if (!identical(before[name], after[name])) name,
               },
             );
+            // The shade's number is the dashboard's number: whatever node the
+            // sweep settled on, its fresh trail value is what the notification
+            // shows — the same measurement, never a second probe.
+            final selectedName = read(portalSelectionProvider).xray;
+            if (selectedName.isNotEmpty) {
+              final selectedMs = newestDelay(after[selectedName]);
+              if (selectedMs != null && selectedMs > 0) {
+                await _reportShadeXrayLatency(
+                  read,
+                  leaf: selectedName,
+                  ms: selectedMs,
+                );
+              }
+            }
           } finally {
             if (ref.mounted) {
               manual.completed(AutoPingCore.xray);
@@ -2570,6 +2607,9 @@ Future<void> _pickBestXray(
         excluded.servers.contains(server.name)) {
       continue;
     }
+    // A node the child already refused in this sweep is not asked again: the
+    // same stale answer is the only thing a retry can produce.
+    if (notifier.failedPicks.contains(server.name)) continue;
     final ms = newestDelay(delays[server.name]);
     if (ms == null || ms <= 0) continue;
     if (candidates != null
@@ -2586,7 +2626,16 @@ Future<void> _pickBestXray(
     }
   }
   if (best == null || best.name == selected) return;
+  // AUTO changes to a *faster* server: a fresh candidate that is not faster
+  // than the number the selected node already holds is not a reason to move.
+  final selectedMs = newestDelay(delays[selected]);
+  if (selectedMs != null && selectedMs > 0 && fastest! >= selectedMs) return;
   await read(xrayServerSelectionProvider)(best);
+  if (read(portalSelectionProvider).xray == best.name) {
+    // The shade's number is the same measurement the dashboard's trail holds
+    // for the node now selected: one value, written once, no second measure.
+    await _reportShadeXrayLatency(read, leaf: best.name, ms: fastest!);
+  }
 }
 
 /// The failure as a sentence, in the app's own log and on the screen.
@@ -2602,27 +2651,29 @@ void _reportPortalFailure(String reason) {
 /// periodic checks; this callback also lets the list lifecycle be tested offline.
 final xrayStartupSweepProvider =
     Provider<Future<void> Function(List<XrayServerConfig>)>(
-      (ref) =>
-          (servers) => testDelayWithChild(
-            ref.read,
-            servers,
-            wasRunning:
-                portalRuntime.status.value.active &&
-                portalRuntime.status.value.owner == PortalOwner.xray,
-          ),
+      (ref) => (servers) async {
+        await testDelayWithChild(
+          ref.read,
+          servers,
+          wasRunning:
+              portalRuntime.status.value.active &&
+              portalRuntime.status.value.owner == PortalOwner.xray,
+        );
+      },
     );
 
 /// A scheduled sweep must honour even intervals shorter than the cache's
 /// freshness window. The child observatory is used instead while it is running.
 final xrayIntervalSweepProvider =
     Provider<Future<void> Function(List<XrayServerConfig>)>(
-      (ref) =>
-          (servers) => testDelayWithChild(
-            ref.read,
-            servers,
-            wasRunning: ref.read(runTimeProvider) != null,
-            force: true,
-          ),
+      (ref) => (servers) async {
+        await testDelayWithChild(
+          ref.read,
+          servers,
+          wasRunning: ref.read(runTimeProvider) != null,
+          force: true,
+        );
+      },
     );
 
 final xrayObservatoryReaderProvider =
@@ -2985,10 +3036,113 @@ Future<void> forceMihomoUrlTest(ProviderReader read) async {
 /// legacy shade/child sweep waits its turn on this tail.
 Future<void> _sweepTail = Future.value();
 
-Future<void> _exclusiveSweep(Future<void> Function() body) {
+Future<T> _exclusiveSweep<T>(Future<T> Function() body) {
   final turn = _sweepTail.then((_) => body());
   // A failed turn must not poison the tail for the one behind it.
   _sweepTail = turn.then((_) {}, onError: (_) {});
+  return turn;
+}
+
+/// What one child sweep produced: how many rows got a real number, whether
+/// the run was cancelled, and the last failure text. A bolt that measured
+/// nothing at all is a failure, not a silent success — the caller decides
+/// how to surface it, and cancellation is never reported as one.
+typedef XraySweepOutcome = ({int measured, bool cancelled, String failure});
+
+/// The shade's failed-Test line, written from the same run that just ended:
+/// the stale latency must not keep looking fresh. Desktop builds have no
+/// native notification and drop the write.
+Future<void> _reportShadeXrayTestFailed() async {
+  if (!system.isAndroid) return;
+  await portalRuntime.reportXrayTestFailed();
+}
+
+/// Replaces the shared sweep and pick queues with fresh ones.
+///
+/// Tests need this between runs: a turn that completed in a previous test's
+/// fake-async zone never schedules callbacks registered from this test's
+/// zone, so every later sweep would queue behind a tail that cannot move.
+/// Production never resets it — the queues live for the process, and the
+/// event loop that completes one turn is the one that serves the next.
+void resetSweepQueuesForTesting() {
+  _sweepTail = Future.value();
+  _pickTail = Future.value();
+}
+
+/// Writes the shade's latency line from the same measurement the dashboard's
+/// trail holds: the selected node's number, never a second probe. Desktop
+/// builds have no native notification and drop the write.
+Future<void> _reportShadeXrayLatency(
+  ProviderReader read, {
+  required String leaf,
+  required int ms,
+}) async {
+  if (!system.isAndroid) return;
+  await portalRuntime.reportXrayLatency(latency: ms, leaf: leaf);
+}
+
+/// AUTO switches on a batch the moment its numbers land, before the sweep
+/// finishes — the owner's rule. Picks are serialized on one tail so two
+/// batches can never restart the child over each other, and every pick is
+/// gated by the sweep's own fence: a run that was cancelled meanwhile picks
+/// nothing.
+Future<void> _pickTail = Future.value();
+
+Future<void> _progressiveXrayPick(
+  ProviderReader read,
+  List<XrayServerConfig> servers,
+  Set<String> candidates,
+  bool Function() currentSweep,
+) {
+  final turn = _pickTail.then((_) async {
+    if (!currentSweep()) return;
+    final settings = read(appSettingProvider);
+    if (!settings.portalXrayAutoSelectEnabled) return;
+    final selected = read(portalSelectionProvider).xray;
+    final excluded = portalAutoExclusion(
+      settings,
+      read(currentProfileIdProvider),
+    );
+    final delay = read(tcpDelayProvider.notifier);
+    final delays = read(tcpDelayProvider);
+    XrayServerConfig? best;
+    int? fastest;
+    for (final server in servers) {
+      if (!candidates.contains(server.name)) continue;
+      if (excluded.countries.contains(serverCountryCode(server)) ||
+          excluded.servers.contains(server.name)) {
+        continue;
+      }
+      if (delay.failedPicks.contains(server.name)) continue;
+      final ms = newestDelay(delays[server.name]);
+      if (ms == null || ms <= 0) continue;
+      if (fastest == null ||
+          ms < fastest ||
+          (ms == fastest && server.name == selected)) {
+        best = server;
+        fastest = ms;
+      }
+    }
+    if (best == null || best.name == selected) return;
+    // AUTO changes to a *faster* server: an equal or higher number than the
+    // selected node's own reading is a tie or a downgrade, never a switch.
+    final selectedMs = newestDelay(delays[selected]);
+    if (selectedMs != null && selectedMs > 0 && fastest! >= selectedMs) return;
+    await read(xrayServerSelectionProvider)(best);
+    if (!currentSweep()) return;
+    if (read(portalSelectionProvider).xray != best.name) {
+      // The child refused (and the previous node was restored): this run must
+      // not keep retrying a server the core just refused.
+      delay.failedPicks.add(best.name);
+      commonPrint.log(
+        'portal AUTO: pick ${best.name} was refused; not retried this run',
+        logLevel: LogLevel.warning,
+      );
+      return;
+    }
+    await _reportShadeXrayLatency(read, leaf: best.name, ms: fastest!);
+  });
+  _pickTail = turn.then((_) {}, onError: (_) {});
   return turn;
 }
 
@@ -3072,14 +3226,15 @@ Future<void> testDelayWithEngine(
 }
 
 /// and the core is told to stop.
-Future<void> testDelayWithChild(
+Future<XraySweepOutcome> testDelayWithChild(
   ProviderReader read,
   List<XrayServerConfig> servers, {
   required bool wasRunning,
   bool force = false,
   void Function()? onRequest,
 }) {
-  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value();
+  const none = (measured: 0, cancelled: false, failure: '');
+  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
   if (servers.isEmpty) {
     commonPrint.log(
       'portal test: the simple portal has no servers to measure '
@@ -3087,7 +3242,7 @@ Future<void> testDelayWithChild(
       logLevel: LogLevel.warning,
     );
     read(delayRunMessageProvider.notifier).set('в подписке нет серверов Xray');
-    return Future.value();
+    return Future.value(none);
   }
   if (system.isDesktop &&
       servers.length > 1 &&
@@ -3108,7 +3263,7 @@ Future<void> testDelayWithChild(
       'portal test: the simple portal has servers but no measurable addresses',
       logLevel: LogLevel.warning,
     );
-    return Future.value();
+    return Future.value((measured: 0, cancelled: false, failure: 'no measurable addresses'));
   }
   final delay = read(tcpDelayProvider.notifier);
   final requestGeneration = delay.sweepId;
@@ -3125,7 +3280,7 @@ Future<void> testDelayWithChild(
       'portal test: every row was measured within '
       '${_delayFreshness.inMinutes} minutes, nothing to do',
     );
-    return Future.value();
+    return Future.value(none);
   }
   // The rows that are about to be asked show a turning indicator, not a dash: an empty number
   // reads as "no answer", and these have not been asked yet. Marked at the press so the
@@ -3139,7 +3294,7 @@ Future<void> testDelayWithChild(
         read(currentProfileIdProvider) != requestProfile ||
         read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
       read(delayBusyProvider.notifier).removeAll(pending.map((e) => e.name));
-      return;
+      return (measured: 0, cancelled: true, failure: 'cancelled');
     }
     final url = xrayPingUrl(
       algorithm,
@@ -3156,7 +3311,10 @@ Future<void> testDelayWithChild(
     var failure = '';
     // One desktop process gets one four-dial round. Four processes run concurrently, so a
     // stalled round cannot erase completed batches and 26 rows take roughly two rounds.
-    final chunkWidth = system.isDesktop ? _sweepChunkDesktop : _sweepChunk;
+    // A host can only be one platform: the Android override used by tests must not leave
+    // the desktop branch live beside it, or real child-process futures pollute the sweep.
+    final desktop = system.isDesktop && !system.isAndroid;
+    final chunkWidth = desktop ? _sweepChunkDesktop : _sweepChunk;
     final desktopAnswers =
         <int, Future<({bool ok, String message, String rows})>>{};
     var nextDesktopIndex = 0;
@@ -3183,7 +3341,7 @@ Future<void> testDelayWithChild(
           break;
         }
         final chunk = pending.skip(index).take(chunkWidth).toList();
-        if (system.isDesktop) {
+        if (desktop) {
           while (desktopAnswers.length < _sweepDesktopProcesses &&
               nextDesktopIndex < pending.length) {
             final start = nextDesktopIndex;
@@ -3272,6 +3430,28 @@ Future<void> testDelayWithChild(
           delay.record(name, value);
           if (value != null && counted.add(name)) measured++;
         }
+        // AUTO switches the moment a batch names a faster eligible node —
+        // before the sweep finishes, never waiting for the last row. The pick
+        // is gated by the same sweep/mode/profile/algorithm fence the loop
+        // itself checks, and serialized so two batches cannot restart the
+        // child over each other.
+        if (read(appSettingProvider).portalXrayAutoSelectEnabled) {
+          final freshWinners = {
+            for (final name in byName.keys)
+              if (tally[name] != null) name,
+          };
+          if (freshWinners.isNotEmpty) {
+            await _progressiveXrayPick(
+              read,
+              servers,
+              freshWinners,
+              () => delay.isCurrentSweep(sweep, Mode.global) &&
+                  read(patchClashConfigProvider).mode == requestMode &&
+                  read(currentProfileIdProvider) == requestProfile &&
+                  read(appSettingProvider).portalPingXrayAlgorithm == algorithm,
+            );
+          }
+        }
       }
     } finally {
       // A cancellation can happen with other desktop rounds already running. Their owned
@@ -3304,6 +3484,14 @@ Future<void> testDelayWithChild(
         ),
       );
     }
+    // The run's own answer: how many rows got a number, whether it was
+    // cancelled, and the last failure. A caller whose sweep measured nothing
+    // at all reads this as a failure instead of guessing from the trail.
+    return (
+      measured: measured,
+      cancelled: failure == 'cancelled',
+      failure: failure,
+    );
   });
 }
 

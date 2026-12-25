@@ -9,6 +9,7 @@ import com.follow.clashx.common.PortalRuntime
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.XrayTunHolder
 import com.follow.clashx.models.SharedState
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CompletableDeferred
@@ -101,6 +102,13 @@ data class PortalOutcome(
 object PortalRuntimeCoordinator {
     private const val TAG = "PortalRuntime"
 
+    /// The shade sweep's own batch shape: the same six-tag chunks, four
+    /// workers and eight-second dials the app's sweep uses, so the two sides
+    /// of the shared session produce the same numbers.
+    private const val XRAY_SWEEP_CHUNK = 6
+    private const val XRAY_SWEEP_WORKERS = 4
+    private const val XRAY_SWEEP_TIMEOUT_MS = 8000
+
     /// The last document a run actually started on, for a start with no Flutter engine.
     private const val SAVED_DOCUMENT = "portal-last-node.json"
     private const val SAVED_CATALOG = "portal-xray-shade-catalog.json"
@@ -117,6 +125,32 @@ object PortalRuntimeCoordinator {
     internal var invoke: (String, (ByteArray) -> Unit) -> Result<Unit> = { data, callback ->
         ServiceController.invokeMethod(data, callback)
     }
+
+    /// One batch of the shared Xray measurement session. Null means the real
+    /// plugin entry; tests replace it with a fake so the progressive loop is
+    /// driven without a JNI library.
+    @Volatile
+    internal var measureXray: ((String, String, String, Int, Int) -> Map<String, Any>)? = null
+
+    /// Closes the measurement instance after a shade sweep; the same seam shape.
+    @Volatile
+    internal var stopMeasureXray: (() -> Unit)? = null
+
+    /// Commits a successful shade switch to the notification and the live
+    /// Flutter engine, if any. Tests count it instead.
+    @Volatile
+    internal var commitXraySwitch: (PortalOutcome, String) -> Unit = { outcome, name ->
+        finishNextServerCommit(outcome, name)
+    }
+
+    /// Reads the saved node document and the saved shade catalog. Null means
+    /// the real files; tests replace both so the production fence runs
+    /// against a controlled, in-memory state.
+    @Volatile
+    internal var readSavedXrayDocument: (() -> String?)? = null
+
+    @Volatile
+    internal var readSavedXrayCatalogBody: (() -> String?)? = null
 
     @Volatile
     private var child: PortalChildGateway? = null
@@ -301,18 +335,19 @@ object PortalRuntimeCoordinator {
             state.setupParams?.testUrl?.takeIf { it.isNotBlank() }
                 ?: "https://www.gstatic.com/generate_204",
         )
-        // Measuring never holds the tunnel lock: Stop and a profile change must remain usable.
+        if (catalog != null) {
+            return xrayShadeSweep(state, runtime, document, catalogBody, catalog, url)
+        }
+        // A saved list from before the catalog existed: one measure, best at the end.
+        val measure = measureXray ?: { config, tags, url0, timeoutMs, limit ->
+            XrayPlugin.obtain().measureForShade(config, tags, url0, timeoutMs, limit)
+        }
         val answer = withContext(Dispatchers.IO) {
-            XrayPlugin.obtain().measureForShade(
-                catalog?.measurementDocument ?: legacy!!.measurementDocument,
-                catalog?.tags ?: legacy!!.tags,
-                url,
-            )
+            measure(legacy!!.measurementDocument, legacy.tags, url, 8000, 4)
         }
         if (answer["ok"] != true) return PortalOutcome(ok = false, reason = "Xray measurement failed")
         val rows = answer["rows"] as? String ?: ""
-        val best = if (catalog != null) catalog.best(rows, state.currentServer)
-            else legacy!!.best(rows, state.currentServer)
+        val best = legacy!!.best(rows, state.currentServer)
         best ?: return PortalOutcome(ok = false, reason = "no Xray node answered")
         return mutex.withLock {
             val current = loadState()
@@ -334,9 +369,180 @@ object PortalRuntimeCoordinator {
                     }
                     return@guarded outcome
                 }
-                finishNextServerCommit(outcome, best.name)
+                commitXraySwitch(outcome, best.name)
                 outcome.copy(latency = best.delay, settledLeaf = best.name)
             }
+        }
+    }
+
+    /**
+     * The headless shade sweep, chunked exactly like the app's own: each native
+     * batch folds into one running tally, and the fastest eligible node is
+     * switched to as soon as its batch lands — before later batches are even
+     * measured. The owner's rule: AUTO ON changes to a freshly faster server
+     * the moment its number appears, not after the last row.
+     *
+     * Every step is fenced by [stillCurrent] (run generation, profile, route
+     * revision, saved document and catalog): a result or a switch that belongs
+     * to a list that changed mid-run is dropped, never applied. A pick the
+     * child refused is marked and not retried within this run; an equal delay
+     * keeps the current node; excluded names never win. Each batch reports the
+     * current node's number to the notification, so the shade and the
+     * dashboard's trail carry the same measurement.
+     */
+    internal suspend fun xrayShadeSweep(
+        state: SharedState,
+        runtime: PortalRuntime,
+        document: String,
+        catalogBody: String,
+        catalog: XrayShadeCatalog,
+        url: String,
+        stillCurrent: (() -> Boolean)? = null,
+        switchChild: (suspend (XrayPingChoice) -> PortalOutcome)? = null,
+        reportProgress: (String, Int) -> Unit = { leaf, ms ->
+            ServiceState.reportXrayProgress(ms, leaf)
+        },
+    ): PortalOutcome {
+        val picker = XrayProgressivePicker(
+            entries = catalog.entryNames,
+            eligible = catalog.eligibleNames,
+            documents = catalog.documentsByName,
+            selected = state.currentServer,
+        )
+        // The fence expects the state the sweep itself last committed. The
+        // sweep's own switch moves the generation and the saved document
+        // (the winner's), so a fence pinned to the pre-sweep snapshot would
+        // cancel the very next batch and report the run failed. Only the
+        // sweep's own commits adopt the new values; anything else — a user
+        // switch, a close, a new list — still cancels.
+        var expectedRuntime = runtime
+        var expectedDocument = document
+        val savedDocumentNow = { readSavedXrayDocument?.invoke() ?: savedDocument() }
+        val fence = stillCurrent ?: {
+            PortalRuntimeState.current() == expectedRuntime &&
+                loadState().let { current ->
+                    current.nextAction && current.profileId == state.profileId &&
+                        current.routeRevision == state.routeRevision
+                } &&
+                savedDocumentNow() == expectedDocument &&
+                (readSavedXrayCatalogBody?.invoke() ?: savedXrayCatalog()) == catalogBody
+        }
+        val measure = measureXray ?: { config, tags, url0, timeoutMs, limit ->
+            XrayPlugin.obtain().measureForShade(config, tags, url0, timeoutMs, limit)
+        }
+        val stop = stopMeasureXray ?: { XrayPlugin.obtain().stopMeasureForShade() }
+        // The real switch rechecks the sweep's own fence under the
+        // coordinator's lock, so a user transaction that committed between
+        // the outer check and the lock cancels instead of being overwritten.
+        val switch = switchChild ?: { choice ->
+            shadeSwitchLocked(choice, document, stillCurrent = fence)
+        }
+        fun adoptCommit(document: String) {
+            // Adopt only what this sweep itself asked for: the portal still
+            // active on Xray, and the saved document the commit wrote. A
+            // user change that raced the commit leaves the old expectations
+            // in place, and the next fence check cancels.
+            val now = PortalRuntimeState.current()
+            if (now is PortalRuntime.Active && now.owner == PortalOwner.Xray &&
+                savedDocumentNow() == document
+            ) {
+                expectedRuntime = now
+                expectedDocument = document
+            }
+        }
+        var lastFailure = ""
+        try {
+            for (chunk in catalog.chunkedTags(XRAY_SWEEP_CHUNK)) {
+                if (!fence()) {
+                    return PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
+                }
+                val tags = JsonArray().apply { chunk.forEach { add(it) } }.toString()
+                val answer = measure(catalog.measurementDocument, tags, url, XRAY_SWEEP_TIMEOUT_MS, XRAY_SWEEP_WORKERS)
+                if (answer["ok"] != true) {
+                    lastFailure = (answer["message"] as? String).orEmpty()
+                        .ifEmpty { "Xray measurement failed" }
+                    GlobalState.log("$TAG shade batch failed: $lastFailure")
+                    continue
+                }
+                picker.fold(answer["rows"] as? String ?: "")
+                if (!fence()) {
+                    return PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
+                }
+                val winner = picker.winner() ?: continue
+                if (winner.name == picker.selectedName) {
+                    reportProgress(winner.name, winner.delay)
+                    continue
+                }
+                val outcome = switch(winner)
+                if (!outcome.ok) {
+                    picker.markFailed(winner.name)
+                    lastFailure = outcome.reason
+                    // The refused pick's restore put the original document
+                    // back under a new generation — the fence must expect
+                    // that, not the snapshot the sweep started from.
+                    adoptCommit(document)
+                    GlobalState.log(
+                        "$TAG shade pick ${winner.name} refused (${outcome.reason}); not retried this run",
+                    )
+                    continue
+                }
+                picker.markSelected(winner.name)
+                adoptCommit(winner.document)
+                reportProgress(winner.name, winner.delay)
+            }
+        } finally {
+            // One stop for the whole sweep, after the last batch — and after a
+            // cancelled run, so no measurement instance outlives its run.
+            runCatching { stop() }
+        }
+        val winner = picker.winner()
+        return if (winner == null) {
+            PortalOutcome(ok = false, reason = lastFailure.ifEmpty { "no Xray node answered" })
+        } else {
+            PortalOutcome(ok = true, latency = winner.delay, settledLeaf = winner.name)
+        }
+    }
+
+    /**
+     * The real switch for a shade winner, under the coordinator's lock:
+     * replace the child, restore the previous document on a refusal, and
+     * commit the name to the notification and the live engine only once the
+     * child acknowledged.
+     *
+     * The lock is the same one every user entry takes, so a concurrent
+     * switch, stop or mode change cannot interleave with the replacement —
+     * and it is *not* reentrant: callers must never hold it across this call
+     * (the sweep does not). [replace] is the injection point for tests.
+     */
+    internal suspend fun shadeSwitchLocked(
+        choice: XrayPingChoice,
+        document: String,
+        replace: suspend (String, String) -> PortalOutcome = { config, why ->
+            replaceChildLocked(config, why)
+        },
+        stillCurrent: () -> Boolean = { true },
+    ): PortalOutcome = mutex.withLock {
+        // The sweep checks its fence outside the lock; a user transaction
+        // can commit in the window before this line. Recheck under the same
+        // lock the replacement runs with — otherwise the replace overwrites
+        // the user's pick, or even reopens a portal the user just stopped.
+        if (!stillCurrent()) {
+            return@withLock PortalOutcome(
+                ok = false,
+                cancelled = true,
+                reason = "Xray list changed",
+            )
+        }
+        guarded {
+            val outcome = replace(choice.document, "shade-ping")
+            if (!outcome.ok) {
+                if (!outcome.cancelled && PortalRuntimeState.current().generation == outcome.runtime.generation) {
+                    replace(document, "shade-ping-restore")
+                }
+                return@guarded outcome
+            }
+            commitXraySwitch(outcome, choice.name)
+            outcome
         }
     }
 

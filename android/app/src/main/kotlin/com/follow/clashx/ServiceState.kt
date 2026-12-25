@@ -72,6 +72,10 @@ object ServiceState {
     /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
     fun beginPing(): Boolean = machine.beginPing()
 
+    /// A fresh Xray reading from the shared measurement session, written into
+    /// the notification while a Test is in flight (progress, not completion).
+    fun reportXrayProgress(latency: Int, leaf: String) = machine.reportXrayProgress(latency, leaf)
+
     internal fun captureRequestToken(): RunRequest = machine.captureRequestToken()
 
     internal suspend fun handleServiceLost(token: RunRequest) = machine.handleServiceLost(token)

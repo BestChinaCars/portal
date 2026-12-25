@@ -13,6 +13,8 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
         xrayBestAfterPingProvider,
         testDelayWithEngine,
         delayRunMessageProvider;
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+    show portalModeSwitching;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -191,7 +193,28 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
   Future<void> _runShadePing() async {
     final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
     if (simple) {
-      await ref.read(xrayBestAfterPingProvider)();
+      final profileId = ref.read(currentProfileIdProvider);
+      try {
+        await ref.read(xrayBestAfterPingProvider)();
+      } catch (error) {
+        // The sweep's own log already carries the reason; a failed shade
+        // Test must not take the manager down with it.
+        commonPrint.log(
+          'shade Xray sweep failed: $error',
+          logLevel: LogLevel.warning,
+        );
+        // An honest failure surfaces in the shade: the stale latency is
+        // cleared and the failure line shown. A cancelled run — the mode,
+        // profile or selection changed mid-sweep — is not a failure: the
+        // machine already reset its state on the transition, and reporting
+        // here would paint a false "Test failed" over a healthy portal.
+        if (mounted &&
+            !portalModeSwitching.value &&
+            ref.read(patchClashConfigProvider).mode == Mode.global &&
+            ref.read(currentProfileIdProvider) == profileId) {
+          unawaited(portalRuntime.reportXrayTestFailed());
+        }
+      }
       return;
     }
     // The shade's Test re-picks the selected filter's URLTest group, when its

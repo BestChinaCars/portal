@@ -13,6 +13,18 @@ internal class XrayShadeCatalog private constructor(
 ) {
     val tags: String get() = JsonArray().apply { entries.keys.forEach { add(it) } }.toString()
 
+    /** Tag → server name, in catalog order. */
+    val entryNames: Map<String, String> get() = entries
+
+    /** The names AUTO may switch to; excluded names are measured but never picked. */
+    val eligibleNames: Set<String> get() = eligible
+
+    /** Each name's own runnable document, for the switch the sweep commits. */
+    val documentsByName: Map<String, String> get() = documents
+
+    /** The tag list split into native batches of [size], one measure call each. */
+    fun chunkedTags(size: Int): List<List<String>> = entries.keys.chunked(size)
+
     fun nameForDocument(document: String): String? = runCatching {
         val selected = JsonParser.parseString(document)
         documents.entries.firstOrNull { JsonParser.parseString(it.value) == selected }?.key
