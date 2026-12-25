@@ -220,6 +220,11 @@ func SetEventListener(listener func([]byte)) {
 	eventListener = listener
 	listening.Store(listener != nil)
 	eventListenerLock.Unlock()
+	// A tile-only process has no listener: its lazy providers keep the stock
+	// skip until the app attaches. The engine attaching (or detaching) can
+	// also be the first visibility signal a resumed host sends, so the
+	// provider hold is recomputed from the current state.
+	syncLazyHold()
 	if listener == nil {
 		stopRouteWatch()
 	}

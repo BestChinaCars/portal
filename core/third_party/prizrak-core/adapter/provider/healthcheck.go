@@ -56,6 +56,27 @@ type HealthCheck struct {
 	resetCh chan struct{}
 }
 
+// lazyHold keeps the stock lazy skip while the host is out of sight. The
+// Portal wrapper sets it from the host's visibility: while the app is visible
+// the owner's selected interval must keep measuring — the rows on screen must
+// keep refreshing — even for a lazy provider nothing has touched for longer
+// than the interval. Backgrounded, an idle lazy provider must not wake the
+// radio, so the stock skip applies again. Manual checks are never held, and a
+// stopped portal's pause wins over both states. The hold defaults to released,
+// matching the wrapper's host-active default.
+var lazyHold atomic.Bool
+
+// SetLazyHold stores whether the automatic cycle must keep the lazy skip for
+// providers nobody touched within the interval.
+func SetLazyHold(hold bool) {
+	lazyHold.Store(hold)
+}
+
+// LazyHold reports the host's current hold state.
+func LazyHold() bool {
+	return lazyHold.Load()
+}
+
 // healthCheckRegistry holds every live provider scheduler so a completed
 // manual measurement of one group or leaf restarts the core's automatic
 // countdowns too, not only the provider-wide check.
@@ -184,19 +205,23 @@ func (hc *HealthCheck) check() {
 // scheduledCheck is the automatic cycle's check; it runs on the scheduled
 // single-flight so a manual check never coalesces with or resets it. A lazy
 // provider that has not been touched within the interval skips its tick, as
-// in the stock scheduler.
+// in the stock scheduler — but only while the host holds the lazy gate: with
+// the host active (app visible) the automatic cycle keeps measuring on the
+// configured interval, so the rows on screen keep refreshing.
 func (hc *HealthCheck) scheduledCheck() {
 	if hc.paused() {
 		log.Debugln("Skip health check while the portal is stopped")
 		return
 	}
-	lastTouch := hc.lastTouch.Load()
-	since := time.Since(lastTouch)
-	if !hc.lazy || since < hc.interval {
-		hc.run(hc.scheduledDo)
-	} else {
-		log.Debugln("Skip once health check because we are lazy")
+	if hc.lazy {
+		lastTouch := hc.lastTouch.Load()
+		since := time.Since(lastTouch)
+		if since >= hc.interval && lazyHold.Load() {
+			log.Debugln("Skip once health check because we are lazy")
+			return
+		}
 	}
+	hc.run(hc.scheduledDo)
 }
 
 // run checks every url on the given single-flight: at most one check runs at a

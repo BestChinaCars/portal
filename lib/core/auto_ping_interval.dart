@@ -2,9 +2,12 @@
 ///
 /// Passing null means "as in the subscription" and leaves every group and
 /// provider unchanged. A selected period overrides existing values, including
-/// provider health checks reached through `use:` groups. Native checks must not
-/// go idle while the portal tunnel is disconnected, so the selected period is
-/// non-lazy. The saved subscription itself is never modified.
+/// provider health checks reached through `use:` groups. The subscription's
+/// lazy flags are left as they are: the core's scheduler holds the lazy skip
+/// only while the host is out of sight (background/stopped energy behavior)
+/// and runs the selected period while the app is visible and the portal is
+/// running, so the rows on screen keep refreshing. The saved subscription
+/// itself is never modified.
 library;
 
 import '../common/constant.dart' show defaultTestUrl;

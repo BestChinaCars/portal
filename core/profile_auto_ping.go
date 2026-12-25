@@ -34,6 +34,10 @@ func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
 		setNativePingScalar(group, "interval", strconv.Itoa(seconds), "!!int")
 		// A group the subscription declared lazy stays lazy: the owner's period
 		// must not make the core sweep every node while the portal is unused.
+		// The runtime scheduler releases the lazy skip while the host is
+		// visible (SetLazyHold in the vendored provider) so the selected
+		// period still refreshes the rows on screen, and holds it again in the
+		// background; a stopped portal stays paused regardless.
 		use := resolveAlias(mappingValue(group, "use"))
 		if use == nil || use.Kind != yaml.SequenceNode {
 			continue
