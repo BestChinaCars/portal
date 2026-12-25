@@ -47,6 +47,7 @@ import 'widgets/auto_exclusion_tutorial.dart';
 import 'widgets/auto_fastest_button.dart';
 import 'widgets/simple_mode_intro.dart';
 import 'hero.dart' show tourScrollLocked;
+import 'portal_visual_focus.dart';
 
 extension PortalSortExt on PortalSort {
   String get label => switch (this) {
@@ -1327,6 +1328,8 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
   final GlobalKey _autoIntroKey = GlobalKey();
   OverlayEntry? _simpleIntroEntry;
   OverlayEntry? _autoEditorEntry;
+  PortalOverlayPauseToken? _simpleIntroPause;
+  PortalOverlayPauseToken? _autoEditorPause;
   final GlobalKey<AutoExclusionTutorialState> _autoEditorKey = GlobalKey();
   LocalHistoryEntry? _editorHistory;
   bool _closingEditor = false;
@@ -1359,6 +1362,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
   void _dismissSimpleIntro({bool markSeen = true}) {
     final entry = _simpleIntroEntry;
     _simpleIntroEntry = null;
+    final pause = _simpleIntroPause;
+    _simpleIntroPause = null;
+    pause?.release();
     if (entry?.mounted ?? false) entry!.remove();
     entry?.dispose();
     if (!markSeen || !mounted || _introDismissedInSession) return;
@@ -1393,22 +1399,27 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
     final auto = _introRect(_autoIntroKey);
     if (lightning == null || auto == null) return;
     final overlay = Overlay.of(context, rootOverlay: true);
+    final pause = PortalOverlayPause.instance.acquire();
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (_) => SimpleModeIntro(
-        body: context.appLocalizations.portalSimpleIntro,
-        lightningRect:
-            _introRect(tutorialKeys[TutorialTarget.autoPing]!) ?? lightning,
-        autoRect: _introRect(_autoIntroKey) ?? auto,
-        // The dashboard is one scrollable page; the intro re-measures on
-        // every scroll so its markers stay on the real controls.
-        scrollListenable: Scrollable.maybeOf(context)?.position,
-        onScrollChanged: () {
-          if (entry.mounted) entry.markNeedsBuild();
-        },
-        onClose: _dismissSimpleIntro,
+      builder: (_) => PortalOverlayPauseBoundary(
+        token: pause,
+        child: SimpleModeIntro(
+          body: context.appLocalizations.portalSimpleIntro,
+          lightningRect:
+              _introRect(tutorialKeys[TutorialTarget.autoPing]!) ?? lightning,
+          autoRect: _introRect(_autoIntroKey) ?? auto,
+          // The dashboard is one scrollable page; the intro re-measures on
+          // every scroll so its markers stay on the real controls.
+          scrollListenable: Scrollable.maybeOf(context)?.position,
+          onScrollChanged: () {
+            if (entry.mounted) entry.markNeedsBuild();
+          },
+          onClose: _dismissSimpleIntro,
+        ),
       ),
     );
+    _simpleIntroPause = pause;
     _simpleIntroEntry = entry;
     overlay.insert(entry);
   }
@@ -1416,6 +1427,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
   void _closeAutoEditor({required bool save}) {
     final entry = _autoEditorEntry;
     _autoEditorEntry = null;
+    final pause = _autoEditorPause;
+    _autoEditorPause = null;
+    pause?.release();
     _closingEditor = true;
     _editorHistory?.remove();
     _editorHistory = null;
@@ -1468,18 +1482,23 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
     _editorController = ref.read(autoExclusionEditorProvider.notifier);
     _editorController!.open(servers);
     final overlay = Overlay.of(context, rootOverlay: true);
+    final pause = PortalOverlayPause.instance.acquire();
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (_) => AutoExclusionTutorial(
-        key: _autoEditorKey,
-        hint: context.appLocalizations.portalAutoExcludeHint,
-        anchorKey: portalPlanCardKey,
-        serverListKey: tutorialKeys[TutorialTarget.autoPingColumn],
-        okLabel: context.appLocalizations.portalAutoExcludeOk,
-        onSave: () => _closeAutoEditor(save: true),
-        onDiscard: () => _closeAutoEditor(save: false),
+      builder: (_) => PortalOverlayPauseBoundary(
+        token: pause,
+        child: AutoExclusionTutorial(
+          key: _autoEditorKey,
+          hint: context.appLocalizations.portalAutoExcludeHint,
+          anchorKey: portalPlanCardKey,
+          serverListKey: tutorialKeys[TutorialTarget.autoPingColumn],
+          okLabel: context.appLocalizations.portalAutoExcludeOk,
+          onSave: () => _closeAutoEditor(save: true),
+          onDiscard: () => _closeAutoEditor(save: false),
+        ),
       ),
     );
+    _autoEditorPause = pause;
     _autoEditorEntry = entry;
     overlay.insert(entry);
     _addEditorHistory();
@@ -1493,6 +1512,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
     // visual entry. The next editor open resets its working copy.
     final editor = _autoEditorEntry;
     _autoEditorEntry = null;
+    final editorPause = _autoEditorPause;
+    _autoEditorPause = null;
+    editorPause?.release();
     _closingEditor = true;
     _editorHistory?.remove();
     _editorHistory = null;

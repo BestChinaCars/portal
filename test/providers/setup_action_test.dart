@@ -23,6 +23,7 @@ import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -653,6 +654,93 @@ void main() {
         expect(container.read(runningVpnOptionsProvider), isNull);
       },
     );
+  });
+
+  group('filter flow session', () {
+    final start = DateTime.utc(2026, 12, 26);
+    final now = start.add(const Duration(seconds: 1));
+    PortalFlowNotifier sink() => container.read(portalFlowProvider.notifier);
+    Iterable<String> rows() =>
+        sink().visible(['Work'], now).map((row) => row.name);
+
+    void recordTraffic(String id) {
+      sink().onRequest(
+        TrackerInfo(
+          id: id,
+          start: start,
+          metadata: const Metadata(),
+          chains: const ['node', 'Work'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+        start,
+      );
+      sink().onTraffic({id: (upload: 1024, download: 0)}, now);
+      expect(rows(), ['DIRECT', 'Work']);
+    }
+
+    test('Rule and Simple sharing one profile have separate traffic', () {
+      container
+          .read(profilesProvider.notifier)
+          .put(Profile.normal(label: 'Shared').copyWith(id: 11));
+      container.read(currentProfileIdProvider.notifier).value = 11;
+      container.read(portalProfileSlotsProvider.notifier).restore((
+        networkProfileId: 11,
+        simpleProfileId: 11,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      ));
+      final slots = container.read(portalProfileSlotsProvider);
+      recordTraffic('rule');
+      action.changeMode(Mode.rule);
+      expect(rows(), ['DIRECT', 'Work']);
+      action.changeMode(Mode.global);
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      expect(rows(), ['DIRECT']);
+      recordTraffic('simple');
+      action.changeMode(Mode.rule);
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+      expect(rows(), ['DIRECT']);
+      expect(container.read(currentProfileIdProvider), 11);
+      expect(container.read(portalProfileSlotsProvider), slots);
+    });
+
+    test('stop and warm start both discard previous traffic', () async {
+      markInitialized();
+      await action.setRunning(true);
+      recordTraffic('first');
+      await action.setRunning(false);
+      expect(rows(), ['DIRECT']);
+      recordTraffic('queued');
+      await action.setRunning(true);
+      expect(rows(), ['DIRECT']);
+      recordTraffic('warm');
+      await action.setRunning(true);
+      expect(rows(), ['DIRECT']);
+    });
+
+    test('adopting a native start or stop also clears traffic', () async {
+      final record = portalRuntime.status;
+      final original = record.value;
+      addTearDown(() => record.value = original);
+      recordTraffic('previous');
+      record.value = const PortalRuntimeStatus(generation: 1, phase: 'Active');
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(isStartProvider), isTrue);
+      expect(rows(), ['DIRECT']);
+      recordTraffic('native');
+      record.value = const PortalRuntimeStatus(generation: 2, phase: 'Off');
+      expect(container.read(isStartProvider), isFalse);
+      expect(rows(), ['DIRECT']);
+    });
+
+    test('a mode change outside changeMode also invalidates rows', () {
+      recordTraffic('rule');
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((config) => config.copyWith(mode: Mode.global));
+      expect(rows(), ['DIRECT']);
+    });
   });
 
   group('stop cleanup', () {

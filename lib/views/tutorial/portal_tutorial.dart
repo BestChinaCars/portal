@@ -13,6 +13,7 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
         portalBypassProvider,
         portalPendingProvider;
 import 'package:fl_clash/views/access.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/navigation.dart';
 
 import 'tutorial_bus.dart';
@@ -2204,21 +2205,31 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
     fromStep = 1;
   }
   final overlay = Overlay.of(context, rootOverlay: true);
+  final pause = PortalOverlayPause.instance.acquire();
   late final OverlayEntry entry;
   entry = OverlayEntry(
     // Filter/server routes are opaque. Keep the tour and its close listeners alive
     // underneath them instead of recreating it at fromStep when the route pops.
     maintainState: true,
-    builder: (_) => PortalTutorial(
-      fromStep: fromStep,
-      onDone: () {
-        if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
-        if (identical(_tourEntry, entry)) _tourEntry = null;
-        tourIsShowing = false;
-        tourSimulatesSimple.value = false;
-      },
+    builder: (_) => PortalOverlayPauseBoundary(
+      token: pause,
+      child: PortalTutorial(
+        fromStep: fromStep,
+        onDone: () {
+          pause.release();
+          if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
+          if (identical(_tourEntry, entry)) _tourEntry = null;
+          tourIsShowing = false;
+          tourSimulatesSimple.value = false;
+        },
+      ),
     ),
   );
   _tourEntry = entry;
-  overlay.insert(entry);
+  try {
+    overlay.insert(entry);
+  } catch (_) {
+    pause.release();
+    rethrow;
+  }
 }

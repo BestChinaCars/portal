@@ -1,14 +1,17 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/material.dart' as m show Icon, Icons;
 import 'package:flutter/services.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window/window.dart';
+
+import 'portal_planet.dart';
+import 'portal_visual_focus.dart';
 
 /// The portal itself, drawn the way the legacy PortalVPN gateway drew it: a
 /// breathing core with two rings turning in opposite directions.
@@ -16,6 +19,12 @@ import 'package:window/window.dart';
 /// It is only the visual layer and keeps no state of its own: the caller owns
 /// the toggle, the run time and the suspended flag, so the button behaves the
 /// same as the plain one it replaces.
+///
+/// The endless clock runs only while [PortalVisualFocusScope] approves the
+/// subtree: foreground/resumed app, visible and focused desktop window, the
+/// dashboard active and uncovered, tickers enabled, reduced motion off. All
+/// criteria together — one of them failing stops every tick. Traffic
+/// intensity only shapes what is painted, it never gates a visible portal.
 class PortalGatewayCore extends StatefulWidget {
   const PortalGatewayCore({
     super.key,
@@ -29,6 +38,7 @@ class PortalGatewayCore extends StatefulWidget {
     this.rateText,
     this.closedAtMs,
     this.openedAtMs,
+    this.nowMs = _systemNowMs,
   });
 
   final bool isStart;
@@ -55,107 +65,76 @@ class PortalGatewayCore extends StatefulWidget {
   /// press; the engine catches up afterwards.
   final int? openedAtMs;
 
+  /// Wall-clock reader behind the open/close transitions. Overridable in tests;
+  /// production uses the system clock. The ignition and the iris are the only
+  /// wall-clock consumers: the sky itself runs on the frame clock.
+  final int Function() nowMs;
+
+  static int _systemNowMs() => DateTime.now().millisecondsSinceEpoch;
+
   @override
   State<PortalGatewayCore> createState() => _PortalGatewayCoreState();
 }
 
 class _PortalGatewayCoreState extends State<PortalGatewayCore>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
+    with SingleTickerProviderStateMixin {
   // An endless clock, not a cycle: nothing rewinds, so the sky never cuts back to a
   // beginning. Depth is a function of elapsed seconds.
   final ValueNotifier<double> _clock = ValueNotifier<double>(0);
+  // [Ticker.stop] forgets its elapsed time: the next start begins again at zero.
+  // Fold each finished run's final reading into [_frozenSeconds] so a paused
+  // gate resumes from the phase it stopped on, and keep the current run's raw
+  // elapsed in [_runSeconds] so time spent stopped never reaches the clock.
+  double _frozenSeconds = 0;
+  double _runSeconds = 0;
   Ticker? _ticker;
-  bool _appIsOnScreen = true;
-  bool _windowIsOnScreen = true;
-  int _windowVisibilityRevision = 0;
-
-  Future<void> _readInitialWindowVisibility() async {
-    final revision = _windowVisibilityRevision;
-    try {
-      final visible = await desktopWindow.isVisible();
-      if (mounted && revision == _windowVisibilityRevision) {
-        _setWindowOnScreen(visible);
-      }
-    } on PlatformException {
-      // A window may not exist yet during startup; lifecycle and window events
-      // still keep its animation in sync once the platform is ready.
-    } on MissingPluginException {
-      // Widget tests and mobile builds need no native window query.
-    }
-  }
-
-  bool _isOnScreen(AppLifecycleState? state) =>
-      state == null ||
-      state == AppLifecycleState.resumed ||
-      state == AppLifecycleState.inactive;
+  ValueListenable<bool>? _focusListenable;
 
   @override
   void initState() {
     super.initState();
-    _appIsOnScreen = _isOnScreen(WidgetsBinding.instance.lifecycleState);
-    WidgetsBinding.instance.addObserver(this);
-    if (system.isDesktop) {
-      desktopWindow.addListener(this);
-      unawaited(_readInitialWindowVisibility());
-    }
     // A late field would only be created on first read — that is, in dispose.
     _ticker = createTicker((elapsed) {
-      _clock.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+      final runSeconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+      _runSeconds = runSeconds;
+      _clock.value = _frozenSeconds + runSeconds;
       // The opening and closing transitions end on the wall clock, not on a
       // frame count. When the last one has finished and the portal is still
       // dark, nothing changes any more: repaint once at its final state and
       // let go of the display-rate clock behind the static black disc.
       if (widget.isStart) return;
       if (_igniting() || _collapse() < 1.0) return;
-      _ticker?.stop();
+      _stopClock();
       setState(() {});
     });
-    if (_appIsOnScreen &&
-        _windowIsOnScreen &&
-        (widget.isStart || _igniting() || _collapse() < 1.0)) {
-      _ticker?.start();
-    }
-  }
-
-  void _setWindowOnScreen(bool visible) {
-    _windowVisibilityRevision++;
-    if (_windowIsOnScreen == visible) return;
-    _windowIsOnScreen = visible;
-    _syncTicker();
-  }
-
-  @override
-  void onWindowHide() => _setWindowOnScreen(false);
-
-  @override
-  void onWindowShow() => _setWindowOnScreen(true);
-
-  @override
-  void onWindowMinimize() => _setWindowOnScreen(false);
-
-  @override
-  void onWindowRestore() => _setWindowOnScreen(true);
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _appIsOnScreen = _isOnScreen(state);
-    _syncTicker();
+    // The shared gate is read on the first didChangeDependencies, which runs
+    // before the first frame: nothing ever ticks without its approval.
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The inherited snapshot drives rebuilds (for the final-frame repaint),
+    // but stop/start must not wait for one: a hidden app produces no frames,
+    // so the ticker follows the scope's notifier synchronously instead.
+    final listenable = PortalVisualFocusScope.activeListenableOf(context);
+    if (!identical(listenable, _focusListenable)) {
+      _focusListenable?.removeListener(_syncTicker);
+      _focusListenable = listenable;
+      _focusListenable?.addListener(_syncTicker);
+    }
     _syncTicker();
   }
 
-  final _SpaceField _space = _SpaceField.generate(math.Random());
-
-
+  _SpaceField _space = _SpaceField.generate(math.Random());
 
   @override
   void didUpdateWidget(PortalGatewayCore oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isStart && !oldWidget.isStart) {
+      _space = _SpaceField.generate(math.Random());
+      // A new portal opening gets a new constellation, including its planets.
+      // Individual subsequent flybys also vary by epoch in the painter.
       // The successful opening has its own tactile confirmation.  It is kept
       // here (at the actual state transition), rather than only on the tap,
       // so a delayed engine start still feels alive.
@@ -164,32 +143,45 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
     _syncTicker();
   }
 
+  /// Whether the gate plus the widget's own phase demand a running clock.
+  bool _wantsTicks() =>
+      PortalVisualFocusScope.isActiveOf(context) &&
+      (widget.isStart || _igniting() || _collapse() < 1.0);
+
   /// Runs the endless clock only while there is something to animate: a lit
   /// portal, the opening ignition, or the closing collapse. A dark, idle hole
-  /// is a still picture and must not burn a frame every refresh tick.
+  /// is a still picture and must not burn a frame every refresh tick. The
+  /// shared scope covers app foreground, desktop window visibility and focus,
+  /// the active dashboard and reduced motion, so this state keeps no window
+  /// or lifecycle bookkeeping of its own.
   void _syncTicker() {
     final ticker = _ticker;
     if (ticker == null) return;
-    // A covered dashboard tab, a hidden app and a hidden or minimized desktop
-    // window all keep the widget mounted without showing it on screen.
-    final tickerEnabled = TickerMode.getValuesNotifier(context).value.enabled;
-    final wanted =
-        _appIsOnScreen &&
-        _windowIsOnScreen &&
-        tickerEnabled &&
-        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
-        (widget.isStart || _igniting() || _collapse() < 1.0);
+    final wanted = _wantsTicks();
     if (wanted && !ticker.isActive) {
       ticker.start();
     } else if (!wanted && ticker.isActive) {
-      ticker.stop();
+      _stopClock();
+      // The wall clock keeps running while the gate is closed: repaint once
+      // so an interrupted ignition or a closing iris lands on its terminal
+      // frame instead of freezing mid-transition.
+      setState(() {});
     }
+  }
+
+  /// Stops the endless clock while banking the phase it reached, so the next
+  /// start continues from there instead of restarting the sky at zero.
+  void _stopClock() {
+    final ticker = _ticker;
+    if (ticker == null) return;
+    ticker.stop();
+    _frozenSeconds += _runSeconds;
+    _runSeconds = 0;
   }
 
   @override
   void dispose() {
-    if (system.isDesktop) desktopWindow.removeListener(this);
-    WidgetsBinding.instance.removeObserver(this);
+    _focusListenable?.removeListener(_syncTicker);
     _ticker?.dispose();
     _clock.dispose();
     super.dispose();
@@ -202,8 +194,13 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final Widget core;
     if (!widget.isStart) {
-      // The portal is off: nothing is drawn inside the hole.
-      core = const SizedBox.shrink();
+      // The requested off state: a red central power glyph inside the dark
+      // disc, so it cannot be mistaken for ON.
+      core = const m.Icon(
+        m.Icons.power_settings_new,
+        size: 38,
+        color: Color(0xFFFF687A),
+      );
     } else if (widget.center != null) {
       core = Column(
         mainAxisSize: MainAxisSize.min,
@@ -269,12 +266,10 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
     );
   }
 
-
-
   double _sinceOpenedMs() {
     final openedAt = widget.openedAtMs;
     if (openedAt == null) return double.infinity;
-    return (DateTime.now().millisecondsSinceEpoch - openedAt).toDouble();
+    return (widget.nowMs() - openedAt).toDouble();
   }
 
   bool _igniting() => _sinceOpenedMs() < 900;
@@ -286,7 +281,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
   double _collapse() {
     final closedAt = widget.closedAtMs;
     if (closedAt == null) return 1;
-    final elapsed = DateTime.now().millisecondsSinceEpoch - closedAt;
+    final elapsed = widget.nowMs() - closedAt;
     return (elapsed / 1300).clamp(0.0, 1.0);
   }
 
@@ -371,107 +366,106 @@ class _GatewayPainter extends CustomPainter {
     // this an endlessly generated field, not a short movie played in a loop.
     final flow = turn * 0.5;
 
-
     // Depth layering: some of the sky passes in front of a planet, some behind it.
     void paintStars(bool front) {
       for (final star in space.stars.where((s) => s.front == front)) {
-      final phase = star.z + flow * star.speed;
-      final epoch = phase.floorToDouble();
-      final z = phase - epoch;
-      final angle =
-          star.angle + (_noise(star.seed + epoch * 17.31) - 0.5) * 0.9;
-      final distance = skyR * 0.98 * z * z;
-      final offset = Offset(
-        center.dx + math.cos(angle) * distance,
-        center.dy + math.sin(angle) * distance,
-      );
-      final edge = math.min(1.0, (1.0 - z) / 0.08);
-      final twinkle = 0.55 + 0.45 * math.sin(turn * 4.5 + angle * 9);
-      final alpha = ((0.15 + 0.85 * z) * edge * twinkle).clamp(0.0, 1.0);
+        final phase = star.z + flow * star.speed;
+        final epoch = phase.floorToDouble();
+        final z = phase - epoch;
+        final angle =
+            star.angle + (_noise(star.seed + epoch * 17.31) - 0.5) * 0.9;
+        final distance = skyR * 0.98 * z * z;
+        final offset = Offset(
+          center.dx + math.cos(angle) * distance,
+          center.dy + math.sin(angle) * distance,
+        );
+        final edge = math.min(1.0, (1.0 - z) / 0.08);
+        final twinkle = 0.55 + 0.45 * math.sin(turn * 4.5 + angle * 9);
+        final alpha = ((0.15 + 0.85 * z) * edge * twinkle).clamp(0.0, 1.0);
 
-      // Motion blur: the trail is the distance the star covered in the last instant,
-      // so fast near stars streak and slow far ones stay points.
-      final beforePhase = star.z + (flow - 0.075) * star.speed;
-      final zBefore = beforePhase - beforePhase.floorToDouble();
-      if (beforePhase.floorToDouble() == epoch) {
-        final trail = skyR * 0.98 * (z * z - zBefore * zBefore);
-        if (trail > 0.6) {
-          final tail = Offset(
-            center.dx + math.cos(angle) * (distance - trail),
-            center.dy + math.sin(angle) * (distance - trail),
-          );
-          // Two feathered strokes make the near, fast stars read as motion
-          // blur on a phone display instead of as a single hard line.
-          canvas.drawLine(
-            tail,
-            offset,
-            Paint()
-              ..strokeWidth = star.size * (1.4 + z * 2.4)
-              ..strokeCap = StrokeCap.round
-              ..color = Colors.white.withValues(alpha: alpha * 0.11),
-          );
-          canvas.drawLine(
-            tail,
-            offset,
-            Paint()
-              ..strokeWidth = star.size * (0.3 + z * 1.3)
-              ..strokeCap = StrokeCap.round
-              ..shader = LinearGradient(
-                colors: [
-                  Colors.white.withValues(alpha: 0),
-                  Colors.white.withValues(alpha: alpha * 0.75),
-                ],
-              ).createShader(Rect.fromPoints(tail, offset)),
-          );
+        // Motion blur: the trail is the distance the star covered in the last
+        // instant, so fast near stars streak and slow far ones stay points.
+        // Two feathered, shader-free strokes keep the streak cheap: no
+        // per-star gradient objects, just stepped alpha on plain paints.
+        final beforePhase = star.z + (flow - 0.075) * star.speed;
+        final zBefore = beforePhase - beforePhase.floorToDouble();
+        if (beforePhase.floorToDouble() == epoch) {
+          final trail = skyR * 0.98 * (z * z - zBefore * zBefore);
+          if (trail > 0.6) {
+            final tail = Offset(
+              center.dx + math.cos(angle) * (distance - trail),
+              center.dy + math.sin(angle) * (distance - trail),
+            );
+            canvas.drawLine(
+              tail,
+              offset,
+              Paint()
+                ..strokeWidth = star.size * (1.4 + z * 2.4)
+                ..strokeCap = StrokeCap.round
+                ..color = Colors.white.withValues(alpha: alpha * 0.10),
+            );
+            canvas.drawLine(
+              tail,
+              offset,
+              Paint()
+                ..strokeWidth = star.size * (0.3 + z * 1.3)
+                ..strokeCap = StrokeCap.round
+                ..color = Colors.white.withValues(alpha: alpha * 0.55),
+            );
+          }
         }
-      }
 
-      canvas.drawCircle(
-        offset,
-        star.size * (0.35 + z * 1.7),
-        Paint()..color = Colors.white.withValues(alpha: alpha),
-      );
-
+        canvas.drawCircle(
+          offset,
+          star.size * (0.35 + z * 1.7),
+          Paint()..color = Colors.white.withValues(alpha: alpha),
+        );
       }
     }
 
     void paintComets(bool front) {
       for (final comet in space.comets.where((c) => c.front == front)) {
-      final cometPhase = turn * 0.14 + comet.offset;
-      final cometEpoch = cometPhase.floorToDouble();
-      final progress = cometPhase - cometEpoch;
-      final heading = (_noise(comet.seed + cometEpoch * 11.17) - 0.5) * 0.55;
-      final dx = comet.dx * math.cos(heading) - comet.dy * math.sin(heading);
-      final dy = comet.dx * math.sin(heading) + comet.dy * math.cos(heading);
-      final head = Offset(
-        center.dx + comet.x * radius + dx * radius * progress,
-        center.dy + comet.y * radius + dy * radius * progress,
-      );
-      final tail = Offset(
-        head.dx - dx * radius * 0.22,
-        head.dy - dy * radius * 0.22,
-      );
-      final fade = math.sin(progress * math.pi);
-      canvas.drawPath(
-        Path()
-          ..moveTo(tail.dx, tail.dy)
-          ..lineTo(head.dx, head.dy),
-        Paint()
-          ..strokeWidth = 2.4
-          ..strokeCap = StrokeCap.round
-          ..shader = LinearGradient(
-            colors: [
-              comet.color.withValues(alpha: 0.0),
-              comet.color.withValues(alpha: 0.85 * fade),
-            ],
-          ).createShader(Rect.fromPoints(tail, head)),
-      );
-      canvas.drawCircle(
-        head,
-        2.4,
-        Paint()..color = Colors.white.withValues(alpha: fade),
-      );
-
+        final cometPhase = turn * 0.14 + comet.offset;
+        final cometEpoch = cometPhase.floorToDouble();
+        final progress = cometPhase - cometEpoch;
+        final heading = (_noise(comet.seed + cometEpoch * 11.17) - 0.5) * 0.55;
+        final dx = comet.dx * math.cos(heading) - comet.dy * math.sin(heading);
+        final dy = comet.dx * math.sin(heading) + comet.dy * math.cos(heading);
+        final head = Offset(
+          center.dx + comet.x * radius + dx * radius * progress,
+          center.dy + comet.y * radius + dy * radius * progress,
+        );
+        final tail = Offset(
+          head.dx - dx * radius * 0.22,
+          head.dy - dy * radius * 0.22,
+        );
+        final mid = Offset(
+          (tail.dx + head.dx) / 2,
+          (tail.dy + head.dy) / 2,
+        );
+        final fade = math.sin(progress * math.pi);
+        // A shader-free tapered tail: two stepped strokes, no gradient object.
+        canvas.drawLine(
+          tail,
+          mid,
+          Paint()
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..color = comet.color.withValues(alpha: 0.30 * fade),
+        );
+        canvas.drawLine(
+          mid,
+          head,
+          Paint()
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..color = comet.color.withValues(alpha: 0.85 * fade),
+        );
+        canvas.drawCircle(
+          head,
+          2.4,
+          Paint()..color = Colors.white.withValues(alpha: fade),
+        );
       }
     }
 
@@ -489,38 +483,27 @@ class _GatewayPainter extends CustomPainter {
         center.dx + math.cos(angle) * distance,
         center.dy + math.sin(angle) * distance,
       );
-      final planetRadius = skyR * planet.radius * (0.35 + z * 2.1);
-      // Grow in and out of the frame instead of appearing at full size.
+      final color = _SpaceField._palette[
+        (_noise(planet.seed + epoch * 2.93) * _SpaceField._palette.length)
+            .floor()
+            .clamp(0, _SpaceField._palette.length - 1)
+      ];
+      final variedRadius = 0.045 + _noise(planet.seed + epoch * 8.29) * 0.075;
+      final planetRadius = skyR * variedRadius * (0.35 + z * 2.1);
+      // Each flyby receives its own colour, size, surface and optional ring.
+      // Radius shrinks at both depth boundaries; no whole-field jump.
       final fadeIn = (z / 0.12).clamp(0.0, 1.0);
       final fadeOut = ((1.0 - z) / 0.12).clamp(0.0, 1.0);
-      final alpha = fadeIn * fadeOut;
-      if (alpha <= 0.01) continue;
-
-      if (planet.ring) {
-        canvas.save();
-        canvas.translate(planetCenter.dx, planetCenter.dy);
-        canvas.rotate(-0.42 + angle + turn * planet.speed * 0.23);
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: planetRadius * 3.4,
-            height: planetRadius * 1.1,
-          ),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6
-            ..color = planet.color.withValues(alpha: 0.5 * alpha),
-        );
-        canvas.restore();
-      }
-      // Flat Material disc: colour only, no shading.
-      canvas.drawCircle(
-        planetCenter,
-        planetRadius,
-        Paint()..color = planet.color.withValues(alpha: alpha),
-      );
+      final visibility = fadeIn * fadeOut;
+      if (visibility <= 0.01) continue;
+      drawPortalPlanet(canvas,
+          center: planetCenter,
+          radius: planetRadius * math.min(1, visibility * 2),
+          color: color,
+          ring: _noise(planet.seed + epoch * 5.67) > 0.52,
+          rotation: -0.42 + angle + turn * planet.speed * 0.23,
+          craters: 1 + (_noise(planet.seed + epoch * 3.73) * 3).floor());
     }
-
 
     if (ignite < 1) {
       // Opening: a shock ring runs out from the core and the sky brightens, so the
@@ -574,25 +557,26 @@ class _GatewayPainter extends CustomPainter {
     );
   }
 
-
   void _paintHole(Canvas canvas, Offset center, double radius) {
     final hole = Paint()
-      ..shader = RadialGradient(
+      ..shader = const RadialGradient(
         colors: [
-          const Color(0xFF000000),
-          const Color(0xFF06070B),
-          portal.withValues(alpha: 0.10),
+          Color(0xFF000000),
+          Color(0xFF06070B),
+          Color(0xFF2A3038),
         ],
-        stops: const [0.0, 0.72, 1.0],
+        stops: [0.0, 0.72, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
     canvas.drawCircle(center, radius, hole);
+    // The off state wears a neutral grey outline around the red power glyph,
+    // so it can never be mistaken for a lit portal.
     canvas.drawCircle(
       center,
       radius - 2,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
-        ..color = portal.withValues(alpha: 0.22),
+        ..color = const Color(0xFF727A86),
     );
   }
 
@@ -705,8 +689,10 @@ class _SpaceField {
         ),
     ];
 
+    // Restrained nebulae, not cloud bands: soft colour pools the stars drift
+    // through, kept at the same low detail as the rest of the sky.
     final nebulae = <_Nebula>[
-      for (var i = 0; i < 2; i++)
+      for (var i = 0; i < 3; i++)
         (
           x: unit() * 0.7,
           y: unit() * 0.7,

@@ -6,10 +6,13 @@ import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/config.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart'
+    show MissingPluginException, PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tray/tray.dart';
@@ -35,7 +38,9 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   Timer? _windowGeometryTimer;
   StreamSubscription<ProcessSignal>? _terminateSubscription;
   int _windowGeometryRevision = 0;
+  int _windowVisualRevision = 0;
   int _windowBlurRevision = 0;
+  bool _disposed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +77,40 @@ class _WindowContainerState extends ConsumerState<WindowManager>
       );
     }
     desktopWindow.addListener(this);
+    unawaited(_readInitialWindowVisibility());
     _terminateSubscription = widget.terminateSignals?.listen(
       (_) => unawaited(onWindowShouldTerminate()),
     );
+  }
+
+  Future<void> _readInitialWindowVisibility() async {
+    final revision = _windowVisualRevision;
+    bool visible;
+    try {
+      visible = await desktopWindow.isVisible();
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+    if (_disposed || !mounted || revision != _windowVisualRevision) {
+      return;
+    }
+    ref.read(portalWindowVisualProvider.notifier).setVisible(visible);
+  }
+
+  void _publishWindowVisual({bool? visible, bool? focused}) {
+    _windowVisualRevision++;
+    if (_disposed) {
+      return;
+    }
+    final notifier = ref.read(portalWindowVisualProvider.notifier);
+    if (visible != null) {
+      notifier.setVisible(visible);
+    }
+    if (focused != null) {
+      notifier.setFocused(focused);
+    }
   }
 
   Future<void> _applyMenuBarMode(bool enabled) async {
@@ -216,7 +252,32 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 
   @override
+  void onWindowFocus() {
+    super.onWindowFocus();
+    _publishWindowVisual(focused: true);
+  }
+
+  @override
+  void onWindowBlur() {
+    super.onWindowBlur();
+    _publishWindowVisual(focused: false);
+  }
+
+  @override
+  void onWindowHide() {
+    super.onWindowHide();
+    _publishWindowVisual(visible: false);
+  }
+
+  @override
+  void onWindowShow() {
+    super.onWindowShow();
+    _publishWindowVisual(visible: true);
+  }
+
+  @override
   void onWindowMinimize() async {
+    _publishWindowVisual(visible: false);
     _invalidateWindowGeometryCapture();
     ref.read(storeActionProvider.notifier).savePreferencesDebounce();
     super.onWindowMinimize();
@@ -225,11 +286,14 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   @override
   void onWindowRestore() {
     super.onWindowRestore();
+    _publishWindowVisual(visible: true);
     _scheduleWindowGeometryCapture();
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _windowVisualRevision++;
     _invalidateWindowGeometryCapture();
     unawaited(_terminateSubscription?.cancel());
     desktopWindow.removeListener(this);

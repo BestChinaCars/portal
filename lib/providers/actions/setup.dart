@@ -238,6 +238,17 @@ class SetupAction extends _$SetupAction {
 
     record.addListener(followRecord);
     ref.onDispose(() => record.removeListener(followRecord));
+    // Both modes can share one profile, and a native start or stop bypasses
+    // the local commands. Observe the actual transitions in both cases.
+    void clearFlows() => ref.read(portalFlowProvider.notifier).clear();
+    ref.listen(
+      patchClashConfigProvider.select((config) => config.mode),
+      (_, _) => clearFlows(),
+    );
+    ref.listen(
+      runTimeProvider.select((time) => time != null),
+      (_, _) => clearFlows(),
+    );
     ref.listen(appVisibleProvider, (_, _) => _syncRuntimeTicker());
     ref.listen(
       appSettingProvider.select((state) => state.showTrayTitle),
@@ -286,6 +297,7 @@ class SetupAction extends _$SetupAction {
     final setupResult = applyProfile(force: true);
     ref.read(logsProvider.notifier).value = FixedList(maxLogsLength);
     ref.read(requestsProvider.notifier).value = FixedList(maxRequestsLength);
+    ref.read(portalFlowProvider.notifier).clear();
     ref.read(dnsQueriesProvider.notifier).value = FixedList(
       maxDnsQueriesLength,
     );
@@ -507,6 +519,8 @@ class SetupAction extends _$SetupAction {
       ref.read(desktopBridgeProvider) != null;
 
   Future<bool> _start(_RunRequest request) async {
+    // A warm start can replace a run without first publishing a stop.
+    ref.read(portalFlowProvider.notifier).clear();
     if (_isSimplePortal) {
       return _startSimplePortal(request);
     }
@@ -863,6 +877,9 @@ class SetupAction extends _$SetupAction {
     resetCoreTraffic();
     ref.read(trafficsProvider.notifier).clear();
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
+    // The stop is the session boundary too: flows that queued before the core
+    // went silent must not resurface as live rows on the next run.
+    ref.read(portalFlowProvider.notifier).clear();
   }
 
   Future<bool> _setCoreRunning(_RunRequest request) {

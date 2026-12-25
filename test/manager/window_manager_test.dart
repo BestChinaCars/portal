@@ -6,6 +6,7 @@ import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/window_manager.dart';
 import 'package:fl_clash/models/config.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -100,6 +101,8 @@ void main() {
   late bool isAlwaysOnTop;
   late bool isMaximized;
   late bool isFullScreen;
+  late bool isVisible;
+  Completer<bool>? visibleGate;
 
   setUpAll(() async {
     await AppLocalizations.load(const Locale('en'));
@@ -111,6 +114,8 @@ void main() {
     isAlwaysOnTop = false;
     isMaximized = false;
     isFullScreen = false;
+    isVisible = true;
+    visibleGate = null;
     window = _RecordingWindowPort();
     windowPort = window;
     container = ProviderContainer(
@@ -125,6 +130,13 @@ void main() {
           windowCalls.add(call);
           if (call.method == 'setAlwaysOnTop') {
             isAlwaysOnTop = call.arguments['value'] as bool;
+          }
+          if (call.method == 'isVisible') {
+            final gate = visibleGate;
+            if (gate != null) {
+              return gate.future;
+            }
+            return isVisible;
           }
           return switch (call.method) {
             'isAlwaysOnTop' => isAlwaysOnTop,
@@ -164,6 +176,17 @@ void main() {
   Future<void> settleWindowGeometry(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump();
+  }
+
+  Future<void> emitWindowEvent(String name) async {
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          _windowChannel.name,
+          _windowChannel.codec.encodeMethodCall(
+            MethodCall('onEvent', {'name': name}),
+          ),
+          (_) {},
+        );
   }
 
   testWidgets('renders its child untouched', (tester) async {
@@ -246,6 +269,129 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('window visual state', () {
+    testWidgets('starts active before the window reports', (tester) async {
+      await pumpWindowManager(tester);
+      await tester.pump();
+
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: true),
+      );
+    });
+
+    testWidgets('the initial query publishes a hidden window', (tester) async {
+      isVisible = false;
+      await pumpWindowManager(tester);
+      await tester.pump();
+
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: false, focused: true),
+      );
+    });
+
+    testWidgets('native window events update visibility and focus', (
+      tester,
+    ) async {
+      await pumpWindowManager(tester);
+      await tester.pump();
+
+      await emitWindowEvent('blur');
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: false),
+      );
+
+      await emitWindowEvent('focus');
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: true),
+      );
+
+      await emitWindowEvent('hide');
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: false, focused: true),
+      );
+
+      await emitWindowEvent('show');
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: true),
+      );
+
+      await emitWindowEvent('minimize');
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: false, focused: true),
+      );
+
+      await emitWindowEvent('restore');
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: true),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a stale initial query loses to a newer window event', (
+      tester,
+    ) async {
+      final gate = Completer<bool>();
+      visibleGate = gate;
+      await pumpWindowManager(tester);
+
+      await emitWindowEvent('hide');
+      expect(container.read(portalWindowVisualProvider).visible, isFalse);
+
+      gate.complete(true);
+      await tester.pump();
+
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: false, focused: true),
+      );
+    });
+
+    testWidgets('a newer same-state event still supersedes the query', (
+      tester,
+    ) async {
+      final gate = Completer<bool>();
+      visibleGate = gate;
+      await pumpWindowManager(tester);
+
+      await emitWindowEvent('show');
+      gate.complete(false);
+      await tester.pump();
+
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: true),
+      );
+    });
+
+    testWidgets('an initial query resolving after disposal is dropped', (
+      tester,
+    ) async {
+      final gate = Completer<bool>();
+      visibleGate = gate;
+      await pumpWindowManager(tester);
+      final listeners = desktopWindow.listeners.length;
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(desktopWindow.listeners, hasLength(listeners - 1));
+      gate.complete(false);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        container.read(portalWindowVisualProvider),
+        (visible: true, focused: true),
+      );
+    });
   });
 
   testWidgets('sidebar blur starts off and start-up still asks for no effect', (

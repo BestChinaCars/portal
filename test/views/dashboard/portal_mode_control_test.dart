@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -335,6 +336,73 @@ void main() {
     expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the Simple intro holds the shared overlay lease until closed or disposed', (tester) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container
+        .read(appSettingProvider.notifier)
+        .update((settings) => settings.copyWith(portalSimpleIntroSeen: false));
+    await _pump(tester, container, locale: const Locale('ru'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsOneWidget);
+    expect(PortalOverlayPause.instance.isPaused, isTrue);
+    expect(PortalOverlayPause.instance.activeCount, 1);
+
+    await tester.tap(find.byKey(const ValueKey('portal-simple-intro-close')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    expect(PortalOverlayPause.instance.isPaused, isFalse);
+
+    // Reopen by replay and tear the widget down without closing it: dispose
+    // must release the lease instead of leaving it stale.
+    simpleIntroRequests.value++;
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsOneWidget);
+    expect(PortalOverlayPause.instance.isPaused, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(PortalOverlayPause.instance.isPaused, isFalse);
+    expect(PortalOverlayPause.instance.activeCount, 0);
+  });
+
+  testWidgets('the AUTO exclusion editor holds the shared overlay lease until dismissed or disposed', (tester) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+      servers: _autoServers,
+    );
+    await _pump(tester, container, showServers: true);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.longPress(
+      find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsOneWidget);
+    expect(PortalOverlayPause.instance.isPaused, isTrue);
+    expect(PortalOverlayPause.instance.activeCount, 1);
+
+    await tester.tap(find.byKey(const Key('auto-exclusion-tutorial-ok')));
+    await tester.pump();
+    expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsNothing);
+    expect(PortalOverlayPause.instance.isPaused, isFalse);
+
+    await tester.longPress(
+      find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsOneWidget);
+    expect(PortalOverlayPause.instance.isPaused, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(PortalOverlayPause.instance.isPaused, isFalse);
+    expect(PortalOverlayPause.instance.activeCount, 0);
   });
 
   testWidgets(

@@ -20,7 +20,9 @@ import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/connection/connection_feeds.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'portal_controls.dart';
+import 'portal_filter_circuit.dart';
 import 'portal_gateway.dart';
+import 'portal_visual_focus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -340,15 +342,36 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
         ),
       ],
     );
-    final controls = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
-        const SizedBox(height: 12),
-        PortalPlanCard(key: portalPlanCardKey),
-        const SizedBox(height: _gap),
-        const PortalModeSwitch(),
-      ],
+    final networkOn =
+        ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule &&
+        ref.watch(isStartProvider);
+    final engineGroups = networkOn ? ref.watch(groupsProvider) : const <Group>[];
+    final subscriptionGroups = engineGroups.isNotEmpty
+        ? engineGroups
+        : (networkOn
+            ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
+            : const <Group>[]);
+    // One shared gate for the whole dashboard motion: the gateway and the
+    // Corner Rows circuit receive the exact same foreground/window/route/
+    // ticker/reduced-motion condition and share one native window listener.
+    final controls = PortalVisualFocusScope(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          networkOn
+              ? PortalFilterCircuit(
+                  subscriptionFilters: [
+                    for (final group in portalGroups(subscriptionGroups)) group.name,
+                  ],
+                  child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+                )
+              : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+          const SizedBox(height: 12),
+          PortalPlanCard(key: portalPlanCardKey),
+          const SizedBox(height: _gap),
+          const PortalModeSwitch(),
+        ],
+      ),
     );
     final physics = tourScrollLocked.value
         ? const NeverScrollableScrollPhysics()
@@ -623,8 +646,9 @@ class _ConnectButton extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            label,
-            style: AppTextStyle.headline.of(context, emphasized: true),
+            getTimeText(runTime),
+            style: AppTextStyle.headline.of(context, emphasized: true)
+                .copyWith(color: isStart ? Colors.white : const Color(0xFFADB4BD)),
           ),
         ],
       ),

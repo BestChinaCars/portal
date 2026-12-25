@@ -21,6 +21,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show engineDelayProvider;
+import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -474,6 +475,56 @@ void main() {
 
     expect(setupAction.globalRulesApplies, 1);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('request events drive subscription filter traffic, not demo labels', (tester) async {
+    final coreInterface = _coreInterface();
+    final container = await _pumpCoreManager(tester, coreInterface);
+    coreEventManager.sendEvent(CoreEvent(
+      type: CoreEventType.request,
+      data: {
+        ...TrackerInfo(
+          id: 'real-filter-flow',
+          start: DateTime.now(),
+          metadata: const Metadata(),
+          chains: const ['Exit node', 'Subscribed Filter'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ).toJson(),
+        'metadata': <String, dynamic>{},
+      },
+    ));
+    await tester.pump();
+    coreEventManager.sendEvent(const CoreEvent(
+      type: CoreEventType.requestTraffic,
+      data: [{'id': 'real-filter-flow', 'upload': 1024, 'download': 2048}],
+    ));
+    await tester.pump();
+    final names = container.read(portalFlowProvider.notifier)
+        .visible(['Subscribed Filter'], DateTime.now())
+        .map((row) => row.name);
+    expect(names, ['DIRECT', 'Subscribed Filter']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('traffic for a connection the feed never announced never invents a row', (tester) async {
+    final coreInterface = _coreInterface();
+    final container = await _pumpCoreManager(tester, coreInterface);
+    coreEventManager.sendEvent(const CoreEvent(
+      type: CoreEventType.requestTraffic,
+      data: [{'id': 'never-announced', 'upload': 4096, 'download': 0}],
+    ));
+    await tester.pump();
+    // Unknown ids only ask for a snapshot baseline; they cannot fabricate
+    // movement from counters that may predate the ledger.
+    expect(
+      container
+          .read(portalFlowProvider.notifier)
+          .visible(['Subscribed Filter'], DateTime.now())
+          .map((row) => row.name),
+      ['DIRECT'],
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

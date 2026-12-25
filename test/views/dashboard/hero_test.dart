@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import '../../helpers/scratch_temp.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -8,6 +10,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
@@ -17,7 +20,18 @@ import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+    show
+        TutorialBus,
+        tourSimulatesSimple,
+        tutorialScreenClosed,
+        tutorialScreenCloser,
+        tutorialScreenOpened;
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -189,6 +203,70 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+
+  testWidgets('off gateway keeps action accessible but shows a timer below', (tester) async {
+    setUp_(profiles: [_profile()]);
+    await pump(tester);
+    expect(find.text('00:00:00'), findsOneWidget);
+    expect(find.text('Open portal'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('network gateway uses actual subscription filter names in corner rows', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+      _group('Other Filter', ['Node B'], now: 'Node B'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    final now = DateTime.now();
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(TrackerInfo(
+      id: 'real', start: now, metadata: const Metadata(),
+      chains: const ['Node A', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
+    ), now.subtract(const Duration(seconds: 1)));
+    flow.onTraffic({'real': (upload: 4096, download: 0)}, now);
+    await pump(tester);
+    final circuit = find.byType(PortalFilterCircuit);
+    expect(circuit, findsOneWidget);
+    expect(find.descendant(of: circuit, matching: find.text('DIRECT')), findsOneWidget);
+    expect(find.descendant(of: circuit, matching: find.text('Panel Filter')), findsOneWidget);
+    expect(find.descendant(of: circuit, matching: find.text('Other Filter')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('simple mode shows no corner rows even while the portal runs', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    await pump(tester);
+    expect(find.byType(PortalFilterCircuit), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the corner rows leave the dashboard when the portal stops', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    expect(find.byType(PortalFilterCircuit), findsOneWidget);
+    container.read(runTimeProvider.notifier).value = null;
+    await tester.pump();
+    expect(find.byType(PortalFilterCircuit), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 
   testWidgets('desktop server scrolling keeps connection controls stationary', (
     tester,
@@ -441,5 +519,204 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('dashboard controls share one focus scope and one window gate', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    try {
+      await pump(tester);
+      final scope = find.byType(PortalVisualFocusScope);
+      expect(scope, findsOneWidget);
+      expect(find.descendant(of: scope, matching: find.byType(PortalGatewayCore)), findsOneWidget);
+      expect(find.descendant(of: scope, matching: find.byType(PortalFilterCircuit)), findsOneWidget);
+      expect(find.byType(PortalVisualFocusScope), findsOneWidget);
+      // Let the dashboard's one-shot entry animations settle so the count
+      // below measures only the gated motion clocks.
+      await tester.pump(const Duration(milliseconds: 600));
+      // A connected portal animates even at zero traffic.
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      // Window blur through the provider WindowManager owns: the one scope
+      // closes the gate for both motion consumers at once.
+      container.read(portalWindowVisualProvider.notifier).setFocused(false);
+      await tester.pump();
+      expect(
+        PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalGatewayCore))),
+        isFalse,
+      );
+      expect(
+        PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalFilterCircuit))),
+        isFalse,
+      );
+      expect(tester.binding.transientCallbackCount, 0);
+
+      container.read(portalWindowVisualProvider.notifier).setFocused(true);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets('an open tutorial overlay pauses portal frames and the circuit timer immediately', (tester) async {
+    setUp_(running: true);
+    TutorialBus.last.value = null;
+    tourIsShowing = false;
+    tourSimulatesSimple.value = false;
+    tourScrollLocked.value = false;
+    tutorialScreenOpened.value = 0;
+    tutorialScreenClosed.value = 0;
+    tutorialScreenCloser = null;
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    final now = DateTime.now();
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(TrackerInfo(
+      id: 'real',
+      start: now,
+      metadata: const Metadata(),
+      chains: const ['Node A', 'Panel Filter'],
+      rule: 'MATCH',
+      rulePayload: '',
+    ), now.subtract(const Duration(seconds: 1)));
+    flow.onTraffic({'real': (upload: 4096, download: 0)}, now);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    var periodicCreated1s = 0;
+    var periodicFired1s = 0;
+    try {
+      await runZoned(
+        () async {
+          await pump(tester, child: const Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 420,
+                height: 600,
+                child: PortalVisualFocusScope(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PortalGatewayCore(
+                        isStart: true,
+                        suspended: false,
+                        runTime: 0,
+                      ),
+                      SizedBox(
+                        height: 208,
+                        child: PortalFilterCircuit(
+                          subscriptionFilters: ['Panel Filter'],
+                          child: SizedBox(width: 168, height: 204),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ));
+          // Let the one-shot entry animations settle so the frame count
+          // reflects only the gated motion clocks.
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(tester.binding.transientCallbackCount, greaterThan(0));
+          expect(periodicCreated1s, 1);
+          await tester.pump(const Duration(seconds: 2));
+          final firedBeforeTour = periodicFired1s;
+          expect(firedBeforeTour, greaterThanOrEqualTo(1));
+
+          await showPortalTutorial(
+            tester.element(find.byType(PortalGatewayCore)),
+            fromStep: 1,
+          );
+          await tester.pump();
+          expect(find.byType(PortalTutorial), findsOneWidget);
+          // The tour is a root OverlayEntry, not a route: it must still close
+          // the shared gate for both consumers immediately.
+          expect(tester.binding.transientCallbackCount, 0);
+          await tester.pump(const Duration(seconds: 3));
+          expect(periodicFired1s, firedBeforeTour);
+          expect(periodicCreated1s, 1);
+
+          await tester.tap(find.byKey(tutorialCloseKey));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.byType(PortalTutorial), findsNothing);
+          expect(tester.binding.transientCallbackCount, greaterThan(0));
+          expect(periodicCreated1s, 2);
+          await tester.pump(const Duration(seconds: 2));
+          expect(periodicFired1s, greaterThan(firedBeforeTour));
+        },
+        zoneSpecification: ZoneSpecification(
+          createPeriodicTimer: (zone, parent, zoneSpecification, duration, callback) {
+            if (duration == const Duration(seconds: 1)) {
+              periodicCreated1s++;
+              return parent.createPeriodicTimer(zone, duration, (timer) {
+                periodicFired1s++;
+                callback(timer);
+              });
+            }
+            return parent.createPeriodicTimer(zone, duration, callback);
+          },
+        ),
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets('disposing an open tutorial overlay releases its pause lease', (tester) async {
+    setUp_(running: true);
+    TutorialBus.last.value = null;
+    tourIsShowing = false;
+    tourSimulatesSimple.value = false;
+    tourScrollLocked.value = false;
+    tutorialScreenOpened.value = 0;
+    tutorialScreenClosed.value = 0;
+    tutorialScreenCloser = null;
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    try {
+      await pump(tester, child: const SizedBox(
+        width: 200,
+        height: 200,
+        child: PortalVisualFocusScope(child: SizedBox()),
+      ));
+      await showPortalTutorial(
+        tester.element(find.byType(PortalVisualFocusScope)),
+        fromStep: 1,
+      );
+      await tester.pump();
+      expect(find.byType(PortalTutorial), findsOneWidget);
+      expect(PortalOverlayPause.instance.isPaused, isTrue);
+      expect(PortalOverlayPause.instance.activeCount, 1);
+
+      // Tearing the app down without tapping close must still release the
+      // lease, so the next mounted dashboard is not stuck paused.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(PortalOverlayPause.instance.isPaused, isFalse);
+      expect(PortalOverlayPause.instance.activeCount, 0);
+    } finally {
+      tourIsShowing = false;
+      tourSimulatesSimple.value = false;
+      tourScrollLocked.value = false;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
   });
 }
