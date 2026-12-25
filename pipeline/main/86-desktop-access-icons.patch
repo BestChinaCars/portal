@@ -1,0 +1,1362 @@
+diff --git a/lib/plugins/desktop_packages.dart b/lib/plugins/desktop_packages.dart
+index 3995b3ea254296e8a3aec3623a7d8fb95dc7fb9d..b8c1ea4b66a2d93bcab1cd977c6c6e131175262f 100644
+--- a/lib/plugins/desktop_packages.dart
++++ b/lib/plugins/desktop_packages.dart
+@@ -5,8 +5,12 @@ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:flutter/foundation.dart' show visibleForTesting;
++import 'package:flutter/services.dart';
++import 'package:path/path.dart' as p;
+ 
+-/// Installed desktop applications, read without any native code: Spotlight on
++typedef _IconSource = ({String source, int index});
++
++/// Installed desktop applications, discovered via Spotlight on
+ /// macOS, the registry through PowerShell on Windows, and `.desktop` files on
+ /// Linux. `packageName` carries the name the engine matches with
+ /// PROCESS-NAME — the executable basename — so a picked app is also the rule
+@@ -22,25 +26,63 @@ class DesktopPackages {
+   }
+ 
+   @visibleForTesting
+-  ProcessRunner runProcess = Process.run;
++  ProcessRunner runProcess = (executable, arguments) =>
++      Process.run(executable, arguments, stdoutEncoding: utf8);
++
++  // Keep local paths out of Package JSON, diagnostics and PROCESS-NAME rules.
++  // Two bundles with the same executable may have different icons.
++  static final _sources = Expando<_IconSource>();
++  static const _channel = MethodChannel('$packageName/desktop_icons');
++  static const _maxIcons = 128;
++  final _pool = TaskPool(maxConcurrentIconLoads);
++  final _icons = <_IconSource, Future<Uint8List?>>{};
++
++  Future<Uint8List?>? iconFor(Package package) {
++    final key = _sources[package];
++    if (key == null) return null;
++    final cached = _icons.remove(key);
++    if (cached != null) return _icons[key] = cached;
++    // Include in-flight lookups and misses in the LRU. Limit a fast scroll's
++    // backlog even if the native host stops replying.
++    if (_pool.pendingCount >= _maxIcons) return null;
++    if (_icons.length >= _maxIcons) _icons.remove(_icons.keys.first);
++    return _icons[key] = _pool.run(() async {
++      try {
++        final bytes = await _channel
++            .invokeMethod<Uint8List>('load', {
++              'source': key.source,
++              'index': key.index,
++            })
++            .timeout(const Duration(seconds: 5));
++        if (bytes != null &&
++            bytes.length >= 24 &&
++            bytes.length <= 65536 &&
++            ByteData.sublistView(bytes).getUint32(0) == 0x89504e47) {
++          return bytes;
++        }
++      } catch (_) {
++        // A missing icon is local to this row. Errors may contain paths.
++      }
++      return null;
++    });
++  }
+ 
+   Future<List<Package>> getPackages() async {
+     try {
+-      if (system.isMacOS) return _sortByName(await _listMacOSApps());
+-      if (system.isWindows) return _sortByName(await _listWindowsApps());
++      if (system.isMacOS) return _sortByName(await listMacOSApps());
++      if (system.isWindows) return _sortByName(await listWindowsApps());
+       if (system.isLinux) return _sortByName(_listLinuxApps());
+-    } catch (error) {
+-      commonPrint.log(
+-        'desktop app listing failed: ${compactError(error)}',
+-        logLevel: LogLevel.warning,
+-      );
++    } catch (_) {
++      commonPrint.log('desktop app listing failed', logLevel: LogLevel.warning);
+     }
+     return [];
+   }
+ 
+   static List<Package> _sortByName(List<Package> packages) {
+     final sorted = [...packages];
+-    sorted.sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
++    sorted.sort(
++      (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
++    );
+     return sorted;
+   }
+ 
+@@ -48,16 +90,16 @@ class DesktopPackages {
+ 
+   static const _macOSMaxConcurrency = 8;
+ 
+-  Future<List<Package>> _listMacOSApps() async {
+-    final found = await runProcess(
+-      'mdfind',
+-      const ['kMDItemContentType == "com.apple.application-bundle"'],
+-    );
++  @visibleForTesting
++  Future<List<Package>> listMacOSApps() async {
++    final found = await runProcess('/usr/bin/mdfind', const [
++      '-0',
++      'kMDItemContentType == "com.apple.application-bundle"',
++    ]);
+     if (found.exitCode != 0) return [];
+     final paths = (found.stdout as String)
+-        .split('\n')
+-        .map((item) => item.trim())
+-        .where((item) => item.endsWith('.app'))
++        .split('\x00')
++        .where((item) => item.startsWith('/') && item.endsWith('.app'))
+         .toList();
+     final pool = TaskPool(_macOSMaxConcurrency);
+     final apps = await Future.wait(
+@@ -68,21 +110,24 @@ class DesktopPackages {
+ 
+   Future<Package?> _macOSAppFrom(String path) async {
+     final executable = await _macOSExecutable(path);
+-    if (executable.isEmpty) return null;
++    if (executable.isEmpty || executable.contains('/')) return null;
+     final name = path.split('/').last;
+     final label = name.endsWith('.app')
+         ? name.substring(0, name.length - '.app'.length)
+         : name;
+-    final systemApp = path.startsWith('/System/') ||
++    final systemApp =
++        path.startsWith('/System/') ||
+         path.startsWith('/Library/') ||
+         path.startsWith('/usr/');
+-    return Package(
++    final package = Package(
+       packageName: executable,
+       label: label,
+       system: systemApp,
+       internet: true,
+       lastUpdateTime: 0,
+     );
++    _sources[package] = (source: path, index: 0);
++    return package;
+   }
+ 
+   /// The executable name an app's processes run as, from its Info.plist —
+@@ -90,14 +135,14 @@ class DesktopPackages {
+   Future<String> _macOSExecutable(String appPath) async {
+     final plist = File('$appPath/Contents/Info.plist');
+     try {
+-      final text = latin1.decode(await plist.readAsBytes());
++      final text = await plist.readAsString();
+       final executable = parseMacOSExecutable(text);
+       if (executable != null) return executable;
+     } catch (_) {
+       // The file is missing or unreadable; the slow path below reports it.
+     }
+     try {
+-      final result = await runProcess('defaults', [
++      final result = await runProcess('/usr/bin/defaults', [
+         'read',
+         '$appPath/Contents/Info.plist',
+         'CFBundleExecutable',
+@@ -121,28 +166,28 @@ class DesktopPackages {
+ 
+   static const _windowsScript = r'''
+ $ErrorActionPreference = 'SilentlyContinue'
+-$items = @{}
++[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+ $roots = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+-Get-ItemProperty $roots | Where-Object { $_.DisplayName } | ForEach-Object {
+-  $icon = $_.DisplayIcon
+-  if ($icon -and $icon -match '\.exe(,|$)') {
+-    $exe = [System.IO.Path]::GetFileName(($icon -split ',')[0])
+-    if ($exe -and -not $items.ContainsKey($exe)) { $items[$exe] = "$($_.DisplayName)" }
++$paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths'
++& {
++  Get-ItemProperty $roots | Where-Object { $_.DisplayName -and $_.DisplayIcon } | ForEach-Object {
++    [PSCustomObject]@{ name = $_.DisplayName; icon = [Environment]::ExpandEnvironmentVariables($_.DisplayIcon) }
+   }
+-}
+-Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths' | ForEach-Object {
+-  $exe = $_.PSChildName
+-  if (-not $items.ContainsKey($exe)) { $items[$exe] = $exe }
+-}
+-$items.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ exe = $_.Key; name = $_.Value } } | ConvertTo-Json -Compress
++  Get-ChildItem $paths | ForEach-Object {
++    [PSCustomObject]@{ exe = $_.PSChildName; icon = $_.GetValue('') }
++  }
++} | ConvertTo-Json -Compress
+ ''';
+ 
+-  Future<List<Package>> _listWindowsApps() async {
+-    final result = await runProcess('powershell.exe', [
++  @visibleForTesting
++  Future<List<Package>> listWindowsApps() async {
++    final shell = p.windows.join(
++      Platform.environment['SystemRoot'] ?? r'C:\Windows',
++      r'System32\WindowsPowerShell\v1.0\powershell.exe',
++    );
++    final result = await runProcess(shell, [
+       '-NoProfile',
+       '-NonInteractive',
+-      '-ExecutionPolicy',
+-      'Bypass',
+       '-Command',
+       _windowsScript,
+     ]);
+@@ -152,21 +197,51 @@ $items.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ exe = $_.Key; name
+ 
+   @visibleForTesting
+   static List<Package> parseWindowsAppsJson(String output) {
++    if (output.trim().isEmpty) return [];
+     final decoded = json.decode(output);
+-    final entries = decoded is List ? decoded : decoded == null ? [] : [decoded];
+-    return [
+-      for (final entry in entries)
+-        if (entry is Map)
+-          Package(
+-            packageName: '${entry['exe']}',
+-            label: '${entry['name'] ?? entry['exe']}',
+-            system: false,
+-            internet: true,
+-            lastUpdateTime: 0,
+-          ),
+-    ];
++    final entries = decoded is List ? decoded : [decoded];
++    final packages = <String, Package>{};
++    for (final entry in entries.whereType<Map>()) {
++      final raw = entry['icon'];
++      final match = raw is String ? _displayIcon.firstMatch(raw.trim()) : null;
++      final path = match?[2];
++      // Keep a valid process even if the registry has only a bare filename.
++      final exe =
++          entry['exe'] ?? (path == null ? null : p.windows.basename(path));
++      if (exe is! String || !_exeName.hasMatch(exe)) continue;
++      final package = packages.putIfAbsent(
++        exe.toLowerCase(),
++        () => Package(
++          packageName: exe,
++          label: entry['name'] is String ? entry['name'] : exe,
++          system: false,
++          internet: true,
++          lastUpdateTime: 0,
++        ),
++      );
++      final index = int.tryParse(match?[3] ?? '0');
++      if (path != null &&
++          _localPath.hasMatch(path) &&
++          !p.windows.split(path).contains('..') &&
++          index != null &&
++          index.abs() <= 0x7fffffff) {
++        _sources[package] ??= (source: path, index: index);
++      }
++    }
++    return packages.values.toList();
+   }
+ 
++  static final _exeName = RegExp(
++    r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
++    caseSensitive: false,
++  );
++  // DisplayIcon can be quoted, contain commas, and end in a signed resource ID.
++  static final _displayIcon = RegExp(
++    r'^("?)([^*?"<>|\x00-\x1f]+\.(?:exe|dll|ico))\1\s*(?:,\s*(-?\d+))?$',
++    caseSensitive: false,
++  );
++  static final _localPath = RegExp(r'^[A-Za-z]:[\\/][^:]+$');
++
+   // ---- Linux: .desktop entries, executables stripped of launch args ----
+ 
+   static List<Package> _listLinuxApps() {
+@@ -177,13 +252,18 @@ $items.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ exe = $_.Key; name
+     ];
+     final packages = <String, Package>{};
+     for (final dir in dirs) {
+-      final entries = Directory(dir).listSync().whereType<File>();
++      final directory = Directory(dir);
++      if (!directory.existsSync()) continue;
++      final entries = directory.listSync().whereType<File>();
+       for (final file in entries) {
+         if (!file.path.endsWith('.desktop')) continue;
+-        final package = parseLinuxDesktopFile(
+-          file.readAsStringSync(),
+-          file.path,
+-        );
++        final String content;
++        try {
++          content = file.readAsStringSync();
++        } on FileSystemException {
++          continue;
++        }
++        final package = parseLinuxDesktopFile(content, file.path);
+         if (package != null) {
+           packages.putIfAbsent(package.packageName, () => package);
+         }
+@@ -194,11 +274,13 @@ $items.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ exe = $_.Key; name
+ 
+   @visibleForTesting
+   static Package? parseLinuxDesktopFile(String content, String path) {
++    // Action groups may describe different executables and icons.
++    final action = content.indexOf('\n[Desktop Action ');
++    if (action >= 0) content = content.substring(0, action);
+     if (content.contains('NoDisplay=true')) return null;
+     if (content.contains('Terminal=true')) return null;
+     String? value(String key) {
+-      final match = RegExp('^$key=(.*)\$', multiLine: true)
+-          .firstMatch(content);
++      final match = RegExp('^$key=(.*)\$', multiLine: true).firstMatch(content);
+       return match?.group(1)?.trim();
+     }
+ 
+@@ -215,16 +297,28 @@ $items.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ exe = $_.Key; name
+         .split('/')
+         .last;
+     if (executable.isEmpty) return null;
+-    final name = value('Name') ??
+-        path.split('/').last.replaceAll('.desktop', '');
+-    return Package(
++    final name =
++        value('Name') ?? path.split('/').last.replaceAll('.desktop', '');
++    final package = Package(
+       packageName: executable,
+       label: name,
+       system: !path.startsWith('${Platform.environment['HOME']}'),
+       internet: true,
+       lastUpdateTime: 0,
+     );
++    final icon = value('Icon');
++    if (icon != null &&
++        _linuxIcon.hasMatch(icon) &&
++        !p.posix.split(icon).contains('..')) {
++      _sources[package] = (source: icon, index: 0);
++    }
++    return package;
+   }
++
++  static final _linuxIcon = RegExp(
++    r'^(?:[\w.+@-]+|/[^/\x00][^\x00]*\.(?:png|svg|xpm|ico|webp))$',
++    caseSensitive: false,
++  );
+ }
+ 
+ final desktopPackages = DesktopPackages();
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index cdfc033b8463f166db0a3fde2b8484b14d218da8..ccd3882dfd9ae500dbe39c78a93a74b0816452a3 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -766,7 +766,9 @@ class PackageListItem extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     final colorScheme = context.colorScheme;
+-    final icon = PackageIcon(packageName: package.packageName, size: 48);
++    final icon = system.isDesktop && !system.isAndroid
++        ? DesktopPackageIcon(package: package, size: 48)
++        : PackageIcon(packageName: package.packageName, size: 48);
+     final textColor = dimmed ? colorScheme.onSurfaceVariant : null;
+     return ListItem.checkbox(
+       leading: dimmed
+diff --git a/lib/widgets/icon.dart b/lib/widgets/icon.dart
+index b2f9ec3805130c8b23e00b37e8c1a5abef145da6..af531206faa0bf28a344650587fc0e9116ebac6d 100644
+--- a/lib/widgets/icon.dart
++++ b/lib/widgets/icon.dart
+@@ -5,7 +5,9 @@ import 'dart:ui' as ui;
+ 
+ import 'package:fl_clash/common/cache.dart';
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/models/models.dart' show Package;
+ import 'package:fl_clash/plugins/app.dart';
++import 'package:fl_clash/plugins/desktop_packages.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/ui/ui.dart';
+ import 'package:flutter/foundation.dart';
+@@ -366,6 +368,39 @@ class _ImageCacheWidgetState extends State<ImageCacheWidget> {
+   }
+ }
+ 
++class DesktopPackageIcon extends StatelessWidget {
++  const DesktopPackageIcon({
++    super.key,
++    required this.package,
++    required this.size,
++  });
++
++  final Package package;
++  final double size;
++
++  @override
++  Widget build(BuildContext context) {
++    final icon = desktopPackages.iconFor(package);
++    final fallback = GlyphIcon(AppGlyphs.iconTile, size: size);
++    if (icon == null) return fallback;
++    return FutureBuilder<Uint8List?>(
++      // Discard the previous snapshot when filtering or recycling a row.
++      key: ObjectKey(icon),
++      future: icon,
++      builder: (context, snapshot) {
++        final bytes = snapshot.data;
++        if (bytes == null) return fallback;
++        return Image(
++          image: _iconImage(bytes),
++          width: size,
++          height: size,
++          errorBuilder: (_, _, _) => fallback,
++        );
++      },
++    );
++  }
++}
++
+ class PackageIcon extends StatefulWidget {
+   final String packageName;
+   final double size;
+diff --git a/linux/runner/my_application.cc b/linux/runner/my_application.cc
+index 129db7c1055ad3d5e9b8436392bc9910069eb26a..d93bc2f221764b64452e44592de4be6ab05a5c74 100644
+--- a/linux/runner/my_application.cc
++++ b/linux/runner/my_application.cc
+@@ -17,6 +17,38 @@ struct _MyApplication {
+ 
+ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+ 
++// Desktop Entry Icon is either an absolute image path or a themed icon name.
++static void load_desktop_icon(FlMethodChannel*, FlMethodCall* call, gpointer) {
++  if (g_strcmp0(fl_method_call_get_name(call), "load") != 0) {
++    fl_method_call_respond_not_implemented(call, nullptr);
++    return;
++  }
++  FlValue* args = fl_method_call_get_args(call);
++  FlValue* value = fl_value_get_type(args) == FL_VALUE_TYPE_MAP
++                       ? fl_value_lookup_string(args, "source")
++                       : nullptr;
++  g_autoptr(FlValue) result = nullptr;
++  if (value && fl_value_get_type(value) == FL_VALUE_TYPE_STRING) {
++    const gchar* source = fl_value_get_string(value);
++    g_autoptr(GdkPixbuf) icon = nullptr;
++    if (g_path_is_absolute(source)) {
++      if (g_file_test(source, G_FILE_TEST_IS_REGULAR)) {
++        icon = gdk_pixbuf_new_from_file_at_size(source, 96, 96, nullptr);
++      }
++    } else {
++      icon = gtk_icon_theme_load_icon(gtk_icon_theme_get_default(), source, 96,
++                                      GTK_ICON_LOOKUP_FORCE_SIZE, nullptr);
++    }
++    g_autofree gchar* png = nullptr;
++    gsize length = 0;
++    if (icon && gdk_pixbuf_save_to_buffer(icon, &png, &length, "png", nullptr,
++                                          nullptr)) {
++      result = fl_value_new_uint8_list(reinterpret_cast<uint8_t*>(png), length);
++    }
++  }
++  fl_method_call_respond_success(call, result, nullptr);
++}
++
+ // Implements GApplication::activate.
+ static void my_application_activate(GApplication* application) {
+   MyApplication* self = MY_APPLICATION(application);
+@@ -87,6 +119,13 @@ static void my_application_activate(GApplication* application) {
+ 
+   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+ 
++  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
++  g_autoptr(FlMethodChannel) icons = fl_method_channel_new(
++      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
++      "com.follow.clashx/desktop_icons", FL_METHOD_CODEC(codec));
++  fl_method_channel_set_method_call_handler(icons, load_desktop_icon, nullptr,
++                                            nullptr);
++
+   gtk_widget_grab_focus(GTK_WIDGET(view));
+ }
+ 
+diff --git a/macos/Runner/MainFlutterWindow.swift b/macos/Runner/MainFlutterWindow.swift
+index adbceb3320bfee0b6a8d4139b2930c1398b45a41..98211ad27cb72e3a5dd30127cc6a0158804f0e8b 100755
+--- a/macos/Runner/MainFlutterWindow.swift
++++ b/macos/Runner/MainFlutterWindow.swift
+@@ -27,6 +27,7 @@ class MainFlutterWindow: NSWindow {
+             }
+         }
+         
++        registerDesktopIcons(flutterViewController.engine.binaryMessenger)
+         RegisterGeneratedPlugins(registry: flutterViewController)
+         super.awakeFromNib()
+     }
+@@ -35,3 +36,38 @@ class MainFlutterWindow: NSWindow {
+         hiddenWindowAtLaunch()
+     }
+ }
++
++private func registerDesktopIcons(_ messenger: FlutterBinaryMessenger) {
++    let name = "com.follow.clashx/desktop_icons"
++    let queue = DispatchQueue(label: name, qos: .userInitiated)
++    FlutterMethodChannel(name: name, binaryMessenger: messenger)
++        .setMethodCallHandler { call, result in
++            guard call.method == "load" else { return result(FlutterMethodNotImplemented) }
++            guard let args = call.arguments as? [String: Any],
++                  let path = args["source"] as? String else { return result(nil) }
++            queue.async {
++                let png = autoreleasepool { applicationIcon(path) }
++                DispatchQueue.main.async {
++                    result(png.map { FlutterStandardTypedData(bytes: $0) })
++                }
++            }
++        }
++}
++
++// Use the Finder icon for the bundle, including icons from asset catalogs.
++private func applicationIcon(_ path: String) -> Data? {
++    guard path.hasPrefix("/"), path.hasSuffix(".app"),
++          FileManager.default.fileExists(atPath: path),
++          let bitmap = NSBitmapImageRep(
++            bitmapDataPlanes: nil, pixelsWide: 96, pixelsHigh: 96, bitsPerSample: 8,
++            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
++            bytesPerRow: 0, bitsPerPixel: 0
++          ), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
++    let icon = NSWorkspace.shared.icon(forFile: path)
++    NSGraphicsContext.saveGraphicsState()
++    NSGraphicsContext.current = context
++    icon.draw(in: NSRect(x: 0, y: 0, width: 96, height: 96),
++              from: .zero, operation: .copy, fraction: 1)
++    NSGraphicsContext.restoreGraphicsState()
++    return bitmap.representation(using: .png, properties: [:])
++}
+diff --git a/test/plugins/desktop_icon_native_test.dart b/test/plugins/desktop_icon_native_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab3e643f89bc037e93fe7b840ef7ae6136de6ecc
+--- /dev/null
++++ b/test/plugins/desktop_icon_native_test.dart
+@@ -0,0 +1,179 @@
++import 'dart:io';
++import 'dart:typed_data';
++import 'dart:ui' as ui;
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:path/path.dart' as p;
++
++// Exercise the actual runner helpers without building or installing Portal.
++// On Windows run flutter test from a Visual Studio Developer PowerShell.
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  test(
++    'AppKit returns distinct visible icons for two system bundles',
++    () async {
++      final runner = await File(
++        'macos/Runner/MainFlutterWindow.swift',
++      ).readAsString();
++      final helper = runner.substring(
++        runner.indexOf('private func applicationIcon('),
++      );
++      Future<Uint8List> read(String app) async {
++        final result = await Process.run('xcrun', [
++          'swift',
++          '-e',
++          '''import Cocoa
++$helper
++FileHandle.standardOutput.write(applicationIcon(CommandLine.arguments[1])!)
++''',
++          '/System/Applications/$app.app',
++        ], stdoutEncoding: null);
++        expect(result.exitCode, 0);
++        return _pixels(result.stdout as Uint8List);
++      }
++
++      expect(await read('Calculator'), isNot(equals(await read('TextEdit'))));
++    },
++    skip: !Platform.isMacOS,
++  );
++
++  test('the Windows ICO fixtures carry a mask and partial alpha', () async {
++    for (final modern in [false, true]) {
++      _checkAlpha(await _pixels(_ico(modern: modern)), modern: modern);
++    }
++  });
++
++  test(
++    'Windows extracts EXE and ICO icons with legacy masks and modern alpha',
++    () async {
++      final dir = await Directory('build').absolute.createTemp('icons_');
++      addTearDown(() => dir.delete(recursive: true));
++      final compile = await Process.run('cl.exe', [
++        '/nologo',
++        '/std:c++17',
++        '/EHsc',
++        '/W4',
++        '/WX',
++        '/DNOMINMAX',
++        '/I${p.absolute('windows', 'runner')}',
++        '/Fecheck.exe',
++        p.absolute('test', 'plugins', 'desktop_icon_probe.cpp'),
++        'gdi32.lib',
++        'ole32.lib',
++        'user32.lib',
++        'shell32.lib',
++        'windowscodecs.lib',
++      ], workingDirectory: dir.path);
++      expect(compile.exitCode, 0, reason: compile.stdout as String);
++      Future<Uint8List> read(String path, {bool probeMask = false}) async {
++        final result = await Process.run(p.join(dir.path, 'check.exe'), [
++          path,
++          if (probeMask) '--probe-mask',
++        ], workingDirectory: dir.path);
++        if (probeMask) stdout.write(result.stdout);
++        expect(result.exitCode, 0);
++        return _pixels(await File(p.join(dir.path, 'icon.png')).readAsBytes());
++      }
++
++      for (final modern in [false, true]) {
++        final fixture = File(
++          p.join(dir.path, modern ? 'alpha.ico' : 'mask.ico'),
++        );
++        await fixture.writeAsBytes(_ico(modern: modern));
++        final rgba = await read(fixture.path, probeMask: !modern);
++        _checkAlpha(rgba, modern: modern);
++      }
++
++      final explorer = await read(
++        p.join(Platform.environment['SystemRoot']!, 'explorer.exe'),
++      );
++      final portal = await read(
++        p.absolute('windows', 'runner', 'resources', 'app_icon.ico'),
++      );
++      expect(explorer, isNot(equals(portal)));
++    },
++    skip: !Platform.isWindows,
++  );
++}
++
++// Single-frame ICO. The 24-bit image has no alpha channel. Only the AND
++// plane distinguishes the transparent border from the opaque black center.
++Uint8List _ico({required bool modern}) {
++  const size = 96;
++  const header = 6 + 16;
++  const color = header + 40;
++  const stride = size ~/ 8; // Mask rows are already DWORD-aligned.
++  final channels = modern ? 4 : 3;
++  final mask = color + size * size * channels;
++  final data = ByteData(mask + stride * size);
++  void word(int offset, int n) => data.setUint16(offset, n, Endian.little);
++  void dword(int offset, int n) => data.setUint32(offset, n, Endian.little);
++  word(2, 1); // Icon, one directory entry.
++  word(4, 1);
++  data.setUint8(6, size);
++  data.setUint8(7, size);
++  word(10, 1);
++  word(12, channels * 8);
++  dword(14, data.lengthInBytes - header);
++  dword(18, header);
++  dword(header, 40); // BITMAPINFOHEADER
++  dword(header + 4, size);
++  dword(header + 8, size * 2);
++  word(header + 12, 1);
++  word(header + 14, channels * 8);
++  final bytes = data.buffer.asUint8List();
++  for (var y = 0; y < size; y++) {
++    final row = size - 1 - y;
++    for (var x = 0; x < size; x++) {
++      final pixel = color + (row * size + x) * channels;
++      if (x < 8 || x >= 88 || y < 16 || y >= 88) {
++        bytes[mask + row * stride + x ~/ 8] |= 0x80 >> (x % 8);
++      } else {
++        if (x < 32) bytes[pixel + 2] = 255;
++        if (modern) bytes[pixel + 3] = x < 32 ? 128 : 255;
++      }
++    }
++  }
++  return bytes;
++}
++
++void _checkAlpha(Uint8List rgba, {required bool modern}) {
++  int alpha(int x, int y) => rgba[(y * 96 + x) * 4 + 3];
++  for (final (x, y) in [(0, 0), (95, 0), (0, 95), (95, 95), (48, 12)]) {
++    expect(
++      alpha(x, y),
++      0,
++      reason: '${modern ? 32 : 24}-bit transparency at ($x, $y)',
++    );
++  }
++  expect(alpha(48, 83), 255);
++  const center = (48 * 96 + 48) * 4;
++  expect(rgba.sublist(center, center + 4), [
++    0,
++    0,
++    0,
++    255,
++  ], reason: 'opaque black is part of the artwork');
++  expect(alpha(18, 48), modern ? 128 : 255);
++}
++
++Future<Uint8List> _pixels(Uint8List encoded) async {
++  expect(encoded.length, inInclusiveRange(24, 65536));
++  final codec = await ui.instantiateImageCodec(encoded);
++  final frame = await codec.getNextFrame();
++  final image = frame.image;
++  try {
++    expect((image.width, image.height), (96, 96));
++    final pixels = (await image.toByteData())!.buffer.asUint8List();
++    var opaque = 0;
++    for (var i = 3; i < pixels.length; i += 4) {
++      if (pixels[i] > 230) opaque++;
++    }
++    expect(opaque, greaterThan(900));
++    return pixels;
++  } finally {
++    image.dispose();
++    codec.dispose();
++  }
++}
+diff --git a/test/plugins/desktop_icon_probe.cpp b/test/plugins/desktop_icon_probe.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..09f0f26c27fd9026938d71c7c9a099c9dec7e87b
+--- /dev/null
++++ b/test/plugins/desktop_icon_probe.cpp
+@@ -0,0 +1,54 @@
++#include "desktop_icon.h"
++
++#include <array>
++#include <fstream>
++#include <iostream>
++
++namespace {
++using Microsoft::WRL::ComPtr;
++
++// Record the unmodified WIC result on this Windows version. Exercise the
++// repair even on systems where WIC already honors the legacy mask.
++bool CheckLegacyMask(HICON icon) {
++  ComPtr<IWICImagingFactory> factory;
++  ComPtr<IWICBitmap> original;
++  ComPtr<IWICBitmapSource> bgra;
++  WICRect corner{0, 0, 1, 1};
++  BYTE pixel[4]{};
++  if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
++                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
++      FAILED(factory->CreateBitmapFromHICON(icon, &original)) ||
++      FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGRA,
++                                    original.Get(), &bgra)) ||
++      FAILED(bgra->CopyPixels(&corner, 4, 4, pixel))) {
++    return false;
++  }
++  std::cout << "Legacy WIC corner alpha before correction = "
++            << static_cast<int>(pixel[3]) << '\n';
++
++  constexpr UINT stride = 96 * 4;
++  constexpr UINT size = stride * 96;
++  std::array<BYTE, size> opaque{};
++  for (UINT i = 3; i < size; i += 4) opaque[i] = 255;
++  RestoreIconMask(icon, 96, 96, opaque.data());
++  return opaque[3] == 0 && opaque[48 * stride + 48 * 4 + 3] == 255;
++}
++}  // namespace
++
++int wmain(int argc, wchar_t** argv) {
++  if (argc < 2 || FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
++  const auto png = ApplicationIcon(argv[1], 0);
++  bool ok = !png.empty();
++  if (argc == 3) {
++    HICON icon = nullptr;
++    SHDefExtractIconW(argv[1], 0, 0, &icon, nullptr, 96);
++    ok = ok && icon && CheckLegacyMask(icon);
++    if (icon) DestroyIcon(icon);
++  }
++  CoUninitialize();
++  if (!ok) return 2;
++  std::ofstream out("icon.png", std::ios::binary);
++  out.write(reinterpret_cast<const char*>(png.data()),
++            static_cast<std::streamsize>(png.size()));
++  return out ? 0 : 3;
++}
+diff --git a/test/plugins/desktop_packages_test.dart b/test/plugins/desktop_packages_test.dart
+index 53b8fb0525b407356025205d3f49236a3fb2fe61..a01c248348a5df5b792a621c7af1cf68e94b8e03 100644
+--- a/test/plugins/desktop_packages_test.dart
++++ b/test/plugins/desktop_packages_test.dart
+@@ -1,8 +1,63 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/common/constant.dart';
+ import 'package:fl_clash/plugins/desktop_packages.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  const channel = MethodChannel('$packageName/desktop_icons');
++  final messenger =
++      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
++  final calls = <MethodCall>[];
++  final runProcess = desktopPackages.runProcess;
++
++  setUp(() {
++    calls.clear();
++    messenger.setMockMethodCallHandler(channel, (call) async {
++      calls.add(call);
++      return null;
++    });
++  });
++
++  tearDown(() {
++    messenger.setMockMethodCallHandler(channel, null);
++    desktopPackages.runProcess = runProcess;
++  });
++
+   group('macOS listing', () {
++    test('resolves each bundle separately from its executable', () async {
++      const bundles = [
++        "/Fixture/App's Folder/Editor.app",
++        '/Fixture/Other/Editor.app',
++      ];
++      desktopPackages.runProcess = (executable, args) async {
++        if (executable == '/usr/bin/mdfind') {
++          expect(args, contains('-0'));
++          return ProcessResult(1, 0, bundles.join('\x00'), '');
++        }
++        expect(executable, '/usr/bin/defaults');
++        expect(
++          args[1],
++          isIn(bundles.map((path) => '$path/Contents/Info.plist')),
++        );
++        return ProcessResult(2, 0, 'Editor Helper\n', '');
++      };
++      final packages = await desktopPackages.listMacOSApps();
++      expect(packages, hasLength(2));
++      for (final package in packages) {
++        expect(package.packageName, 'Editor Helper');
++        expect(package.label, 'Editor');
++        expect(jsonEncode(package), isNot(contains('Fixture')));
++        expect(package.toString(), isNot(contains('Fixture')));
++        await desktopPackages.iconFor(package);
++      }
++      expect(calls.map((call) => call.arguments['source']), bundles);
++    });
++
+     test('extracts CFBundleExecutable from an XML Info.plist', () {
+       const plist = '''
+ <?xml version="1.0" encoding="UTF-8"?>
+@@ -23,12 +78,104 @@ void main() {
+     });
+ 
+     test('a binary plist has no XML executable to read', () {
+-      expect(DesktopPackages.parseMacOSExecutable('bplist00\u0000\u0001\u0002'), isNull);
++      expect(
++        DesktopPackages.parseMacOSExecutable('bplist00\u0000\u0001\u0002'),
++        isNull,
++      );
+       expect(DesktopPackages.parseMacOSExecutable('<dict></dict>'), isNull);
+     });
+   });
+ 
+   group('Windows listing', () {
++    test('PowerShell emits both registry shapes with UTF-8 names', () async {
++      // Run the production script with synthetic providers, never the machine's
++      // installed app inventory.
++      const fixture = r'''
++function Get-ItemProperty {
++  [PSCustomObject]@{ DisplayName = 'Чат'; DisplayIcon = '"C:\Apps, Inc\Chat.exe",1' }
++}
++function Get-ChildItem {
++  [PSCustomObject]@{ PSChildName = 'Viewer.exe' } |
++    Add-Member -MemberType ScriptMethod -Name GetValue -Value { 'C:\Apps\View.exe' } -PassThru
++}
++''';
++      desktopPackages.runProcess = (command, args) =>
++          runProcess(command, [...args.take(3), '$fixture\n${args.last}']);
++      final packages = await desktopPackages.listWindowsApps();
++      expect(packages.map((p) => p.label), ['Чат', 'Viewer.exe']);
++      for (final package in packages) {
++        await desktopPackages.iconFor(package);
++      }
++      expect(calls.map((call) => call.arguments), [
++        {'source': r'C:\Apps, Inc\Chat.exe', 'index': 1},
++        {'source': r'C:\Apps\View.exe', 'index': 0},
++      ]);
++    }, skip: !Platform.isWindows);
++
++    test(
++      'uses the registry values as data and retains executable keys',
++      () async {
++        const exe = r"C:\Vendor, Inc\A & B's $(app)\Редактор.EXE";
++        const path = r'D:\Program Files\Viewer\viewer.exe';
++        desktopPackages.runProcess = (command, args) async {
++          expect(command, endsWith(r'\powershell.exe'));
++          expect(args.take(3), ['-NoProfile', '-NonInteractive', '-Command']);
++          expect(args.last, contains('DisplayIcon'));
++          expect(args.last, contains("GetValue('')"));
++          expect(args.last, isNot(contains(exe)));
++          return ProcessResult(
++            1,
++            0,
++            jsonEncode([
++              {'name': 'Editor', 'icon': '"$exe", -12'},
++              {'exe': 'редактор.exe', 'icon': exe},
++              {'exe': 'Viewer.exe', 'icon': path},
++            ]),
++            '',
++          );
++        };
++        final packages = await desktopPackages.listWindowsApps();
++        expect(packages.map((p) => p.packageName), [
++          'Редактор.EXE',
++          'Viewer.exe',
++        ]);
++        expect(packages.map((p) => p.label), ['Editor', 'Viewer.exe']);
++        expect(jsonEncode(packages), isNot(contains('Vendor')));
++        expect(packages.first.toString(), isNot(contains('Vendor')));
++        for (final package in packages) {
++          await desktopPackages.iconFor(package);
++        }
++        expect(calls.map((call) => call.arguments), [
++          {'source': exe, 'index': -12},
++          {'source': path, 'index': 0},
++        ]);
++      },
++    );
++
++    test('never opens non-local or malformed sources or routes by a DLL', () {
++      for (final value in [
++        r'\\server\share\Viewer.exe',
++        r'\\?\C:\Viewer.exe',
++        r'..\Viewer.exe',
++        r'C:\A\..\Viewer.exe',
++        r'C:\Viewer.exe,99999999999',
++        r'C:\Viewer.exe --flag',
++        r'"C:\Viewer.exe',
++      ]) {
++        final package = DesktopPackages.parseWindowsAppsJson(
++          jsonEncode({'exe': 'Viewer.exe', 'icon': value}),
++        ).single;
++        expect(desktopPackages.iconFor(package), isNull);
++      }
++      expect(
++        DesktopPackages.parseWindowsAppsJson(
++          jsonEncode({'name': 'DLL', 'icon': r'C:\Icons.dll,1'}),
++        ),
++        isEmpty,
++      );
++      expect(DesktopPackages.parseWindowsAppsJson(''), isEmpty);
++    });
++
+     test('parses the PowerShell JSON payload', () {
+       final packages = DesktopPackages.parseWindowsAppsJson(
+         '[{"exe":"WeChat.exe","name":"WeChat"},'
+@@ -46,10 +193,42 @@ void main() {
+         '{"exe":"Ozon.exe","name":"Ozon"}',
+       );
+       expect(packages.single.packageName, 'Ozon.exe');
++      final bare = DesktopPackages.parseWindowsAppsJson(
++        '{"name":"Chat","icon":"Chat.exe,0"}',
++      ).single;
++      expect(bare.packageName, 'Chat.exe');
++      expect(desktopPackages.iconFor(bare), isNull);
+     });
+   });
+ 
+   group('Linux listing', () {
++    test(
++      'takes local image files and theme names, not launch arguments',
++      () async {
++        for (final icon in [
++          'org.example.Chat',
++          '/opt/Chat App/app.png',
++          '../relative.png',
++          '/opt/../private.png',
++          '/etc/passwd',
++          '',
++        ]) {
++          final package = DesktopPackages.parseLinuxDesktopFile(
++            '[Desktop Entry]\nName=Chat\nExec=/bin/chat %u\nIcon=$icon\n'
++                '[Desktop Action Help]\nIcon=help',
++            '/usr/share/applications/chat.desktop',
++          )!;
++          expect(package.packageName, 'chat');
++          expect(jsonEncode(package), isNot(contains('app.png')));
++          await desktopPackages.iconFor(package);
++        }
++        expect(calls.map((call) => call.arguments['source']), [
++          'org.example.Chat',
++          '/opt/Chat App/app.png',
++        ]);
++      },
++    );
++
+     test('reads the executable from a .desktop entry', () {
+       const entry = '''
+ [Desktop Entry]
+@@ -58,7 +237,10 @@ Name=Telegram Desktop
+ Exec=/opt/telegram/Telegram -- %u
+ Icon=telegram
+ ''';
+-      final package = DesktopPackages.parseLinuxDesktopFile(entry, '/usr/share/applications/telegram.desktop');
++      final package = DesktopPackages.parseLinuxDesktopFile(
++        entry,
++        '/usr/share/applications/telegram.desktop',
++      );
+       expect(package?.packageName, 'Telegram');
+       expect(package?.label, 'Telegram Desktop');
+       expect(package?.system, isTrue);
+@@ -88,4 +270,41 @@ Icon=telegram
+       );
+     });
+   });
++
++  test(
++    'bounds native concurrency, shares requests and caches misses',
++    () async {
++      final packages = DesktopPackages.parseWindowsAppsJson(
++        jsonEncode([
++          for (var i = 0; i < maxConcurrentIconLoads * 2; i++)
++            {'icon': 'C:\\Apps\\app$i.exe,2'},
++        ]),
++      );
++      final release = Completer<void>();
++      messenger.setMockMethodCallHandler(channel, (call) async {
++        calls.add(call);
++        await release.future;
++        throw PlatformException(code: 'missing');
++      });
++      final pending = [for (final p in packages) desktopPackages.iconFor(p)!];
++      expect(desktopPackages.iconFor(packages.first), same(pending.first));
++      await pumpEventQueue();
++      expect(calls, hasLength(maxConcurrentIconLoads));
++      release.complete();
++      expect(await Future.wait(pending), everyElement(isNull));
++      expect(await desktopPackages.iconFor(packages.first), isNull);
++      expect(calls, hasLength(packages.length));
++    },
++  );
++
++  test('evicts old sources and distinguishes resource indexes', () async {
++    for (final index in [...List.generate(129, (i) => i), 128, 0]) {
++      final package = DesktopPackages.parseWindowsAppsJson(
++        jsonEncode({'exe': 'Editor.exe', 'icon': 'C:\\Apps\\Icons.dll,$index'}),
++      ).single;
++      await desktopPackages.iconFor(package);
++    }
++    expect(calls, hasLength(130));
++    expect(calls.last.arguments['index'], 0);
++  });
+ }
+diff --git a/test/widgets/package_icon_test.dart b/test/widgets/package_icon_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..0ce4e39566afa33b40c72ab4122b945c53b66dba
+--- /dev/null
++++ b/test/widgets/package_icon_test.dart
+@@ -0,0 +1,117 @@
++import 'dart:async';
++import 'dart:convert';
++
++import 'package:fl_clash/common/constant.dart';
++import 'package:fl_clash/models/models.dart' show Package;
++import 'package:fl_clash/plugins/desktop_packages.dart';
++import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:fl_clash/views/access.dart';
++import 'package:flutter/services.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/glyph_finders.dart';
++import '../helpers/test_app.dart';
++
++final _png = base64Decode(
++  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
++);
++
++Package _package(String? icon) => DesktopPackages.parseWindowsAppsJson(
++  jsonEncode({'exe': 'Chat.exe', 'name': 'Chat', 'icon': icon}),
++).single;
++
++Future<void> _pumpRow(
++  WidgetTester tester,
++  Package package, {
++  bool dimmed = false,
++}) async {
++  await tester.pumpWidget(
++    TestApp(
++      child: Scaffold(
++        body: PackageListItem(
++          package: package,
++          value: true,
++          dimmed: dimmed,
++          onChanged: (_) {},
++        ),
++      ),
++    ),
++  );
++  await tester.pump();
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  const channel = MethodChannel('$packageName/desktop_icons');
++  final messenger = TestDefaultBinaryMessengerBinding.instance;
++
++  tearDown(() {
++    messenger.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
++  });
++
++  testWidgets('a desktop Access row paints its decoded application icon', (
++    tester,
++  ) async {
++    const source = r'C:\Program Files\Chat, Inc\Chat.exe';
++    final package = _package('"$source",-7');
++    final calls = <MethodCall>[];
++    messenger.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
++      call,
++    ) async {
++      calls.add(call);
++      return _png;
++    });
++
++    await _pumpRow(tester, package);
++    final image = find.descendant(
++      of: find.byType(PackageListItem),
++      matching: find.byType(Image),
++    );
++    expect(image, findsOneWidget);
++    await tester.runAsync(
++      () => precacheImage(
++        tester.widget<Image>(image).image,
++        tester.element(image),
++      ),
++    );
++    await tester.pump();
++    final raw = find.descendant(of: image, matching: find.byType(RawImage));
++    final decoded = tester.widget<RawImage>(raw).image!;
++    final pixels = await tester.runAsync(() => decoded.toByteData());
++    expect(pixels!.getUint8(3), greaterThan(0));
++    expect(tester.getSize(raw), const Size.square(48));
++    await _pumpRow(tester, package, dimmed: true);
++    expect(
++      find.ancestor(of: image, matching: find.byType(ColorFiltered)),
++      findsOneWidget,
++    );
++    expect(tester.widget<RawImage>(raw).image, isNotNull);
++    expect(calls.single.method, 'load');
++    expect(calls.single.arguments, {'source': source, 'index': -7});
++    expect(find.text('Chat.exe'), findsOneWidget);
++  });
++
++  testWidgets('a late reply cannot replace another bundle or its fallback', (
++    tester,
++  ) async {
++    final delayed = Completer<Uint8List>();
++    messenger.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
++      call,
++    ) async {
++      if (call.arguments['source'] == r'C:\A\Chat.exe') return delayed.future;
++      return Uint8List(65537);
++    });
++    await _pumpRow(tester, _package(r'C:\A\Chat.exe'));
++    await _pumpRow(tester, _package(r'C:\B\Chat.exe'));
++    delayed.complete(_png);
++    await tester.pump();
++    expect(find.byType(Image), findsNothing);
++    expect(find.byGlyph(AppGlyphs.iconTile), findsOneWidget);
++    await _pumpRow(tester, _package(null));
++    expect(
++      tester.getSize(find.byGlyph(AppGlyphs.iconTile)),
++      const Size.square(48),
++    );
++  });
++}
+diff --git a/windows/runner/CMakeLists.txt b/windows/runner/CMakeLists.txt
+index 502c28f4c7168ac878966c6ad4b379e92bcfe1c8..3ac7052dadb70ef2763b96e55b12d195494f92eb 100644
+--- a/windows/runner/CMakeLists.txt
++++ b/windows/runner/CMakeLists.txt
+@@ -38,7 +38,7 @@ endif()
+ # Add dependency libraries and include directories. Add any application-specific
+ # dependencies here.
+ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
+-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
++target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "windowscodecs.lib" "gdi32.lib")
+ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+ 
+ # Run the Flutter tool portions of the build. This must not be removed.
+diff --git a/windows/runner/desktop_icon.h b/windows/runner/desktop_icon.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ff1a917fdb38786cc0f25392260e118a107103b
+--- /dev/null
++++ b/windows/runner/desktop_icon.h
+@@ -0,0 +1,122 @@
++#ifndef RUNNER_DESKTOP_ICON_H_
++#define RUNNER_DESKTOP_ICON_H_
++
++#include <windows.h>
++#include <shlobj.h>
++#include <wincodec.h>
++#include <wrl/client.h>
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++// Only correct an opaque WIC result if the actual HICON leaves both a black
++// and a white background untouched. DI_NORMAL respects the native AND mask
++// for legacy icons and ignores it for alpha-blended icons.
++inline void RestoreIconMask(HICON icon, UINT width, UINT height,
++                            BYTE* pixels) {
++  const UINT count = width * height;
++  for (UINT i = 0; i < count; ++i) {
++    if (pixels[4 * i + 3] != 255) return;
++  }
++
++  BITMAPINFO info{};
++  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++  info.bmiHeader.biWidth = static_cast<LONG>(width);
++  info.bmiHeader.biHeight = -2 * static_cast<LONG>(height);  // top-down
++  info.bmiHeader.biPlanes = 1;
++  info.bmiHeader.biBitCount = 32;
++  HDC dc = CreateCompatibleDC(nullptr);
++  if (!dc) return;
++  void* bits = nullptr;
++  HBITMAP surface =
++      CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
++  HGDIOBJ previous = surface ? SelectObject(dc, surface) : nullptr;
++  if (previous) {
++    auto* black = static_cast<DWORD*>(bits);
++    auto* white = black + count;
++    std::fill_n(black, count, 0xff000000u);
++    std::fill_n(white, count, 0xffffffffu);
++    const int w = static_cast<int>(width);
++    const int h = static_cast<int>(height);
++    if (DrawIconEx(dc, 0, 0, icon, w, h, 0, nullptr, DI_NORMAL) &&
++        DrawIconEx(dc, 0, h, icon, w, h, 0, nullptr, DI_NORMAL) &&
++        GdiFlush()) {
++      for (UINT i = 0; i < count; ++i) {
++        if ((black[i] & 0xffffff) == 0 && (white[i] & 0xffffff) == 0xffffff) {
++          pixels[4 * i + 3] = 0;
++        }
++      }
++    }
++    SelectObject(dc, previous);
++  }
++  if (surface) DeleteObject(surface);
++  DeleteDC(dc);
++}
++
++// Called on a COM-initialized worker. Never launch the registered application.
++inline std::vector<uint8_t> ApplicationIcon(const std::wstring& path, int index) {
++  using Microsoft::WRL::ComPtr;
++  if (path.size() < 4 || path[1] != L':' ||
++      (path[2] != L'\\' && path[2] != L'/')) {
++    return {};
++  }
++  const wchar_t root[] = {path[0], L':', L'\\', 0};
++  if (GetDriveTypeW(root) == DRIVE_REMOTE) return {};
++
++  ComPtr<IWICImagingFactory> factory;
++  if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
++                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) {
++    return {};
++  }
++  constexpr UINT size = 96;
++  HICON icon = nullptr;
++  SHDefExtractIconW(path.c_str(), index, 0, &icon, nullptr, size);
++  if (!icon && index != 0) {
++    SHDefExtractIconW(path.c_str(), 0, 0, &icon, nullptr, size);
++  }
++  if (!icon) return {};
++  ComPtr<IWICBitmap> bitmap;
++  ComPtr<IWICBitmapSource> source;
++  WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
++  // The worker is in an MTA. CopyPixels avoids apartment-bound bitmap locks.
++  BYTE pixels[size * size * 4];
++  UINT width = 0, height = 0;
++  const bool valid =
++      SUCCEEDED(factory->CreateBitmapFromHICON(icon, &bitmap)) &&
++      SUCCEEDED(bitmap->GetSize(&width, &height)) && width > 0 && height > 0 &&
++      width <= size && height <= size &&
++      SUCCEEDED(WICConvertBitmapSource(format, bitmap.Get(), &source)) &&
++      SUCCEEDED(source->CopyPixels(nullptr, width * 4, width * height * 4, pixels));
++  if (valid) RestoreIconMask(icon, width, height, pixels);
++  DestroyIcon(icon);
++  if (!valid) return {};
++
++  ComPtr<IStream> stream;
++  ComPtr<IWICBitmapEncoder> encoder;
++  ComPtr<IWICBitmapFrameEncode> frame;
++  if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream)) ||
++      FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
++      FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) ||
++      FAILED(encoder->CreateNewFrame(&frame, nullptr)) ||
++      FAILED(frame->Initialize(nullptr)) ||
++      FAILED(frame->SetSize(width, height)) ||
++      FAILED(frame->SetPixelFormat(&format)) ||
++      format != GUID_WICPixelFormat32bppBGRA ||
++      FAILED(frame->WritePixels(height, width * 4, width * height * 4, pixels)) ||
++      FAILED(frame->Commit()) || FAILED(encoder->Commit())) {
++    return {};
++  }
++  STATSTG stat{};
++  if (FAILED(stream->Stat(&stat, STATFLAG_NONAME)) ||
++      stat.cbSize.QuadPart > 65536 || !stat.cbSize.QuadPart ||
++      FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr))) {
++    return {};
++  }
++  std::vector<uint8_t> png(stat.cbSize.LowPart);
++  if (stream->Read(png.data(), stat.cbSize.LowPart, nullptr) != S_OK) return {};
++  return png;
++}
++
++#endif  // RUNNER_DESKTOP_ICON_H_
+diff --git a/windows/runner/flutter_window.cpp b/windows/runner/flutter_window.cpp
+index 2bfc9334d7804716d3e5674762238fa33f47c569..904f4fbdb24bc27331b5bacae2a9f0250eb74dd4 100644
+--- a/windows/runner/flutter_window.cpp
++++ b/windows/runner/flutter_window.cpp
+@@ -1,11 +1,47 @@
+ #include "flutter_window.h"
+ 
++#include <flutter/method_channel.h>
++#include <flutter/standard_method_codec.h>
++
++#include <filesystem>
+ #include <optional>
++#include <thread>
+ 
+ #include <window/window_plugin_runner.h>
+ 
++#include "desktop_icon.h"
+ #include "flutter/generated_plugin_registrant.h"
+ 
++namespace {
++using flutter::EncodableMap;
++using flutter::EncodableValue;
++
++void LoadDesktopIcon(const flutter::MethodCall<>& call,
++                     std::unique_ptr<flutter::MethodResult<>> result) {
++  if (call.method_name() != "load") return result->NotImplemented();
++  const auto* args = std::get_if<EncodableMap>(call.arguments());
++  if (!args) return result->Success();
++  const auto source = args->find(EncodableValue("source"));
++  const auto index = args->find(EncodableValue("index"));
++  if (source == args->end() || index == args->end()) return result->Success();
++  const auto* path = std::get_if<std::string>(&source->second);
++  const auto* id = std::get_if<int32_t>(&index->second);
++  if (!path || !id) return result->Success();
++
++  // Dart limits concurrent requests. Flutter's Windows reply handle can be
++  // completed from the worker without retaining the window or controller.
++  std::thread([file = std::filesystem::u8path(*path), resource = *id,
++               reply = std::move(result)] {
++    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
++      return reply->Success();
++    }
++    auto png = ApplicationIcon(file.native(), resource);
++    CoUninitialize();
++    reply->Success(EncodableValue(std::move(png)));
++  }).detach();
++}
++}  // namespace
++
+ FlutterWindow::FlutterWindow(const flutter::DartProject& project)
+     : project_(project) {}
+ 
+@@ -27,6 +63,10 @@ bool FlutterWindow::OnCreate() {
+     return false;
+   }
+   RegisterPlugins(flutter_controller_->engine());
++  flutter::MethodChannel<>(flutter_controller_->engine()->messenger(),
++                           "com.follow.clashx/desktop_icons",
++                           &flutter::StandardMethodCodec::GetInstance())
++      .SetMethodCallHandler(LoadDesktopIcon);
+   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+ 
+   flutter_controller_->engine()->SetNextFrameCallback([&]() {

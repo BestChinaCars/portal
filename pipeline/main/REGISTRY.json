@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "09f8978b21240522a1ab6f65ab694fde50dcf014",
+  "product_tree": "e0cd50e0b1b774d8d1a95b6218fcf43ba1e64780",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1715,6 +1715,71 @@
         "test/views/dashboard/portal_gateway_ticker_test.dart"
       ],
       "requirement": "R-MAIN-019: stop the gateway frame ticker when the app or desktop window is hidden, minimized or the dashboard TickerMode is disabled; preserve visible animation regardless of network traffic."
+    },
+    {
+      "file": "86-desktop-access-icons.patch",
+      "title": "Show native desktop application icons in Access rows",
+      "id": "desktop-access-icons",
+      "sha256": "fa95664ea11ef18e3bb9966b2a8710ba0f7eac6a201c313e4dd259df50b136a3",
+      "bytes": 51882,
+      "paths": [
+        "lib/plugins/desktop_packages.dart",
+        "lib/views/access.dart",
+        "lib/widgets/icon.dart",
+        "linux/runner/my_application.cc",
+        "macos/Runner/MainFlutterWindow.swift",
+        "test/plugins/desktop_icon_native_test.dart",
+        "test/plugins/desktop_icon_probe.cpp",
+        "test/plugins/desktop_packages_test.dart",
+        "test/widgets/package_icon_test.dart",
+        "windows/runner/CMakeLists.txt",
+        "windows/runner/desktop_icon.h",
+        "windows/runner/flutter_window.cpp"
+      ],
+      "requirement": "R-MAIN-020: show genuine application icons for installed desktop apps on macOS, Windows and Linux while preserving Android icons, hidden selections and private local paths; fall back to the neutral icon tile when unavailable."
+    },
+    {
+      "file": "87-dashboard-focus-corner-rows.patch",
+      "title": "Gate portal visuals on focus and add corner filter rows",
+      "id": "dashboard-focus-corner-rows",
+      "sha256": "ad885e57406d498159219158e842f6dce6590f76fb5d71159616e20c7cc11445",
+      "bytes": 201770,
+      "paths": [
+        "lib/manager/core_manager.dart",
+        "lib/manager/window_manager.dart",
+        "lib/providers/action.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/portal_window_visual.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "lib/views/dashboard/portal_filter_circuit.dart",
+        "lib/views/dashboard/portal_filter_flow.dart",
+        "lib/views/dashboard/portal_gateway.dart",
+        "lib/views/dashboard/portal_planet.dart",
+        "lib/views/dashboard/portal_visual_focus.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/lint/platform_layering_test.dart",
+        "test/manager/core_manager_test.dart",
+        "test/manager/window_manager_test.dart",
+        "test/providers/setup_action_test.dart",
+        "test/views/dashboard/hero_test.dart",
+        "test/views/dashboard/portal_filter_circuit_test.dart",
+        "test/views/dashboard/portal_filter_flow_test.dart",
+        "test/views/dashboard/portal_gateway_ticker_test.dart",
+        "test/views/dashboard/portal_mode_control_test.dart",
+        "test/views/dashboard/portal_planet_test.dart",
+        "test/views/dashboard/portal_visual_focus_test.dart"
+      ],
+      "requirement": "R-MAIN-021: run gateway and Corner Rows motion from one foreground/window/dashboard/overlay gate; show only real subscription filter names with observed byte movement, honest rates and eight-slot geometry, with the updated planet gateway and off-state power glyph."
+    },
+    {
+      "file": "88-version-0.8.00.patch",
+      "title": "Set Portal release version 0.8.00",
+      "id": "version-0.8.00",
+      "sha256": "b3107a100cecc4c114281de9902be1ce1ba9f1b981edc045e9fb5aff3b5bbe42",
+      "bytes": 439,
+      "paths": ["pubspec.yaml"],
+      "requirement": "R-MAIN-022: set the literal product version 0.8.00 with build base 2026122003 and release patch 314 so Android versionCode remains monotonic with suffix 314."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
