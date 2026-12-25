@@ -74,7 +74,7 @@ void main() {
   );
 
   test(
-    'eight slots include reserved DIRECT and at most seven actual filters',
+    'eleven rows include reserved DIRECT and at most ten subscription filters',
     () {
       final ledger = PortalFilterFlowLedger();
       for (var i = 0; i < 12; i++) {
@@ -84,9 +84,10 @@ void main() {
       final rows = ledger.visible([
         for (var i = 0; i < 12; i++) 'Group$i',
       ], after(1));
-      expect(rows.length, 8);
+      expect(rows.length, 11);
       expect(rows.first.name, 'DIRECT');
       expect(rows.first.reserved, isTrue);
+      expect(rows.first.target, PortalFilterTarget.direct);
       expect(rows.skip(1).map((row) => row.name), [
         'Group11',
         'Group10',
@@ -95,7 +96,14 @@ void main() {
         'Group7',
         'Group6',
         'Group5',
+        'Group4',
+        'Group3',
+        'Group2',
       ]);
+      expect(
+        rows.skip(1).every((row) => row.target == PortalFilterTarget.portal),
+        isTrue,
+      );
     },
   );
 
@@ -522,6 +530,482 @@ void main() {
         expect(core.snapshots, hasLength(1));
         sink.onTraffic(total(backlog + 1024), after(902));
         expect(sink.visible(['Work'], after(902)).last.bytesPerSecond, 1024);
+      },
+    );
+  });
+
+  group('0.8.01 routing and tooltip contract', () {
+    test('filter rows expose split upload and download rates', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['node', 'Work']), start);
+      ledger.onTraffic({'a': (upload: 1024, download: 2048)}, after(1));
+      final row = ledger.visible(['Work'], after(1)).last;
+      expect(row.name, 'Work');
+      expect(row.target, PortalFilterTarget.portal);
+      expect(row.uploadBytesPerSecond, 1024);
+      expect(row.downloadBytesPerSecond, 2048);
+      expect(row.bytesPerSecond, 3072);
+      expect(row.active, isTrue);
+    });
+
+    test('subscription rows never absorb DIRECT bytes', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['DIRECT']), start);
+      ledger.onRequest(connection('b', ['node', 'Work']), start);
+      ledger.onTraffic({'a': (upload: 4096, download: 0)}, after(1));
+      ledger.onTraffic({'b': (upload: 1024, download: 512)}, after(1));
+      final rows = ledger.visible(['Work'], after(1));
+      expect(rows.first.name, 'DIRECT');
+      expect(rows.first.uploadBytesPerSecond, 4096);
+      expect(rows.first.downloadBytesPerSecond, 0);
+      final work = rows[1];
+      expect(work.name, 'Work');
+      expect(work.uploadBytesPerSecond, 1024);
+      expect(work.downloadBytesPerSecond, 512);
+    });
+
+    test('the DIRECT switch carries the aggregate while its connections keep '
+        'individual speeds', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['DIRECT']), start);
+      ledger.onRequest(connection('b', ['DIRECT']), start);
+      ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
+      ledger.onTraffic({'b': (upload: 0, download: 2048)}, after(1));
+      final direct = ledger.visible(['Work'], after(1)).first;
+      expect(direct.name, 'DIRECT');
+      expect(direct.target, PortalFilterTarget.direct);
+      expect(direct.isDirect, isTrue);
+      expect(direct.uploadBytesPerSecond, 1024);
+      expect(direct.downloadBytesPerSecond, 2048);
+      expect(direct.bytesPerSecond, 3072);
+      ledger.seedBaselines([
+        connection('a', ['DIRECT']).copyWith(upload: 1024),
+        connection('b', ['DIRECT']).copyWith(download: 2048),
+      ], after(1));
+      final tooltip = ledger.tooltip('DIRECT', ['Work'], after(1))!;
+      expect(tooltip.target, PortalFilterTarget.direct);
+      expect(tooltip.openConnections, 2);
+      expect(tooltip.connections, hasLength(2));
+      final byId = {for (final c in tooltip.connections) c.id: c};
+      expect(byId['a']!.uploadBytesPerSecond, 1024);
+      expect(byId['a']!.downloadBytesPerSecond, 0);
+      expect(byId['b']!.uploadBytesPerSecond, 0);
+      expect(byId['b']!.downloadBytesPerSecond, 2048);
+    });
+
+    test('route country comes from the actual chain, exit node first', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['DIRECT']), start);
+      ledger.onRequest(connection('b', ['DIRECT \u{1F1F7}\u{1F1FA}']), start);
+      ledger.onRequest(connection('c', ['node', 'Work']), start);
+      ledger.onRequest(
+        connection('d', ['\u{1F1FA}\u{1F1F8} LA-01', 'Work']),
+        start,
+      );
+      ledger.onRequest(
+        connection('e', [
+          '\u{1F1F7}\u{1F1FA} relay',
+          '\u{1F1FA}\u{1F1F8} backup',
+          'Work',
+        ]),
+        start,
+      );
+      ledger.onTraffic({
+        'a': (upload: 100, download: 0),
+        'b': (upload: 100, download: 0),
+        'c': (upload: 100, download: 0),
+        'd': (upload: 100, download: 0),
+        'e': (upload: 100, download: 0),
+      }, after(1));
+      ledger.seedBaselines([
+        connection('a', ['DIRECT']).copyWith(upload: 100),
+        connection('b', ['DIRECT \u{1F1F7}\u{1F1FA}']).copyWith(upload: 100),
+        connection('c', ['node', 'Work']).copyWith(upload: 100),
+        connection('d', [
+          '\u{1F1FA}\u{1F1F8} LA-01',
+          'Work',
+        ]).copyWith(upload: 100),
+        connection('e', [
+          '\u{1F1F7}\u{1F1FA} relay',
+          '\u{1F1FA}\u{1F1F8} backup',
+          'Work',
+        ]).copyWith(upload: 100),
+      ], after(1));
+      final direct = ledger.tooltip('DIRECT', ['Work'], after(1))!;
+      expect(
+        {for (final c in direct.connections) c.id: c.countryCode},
+        {'a': null, 'b': 'RU'},
+      );
+      final work = ledger.tooltip('Work', ['Work'], after(1))!;
+      expect(
+        {for (final c in work.connections) c.id: c.countryCode},
+        {'c': null, 'd': 'US', 'e': 'RU'},
+      );
+      // Mixed countries keep the rows neutral.
+      expect(ledger.visible(['Work'], after(1)).first.countryCode, isNull);
+      expect(ledger.visible(['Work'], after(1)).last.countryCode, isNull);
+    });
+
+    test(
+      'a row claims a country only when every moved flow shares one flag',
+      () {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(
+          connection('a', ['\u{1F1FA}\u{1F1F8} LA', 'Work']),
+          start,
+        );
+        ledger.onRequest(
+          connection('b', ['\u{1F1FA}\u{1F1F8} NY', 'Work']),
+          start,
+        );
+        ledger.onTraffic({'a': (upload: 100, download: 0)}, after(1));
+        ledger.onTraffic({'b': (upload: 200, download: 0)}, after(1));
+        expect(ledger.visible(['Work'], after(1)).last.countryCode, 'US');
+        ledger.onRequest(connection('c', ['node', 'Work']), start);
+        ledger.onTraffic({'c': (upload: 300, download: 0)}, after(2));
+        expect(ledger.visible(['Work'], after(2)).last.countryCode, isNull);
+      },
+    );
+
+    test(
+      'the DIRECT switch claims a country only when all its flows agree',
+      () {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(connection('a', ['DIRECT \u{1F1F7}\u{1F1FA}']), start);
+        ledger.onRequest(connection('b', ['DIRECT']), start);
+        ledger.onTraffic({'a': (upload: 100, download: 0)}, after(1));
+        ledger.onTraffic({'b': (upload: 200, download: 0)}, after(1));
+        expect(ledger.visible(['Work'], after(1)).first.countryCode, isNull);
+        // A fresh pair of samples after the long gap keeps the RU flow in
+        // the five-minute window while the neutral flow ages out of it.
+        ledger.onTraffic({'a': (upload: 200, download: 0)}, after(298));
+        ledger.onTraffic({'a': (upload: 300, download: 0)}, after(299));
+        expect(ledger.visible(['Work'], after(302)).first.countryCode, 'RU');
+      },
+    );
+
+    test('REJECT chains never reach the DIRECT aggregate or tooltip', () {
+      for (final chains in [
+        ['REJECT'],
+        ['Reject-DROP'],
+        ['REJECT', 'DIRECT'],
+        ['DIRECTORY'],
+      ]) {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(connection('a', chains), start);
+        ledger.onTraffic(total(1024), after(1));
+        final direct = ledger.visible(['Work'], after(1)).first;
+        expect(direct.reserved, isTrue, reason: chains.toString());
+        expect(direct.active, isFalse, reason: chains.toString());
+        expect(direct.target, PortalFilterTarget.direct);
+        ledger.seedBaselines([
+          connection('a', chains).copyWith(upload: 1024),
+        ], after(1));
+        final tooltip = ledger.tooltip('DIRECT', ['Work'], after(1))!;
+        expect(tooltip.openConnections, 0, reason: chains.toString());
+        expect(tooltip.connections, isEmpty, reason: chains.toString());
+      }
+    });
+
+    test('tooltip counts open connections from the snapshot, not historic '
+        'requests', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['node', 'Work']), start);
+      ledger.onRequest(connection('b', ['node', 'Work']), start);
+      ledger.onRequest(connection('c', ['node', 'Work']), start);
+      ledger.onRequest(connection('d', ['node', 'Work']), start);
+      ledger.onTraffic({'a': (upload: 512, download: 0)}, after(1));
+      ledger.onTraffic({'b': (upload: 1024, download: 0)}, after(1));
+      ledger.seedBaselines([
+        connection('a', ['node', 'Work']).copyWith(upload: 512),
+        connection('c', ['node', 'Work']),
+        connection('e', [
+          'node',
+          'Work',
+        ]).copyWith(metadata: const Metadata(host: 'private.example.com')),
+      ], after(1));
+      final tooltip = ledger.tooltip('Work', ['Work'], after(1))!;
+      expect(tooltip.fromSnapshot, isTrue);
+      expect(tooltip.openConnections, 3);
+      final byId = {for (final c in tooltip.connections) c.id: c};
+      expect(byId.keys.toSet(), {'a', 'c', 'e'});
+      expect(byId['a']!.uploadBytesPerSecond, 512);
+      expect(byId['a']!.active, isTrue);
+      expect(byId['c']!.active, isFalse);
+      expect(byId['c']!.uploadBytesPerSecond, 0);
+      expect(byId['c']!.downloadBytesPerSecond, 0);
+      expect(byId['c']!.countryCode, isNull);
+      expect(byId['e']!.host, 'private.example.com');
+    });
+
+    test(
+      'the tooltip caps its list at six while reporting the exact open count',
+      () {
+        final ledger = PortalFilterFlowLedger();
+        for (var i = 0; i < 8; i++) {
+          ledger.onRequest(connection('c$i', ['node', 'Work']), start);
+          ledger.onTraffic({
+            'c$i': (upload: (i + 1) * 100, download: 0),
+          }, after(1));
+        }
+        ledger.seedBaselines([
+          for (var i = 0; i < 8; i++)
+            connection('c$i', ['node', 'Work']).copyWith(upload: (i + 1) * 100),
+        ], after(1));
+        final tooltip = ledger.tooltip('Work', ['Work'], after(1))!;
+        expect(tooltip.openConnections, 8);
+        expect(tooltip.connections, hasLength(6));
+        expect(tooltip.connections.map((c) => c.id), [
+          'c7',
+          'c6',
+          'c5',
+          'c4',
+          'c3',
+          'c2',
+        ]);
+      },
+    );
+
+    test('without a snapshot only live event-feed flows are counted', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['node', 'Work']), start);
+      ledger.onRequest(connection('b', ['node', 'Work']), start);
+      ledger.onTraffic({'a': (upload: 512, download: 0)}, after(1));
+      final early = ledger.tooltip('Work', ['Work'], after(2))!;
+      expect(early.fromSnapshot, isFalse);
+      expect(early.openConnections, 1);
+      expect(early.connections.single.id, 'a');
+      ledger.onTraffic({'b': (upload: 1024, download: 0)}, after(2));
+      final both = ledger.tooltip('Work', ['Work'], after(2))!;
+      expect(both.openConnections, 2);
+      // A flow idle past the live window drops out of the safe count.
+      final stale = ledger.tooltip('Work', ['Work'], after(3))!;
+      expect(stale.openConnections, 1);
+      expect(stale.connections.single.id, 'b');
+    });
+
+    test('rows expose the open-connection count from the latest snapshot', () {
+      final ledger = PortalFilterFlowLedger();
+      ledger.onRequest(connection('a', ['node', 'Work']), start);
+      ledger.onTraffic({'a': (upload: 512, download: 0)}, after(1));
+      ledger.seedBaselines([
+        connection('a', ['node', 'Work']).copyWith(upload: 512),
+        connection('b', ['node', 'Work']),
+        connection('c', ['DIRECT']),
+      ], after(1));
+      final rows = ledger.visible(['Work'], after(1));
+      expect(rows.first.name, 'DIRECT');
+      expect(rows.first.openConnections, 1);
+      expect(rows[1].name, 'Work');
+      expect(rows[1].openConnections, 2);
+      expect(rows[1].target, PortalFilterTarget.portal);
+      expect(rows.first.target, PortalFilterTarget.direct);
+    });
+
+    test(
+      'tooltipFor shares a fresh snapshot and forces one when it ages',
+      () async {
+        final core = _Core();
+        final container = ProviderContainer(
+          overrides: [coreHandlerProvider.overrideWithValue(core)],
+        );
+        addTearDown(container.dispose);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final sink = container.read(portalFlowProvider.notifier);
+        sink.onRequest(connection('a', ['node', 'Work']), start);
+        sink.onTraffic({'a': (upload: 512, download: 0)}, after(1));
+        final first = sink.tooltipFor('Work', ['Work'], now: after(2));
+        expect(core.snapshots, hasLength(1));
+        // A concurrent open shares the same in-flight snapshot.
+        final concurrent = sink.tooltipFor('Work', ['Work'], now: after(2));
+        expect(core.snapshots, hasLength(1));
+        core.snapshots.single.complete([
+          connection('a', ['node', 'Work']).copyWith(upload: 512),
+        ]);
+        final results = await Future.wait([first, concurrent]);
+        expect(
+          results.every((t) => t!.fromSnapshot && t.openConnections == 1),
+          isTrue,
+        );
+        // Inside the reuse window no new core call happens.
+        final reused = await sink.tooltipFor('Work', ['Work'], now: after(3));
+        expect(reused!.fromSnapshot, isTrue);
+        expect(core.snapshots, hasLength(1));
+        // Beyond the window the tooltip forces exactly one fresh snapshot,
+        // even though the background throttle would still hold it back.
+        final fresh = sink.tooltipFor('Work', ['Work'], now: after(6));
+        expect(core.snapshots, hasLength(2));
+        core.snapshots.last.complete([
+          connection('a', ['node', 'Work']).copyWith(upload: 1024),
+        ]);
+        final refreshed = await fresh;
+        expect(refreshed!.fromSnapshot, isTrue);
+      },
+    );
+
+    test('a tooltip on a disconnected core never calls out and stays on event '
+        'facts', () async {
+      final core = _Core();
+      final container = ProviderContainer(
+        overrides: [coreHandlerProvider.overrideWithValue(core)],
+      );
+      addTearDown(container.dispose);
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      final sink = container.read(portalFlowProvider.notifier);
+      sink.onRequest(connection('a', ['node', 'Work']), start);
+      sink.onTraffic({'a': (upload: 512, download: 0)}, after(1));
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      final tooltip = await sink.tooltipFor('Work', ['Work'], now: after(2));
+      expect(core.snapshots, isEmpty);
+      expect(tooltip!.fromSnapshot, isFalse);
+      expect(tooltip.openConnections, 1);
+      expect(tooltip.connections.single.id, 'a');
+    });
+
+    test(
+      'a named filter whose chain exits DIRECT keeps its own direct card '
+      'and feeds the hub aggregate exactly once', () {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(connection('a', ['DIRECT', 'Social']), start);
+        ledger.onRequest(connection('b', ['DIRECT']), start);
+        ledger.onTraffic({'a': (upload: 1024, download: 512)}, after(1));
+        ledger.onTraffic({'b': (upload: 256, download: 0)}, after(1));
+        final rows = ledger.visible(['Social'], after(1));
+        expect(rows.map((row) => row.name), ['DIRECT', 'Social']);
+        // The hub aggregate carries named + anonymous DIRECT bytes, once each.
+        final hub = rows.first;
+        expect(hub.target, PortalFilterTarget.direct);
+        expect(hub.reserved, isFalse);
+        expect(hub.uploadBytesPerSecond, 1280);
+        expect(hub.downloadBytesPerSecond, 512);
+        expect(hub.bytesPerSecond, 1792);
+        // The named card keeps its own identity, rates and direct target.
+        final social = rows[1];
+        expect(social.target, PortalFilterTarget.direct);
+        expect(social.isDirect, isTrue);
+        expect(social.uploadBytesPerSecond, 1024);
+        expect(social.downloadBytesPerSecond, 512);
+        expect(social.bytesPerSecond, 1536);
+        // No portal row absorbed any of it: no extra global double count.
+        expect(
+          rows.where((row) => row.target == PortalFilterTarget.portal),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'mixed direct and portal traffic under one named filter splits '
+      'honestly into two rows', () {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(connection('a', ['DIRECT', 'Social']), start);
+        ledger.onRequest(connection('b', ['node', 'Social']), start);
+        ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
+        ledger.onTraffic({'b': (upload: 2048, download: 0)}, after(1));
+        final rows = ledger.visible(['Social'], after(1));
+        expect(rows.map((row) => row.name), ['DIRECT', 'Social', 'Social']);
+        final byTarget = {
+          for (final row in rows.skip(1)) row.target: row,
+        };
+        expect(
+          byTarget.keys.toSet(),
+          {PortalFilterTarget.direct, PortalFilterTarget.portal},
+        );
+        expect(byTarget[PortalFilterTarget.direct]!.bytesPerSecond, 1024);
+        expect(byTarget[PortalFilterTarget.portal]!.bytesPerSecond, 2048);
+        // The hub aggregate counts only the direct side, exactly once.
+        expect(rows.first.bytesPerSecond, 1024);
+      },
+    );
+
+    test(
+      'named REJECT chains never become direct cards or hub bytes',
+      () {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(connection('a', ['REJECT', 'Social']), start);
+        ledger.onRequest(connection('b', ['DIRECT']), start);
+        ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
+        final rows = ledger.visible(['Social'], after(1));
+        expect(rows.first.reserved, isTrue);
+        expect(rows.first.bytesPerSecond, 0);
+        expect(
+          rows.where(
+            (row) =>
+                row.target == PortalFilterTarget.direct && row.name != 'DIRECT',
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'a split named filter opens independent tooltips per target',
+      () {
+        final ledger = PortalFilterFlowLedger();
+        ledger.onRequest(connection('a', ['DIRECT', 'Social']), start);
+        ledger.onRequest(connection('b', ['node', 'Social']), start);
+        ledger.onRequest(connection('c', ['DIRECT']), start);
+        ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
+        ledger.onTraffic({'b': (upload: 2048, download: 0)}, after(1));
+        ledger.seedBaselines([
+          connection('a', ['DIRECT', 'Social']).copyWith(upload: 1024),
+          connection('b', ['node', 'Social']).copyWith(upload: 2048),
+          connection('c', ['DIRECT']),
+        ], after(1));
+        final directTip = ledger.tooltip(
+          'Social',
+          ['Social'],
+          after(1),
+          target: PortalFilterTarget.direct,
+        )!;
+        expect(directTip.target, PortalFilterTarget.direct);
+        expect(directTip.openConnections, 1);
+        expect(directTip.connections.single.id, 'a');
+        final portalTip = ledger.tooltip('Social', ['Social'], after(1))!;
+        expect(portalTip.target, PortalFilterTarget.portal);
+        expect(portalTip.openConnections, 1);
+        expect(portalTip.connections.single.id, 'b');
+        // The DIRECT aggregate matches every real DIRECT exit, named or not.
+        final hubTip = ledger.tooltip('DIRECT', ['Social'], after(1))!;
+        expect(hubTip.openConnections, 2);
+        expect({for (final c in hubTip.connections) c.id}, {'a', 'c'});
+      },
+    );
+
+    test(
+      'a visibility toggle drops the stale snapshot for the next tooltip',
+      () async {
+        final core = _Core();
+        final container = ProviderContainer(
+          overrides: [coreHandlerProvider.overrideWithValue(core)],
+        );
+        addTearDown(container.dispose);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final sink = container.read(portalFlowProvider.notifier);
+        sink.onRequest(connection('a', ['node', 'Work']), start);
+        sink.onTraffic({'a': (upload: 512, download: 0)}, after(1));
+        final first = sink.syncBaselines(after(2));
+        core.snapshots.single.complete([
+          connection('a', ['node', 'Work']).copyWith(upload: 512),
+        ]);
+        await first;
+        final before = await sink.tooltipFor('Work', ['Work'], now: after(2));
+        expect(before!.openConnections, 1);
+        expect(core.snapshots, hasLength(1));
+        container.read(appVisibleProvider.notifier).value = false;
+        container.read(appVisibleProvider.notifier).value = true;
+        final pending = sink.tooltipFor('Work', ['Work'], now: after(4));
+        expect(core.snapshots, hasLength(2));
+        core.snapshots.last.complete([
+          connection('b', ['node', 'Work']),
+        ]);
+        final afterToggle = await pending;
+        expect(afterToggle!.fromSnapshot, isTrue);
+        expect(afterToggle.openConnections, 1);
+        expect(afterToggle.connections.single.id, 'b');
       },
     );
   });
