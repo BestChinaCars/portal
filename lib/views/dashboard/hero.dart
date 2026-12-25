@@ -21,6 +21,7 @@ import 'package:fl_clash/views/connection/connection_feeds.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'portal_controls.dart';
 import 'portal_filter_circuit.dart';
+import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
 import 'portal_visual_focus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -351,6 +352,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
         : (networkOn
             ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
             : const <Group>[]);
+    final subscriptionNames = [
+      for (final group in portalGroups(subscriptionGroups)) group.name,
+    ];
     // One shared gate for the whole dashboard motion: the gateway and the
     // Corner Rows circuit receive the exact same foreground/window/route/
     // ticker/reduced-motion condition and share one native window listener.
@@ -360,9 +364,40 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
         children: [
           networkOn
               ? PortalFilterCircuit(
-                  subscriptionFilters: [
-                    for (final group in portalGroups(subscriptionGroups)) group.name,
-                  ],
+                  subscriptionFilters: subscriptionNames,
+                  // The one on-demand seam: each card resolves its own
+                  // detail facts through the filter ledger's tooltip
+                  // contract. Connection hosts inside are display-only
+                  // private URLs and must never be logged anywhere.
+                  detailsLoader: (flow) async {
+                    final tooltip = await ref
+                        .read(portalFlowProvider.notifier)
+                        .tooltipFor(
+                          flow.name,
+                          subscriptionNames,
+                          target: flow.target,
+                        );
+                    if (tooltip == null) return null;
+                    return PortalFilterDetails(
+                      name: tooltip.name,
+                      uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
+                      downloadBytesPerSecond:
+                          tooltip.downloadBytesPerSecond,
+                      openConnections: tooltip.openConnections,
+                      fromSnapshot: tooltip.fromSnapshot,
+                      connections: [
+                        for (final connection in tooltip.connections)
+                          PortalConnectionDetails(
+                            uploadBytesPerSecond:
+                                connection.uploadBytesPerSecond,
+                            downloadBytesPerSecond:
+                                connection.downloadBytesPerSecond,
+                            active: connection.active,
+                            host: connection.host,
+                          ),
+                      ],
+                    );
+                  },
                   child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
                 )
               : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),

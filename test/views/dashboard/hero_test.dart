@@ -231,7 +231,9 @@ void main() {
     await pump(tester);
     final circuit = find.byType(PortalFilterCircuit);
     expect(circuit, findsOneWidget);
-    expect(find.descendant(of: circuit, matching: find.text('DIRECT')), findsOneWidget);
+    // No separate DIRECT card: the hub is the direct switch's display.
+    expect(find.descendant(of: circuit, matching: find.text('DIRECT')), findsNothing);
+    expect(find.descendant(of: circuit, matching: find.text('Direct')), findsOneWidget);
     expect(find.descendant(of: circuit, matching: find.text('Panel Filter')), findsOneWidget);
     expect(find.descendant(of: circuit, matching: find.text('Other Filter')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -613,7 +615,7 @@ void main() {
                         runTime: 0,
                       ),
                       SizedBox(
-                        height: 208,
+                        height: PortalCircuitLayout.height,
                         child: PortalFilterCircuit(
                           subscriptionFilters: ['Panel Filter'],
                           child: SizedBox(width: 168, height: 204),

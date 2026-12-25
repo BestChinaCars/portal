@@ -81,6 +81,17 @@
   "portalCheckIpDesc": "Ask api.ipify.org for the public egress address and show it in the portal record. Off by default: it is a third-party request every 30 s.",
   "portalTelemetry": "Portal diagnostic log",
   "portalTelemetryDesc": "Write portal-status.log, portal-transitions.log and xray.log for adb diagnostics. Off by default: the status heartbeat wakes and writes every 5 s.",
+  "portalDirectHub": "Direct",
+  "portalNoCurrentConnections": "No current connections",
+  "portalNoConnectionData": "No connection data yet",
+  "portalConnectionsMore": "{count} more",
+  "@portalConnectionsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "accessControl": "Access control",
   "accessControlDesc": "Access control decides which apps go through the portal.",
   "edit": "Edit",
@@ -1161,7 +1172,13 @@
   "formatModeNetwork": "Portal network",
   "formatModeSimple": "Simple mode",
   "subscriptionFormatCount": "Servers in the saved file: {count}",
-  "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionFormatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionFormatMissing": "No saved format is available.",
   "subscriptionFormatUnusable": "No usable servers in this saved format.",
   "subscriptionFormatPlaceholder": "The provider returned an App not supported placeholder.",
@@ -1173,7 +1190,13 @@
   "subscriptionFormatInvalid": "The saved file contains an incomplete or unsupported node definition.",
   "subscriptionFormatNoNodes": "The saved file contains no usable node definitions.",
   "subscriptionFormatUnavailable": "This subscription has no {format} profile.",
-  "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+  "@subscriptionFormatUnavailable": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "speedKilobytes": "{value} KB/s",
   "@updateFailedOffline": {
     "placeholders": {

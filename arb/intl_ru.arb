@@ -81,6 +81,17 @@
   "portalCheckIpDesc": "Запрашивать внешний IP на api.ipify.org и показывать его в записи портала. По умолчанию выключено: это сторонний запрос каждые 30 с.",
   "portalTelemetry": "Диагностический лог портала",
   "portalTelemetryDesc": "Писать portal-status.log, portal-transitions.log и xray.log для разбора по adb. По умолчанию выключено: heartbeat статуса просыпается и пишет каждые 5 с.",
+  "portalDirectHub": "Прямо",
+  "portalNoCurrentConnections": "Нет текущих подключений",
+  "portalNoConnectionData": "Данных о подключениях ещё нет",
+  "portalConnectionsMore": "ещё {count}",
+  "@portalConnectionsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "accessControl": "Контроль доступа",
   "accessControlDesc": "Контроль доступа определяет, какие приложения идут через портал.",
   "edit": "Редактировать",
@@ -1189,7 +1200,13 @@
   "formatModeNetwork": "Сеть порталов",
   "formatModeSimple": "Простой режим",
   "subscriptionFormatCount": "Серверов в сохранённом файле: {count}",
-  "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionFormatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionFormatMissing": "Сохранённого формата нет.",
   "subscriptionFormatUnusable": "В сохранённом формате нет рабочих серверов.",
   "subscriptionFormatPlaceholder": "Провайдер вернул заглушку App not supported.",
@@ -1201,7 +1218,13 @@
   "subscriptionFormatInvalid": "В сохранённом файле неполный или неподдерживаемый конфиг узла.",
   "subscriptionFormatNoNodes": "В сохранённом файле нет пригодных узлов.",
   "subscriptionFormatUnavailable": "У подписки нет профиля {format}.",
-  "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+  "@subscriptionFormatUnavailable": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "speedKilobytes": "{value} КБ/с",
   "@updateFailedOffline": {
     "placeholders": {

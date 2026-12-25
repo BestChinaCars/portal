@@ -87,6 +87,17 @@
   "portalCheckIpDesc": "api.ipify.org に公衆出口アドレスを問い合わせ、ポータル記録に表示します。既定では無効です（30 秒ごとの第三者リクエストになります）。",
   "portalTelemetry": "ポータル診断ログ",
   "portalTelemetryDesc": "adb 診断用に portal-status.log、portal-transitions.log、xray.log を書き込みます。既定では無効です（5 秒ごとに状態ハートビートが起動して書き込みます）。",
+  "portalDirectHub": "ダイレクト",
+  "portalNoCurrentConnections": "現在の接続はありません",
+  "portalNoConnectionData": "接続データはまだありません",
+  "portalConnectionsMore": "ほか {count} 件",
+  "@portalConnectionsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "accessControl": "アクセス制御",
   "accessControlDesc": "アクセス制御では、プロキシを利用するアプリを選びます。",
   "edit": "編集",
@@ -1191,7 +1202,13 @@
   "sortTooltip": "並べ替え: {value}",
   "subscriptionFormatCached": "このバージョンはまだコア起動で確認されていません。",
   "subscriptionFormatCount": "保存ファイル内のサーバー: {count}",
-  "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionFormatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionFormatInvalid": "保存ファイルに不完全または未対応のノード定義が含まれています。",
   "subscriptionFormatLaunched": "コアがこの保存バージョンを承認しました。",
   "subscriptionFormatMissing": "保存された形式がありません。",
@@ -1200,7 +1217,13 @@
   "subscriptionFormatPlaceholder": "プロバイダーが App not supported のプレースホルダーを返しました。",
   "subscriptionFormatStartFailed": "このバージョンではコアを起動できませんでした。ログを確認してください。",
   "subscriptionFormatUnavailable": "このサブスクリプションには {format} プロファイルがありません。",
-  "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+  "@subscriptionFormatUnavailable": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionFormatUnsupported": "このファイルには共有リンクがありますが、実行可能な X-Ray 設定がありません。",
   "subscriptionFormatUnusable": "この保存形式には使用可能なサーバーがありません。",
   "tilePortal": "ポータル",

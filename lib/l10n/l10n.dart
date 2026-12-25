@@ -690,6 +690,41 @@ class AppLocalizations {
     );
   }
 
+  /// `Direct`
+  String get portalDirectHub {
+    return Intl.message('Direct', name: 'portalDirectHub', desc: '', args: []);
+  }
+
+  /// `No current connections`
+  String get portalNoCurrentConnections {
+    return Intl.message(
+      'No current connections',
+      name: 'portalNoCurrentConnections',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No connection data yet`
+  String get portalNoConnectionData {
+    return Intl.message(
+      'No connection data yet',
+      name: 'portalNoConnectionData',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} more`
+  String portalConnectionsMore(int count) {
+    return Intl.message(
+      '$count more',
+      name: 'portalConnectionsMore',
+      desc: '',
+      args: [count],
+    );
+  }
+
   /// `Access control`
   String get accessControl {
     return Intl.message(

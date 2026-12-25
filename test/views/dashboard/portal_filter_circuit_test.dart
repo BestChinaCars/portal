@@ -1,15 +1,33 @@
 import 'dart:async';
 
+import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/portal_window_visual.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _Core extends Fake implements CoreController {
+  final snapshots = <Completer<List<TrackerInfo>>>[];
+
+  @override
+  Future<List<TrackerInfo>> getConnections() {
+    final request = Completer<List<TrackerInfo>>();
+    snapshots.add(request);
+    return request.future;
+  }
+}
 
 TrackerInfo connection(String id, List<String> chains) => TrackerInfo(
   id: id,
@@ -20,16 +38,53 @@ TrackerInfo connection(String id, List<String> chains) => TrackerInfo(
   rulePayload: '',
 );
 
-Widget host(ProviderContainer container, Widget child, {GlobalKey<NavigatorState>? navigatorKey}) =>
+Widget host(
+  ProviderContainer container,
+  Widget child, {
+  GlobalKey<NavigatorState>? navigatorKey,
+  String locale = 'en',
+}) =>
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
         navigatorKey: navigatorKey,
+        localizationsDelegates: const [AppLocalizations.delegate],
+        supportedLocales: AppLocalizations.delegate.supportedLocales,
         home: Scaffold(
-          body: Center(child: PortalVisualFocusScope(child: child)),
+          body: Builder(
+            builder: (context) => Center(
+              child: Localizations.override(
+                context: context,
+                locale: Locale(locale),
+                child: PortalVisualFocusScope(child: child),
+              ),
+            ),
+          ),
         ),
       ),
     );
+
+PortalFilterDetails details({
+  String name = 'Panel Work',
+  int up = 2048,
+  int down = 4096,
+  int openConnections = 5,
+  bool fromSnapshot = true,
+  List<PortalConnectionDetails>? connections,
+}) => PortalFilterDetails(
+  name: name,
+  uploadBytesPerSecond: up,
+  downloadBytesPerSecond: down,
+  openConnections: openConnections,
+  fromSnapshot: fromSnapshot,
+  connections: connections ??
+      [for (var i = 1; i <= 5; i++) PortalConnectionDetails(
+        uploadBytesPerSecond: 1024 * i,
+        downloadBytesPerSecond: 2048 * i,
+        active: true,
+        host: 'example-$i.org',
+      )],
+);
 
 void main() {
   testWidgets('corner rows show only subscription filter names with real movement', (tester) async {
@@ -48,14 +103,19 @@ void main() {
         child: SizedBox(width: 168, height: 204),
       ),
     )));
-    expect(find.text('DIRECT'), findsOneWidget);
+    expect(find.text('DIRECT'), findsNothing);
+    expect(find.text('Direct'), findsOneWidget);
     expect(find.text('Panel Work'), findsOneWidget);
     expect(find.text('Video'), findsNothing);
     expect(find.textContaining('KB/s'), findsOneWidget);
-    final direct = tester.getRect(find.text('DIRECT'));
+    final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+    final hub = tester.getRect(find.text('Direct'));
     final work = tester.getRect(find.text('Panel Work'));
-    expect(direct.left, lessThanOrEqualTo(work.left));
-    expect(direct.top, lessThan(work.top));
+    // The direct switch hub is upper-right; normal filters sit on the left.
+    expect(hub.center.dx, greaterThan(circuitRect.center.dx));
+    expect(work.center.dx, lessThan(circuitRect.center.dx));
+    expect(hub.top, lessThanOrEqualTo(work.top));
+    expect(hub.top, lessThanOrEqualTo(work.bottom));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -87,14 +147,14 @@ void main() {
     now = now.add(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Panel Work'), findsNothing);
-    expect(find.text('DIRECT'), findsOneWidget);
+    expect(find.text('Direct'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('narrow screens keep every slot on screen with DIRECT upper-left', (tester) async {
+  testWidgets('narrow screens keep every slot on screen with the hub upper-right', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    tester.view.physicalSize = const Size(320, 640);
+    tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -114,18 +174,17 @@ void main() {
         child: const SizedBox(width: 168, height: 204),
       ),
     )));
-    expect(find.text('DIRECT'), findsOneWidget);
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('DIRECT'), findsNothing);
     final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
-    final direct = tester.getRect(find.text('DIRECT'));
-    expect(direct.left - circuitRect.left, lessThan(160));
+    final hub = tester.getRect(find.text('Direct'));
+    expect(hub.left, greaterThan(circuitRect.center.dx));
     for (final name in names) {
       final rect = tester.getRect(find.text(name));
       expect(rect.left, greaterThanOrEqualTo(circuitRect.left));
       expect(rect.right, lessThanOrEqualTo(circuitRect.right));
-      // Upper-left reserved slot: DIRECT is never below or to the right of a
-      // filter card (a same-row right-column card shares its top).
-      expect(direct.top, lessThanOrEqualTo(rect.top));
-      expect(direct.left, lessThanOrEqualTo(rect.left));
+      // The hub is the upper-right corner: it is never below a filter card.
+      expect(hub.top, lessThanOrEqualTo(rect.top));
     }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -166,6 +225,403 @@ void main() {
     expect(centre.center.dx, closeTo(circuitRect.center.dx, 1));
     expect(card.right, lessThan(centre.left));
     expect(rightCard.left, greaterThan(centre.right));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the hub carries the direct switch label and aggregate rate', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    // Localized switch label; no separate DIRECT card exists any more.
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('DIRECT'), findsNothing);
+    // No traffic through DIRECT yet: honest dash, no invented rate.
+    expect(find.text('—'), findsOneWidget);
+    final hub = tester.getRect(find.text('Direct'));
+    final circuit = tester.getRect(find.byType(PortalFilterCircuit));
+    expect(hub.center.dx, greaterThan(circuit.center.dx));
+    expect(hub.top, lessThan(circuit.center.dy));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the hub label follows the app locale', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(host(
+      container,
+      const SizedBox(
+        width: 420,
+        child: PortalFilterCircuit(
+          subscriptionFilters: ['Panel Work'],
+          child: SizedBox(width: 168, height: 204),
+        ),
+      ),
+      locale: 'ru',
+    ));
+    expect(find.text('Прямо'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a named filter whose chain exits DIRECT keeps its own upper-right card and feeds the hub', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['DIRECT', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onRequest(connection('b', ['node', 'Chat']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0), 'b': (upload: 2048, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work', 'Chat'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    // The named group keeps its own card in the upper-right direct cluster.
+    final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+    final work = tester.getRect(find.text('Panel Work'));
+    final chat = tester.getRect(find.text('Chat'));
+    expect(work.center.dx, greaterThan(circuitRect.center.dx));
+    expect(chat.center.dx, lessThan(circuitRect.center.dx));
+    // The card shows its own rate and the hub the same aggregate (4.0 KB/s
+    // twice: card + hub); the portal card keeps its own 2.0 KB/s.
+    expect(find.text('4.0 KB/s'), findsNWidgets(2));
+    expect(find.text('2.0 KB/s'), findsOneWidget);
+    // No separate DIRECT card exists: the hub is the direct display.
+    expect(find.text('DIRECT'), findsNothing);
+    expect(find.text('Direct'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('an on-demand detailsLoader resolves a named DIRECT card through the real tooltip contract', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final core = _Core();
+    final container = ProviderContainer(
+      overrides: [coreHandlerProvider.overrideWithValue(core)],
+    );
+    addTearDown(container.dispose);
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['DIRECT', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onRequest(connection('b', ['node', 'Chat']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0), 'b': (upload: 2048, download: 0)}, now);
+    // The same mapping hero.dart wires: flow + target -> tooltip -> details.
+    Future<PortalFilterDetails?> load(PortalFilterFlow flow) async {
+      final tooltip = await sink.tooltipFor(
+        flow.name,
+        ['Panel Work', 'Chat'],
+        target: flow.target,
+      );
+      if (tooltip == null) return null;
+      return PortalFilterDetails(
+        name: tooltip.name,
+        uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
+        downloadBytesPerSecond: tooltip.downloadBytesPerSecond,
+        openConnections: tooltip.openConnections,
+        fromSnapshot: tooltip.fromSnapshot,
+        connections: [
+          for (final connection in tooltip.connections)
+            PortalConnectionDetails(
+              uploadBytesPerSecond: connection.uploadBytesPerSecond,
+              downloadBytesPerSecond: connection.downloadBytesPerSecond,
+              active: connection.active,
+              host: connection.host,
+            ),
+        ],
+      );
+    }
+
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work', 'Chat'],
+        detailsLoader: load,
+        child: const SizedBox(width: 168, height: 204),
+      ),
+    )));
+    // Focus opened one baseline sync; answer it with the real open set.
+    expect(core.snapshots, hasLength(1));
+    core.snapshots.single.complete([
+      connection('a', ['DIRECT', 'Panel Work']).copyWith(
+        upload: 4096,
+        metadata: const Metadata(host: 'private.example.com'),
+      ),
+      connection('c', ['node', 'Chat']),
+    ]);
+    await tester.pump();
+    await tester.longPress(find.text('Panel Work'));
+    await tester.pump();
+    await tester.pump();
+    // The fresh tooltip reuses the recent snapshot without a second call.
+    expect(core.snapshots, hasLength(1));
+    // Only the DIRECT-side connection lands on the direct card's panel.
+    expect(find.text('private.example.com'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a rapid double tap cycles the persisted display mode', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    // Default mode 1: icon + name on the card.
+    expect(container.read(portalDisplayProvider), 1);
+    expect(find.byType(GlyphIcon), findsOneWidget);
+    await tester.tap(find.text('Panel Work'));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.text('Panel Work'));
+    await tester.pump(const Duration(milliseconds: 400));
+    // Mode 2: name only; the choice is persisted in the settings.
+    expect(container.read(portalDisplayProvider), 2);
+    expect(container.read(appSettingProvider).portalDisplay, 2);
+    expect(find.byType(GlyphIcon), findsNothing);
+    expect(find.text('Panel Work'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('two separated single taps do not change the display mode', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    await tester.tap(find.text('Panel Work'));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.text('Panel Work'));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(container.read(portalDisplayProvider), 1);
+    expect(find.byType(GlyphIcon), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a long press opens the detail panel with current connections and toggles closed', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: const SizedBox(width: 168, height: 204),
+        detailsLoader: (flow) async => details(),
+      ),
+    )));
+    await tester.longPress(find.text('Panel Work').first);
+    await tester.pump();
+    await tester.pump();
+    // Five connection rows with per-connection up/down rates, plus the count
+    // of the connections that did not fit.
+    expect(find.text('example-1.org'), findsOneWidget);
+    expect(find.text('example-5.org'), findsOneWidget);
+    expect(find.textContaining('↑'), findsNWidgets(5));
+    expect(find.textContaining('↓'), findsNWidgets(5));
+    expect(find.textContaining('more'), findsNothing);
+    await tester.longPress(find.text('Panel Work').first);
+    await tester.pump();
+    expect(find.text('example-1.org'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the detail panel reports the remaining connection count', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: const SizedBox(width: 168, height: 204),
+        detailsLoader: (flow) async => details(openConnections: 8),
+      ),
+    )));
+    await tester.longPress(find.text('Panel Work'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('3 more'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('hover opens the detail panel and leaving the card closes it', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: const SizedBox(width: 168, height: 204),
+        detailsLoader: (flow) async => details(connections: [
+          const PortalConnectionDetails(
+            uploadBytesPerSecond: 1024,
+            downloadBytesPerSecond: 2048,
+            active: true,
+            host: 'hover-example.org',
+          ),
+        ]),
+      ),
+    )));
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('Panel Work')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('hover-example.org'), findsOneWidget);
+    await gesture.moveTo(const Offset(1, 1));
+    await tester.pump();
+    expect(find.text('hover-example.org'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a missing detail source shows the honest no-connection-data state', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    await tester.longPress(find.text('Panel Work'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('No connection data yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a real snapshot with zero connections says so instead of inventing rows', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: const SizedBox(width: 168, height: 204),
+        detailsLoader: (flow) async => details(
+          openConnections: 0,
+          fromSnapshot: true,
+          connections: const [],
+        ),
+      ),
+    )));
+    await tester.longPress(find.text('Panel Work'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('No current connections'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('filter cards carry no redundant name tooltips', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    expect(find.byType(Tooltip), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a card shows its speed on the right and a neutral route mark on the left', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    final rate = tester.getRect(find.text('4.0 KB/s'));
+    final cardBox = tester.getRect(
+      find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first,
+    );
+    // The speed sits at the card's right edge; the neutral route mark leads.
+    expect(rate.right, closeTo(cardBox.right - 8, 1));
+    expect(find.text('·'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -253,7 +709,7 @@ void main() {
               children: [
                 PortalGatewayCore(isStart: true, suspended: false, runTime: 0),
                 SizedBox(
-                  height: 208,
+                  height: PortalCircuitLayout.height,
                   child: PortalFilterCircuit(
                     subscriptionFilters: ['Panel Work'],
                     child: SizedBox(width: 168, height: 204),
@@ -349,7 +805,7 @@ void main() {
       // The 1024-byte burst lands at the same instant it was requested: a
       // sub-250 ms interval establishes activity at zero displayed speed.
       expect(find.text('0.0 KB/s'), findsOneWidget);
-      expect(find.text('DIRECT'), findsOneWidget);
+      expect(find.text('Direct'), findsOneWidget);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
@@ -442,6 +898,8 @@ void main() {
             container: container,
             child: MaterialApp(
               navigatorKey: rootNavigatorKey,
+              localizationsDelegates: const [AppLocalizations.delegate],
+              supportedLocales: AppLocalizations.delegate.supportedLocales,
               home: Scaffold(
                 body: Center(
                   child: SizedBox(
@@ -463,7 +921,7 @@ void main() {
                                     runTime: 0,
                                   ),
                                   SizedBox(
-                                    height: 208,
+                                    height: PortalCircuitLayout.height,
                                     child: PortalFilterCircuit(
                                       subscriptionFilters: ['Panel Work'],
                                       child: SizedBox(width: 168, height: 204),

@@ -87,6 +87,17 @@
   "portalCheckIpDesc": "Consultar la dirección pública en api.ipify.org y mostrarla en el registro del portal. Desactivado por defecto: es una petición a terceros cada 30 s.",
   "portalTelemetry": "Registro de diagnóstico del portal",
   "portalTelemetryDesc": "Escribir portal-status.log, portal-transitions.log y xray.log para diagnóstico por adb. Desactivado por defecto: el latido de estado despierta y escribe cada 5 s.",
+  "portalDirectHub": "Directo",
+  "portalNoCurrentConnections": "Sin conexiones activas",
+  "portalNoConnectionData": "Aún no hay datos de conexiones",
+  "portalConnectionsMore": "{count} más",
+  "@portalConnectionsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "accessControl": "Control de acceso",
   "accessControlDesc": "El control de acceso elige qué apps usan el proxy.",
   "edit": "Editar",
@@ -1191,7 +1202,13 @@
   "sortTooltip": "Orden: {value}",
   "subscriptionFormatCached": "Esta versión aún no ha sido confirmada por un inicio del núcleo.",
   "subscriptionFormatCount": "Servidores en el archivo guardado: {count}",
-  "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionFormatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionFormatInvalid": "El archivo guardado contiene una definición de nodo incompleta o no compatible.",
   "subscriptionFormatLaunched": "El núcleo aceptó esta versión guardada.",
   "subscriptionFormatMissing": "No hay ningún formato guardado disponible.",
@@ -1200,7 +1217,13 @@
   "subscriptionFormatPlaceholder": "El proveedor devolvió un marcador de posición de App no compatible.",
   "subscriptionFormatStartFailed": "El núcleo no pudo iniciarse con esta versión. Revisa el registro.",
   "subscriptionFormatUnavailable": "Esta suscripción no tiene perfil de {format}.",
-  "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+  "@subscriptionFormatUnavailable": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionFormatUnsupported": "Este archivo tiene enlaces para compartir, pero no una configuración X-Ray ejecutable.",
   "subscriptionFormatUnusable": "No hay servidores utilizables en este formato guardado.",
   "tilePortal": "Portal",
