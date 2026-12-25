@@ -114,3 +114,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-098-003. Product commit `9c9a022a`; patch SHA-256 `2e74037da5b21b5e659e5cecfb44d7bf9f089a3ad8a581501713f92fd5dfd35c`, 439 bytes.
 - Android 312 failed the driver's receipt gate: versionCode `2026127812` ended in `812`, not patch `312`. The corrected build base `2026122003` with patch `313` calculates versionCode `2026127313` (suffix 313), greater than installed 311. Candidate 312 is diagnostic only; final artifacts must come from the new clean commit.
+
+## 85-gateway-onscreen-ticker.patch
+
+- Requirement: R-MAIN-019, GitHub issue #2. Product commit `ca32d518`; patch SHA-256 `dff62c3b039308eda7a12789c2b62ffd57c8e582fe7c6cbde022ed32cf1d738a`, 9396 bytes.
+- Reproduction: an active gateway kept one transient frame callback after app lifecycle became hidden; a desktop `hide` event likewise left a callback active. Both tests failed before the change with `Expected: <0>, Actual: <1>`.
+- Source verification: the focused gateway tests pass (4/4); gateway/TV remote/builder suites pass (11/11); targeted Dart analysis reports no issues. The owner explicitly declined GPU benchmarking; this is not a measured power-use claim. Installed macOS behavior remains unverified.

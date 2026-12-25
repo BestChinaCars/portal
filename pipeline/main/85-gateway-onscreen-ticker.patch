@@ -1,0 +1,247 @@
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index fb9a12feef6423a2188fc327bca1a94b87bed760..3b89725236d234f53bfd14dded6eecf188e614b2 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -1,3 +1,4 @@
++import 'dart:async';
+ import 'dart:math' as math;
+ 
+ import 'package:flutter/scheduler.dart';
+@@ -7,6 +8,7 @@ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/ui/ui.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:window/window.dart';
+ 
+ /// The portal itself, drawn the way the legacy PortalVPN gateway drew it: a
+ /// breathing core with two rings turning in opposite directions.
+@@ -58,15 +60,44 @@ class PortalGatewayCore extends StatefulWidget {
+ }
+ 
+ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+-    with SingleTickerProviderStateMixin {
++    with SingleTickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
+   // An endless clock, not a cycle: nothing rewinds, so the sky never cuts back to a
+   // beginning. Depth is a function of elapsed seconds.
+   final ValueNotifier<double> _clock = ValueNotifier<double>(0);
+   Ticker? _ticker;
++  bool _appIsOnScreen = true;
++  bool _windowIsOnScreen = true;
++  int _windowVisibilityRevision = 0;
++
++  Future<void> _readInitialWindowVisibility() async {
++    final revision = _windowVisibilityRevision;
++    try {
++      final visible = await desktopWindow.isVisible();
++      if (mounted && revision == _windowVisibilityRevision) {
++        _setWindowOnScreen(visible);
++      }
++    } on PlatformException {
++      // A window may not exist yet during startup; lifecycle and window events
++      // still keep its animation in sync once the platform is ready.
++    } on MissingPluginException {
++      // Widget tests and mobile builds need no native window query.
++    }
++  }
++
++  bool _isOnScreen(AppLifecycleState? state) =>
++      state == null ||
++      state == AppLifecycleState.resumed ||
++      state == AppLifecycleState.inactive;
+ 
+   @override
+   void initState() {
+     super.initState();
++    _appIsOnScreen = _isOnScreen(WidgetsBinding.instance.lifecycleState);
++    WidgetsBinding.instance.addObserver(this);
++    if (system.isDesktop) {
++      desktopWindow.addListener(this);
++      unawaited(_readInitialWindowVisibility());
++    }
+     // A late field would only be created on first read — that is, in dispose.
+     _ticker = createTicker((elapsed) {
+       _clock.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+@@ -79,11 +110,38 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+       _ticker?.stop();
+       setState(() {});
+     });
+-    if (widget.isStart || _igniting() || _collapse() < 1.0) {
++    if (_appIsOnScreen &&
++        _windowIsOnScreen &&
++        (widget.isStart || _igniting() || _collapse() < 1.0)) {
+       _ticker?.start();
+     }
+   }
+ 
++  void _setWindowOnScreen(bool visible) {
++    _windowVisibilityRevision++;
++    if (_windowIsOnScreen == visible) return;
++    _windowIsOnScreen = visible;
++    _syncTicker();
++  }
++
++  @override
++  void onWindowHide() => _setWindowOnScreen(false);
++
++  @override
++  void onWindowShow() => _setWindowOnScreen(true);
++
++  @override
++  void onWindowMinimize() => _setWindowOnScreen(false);
++
++  @override
++  void onWindowRestore() => _setWindowOnScreen(true);
++
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    _appIsOnScreen = _isOnScreen(state);
++    _syncTicker();
++  }
++
+   @override
+   void didChangeDependencies() {
+     super.didChangeDependencies();
+@@ -112,11 +170,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+   void _syncTicker() {
+     final ticker = _ticker;
+     if (ticker == null) return;
+-    // The page's own TickerMode is the authority on whether this subtree is
+-    // visible: a kept-alive dashboard tab wrapped in TickerMode(enabled: false)
+-    // must not keep a frame clock running off screen.
++    // A covered dashboard tab, a hidden app and a hidden or minimized desktop
++    // window all keep the widget mounted without showing it on screen.
+     final tickerEnabled = TickerMode.getValuesNotifier(context).value.enabled;
+     final wanted =
++        _appIsOnScreen &&
++        _windowIsOnScreen &&
+         tickerEnabled &&
+         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+         (widget.isStart || _igniting() || _collapse() < 1.0);
+@@ -129,6 +188,8 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+ 
+   @override
+   void dispose() {
++    if (system.isDesktop) desktopWindow.removeListener(this);
++    WidgetsBinding.instance.removeObserver(this);
+     _ticker?.dispose();
+     _clock.dispose();
+     super.dispose();
+diff --git a/test/views/dashboard/portal_gateway_ticker_test.dart b/test/views/dashboard/portal_gateway_ticker_test.dart
+index 6cfb9f317acd70f9670e1ecd7be822114b7383b2..ac14f6eb449baaf8a34911c333e84d440f9504e9 100644
+--- a/test/views/dashboard/portal_gateway_ticker_test.dart
++++ b/test/views/dashboard/portal_gateway_ticker_test.dart
+@@ -1,6 +1,8 @@
+ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:window/window.dart';
+ 
+ /// An idle, dark portal is a still picture: its endless clock must not run
+ /// at the display rate behind a black disc. It runs while the portal is lit
+@@ -26,4 +28,105 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 16));
+     expect(tester.binding.hasScheduledFrame, isTrue);
+   });
++
++  testWidgets('connected portal animates on screen but not when hidden', (
++    tester,
++  ) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    try {
++      await tester.pumpWidget(
++        const Directionality(
++          textDirection: TextDirection.ltr,
++          child: PortalGatewayCore(
++            isStart: true,
++            suspended: false,
++            runTime: 0,
++            connections: 0,
++          ),
++        ),
++      );
++      await tester.pump(const Duration(milliseconds: 16));
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
++      expect(tester.binding.transientCallbackCount, 0);
++
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++    } finally {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await tester.pumpWidget(const SizedBox.shrink());
++    }
++  });
++
++  testWidgets('a hidden window stops gateway frames until it is shown', (
++    tester,
++  ) async {
++    const channel = MethodChannel('window');
++    const codec = StandardMethodCodec();
++    final window = desktopWindow;
++    final initialListeners = window.listeners.length;
++    Future<void> emit(String event) =>
++        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
++            .handlePlatformMessage(
++              channel.name,
++              codec.encodeMethodCall(MethodCall('onEvent', {'name': event})),
++              (_) {},
++            );
++
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    try {
++      await tester.pumpWidget(
++        const Directionality(
++          textDirection: TextDirection.ltr,
++          child: PortalGatewayCore(
++            isStart: true,
++            suspended: false,
++            runTime: 0,
++          ),
++        ),
++      );
++      await tester.pump(const Duration(milliseconds: 16));
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      await emit('hide');
++      expect(tester.binding.transientCallbackCount, 0);
++      await emit('show');
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      expect(window.listeners.length, initialListeners);
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    }
++  });
++
++  testWidgets('a gateway mounted into a hidden window has no frame clock', (
++    tester,
++  ) async {
++    const channel = MethodChannel('window');
++    final messenger =
++        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
++    messenger.setMockMethodCallHandler(channel, (call) async {
++      if (call.method == 'isVisible') return false;
++      return null;
++    });
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    try {
++      await tester.pumpWidget(
++        const Directionality(
++          textDirection: TextDirection.ltr,
++          child: PortalGatewayCore(
++            isStart: true,
++            suspended: false,
++            runTime: 0,
++          ),
++        ),
++      );
++      await tester.pump(const Duration(milliseconds: 16));
++      expect(tester.binding.transientCallbackCount, 0);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      messenger.setMockMethodCallHandler(channel, null);
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    }
++  });
+ }

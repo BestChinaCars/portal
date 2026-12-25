@@ -126,3 +126,11 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Source: owner correction, 25 Dec: the TV and right-hand protocol-label fixes belong to 0.7.98 rather than the previous candidate.
 - Acceptance: main replay has zero differing paths; Android, macOS, Windows and Linux artifacts all carry 0.7.98 and patch 313, with matching receipts/hashes and installed checks on the named devices. The owner authorized immediate installation and upload on 25 Dec; unverified runtime behavior must not be described as tested.
 - Status: original version commit `1865f1bf`, patch 83, produced an Android 312 candidate rejected by the versionCode suffix guard (`812 != 312`). Corrected build commit `9c9a022a`, patch 84, uses `0.7.98+2026122003` and driver patch 313; final packaging pending.
+
+## R-MAIN-019: Draw the gateway only while it is on screen
+
+- Source: owner correction, 25 Dec, GitHub issue #2. The owner explicitly chose visible-window animation regardless of network traffic, not traffic-gated animation, and declined GPU measurement or other-state benchmarking.
+- Reproduction: 0.7.98 stopped the gateway ticker for an idle dark portal and an inactive dashboard TickerMode, but a connected gateway kept its display-rate callback after the application became hidden or the desktop window emitted `hide`.
+- Requirement: run the gateway frame ticker while its dashboard is visible; stop it when the application is hidden/paused or the desktop window is hidden/minimized, and resume when shown. Keep the existing connection, animation, reduced-motion and TickerMode behaviors. No change to VPN routing or background ping.
+- Acceptance: RED/GREEN widget tests assert callback cancellation and resumption for hidden lifecycle, desktop hide/show, and initial hidden window, with a visible portal animating even at zero connections; targeted analyzer and main replay pass. Source tests are not proof of installed Mac behavior or reduced GPU load.
+- Status: product commit `ca32d518`, patch 85; focused widget tests 4/4 and adjacent suites 11/11 pass; installed Mac behavior still needs confirmation. GPU usage was not measured, as requested by the owner.
