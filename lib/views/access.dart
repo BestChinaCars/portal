@@ -766,7 +766,9 @@ class PackageListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final icon = PackageIcon(packageName: package.packageName, size: 48);
+    final icon = system.isDesktop && !system.isAndroid
+        ? DesktopPackageIcon(package: package, size: 48)
+        : PackageIcon(packageName: package.packageName, size: 48);
     final textColor = dimmed ? colorScheme.onSurfaceVariant : null;
     return ListItem.checkbox(
       leading: dimmed

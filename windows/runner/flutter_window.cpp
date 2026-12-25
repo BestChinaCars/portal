@@ -1,10 +1,46 @@
 #include "flutter_window.h"
 
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
+#include <filesystem>
 #include <optional>
+#include <thread>
 
 #include <window/window_plugin_runner.h>
 
+#include "desktop_icon.h"
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+using flutter::EncodableMap;
+using flutter::EncodableValue;
+
+void LoadDesktopIcon(const flutter::MethodCall<>& call,
+                     std::unique_ptr<flutter::MethodResult<>> result) {
+  if (call.method_name() != "load") return result->NotImplemented();
+  const auto* args = std::get_if<EncodableMap>(call.arguments());
+  if (!args) return result->Success();
+  const auto source = args->find(EncodableValue("source"));
+  const auto index = args->find(EncodableValue("index"));
+  if (source == args->end() || index == args->end()) return result->Success();
+  const auto* path = std::get_if<std::string>(&source->second);
+  const auto* id = std::get_if<int32_t>(&index->second);
+  if (!path || !id) return result->Success();
+
+  // Dart limits concurrent requests. Flutter's Windows reply handle can be
+  // completed from the worker without retaining the window or controller.
+  std::thread([file = std::filesystem::u8path(*path), resource = *id,
+               reply = std::move(result)] {
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+      return reply->Success();
+    }
+    auto png = ApplicationIcon(file.native(), resource);
+    CoUninitialize();
+    reply->Success(EncodableValue(std::move(png)));
+  }).detach();
+}
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,6 +63,10 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<>(flutter_controller_->engine()->messenger(),
+                           "com.follow.clashx/desktop_icons",
+                           &flutter::StandardMethodCodec::GetInstance())
+      .SetMethodCallHandler(LoadDesktopIcon);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

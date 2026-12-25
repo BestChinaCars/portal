@@ -17,6 +17,38 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Desktop Entry Icon is either an absolute image path or a themed icon name.
+static void load_desktop_icon(FlMethodChannel*, FlMethodCall* call, gpointer) {
+  if (g_strcmp0(fl_method_call_get_name(call), "load") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  FlValue* args = fl_method_call_get_args(call);
+  FlValue* value = fl_value_get_type(args) == FL_VALUE_TYPE_MAP
+                       ? fl_value_lookup_string(args, "source")
+                       : nullptr;
+  g_autoptr(FlValue) result = nullptr;
+  if (value && fl_value_get_type(value) == FL_VALUE_TYPE_STRING) {
+    const gchar* source = fl_value_get_string(value);
+    g_autoptr(GdkPixbuf) icon = nullptr;
+    if (g_path_is_absolute(source)) {
+      if (g_file_test(source, G_FILE_TEST_IS_REGULAR)) {
+        icon = gdk_pixbuf_new_from_file_at_size(source, 96, 96, nullptr);
+      }
+    } else {
+      icon = gtk_icon_theme_load_icon(gtk_icon_theme_get_default(), source, 96,
+                                      GTK_ICON_LOOKUP_FORCE_SIZE, nullptr);
+    }
+    g_autofree gchar* png = nullptr;
+    gsize length = 0;
+    if (icon && gdk_pixbuf_save_to_buffer(icon, &png, &length, "png", nullptr,
+                                          nullptr)) {
+      result = fl_value_new_uint8_list(reinterpret_cast<uint8_t*>(png), length);
+    }
+  }
+  fl_method_call_respond_success(call, result, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -86,6 +118,13 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) icons = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "com.follow.clashx/desktop_icons", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(icons, load_desktop_icon, nullptr,
+                                            nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

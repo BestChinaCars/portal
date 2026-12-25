@@ -5,7 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/cache.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/models.dart' show Package;
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/desktop_packages.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart';
@@ -360,6 +362,39 @@ class _ImageCacheWidgetState extends State<ImageCacheWidget> {
           isSvg: widget.src.isSvg,
           fallback: widget.defaultWidget,
           onError: () => _remoteIcons.remove(widget.src),
+        );
+      },
+    );
+  }
+}
+
+class DesktopPackageIcon extends StatelessWidget {
+  const DesktopPackageIcon({
+    super.key,
+    required this.package,
+    required this.size,
+  });
+
+  final Package package;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = desktopPackages.iconFor(package);
+    final fallback = GlyphIcon(AppGlyphs.iconTile, size: size);
+    if (icon == null) return fallback;
+    return FutureBuilder<Uint8List?>(
+      // Discard the previous snapshot when filtering or recycling a row.
+      key: ObjectKey(icon),
+      future: icon,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null) return fallback;
+        return Image(
+          image: _iconImage(bytes),
+          width: size,
+          height: size,
+          errorBuilder: (_, _, _) => fallback,
         );
       },
     );
