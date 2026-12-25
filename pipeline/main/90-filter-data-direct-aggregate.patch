@@ -1,0 +1,1225 @@
+diff --git a/lib/views/dashboard/portal_filter_flow.dart b/lib/views/dashboard/portal_filter_flow.dart
+index ed51c5e6906b2916fd8ca416ddbab964d56b485c..415b0529ce0c7ee89b77dad9251a684a23098d98 100644
+--- a/lib/views/dashboard/portal_filter_flow.dart
++++ b/lib/views/dashboard/portal_filter_flow.dart
+@@ -2,6 +2,7 @@ import 'dart:async';
+ import 'dart:math' as math;
+ 
+ import 'package:fl_clash/common/outbound.dart';
++import 'package:fl_clash/common/string.dart' show StringExtension;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/app.dart';
+@@ -11,13 +12,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ /// One traffic event's outcome for the caller.
+ typedef PortalTrafficOutcome = ({bool moved, Set<String> missing});
+ 
++/// Which visual owns a filter row. Subscription groups feed the Portal;
++/// a real chain DIRECT exit belongs to the 'Прямо' direct switch. Portal
++/// totals must never absorb DIRECT bytes, so consumers filter on [target].
++enum PortalFilterTarget { portal, direct }
++
++/// The data layer behind the Corner Rows filter rows and their tooltips.
++///
+ /// Only names present in the selected subscription may become filter rows.
+ /// The core's chain is ordered from the exit toward the rule group, so the
+ /// reversed chain is walked from the rule end and the outermost subscription
+-/// group wins over any node with a coincidentally equal name.
++/// group wins over any node with a coincidentally equal name. The row's
++/// routing target comes from the chain's actual exit: chains whose exit is a
++/// real DIRECT outbound belong to the 'Прямо' direct switch — a named group
++/// keeps its own card there while its bytes are also summed into the switch's
++/// aggregate — and every other chain belongs to the Portal. One name whose
++/// traffic splits across both exits becomes two honest rows.
+ ///
+ /// Every movement fact comes from a positive cumulative-counter delta. A
+ /// seeded or re-delivered counter cannot create a row, a rate or activity.
++/// Rates are split into upload and download; route countries come only from
++/// a flag emoji the actual chain carries and stay neutral otherwise.
++///
++/// The latest `getConnections` answer is kept as the authoritative set of
++/// open connections so tooltips can count real, currently open connections
++/// instead of the historic requests list.
+ class PortalFilterFlowLedger {
+   /// How long a row stays visible without new bytes.
+   static const history = Duration(minutes: 5);
+@@ -32,7 +51,12 @@ class PortalFilterFlowLedger {
+   /// Shorter bursts can establish movement but cannot yield a stable rate.
+   static const rateIntervalMin = Duration(milliseconds: 250);
+ 
++  /// How many connections one tooltip lists at most.
++  static const tooltipConnectionCap = 6;
++
+   final Map<String, _Flow> _flows = {};
++  Map<String, TrackerInfo> _snapshot = {};
++  DateTime? _snapshotAt;
+ 
+   void onRequest(TrackerInfo info, DateTime now) {
+     _prune(now);
+@@ -41,8 +65,13 @@ class PortalFilterFlowLedger {
+ 
+   /// Refresh counters and sample times without renewing activity. Return
+   /// false if the caller should allow another snapshot on the next miss.
++  ///
++  /// The answer is also stored as the authoritative open-connection set:
++  /// an empty answer means zero open connections, not "no data".
+   bool seedBaselines(List<TrackerInfo> connections, DateTime now) {
+     _prune(now);
++    _snapshot = {for (final info in connections) info.id: info};
++    _snapshotAt = now;
+     var complete = connections.isNotEmpty;
+     for (final info in connections) {
+       final existing = _flows[info.id];
+@@ -69,6 +98,7 @@ class PortalFilterFlowLedger {
+         upload: info.upload,
+         download: info.download,
+         sampledAt: now,
++        host: info.metadata.host,
+       );
+       return;
+     }
+@@ -81,13 +111,23 @@ class PortalFilterFlowLedger {
+     }
+     existing.upload = math.max(existing.upload, info.upload);
+     existing.download = math.max(existing.download, info.download);
+-    if (info.chains.isNotEmpty) existing.chains = List.of(info.chains);
++    if (info.chains.isNotEmpty) {
++      existing.chains = List.of(info.chains);
++      existing.countryCode = _countryOf(existing.chains!);
++    }
++    if (info.metadata.host.isNotEmpty) existing.host = info.metadata.host;
+   }
+ 
+   void _interrupt() {
++    // A mode switch or hidden window invalidates the open-connection set:
++    // a stale snapshot must never be counted as "still open".
++    _snapshot = {};
++    _snapshotAt = null;
+     for (final flow in _flows.values) {
+       flow.needsBaseline = true;
+       flow.bytesPerSecond = 0;
++      flow.uploadBytesPerSecond = 0;
++      flow.downloadBytesPerSecond = 0;
+     }
+   }
+ 
+@@ -118,6 +158,8 @@ class PortalFilterFlowLedger {
+         continue;
+       }
+       flow.bytesPerSecond = 0;
++      flow.uploadBytesPerSecond = 0;
++      flow.downloadBytesPerSecond = 0;
+       final up = entry.value.upload - flow.upload;
+       final down = entry.value.download - flow.download;
+       final bytes = math.max(0, up) + math.max(0, down);
+@@ -133,18 +175,36 @@ class PortalFilterFlowLedger {
+       moved = true;
+       flow.lastMoved = now;
+       if (elapsed >= rateIntervalMin) {
+-        flow.bytesPerSecond =
+-            (bytes * Duration.microsecondsPerSecond / elapsed.inMicroseconds)
+-                .round();
++        final upRate = up > 0
++            ? (up * Duration.microsecondsPerSecond / elapsed.inMicroseconds)
++                  .round()
++            : 0;
++        final downRate = down > 0
++            ? (down * Duration.microsecondsPerSecond / elapsed.inMicroseconds)
++                  .round()
++            : 0;
++        flow.uploadBytesPerSecond = upRate;
++        flow.downloadBytesPerSecond = downRate;
++        flow.bytesPerSecond = upRate + downRate;
+       }
+     }
+     return (moved: moved, missing: missing);
+   }
+ 
+-  /// DIRECT owns the upper-left reserved slot, leaving at most seven other
+-  /// subscription filters in the eight-card network layout. Rows hold for
+-  /// [history] after their last movement; beyond [live] they keep their slot
+-  /// at zero speed until they expire.
++  /// DIRECT's aggregate feeds the hub display and is not a card: it carries
++  /// every byte whose chain really exits DIRECT, whether anonymous or
++  /// attributed to a named subscription group. Up to ten named rows follow,
++  /// ranked by speed, then recency, then profile order. A named row's
++  /// [PortalFilterFlow.target] comes from its flows' actual exit: chains
++  /// exiting DIRECT keep their group name on a direct card (upper-right,
++  /// plugged into the hub) and their bytes also stay inside the hub
++  /// aggregate; every other chain is a portal row. One name whose traffic
++  /// splits across both exits becomes two honest rows, one per target.
++  /// Rows hold for [history] after their last movement; beyond [live] they
++  /// keep their slot at zero speed until they expire. Every row carries
++  /// split rates, its routing target, the agreed route country (neutral
++  /// when flows disagree) and the open connection count from the latest
++  /// real snapshot.
+   List<PortalFilterFlow> visible(
+     List<String> subscriptionFilters,
+     DateTime now,
+@@ -152,60 +212,259 @@ class PortalFilterFlowLedger {
+     _prune(now);
+     final names = subscriptionFilters.toSet()
+       ..removeWhere(isBuiltinOutboundName);
+-    final byName = <String, _FlowSum>{};
++    final byKey = <(String, PortalFilterTarget), _FlowSum>{};
++    final codes = <(String, PortalFilterTarget), Set<String?>>{};
++    final direct = _FlowSum();
++    final directCodes = <String?>{};
++    void add(_FlowSum sum, Set<String?> codeSet, _Flow flow, DateTime moved) {
++      if (sum.lastMoved == null || sum.lastMoved!.isBefore(moved)) {
++        sum.lastMoved = moved;
++      }
++      if (!now.isBefore(moved) && now.difference(moved) < live) {
++        sum.uploadBytesPerSecond += flow.uploadBytesPerSecond;
++        sum.downloadBytesPerSecond += flow.downloadBytesPerSecond;
++        sum.bytesPerSecond += flow.bytesPerSecond;
++      }
++      codeSet.add(flow.countryCode);
++    }
++
+     for (final flow in _flows.values) {
+       final moved = flow.lastMoved;
+       final chains = flow.chains;
+       if (moved == null || chains == null || now.difference(moved) >= history) {
+         continue;
+       }
+-      var name = chains.reversed.where(names.contains).firstOrNull;
+-      if (name == null) {
+-        final exit = chains.firstOrNull;
+-        if (exit == null ||
+-            !isBuiltinOutboundName(exit) ||
+-            !exit.trimLeft().toUpperCase().startsWith('DIRECT')) {
+-          continue;
+-        }
+-        name = 'DIRECT';
+-      }
+-      final sum = byName.putIfAbsent(name, _FlowSum.new);
+-      if (sum.lastMoved == null || sum.lastMoved!.isBefore(moved)) {
+-        sum.lastMoved = moved;
+-      }
+-      if (!now.isBefore(moved) && now.difference(moved) < live) {
+-        sum.bytesPerSecond += flow.bytesPerSecond;
++      final directExit = _isDirectExit(chains);
++      // Every real DIRECT exit joins the hub aggregate, named or not.
++      if (directExit) add(direct, directCodes, flow, moved);
++      final name = chains.reversed.where(names.contains).firstOrNull;
++      if (name == null) continue;
++      final key = (
++        name,
++        directExit ? PortalFilterTarget.direct : PortalFilterTarget.portal,
++      );
++      add(
++        byKey.putIfAbsent(key, _FlowSum.new),
++        codes.putIfAbsent(key, () => <String?>{}),
++        flow,
++        moved,
++      );
++    }
++    // Open-connection counts come from the latest real snapshot only; a
++    // connection the snapshot reports is open even when it is idle.
++    final open = <(String, PortalFilterTarget), int>{};
++    for (final info in _snapshot.values) {
++      final chains = info.chains;
++      final directExit = _isDirectExit(chains);
++      if (directExit) {
++        const key = ('DIRECT', PortalFilterTarget.direct);
++        open[key] = (open[key] ?? 0) + 1;
+       }
++      final name = chains.reversed.where(names.contains).firstOrNull;
++      if (name == null) continue;
++      final key = (
++        name,
++        directExit ? PortalFilterTarget.direct : PortalFilterTarget.portal,
++      );
++      open[key] = (open[key] ?? 0) + 1;
+     }
+-    PortalFilterFlow row(String name, {bool reserved = false}) {
+-      final sum = byName[name];
++    PortalFilterFlow row(
++      String name,
++      PortalFilterTarget target, {
++      required _FlowSum? sum,
++      required Set<String?>? codeSet,
++      bool reserved = false,
++    }) {
+       return PortalFilterFlow(
+         name: name,
+         bytesPerSecond: sum?.bytesPerSecond ?? 0,
++        uploadBytesPerSecond: sum?.uploadBytesPerSecond ?? 0,
++        downloadBytesPerSecond: sum?.downloadBytesPerSecond ?? 0,
+         active: (sum?.bytesPerSecond ?? 0) > 0,
+         reserved: reserved,
++        target: target,
++        countryCode: codeSet != null && codeSet.length == 1
++            ? codeSet.single
++            : null,
++        openConnections: open[(name, target)] ?? 0,
+       );
+     }
+ 
+-    final ranked = names.where(byName.containsKey).toList()
++    final ranked = byKey.keys.toList()
+       ..sort((a, b) {
+-        final speed = byName[b]!.bytesPerSecond.compareTo(
+-          byName[a]!.bytesPerSecond,
++        final speed = byKey[b]!.bytesPerSecond.compareTo(
++          byKey[a]!.bytesPerSecond,
+         );
+         if (speed != 0) return speed;
+-        final recent = byName[b]!.lastMoved!.compareTo(byName[a]!.lastMoved!);
++        final recent = byKey[b]!.lastMoved!.compareTo(byKey[a]!.lastMoved!);
+         if (recent != 0) return recent;
+-        return subscriptionFilters
+-            .indexOf(a)
+-            .compareTo(subscriptionFilters.indexOf(b));
++        final index = subscriptionFilters
++            .indexOf(a.$1)
++            .compareTo(subscriptionFilters.indexOf(b.$1));
++        if (index != 0) return index;
++        return a.$2.index.compareTo(b.$2.index);
+       });
+     return [
+-      row('DIRECT', reserved: !byName.containsKey('DIRECT')),
+-      for (final name in ranked.take(7)) row(name),
++      row(
++        'DIRECT',
++        PortalFilterTarget.direct,
++        sum: direct,
++        codeSet: directCodes,
++        reserved: direct.lastMoved == null,
++      ),
++      for (final (name, target) in ranked.take(10))
++        row(
++          name,
++          target,
++          sum: byKey[(name, target)],
++          codeSet: codes[(name, target)],
++        ),
+     ];
+   }
+ 
+-  void clear() => _flows.clear();
++  /// The on-demand tooltip contract for one filter row: the split aggregate
++  /// the row currently shows, plus up to [tooltipConnectionCap] actually
++  /// open connections, fastest first. [subscriptionFilters] must be the
++  /// same list the row came from so a node sharing a group name cannot win.
++  /// [target] selects which of a split name's cards is asked about (rows
++  /// carry it in [PortalFilterFlow.target]); it defaults to portal, and the
++  /// DIRECT name always means the direct aggregate.
++  ///
++  /// Connection counts are safe: they come from the latest real
++  /// `getConnections` snapshot, never from the historic requests list.
++  /// Without any snapshot the ledger falls back to flows the event feed saw
++  /// move inside [live] — those are provably open — and reports it via
++  /// [PortalFilterTooltip.fromSnapshot]. Returns null only when [name] is
++  /// neither DIRECT nor a selected subscription filter.
++  PortalFilterTooltip? tooltip(
++    String name,
++    List<String> subscriptionFilters,
++    DateTime now, {
++    PortalFilterTarget? target,
++  }) {
++    _prune(now);
++    final names = subscriptionFilters.toSet()
++      ..removeWhere(isBuiltinOutboundName);
++    final isDirect =
++        name == 'DIRECT' ? true : target == PortalFilterTarget.direct;
++    if (!isDirect && !names.contains(name)) return null;
++
++    bool matches(List<String>? chains) {
++      if (chains == null) return false;
++      final directExit = _isDirectExit(chains);
++      // The DIRECT name matches every real DIRECT exit, named or not: its
++      // aggregate is exactly what the hub displays.
++      if (name == 'DIRECT') return directExit;
++      // Same resolution the rows use: the outermost subscription group wins,
++      // and the actual exit decides which of the name's cards owns the flow.
++      if (chains.reversed.where(names.contains).firstOrNull != name) {
++        return false;
++      }
++      return isDirect ? directExit : !directExit;
++    }
++
++    final liveById = <String, _Flow>{};
++    for (final entry in _flows.entries) {
++      final flow = entry.value;
++      final moved = flow.lastMoved;
++      if (flow.chains == null ||
++          moved == null ||
++          now.isBefore(moved) ||
++          now.difference(moved) >= live ||
++          !matches(flow.chains)) {
++        continue;
++      }
++      liveById[entry.key] = flow;
++    }
++
++    final snapshot = _snapshotAt == null ? null : _snapshot;
++    if (snapshot != null) {
++      var openConnections = 0;
++      final connections = <PortalConnectionFlow>[];
++      for (final info in snapshot.values) {
++        if (!matches(info.chains)) continue;
++        openConnections++;
++        final flow = liveById[info.id];
++        connections.add(
++          PortalConnectionFlow(
++            id: info.id,
++            uploadBytesPerSecond: flow?.uploadBytesPerSecond ?? 0,
++            downloadBytesPerSecond: flow?.downloadBytesPerSecond ?? 0,
++            active: flow != null,
++            host: flow?.host ?? info.metadata.host,
++            countryCode: flow?.countryCode ?? _countryOf(info.chains),
++          ),
++        );
++      }
++      _sortConnections(connections);
++      return _tooltip(
++        name: name,
++        isDirect: isDirect,
++        live: liveById,
++        connections: connections.take(tooltipConnectionCap).toList(),
++        openConnections: openConnections,
++        fromSnapshot: true,
++      );
++    }
++    final connections = [
++      for (final entry in liveById.entries)
++        PortalConnectionFlow(
++          id: entry.key,
++          uploadBytesPerSecond: entry.value.uploadBytesPerSecond,
++          downloadBytesPerSecond: entry.value.downloadBytesPerSecond,
++          active: true,
++          host: entry.value.host,
++          countryCode: entry.value.countryCode,
++        ),
++    ];
++    _sortConnections(connections);
++    return _tooltip(
++      name: name,
++      isDirect: isDirect,
++      live: liveById,
++      connections: connections.take(tooltipConnectionCap).toList(),
++      openConnections: liveById.length,
++      fromSnapshot: false,
++    );
++  }
++
++  PortalFilterTooltip _tooltip({
++    required String name,
++    required bool isDirect,
++    required Map<String, _Flow> live,
++    required List<PortalConnectionFlow> connections,
++    required int openConnections,
++    required bool fromSnapshot,
++  }) {
++    var up = 0;
++    var down = 0;
++    var bytes = 0;
++    final codes = <String?>{};
++    for (final flow in live.values) {
++      up += flow.uploadBytesPerSecond;
++      down += flow.downloadBytesPerSecond;
++      bytes += flow.bytesPerSecond;
++      codes.add(flow.countryCode);
++    }
++    return PortalFilterTooltip(
++      name: name,
++      target: isDirect ? PortalFilterTarget.direct : PortalFilterTarget.portal,
++      uploadBytesPerSecond: up,
++      downloadBytesPerSecond: down,
++      bytesPerSecond: bytes,
++      active: bytes > 0,
++      countryCode: codes.length == 1 ? codes.single : null,
++      openConnections: openConnections,
++      fromSnapshot: fromSnapshot,
++      connections: connections,
++    );
++  }
++
++  void clear() {
++    _flows.clear();
++    _snapshot = {};
++    _snapshotAt = null;
++  }
+ 
+   void _prune(DateTime now) {
+     _flows.removeWhere(
+@@ -214,10 +473,38 @@ class PortalFilterFlowLedger {
+   }
+ }
+ 
++/// A real DIRECT outbound exit: built-in and DIRECT-decorated, never REJECT.
++bool _isDirectExit(List<String> chains) {
++  final exit = chains.firstOrNull;
++  return exit != null &&
++      isBuiltinOutboundName(exit) &&
++      exit.trimLeft().toUpperCase().startsWith('DIRECT');
++}
++
++/// The route country of a chain, walked from the exit toward the rule group.
++/// Only a flag emoji the chain itself carries counts — never a guess.
++String? _countryOf(List<String>? chains) {
++  if (chains == null) return null;
++  for (final entry in chains) {
++    final code = entry.flagCountryCode;
++    if (code != null) return code;
++  }
++  return null;
++}
++
++void _sortConnections(List<PortalConnectionFlow> connections) {
++  connections.sort((a, b) {
++    final speed = b.bytesPerSecond.compareTo(a.bytesPerSecond);
++    if (speed != 0) return speed;
++    return a.id.compareTo(b.id);
++  });
++}
++
+ class PortalFlowNotifier extends Notifier<int> {
+   final _ledger = PortalFilterFlowLedger();
+   DateTime? _lastSync;
+   Object? _pendingSync;
++  Future<void>? _pendingFuture;
+ 
+   @override
+   int build() {
+@@ -231,6 +518,7 @@ class PortalFlowNotifier extends Notifier<int> {
+ 
+   void _interrupt() {
+     _pendingSync = null;
++    _pendingFuture = null;
+     _lastSync = null;
+     _ledger._interrupt();
+     state++;
+@@ -264,17 +552,60 @@ class PortalFlowNotifier extends Notifier<int> {
+         (last != null && at.difference(last) < const Duration(seconds: 5))) {
+       return;
+     }
++    await _performSync(at);
++  }
++
++  /// The tooltip contract for one filter row. This is the only on-demand
++  /// snapshot seam: it reuses an in-flight sync, reuses a successful
++  /// snapshot younger than two seconds, and otherwise asks the core once
++  /// through the existing `getConnections` path. There is no polling.
++  /// When the core is unreachable the event-feed facts are returned as-is.
++  Future<PortalFilterTooltip?> tooltipFor(
++    String name,
++    List<String> subscriptionFilters, {
++    PortalFilterTarget? target,
++    DateTime? now,
++  }) async {
++    final at = now ?? DateTime.now();
++    final pending = _pendingFuture;
++    if (pending != null) {
++      await pending;
++    } else {
++      final last = _lastSync;
++      if (last == null || at.difference(last) >= const Duration(seconds: 2)) {
++        await _performSync(at);
++      }
++    }
++    return _ledger.tooltip(name, subscriptionFilters, at, target: target);
++  }
++
++  Future<void> _performSync(DateTime at) async {
++    if (!ref.read(appVisibleProvider) ||
++        ref.read(coreStatusProvider) != CoreStatus.connected) {
++      return;
++    }
+     final request = _pendingSync = Object();
++    final future = _pendingFuture = _readConnections(request, at);
+     try {
+-      final connections = await ref.read(coreHandlerProvider).getConnections();
+-      if (!ref.mounted || _pendingSync != request || connections.isEmpty) {
+-        return;
++      await future;
++    } finally {
++      if (_pendingSync == request) {
++        _pendingSync = null;
++        _pendingFuture = null;
+       }
++    }
++  }
++
++  Future<void> _readConnections(Object request, DateTime at) async {
++    try {
++      final connections = await ref.read(coreHandlerProvider).getConnections();
++      if (!ref.mounted || _pendingSync != request) return;
++      // An empty answer is a real answer: zero open connections. It still
++      // must not throttle a later retry, so only a usable response sets
++      // the sync timestamp.
+       if (_ledger.seedBaselines(connections, at)) _lastSync = at;
+     } catch (_) {
+-      // The next missing id or foreground sync can retry immediately.
+-    } finally {
+-      if (_pendingSync == request) _pendingSync = null;
++      // The next missing id, foreground sync or tooltip can retry at once.
+     }
+   }
+ 
+@@ -283,8 +614,9 @@ class PortalFlowNotifier extends Notifier<int> {
+ 
+   void clear() {
+     _pendingSync = null;
++    _pendingFuture = null;
+     _lastSync = null;
+-    if (_ledger._flows.isEmpty) return;
++    if (_ledger._flows.isEmpty && _ledger._snapshot.isEmpty) return;
+     _ledger.clear();
+     state++;
+   }
+@@ -298,13 +630,104 @@ class PortalFilterFlow {
+   const PortalFilterFlow({
+     required this.name,
+     required this.bytesPerSecond,
++    required this.uploadBytesPerSecond,
++    required this.downloadBytesPerSecond,
+     required this.active,
+     required this.reserved,
++    required this.target,
++    required this.openConnections,
++    this.countryCode,
+   });
++
++  /// The subscription group, or 'DIRECT' for the direct switch slot.
+   final String name;
++
++  /// Combined rate, kept for the circuit painter's packet lanes.
+   final int bytesPerSecond;
++  final int uploadBytesPerSecond;
++  final int downloadBytesPerSecond;
+   final bool active;
+   final bool reserved;
++
++  /// Subscription rows belong to the Portal; DIRECT rows to the 'Прямо'
++  /// direct switch. Portal totals must never absorb DIRECT bytes.
++  final PortalFilterTarget target;
++
++  /// Open connections from the latest real `getConnections` snapshot; zero
++  /// while none has arrived yet.
++  final int openConnections;
++
++  /// Two-letter country code when every moved flow's chain agrees on one
++  /// flag; null (neutral) otherwise — never guessed.
++  final String? countryCode;
++
++  bool get isDirect => target == PortalFilterTarget.direct;
++}
++
++/// One actually open connection shown inside a filter tooltip.
++class PortalConnectionFlow {
++  const PortalConnectionFlow({
++    required this.id,
++    required this.uploadBytesPerSecond,
++    required this.downloadBytesPerSecond,
++    required this.active,
++    required this.host,
++    this.countryCode,
++  });
++
++  final String id;
++  final int uploadBytesPerSecond;
++  final int downloadBytesPerSecond;
++
++  /// True when the event feed saw this connection move inside the live
++  /// window; snapshot-only connections appear with zero rates and
++  /// [active] false.
++  final bool active;
++
++  /// Display-only: this is a private URL and must never be logged.
++  final String host;
++
++  /// Route country from the connection's own chain, null when neutral.
++  final String? countryCode;
++
++  int get bytesPerSecond => uploadBytesPerSecond + downloadBytesPerSecond;
++}
++
++/// The on-demand tooltip contract for one filter row.
++class PortalFilterTooltip {
++  const PortalFilterTooltip({
++    required this.name,
++    required this.target,
++    required this.uploadBytesPerSecond,
++    required this.downloadBytesPerSecond,
++    required this.bytesPerSecond,
++    required this.active,
++    required this.openConnections,
++    required this.fromSnapshot,
++    required this.connections,
++    this.countryCode,
++  });
++
++  final String name;
++  final PortalFilterTarget target;
++  final int uploadBytesPerSecond;
++  final int downloadBytesPerSecond;
++  final int bytesPerSecond;
++  final bool active;
++
++  /// Exact count of open connections for the filter; see [fromSnapshot].
++  final int openConnections;
++
++  /// True when [openConnections] and [connections] came from a real
++  /// `getConnections` answer. False: event-feed fallback — the count then
++  /// only includes flows that moved inside the live window.
++  final bool fromSnapshot;
++
++  /// At most [PortalFilterFlowLedger.tooltipConnectionCap] connections,
++  /// fastest first.
++  final List<PortalConnectionFlow> connections;
++
++  final String? countryCode;
+ }
+ 
+ class _Flow {
+@@ -313,7 +736,9 @@ class _Flow {
+     required this.upload,
+     required this.download,
+     required this.sampledAt,
+-  });
++    this.host = '',
++  }) : countryCode = _countryOf(chains);
++
+   List<String>? chains;
+   int upload;
+   int download;
+@@ -321,9 +746,15 @@ class _Flow {
+   bool needsBaseline = false;
+   DateTime? lastMoved;
+   int bytesPerSecond = 0;
++  int uploadBytesPerSecond = 0;
++  int downloadBytesPerSecond = 0;
++  String? countryCode;
++  String host;
+ }
+ 
+ class _FlowSum {
+   DateTime? lastMoved;
++  int uploadBytesPerSecond = 0;
++  int downloadBytesPerSecond = 0;
+   int bytesPerSecond = 0;
+ }
+diff --git a/test/views/dashboard/portal_filter_flow_test.dart b/test/views/dashboard/portal_filter_flow_test.dart
+index 98159b9a951fb6b38fe4f17cef8db3cada0176cd..74448cd8d7d840140a6b2a270795a151797f03f9 100644
+--- a/test/views/dashboard/portal_filter_flow_test.dart
++++ b/test/views/dashboard/portal_filter_flow_test.dart
+@@ -74,7 +74,7 @@ void main() {
+   );
+ 
+   test(
+-    'eight slots include reserved DIRECT and at most seven actual filters',
++    'eleven rows include reserved DIRECT and at most ten subscription filters',
+     () {
+       final ledger = PortalFilterFlowLedger();
+       for (var i = 0; i < 12; i++) {
+@@ -84,9 +84,10 @@ void main() {
+       final rows = ledger.visible([
+         for (var i = 0; i < 12; i++) 'Group$i',
+       ], after(1));
+-      expect(rows.length, 8);
++      expect(rows.length, 11);
+       expect(rows.first.name, 'DIRECT');
+       expect(rows.first.reserved, isTrue);
++      expect(rows.first.target, PortalFilterTarget.direct);
+       expect(rows.skip(1).map((row) => row.name), [
+         'Group11',
+         'Group10',
+@@ -95,7 +96,14 @@ void main() {
+         'Group7',
+         'Group6',
+         'Group5',
++        'Group4',
++        'Group3',
++        'Group2',
+       ]);
++      expect(
++        rows.skip(1).every((row) => row.target == PortalFilterTarget.portal),
++        isTrue,
++      );
+     },
+   );
+ 
+@@ -525,4 +533,480 @@ void main() {
+       },
+     );
+   });
++
++  group('0.8.01 routing and tooltip contract', () {
++    test('filter rows expose split upload and download rates', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['node', 'Work']), start);
++      ledger.onTraffic({'a': (upload: 1024, download: 2048)}, after(1));
++      final row = ledger.visible(['Work'], after(1)).last;
++      expect(row.name, 'Work');
++      expect(row.target, PortalFilterTarget.portal);
++      expect(row.uploadBytesPerSecond, 1024);
++      expect(row.downloadBytesPerSecond, 2048);
++      expect(row.bytesPerSecond, 3072);
++      expect(row.active, isTrue);
++    });
++
++    test('subscription rows never absorb DIRECT bytes', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['DIRECT']), start);
++      ledger.onRequest(connection('b', ['node', 'Work']), start);
++      ledger.onTraffic({'a': (upload: 4096, download: 0)}, after(1));
++      ledger.onTraffic({'b': (upload: 1024, download: 512)}, after(1));
++      final rows = ledger.visible(['Work'], after(1));
++      expect(rows.first.name, 'DIRECT');
++      expect(rows.first.uploadBytesPerSecond, 4096);
++      expect(rows.first.downloadBytesPerSecond, 0);
++      final work = rows[1];
++      expect(work.name, 'Work');
++      expect(work.uploadBytesPerSecond, 1024);
++      expect(work.downloadBytesPerSecond, 512);
++    });
++
++    test('the DIRECT switch carries the aggregate while its connections keep '
++        'individual speeds', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['DIRECT']), start);
++      ledger.onRequest(connection('b', ['DIRECT']), start);
++      ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
++      ledger.onTraffic({'b': (upload: 0, download: 2048)}, after(1));
++      final direct = ledger.visible(['Work'], after(1)).first;
++      expect(direct.name, 'DIRECT');
++      expect(direct.target, PortalFilterTarget.direct);
++      expect(direct.isDirect, isTrue);
++      expect(direct.uploadBytesPerSecond, 1024);
++      expect(direct.downloadBytesPerSecond, 2048);
++      expect(direct.bytesPerSecond, 3072);
++      ledger.seedBaselines([
++        connection('a', ['DIRECT']).copyWith(upload: 1024),
++        connection('b', ['DIRECT']).copyWith(download: 2048),
++      ], after(1));
++      final tooltip = ledger.tooltip('DIRECT', ['Work'], after(1))!;
++      expect(tooltip.target, PortalFilterTarget.direct);
++      expect(tooltip.openConnections, 2);
++      expect(tooltip.connections, hasLength(2));
++      final byId = {for (final c in tooltip.connections) c.id: c};
++      expect(byId['a']!.uploadBytesPerSecond, 1024);
++      expect(byId['a']!.downloadBytesPerSecond, 0);
++      expect(byId['b']!.uploadBytesPerSecond, 0);
++      expect(byId['b']!.downloadBytesPerSecond, 2048);
++    });
++
++    test('route country comes from the actual chain, exit node first', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['DIRECT']), start);
++      ledger.onRequest(connection('b', ['DIRECT \u{1F1F7}\u{1F1FA}']), start);
++      ledger.onRequest(connection('c', ['node', 'Work']), start);
++      ledger.onRequest(
++        connection('d', ['\u{1F1FA}\u{1F1F8} LA-01', 'Work']),
++        start,
++      );
++      ledger.onRequest(
++        connection('e', [
++          '\u{1F1F7}\u{1F1FA} relay',
++          '\u{1F1FA}\u{1F1F8} backup',
++          'Work',
++        ]),
++        start,
++      );
++      ledger.onTraffic({
++        'a': (upload: 100, download: 0),
++        'b': (upload: 100, download: 0),
++        'c': (upload: 100, download: 0),
++        'd': (upload: 100, download: 0),
++        'e': (upload: 100, download: 0),
++      }, after(1));
++      ledger.seedBaselines([
++        connection('a', ['DIRECT']).copyWith(upload: 100),
++        connection('b', ['DIRECT \u{1F1F7}\u{1F1FA}']).copyWith(upload: 100),
++        connection('c', ['node', 'Work']).copyWith(upload: 100),
++        connection('d', [
++          '\u{1F1FA}\u{1F1F8} LA-01',
++          'Work',
++        ]).copyWith(upload: 100),
++        connection('e', [
++          '\u{1F1F7}\u{1F1FA} relay',
++          '\u{1F1FA}\u{1F1F8} backup',
++          'Work',
++        ]).copyWith(upload: 100),
++      ], after(1));
++      final direct = ledger.tooltip('DIRECT', ['Work'], after(1))!;
++      expect(
++        {for (final c in direct.connections) c.id: c.countryCode},
++        {'a': null, 'b': 'RU'},
++      );
++      final work = ledger.tooltip('Work', ['Work'], after(1))!;
++      expect(
++        {for (final c in work.connections) c.id: c.countryCode},
++        {'c': null, 'd': 'US', 'e': 'RU'},
++      );
++      // Mixed countries keep the rows neutral.
++      expect(ledger.visible(['Work'], after(1)).first.countryCode, isNull);
++      expect(ledger.visible(['Work'], after(1)).last.countryCode, isNull);
++    });
++
++    test(
++      'a row claims a country only when every moved flow shares one flag',
++      () {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(
++          connection('a', ['\u{1F1FA}\u{1F1F8} LA', 'Work']),
++          start,
++        );
++        ledger.onRequest(
++          connection('b', ['\u{1F1FA}\u{1F1F8} NY', 'Work']),
++          start,
++        );
++        ledger.onTraffic({'a': (upload: 100, download: 0)}, after(1));
++        ledger.onTraffic({'b': (upload: 200, download: 0)}, after(1));
++        expect(ledger.visible(['Work'], after(1)).last.countryCode, 'US');
++        ledger.onRequest(connection('c', ['node', 'Work']), start);
++        ledger.onTraffic({'c': (upload: 300, download: 0)}, after(2));
++        expect(ledger.visible(['Work'], after(2)).last.countryCode, isNull);
++      },
++    );
++
++    test(
++      'the DIRECT switch claims a country only when all its flows agree',
++      () {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(connection('a', ['DIRECT \u{1F1F7}\u{1F1FA}']), start);
++        ledger.onRequest(connection('b', ['DIRECT']), start);
++        ledger.onTraffic({'a': (upload: 100, download: 0)}, after(1));
++        ledger.onTraffic({'b': (upload: 200, download: 0)}, after(1));
++        expect(ledger.visible(['Work'], after(1)).first.countryCode, isNull);
++        // A fresh pair of samples after the long gap keeps the RU flow in
++        // the five-minute window while the neutral flow ages out of it.
++        ledger.onTraffic({'a': (upload: 200, download: 0)}, after(298));
++        ledger.onTraffic({'a': (upload: 300, download: 0)}, after(299));
++        expect(ledger.visible(['Work'], after(302)).first.countryCode, 'RU');
++      },
++    );
++
++    test('REJECT chains never reach the DIRECT aggregate or tooltip', () {
++      for (final chains in [
++        ['REJECT'],
++        ['Reject-DROP'],
++        ['REJECT', 'DIRECT'],
++        ['DIRECTORY'],
++      ]) {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(connection('a', chains), start);
++        ledger.onTraffic(total(1024), after(1));
++        final direct = ledger.visible(['Work'], after(1)).first;
++        expect(direct.reserved, isTrue, reason: chains.toString());
++        expect(direct.active, isFalse, reason: chains.toString());
++        expect(direct.target, PortalFilterTarget.direct);
++        ledger.seedBaselines([
++          connection('a', chains).copyWith(upload: 1024),
++        ], after(1));
++        final tooltip = ledger.tooltip('DIRECT', ['Work'], after(1))!;
++        expect(tooltip.openConnections, 0, reason: chains.toString());
++        expect(tooltip.connections, isEmpty, reason: chains.toString());
++      }
++    });
++
++    test('tooltip counts open connections from the snapshot, not historic '
++        'requests', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['node', 'Work']), start);
++      ledger.onRequest(connection('b', ['node', 'Work']), start);
++      ledger.onRequest(connection('c', ['node', 'Work']), start);
++      ledger.onRequest(connection('d', ['node', 'Work']), start);
++      ledger.onTraffic({'a': (upload: 512, download: 0)}, after(1));
++      ledger.onTraffic({'b': (upload: 1024, download: 0)}, after(1));
++      ledger.seedBaselines([
++        connection('a', ['node', 'Work']).copyWith(upload: 512),
++        connection('c', ['node', 'Work']),
++        connection('e', [
++          'node',
++          'Work',
++        ]).copyWith(metadata: const Metadata(host: 'private.example.com')),
++      ], after(1));
++      final tooltip = ledger.tooltip('Work', ['Work'], after(1))!;
++      expect(tooltip.fromSnapshot, isTrue);
++      expect(tooltip.openConnections, 3);
++      final byId = {for (final c in tooltip.connections) c.id: c};
++      expect(byId.keys.toSet(), {'a', 'c', 'e'});
++      expect(byId['a']!.uploadBytesPerSecond, 512);
++      expect(byId['a']!.active, isTrue);
++      expect(byId['c']!.active, isFalse);
++      expect(byId['c']!.uploadBytesPerSecond, 0);
++      expect(byId['c']!.downloadBytesPerSecond, 0);
++      expect(byId['c']!.countryCode, isNull);
++      expect(byId['e']!.host, 'private.example.com');
++    });
++
++    test(
++      'the tooltip caps its list at six while reporting the exact open count',
++      () {
++        final ledger = PortalFilterFlowLedger();
++        for (var i = 0; i < 8; i++) {
++          ledger.onRequest(connection('c$i', ['node', 'Work']), start);
++          ledger.onTraffic({
++            'c$i': (upload: (i + 1) * 100, download: 0),
++          }, after(1));
++        }
++        ledger.seedBaselines([
++          for (var i = 0; i < 8; i++)
++            connection('c$i', ['node', 'Work']).copyWith(upload: (i + 1) * 100),
++        ], after(1));
++        final tooltip = ledger.tooltip('Work', ['Work'], after(1))!;
++        expect(tooltip.openConnections, 8);
++        expect(tooltip.connections, hasLength(6));
++        expect(tooltip.connections.map((c) => c.id), [
++          'c7',
++          'c6',
++          'c5',
++          'c4',
++          'c3',
++          'c2',
++        ]);
++      },
++    );
++
++    test('without a snapshot only live event-feed flows are counted', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['node', 'Work']), start);
++      ledger.onRequest(connection('b', ['node', 'Work']), start);
++      ledger.onTraffic({'a': (upload: 512, download: 0)}, after(1));
++      final early = ledger.tooltip('Work', ['Work'], after(2))!;
++      expect(early.fromSnapshot, isFalse);
++      expect(early.openConnections, 1);
++      expect(early.connections.single.id, 'a');
++      ledger.onTraffic({'b': (upload: 1024, download: 0)}, after(2));
++      final both = ledger.tooltip('Work', ['Work'], after(2))!;
++      expect(both.openConnections, 2);
++      // A flow idle past the live window drops out of the safe count.
++      final stale = ledger.tooltip('Work', ['Work'], after(3))!;
++      expect(stale.openConnections, 1);
++      expect(stale.connections.single.id, 'b');
++    });
++
++    test('rows expose the open-connection count from the latest snapshot', () {
++      final ledger = PortalFilterFlowLedger();
++      ledger.onRequest(connection('a', ['node', 'Work']), start);
++      ledger.onTraffic({'a': (upload: 512, download: 0)}, after(1));
++      ledger.seedBaselines([
++        connection('a', ['node', 'Work']).copyWith(upload: 512),
++        connection('b', ['node', 'Work']),
++        connection('c', ['DIRECT']),
++      ], after(1));
++      final rows = ledger.visible(['Work'], after(1));
++      expect(rows.first.name, 'DIRECT');
++      expect(rows.first.openConnections, 1);
++      expect(rows[1].name, 'Work');
++      expect(rows[1].openConnections, 2);
++      expect(rows[1].target, PortalFilterTarget.portal);
++      expect(rows.first.target, PortalFilterTarget.direct);
++    });
++
++    test(
++      'tooltipFor shares a fresh snapshot and forces one when it ages',
++      () async {
++        final core = _Core();
++        final container = ProviderContainer(
++          overrides: [coreHandlerProvider.overrideWithValue(core)],
++        );
++        addTearDown(container.dispose);
++        container.read(coreStatusProvider.notifier).value =
++            CoreStatus.connected;
++        final sink = container.read(portalFlowProvider.notifier);
++        sink.onRequest(connection('a', ['node', 'Work']), start);
++        sink.onTraffic({'a': (upload: 512, download: 0)}, after(1));
++        final first = sink.tooltipFor('Work', ['Work'], now: after(2));
++        expect(core.snapshots, hasLength(1));
++        // A concurrent open shares the same in-flight snapshot.
++        final concurrent = sink.tooltipFor('Work', ['Work'], now: after(2));
++        expect(core.snapshots, hasLength(1));
++        core.snapshots.single.complete([
++          connection('a', ['node', 'Work']).copyWith(upload: 512),
++        ]);
++        final results = await Future.wait([first, concurrent]);
++        expect(
++          results.every((t) => t!.fromSnapshot && t.openConnections == 1),
++          isTrue,
++        );
++        // Inside the reuse window no new core call happens.
++        final reused = await sink.tooltipFor('Work', ['Work'], now: after(3));
++        expect(reused!.fromSnapshot, isTrue);
++        expect(core.snapshots, hasLength(1));
++        // Beyond the window the tooltip forces exactly one fresh snapshot,
++        // even though the background throttle would still hold it back.
++        final fresh = sink.tooltipFor('Work', ['Work'], now: after(6));
++        expect(core.snapshots, hasLength(2));
++        core.snapshots.last.complete([
++          connection('a', ['node', 'Work']).copyWith(upload: 1024),
++        ]);
++        final refreshed = await fresh;
++        expect(refreshed!.fromSnapshot, isTrue);
++      },
++    );
++
++    test('a tooltip on a disconnected core never calls out and stays on event '
++        'facts', () async {
++      final core = _Core();
++      final container = ProviderContainer(
++        overrides: [coreHandlerProvider.overrideWithValue(core)],
++      );
++      addTearDown(container.dispose);
++      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
++      final sink = container.read(portalFlowProvider.notifier);
++      sink.onRequest(connection('a', ['node', 'Work']), start);
++      sink.onTraffic({'a': (upload: 512, download: 0)}, after(1));
++      container.read(coreStatusProvider.notifier).value =
++          CoreStatus.disconnected;
++      final tooltip = await sink.tooltipFor('Work', ['Work'], now: after(2));
++      expect(core.snapshots, isEmpty);
++      expect(tooltip!.fromSnapshot, isFalse);
++      expect(tooltip.openConnections, 1);
++      expect(tooltip.connections.single.id, 'a');
++    });
++
++    test(
++      'a named filter whose chain exits DIRECT keeps its own direct card '
++      'and feeds the hub aggregate exactly once', () {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(connection('a', ['DIRECT', 'Social']), start);
++        ledger.onRequest(connection('b', ['DIRECT']), start);
++        ledger.onTraffic({'a': (upload: 1024, download: 512)}, after(1));
++        ledger.onTraffic({'b': (upload: 256, download: 0)}, after(1));
++        final rows = ledger.visible(['Social'], after(1));
++        expect(rows.map((row) => row.name), ['DIRECT', 'Social']);
++        // The hub aggregate carries named + anonymous DIRECT bytes, once each.
++        final hub = rows.first;
++        expect(hub.target, PortalFilterTarget.direct);
++        expect(hub.reserved, isFalse);
++        expect(hub.uploadBytesPerSecond, 1280);
++        expect(hub.downloadBytesPerSecond, 512);
++        expect(hub.bytesPerSecond, 1792);
++        // The named card keeps its own identity, rates and direct target.
++        final social = rows[1];
++        expect(social.target, PortalFilterTarget.direct);
++        expect(social.isDirect, isTrue);
++        expect(social.uploadBytesPerSecond, 1024);
++        expect(social.downloadBytesPerSecond, 512);
++        expect(social.bytesPerSecond, 1536);
++        // No portal row absorbed any of it: no extra global double count.
++        expect(
++          rows.where((row) => row.target == PortalFilterTarget.portal),
++          isEmpty,
++        );
++      },
++    );
++
++    test(
++      'mixed direct and portal traffic under one named filter splits '
++      'honestly into two rows', () {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(connection('a', ['DIRECT', 'Social']), start);
++        ledger.onRequest(connection('b', ['node', 'Social']), start);
++        ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
++        ledger.onTraffic({'b': (upload: 2048, download: 0)}, after(1));
++        final rows = ledger.visible(['Social'], after(1));
++        expect(rows.map((row) => row.name), ['DIRECT', 'Social', 'Social']);
++        final byTarget = {
++          for (final row in rows.skip(1)) row.target: row,
++        };
++        expect(
++          byTarget.keys.toSet(),
++          {PortalFilterTarget.direct, PortalFilterTarget.portal},
++        );
++        expect(byTarget[PortalFilterTarget.direct]!.bytesPerSecond, 1024);
++        expect(byTarget[PortalFilterTarget.portal]!.bytesPerSecond, 2048);
++        // The hub aggregate counts only the direct side, exactly once.
++        expect(rows.first.bytesPerSecond, 1024);
++      },
++    );
++
++    test(
++      'named REJECT chains never become direct cards or hub bytes',
++      () {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(connection('a', ['REJECT', 'Social']), start);
++        ledger.onRequest(connection('b', ['DIRECT']), start);
++        ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
++        final rows = ledger.visible(['Social'], after(1));
++        expect(rows.first.reserved, isTrue);
++        expect(rows.first.bytesPerSecond, 0);
++        expect(
++          rows.where(
++            (row) =>
++                row.target == PortalFilterTarget.direct && row.name != 'DIRECT',
++          ),
++          isEmpty,
++        );
++      },
++    );
++
++    test(
++      'a split named filter opens independent tooltips per target',
++      () {
++        final ledger = PortalFilterFlowLedger();
++        ledger.onRequest(connection('a', ['DIRECT', 'Social']), start);
++        ledger.onRequest(connection('b', ['node', 'Social']), start);
++        ledger.onRequest(connection('c', ['DIRECT']), start);
++        ledger.onTraffic({'a': (upload: 1024, download: 0)}, after(1));
++        ledger.onTraffic({'b': (upload: 2048, download: 0)}, after(1));
++        ledger.seedBaselines([
++          connection('a', ['DIRECT', 'Social']).copyWith(upload: 1024),
++          connection('b', ['node', 'Social']).copyWith(upload: 2048),
++          connection('c', ['DIRECT']),
++        ], after(1));
++        final directTip = ledger.tooltip(
++          'Social',
++          ['Social'],
++          after(1),
++          target: PortalFilterTarget.direct,
++        )!;
++        expect(directTip.target, PortalFilterTarget.direct);
++        expect(directTip.openConnections, 1);
++        expect(directTip.connections.single.id, 'a');
++        final portalTip = ledger.tooltip('Social', ['Social'], after(1))!;
++        expect(portalTip.target, PortalFilterTarget.portal);
++        expect(portalTip.openConnections, 1);
++        expect(portalTip.connections.single.id, 'b');
++        // The DIRECT aggregate matches every real DIRECT exit, named or not.
++        final hubTip = ledger.tooltip('DIRECT', ['Social'], after(1))!;
++        expect(hubTip.openConnections, 2);
++        expect({for (final c in hubTip.connections) c.id}, {'a', 'c'});
++      },
++    );
++
++    test(
++      'a visibility toggle drops the stale snapshot for the next tooltip',
++      () async {
++        final core = _Core();
++        final container = ProviderContainer(
++          overrides: [coreHandlerProvider.overrideWithValue(core)],
++        );
++        addTearDown(container.dispose);
++        container.read(coreStatusProvider.notifier).value =
++            CoreStatus.connected;
++        final sink = container.read(portalFlowProvider.notifier);
++        sink.onRequest(connection('a', ['node', 'Work']), start);
++        sink.onTraffic({'a': (upload: 512, download: 0)}, after(1));
++        final first = sink.syncBaselines(after(2));
++        core.snapshots.single.complete([
++          connection('a', ['node', 'Work']).copyWith(upload: 512),
++        ]);
++        await first;
++        final before = await sink.tooltipFor('Work', ['Work'], now: after(2));
++        expect(before!.openConnections, 1);
++        expect(core.snapshots, hasLength(1));
++        container.read(appVisibleProvider.notifier).value = false;
++        container.read(appVisibleProvider.notifier).value = true;
++        final pending = sink.tooltipFor('Work', ['Work'], now: after(4));
++        expect(core.snapshots, hasLength(2));
++        core.snapshots.last.complete([
++          connection('b', ['node', 'Work']),
++        ]);
++        final afterToggle = await pending;
++        expect(afterToggle!.fromSnapshot, isTrue);
++        expect(afterToggle.openConnections, 1);
++        expect(afterToggle.connections.single.id, 'b');
++      },
++    );
++  });
+ }

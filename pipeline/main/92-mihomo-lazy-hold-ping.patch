@@ -1,0 +1,310 @@
+diff --git a/core/host_active.go b/core/host_active.go
+index 52e232b39e355824b4f4180f8483f9f285897060..e40bf1d64d05ca1467d0457b773d1dde582e4b6b 100644
+--- a/core/host_active.go
++++ b/core/host_active.go
+@@ -3,6 +3,7 @@ package core
+ import (
+ 	"sync/atomic"
+ 
++	adapterprovider "github.com/metacubex/mihomo/adapter/provider"
+ 	"github.com/metacubex/mihomo/component/powersave"
+ 	"github.com/metacubex/mihomo/tunnel/statistic"
+ )
+@@ -12,16 +13,35 @@ var hostActive atomic.Bool
+ 
+ func init() {
+ 	hostActive.Store(true)
++	// A fresh process starts out of the host's sight: an Android tile-only
++	// process has no event listener yet, so the lazy skip stays held until
++	// the app attaches and reports visible. A desktop host always has a
++	// listener and starts released.
++	syncLazyHold()
+ }
+ 
+ func hostWantsEvents() bool {
+ 	return hasEventListener() && hostActive.Load()
+ }
+ 
++// syncLazyHold pushes the host's event-facing state into the vendored
++// scheduler: the lazy skip is held unless a visible host can receive the
++// fresh readings. A tile-only Android process (no listener) therefore keeps
++// the stock lazy skip even though nobody ever reported it invisible.
++func syncLazyHold() {
++	adapterprovider.SetLazyHold(!hostWantsEvents())
++}
++
+ func handleSetHostActive(active bool) bool {
+ 	if hostActive.Swap(active) == active {
+ 		return true
+ 	}
++	// While the host is in use the rows on screen must keep refreshing: the
++	// owner's selected interval keeps measuring even for lazy providers, so
++	// the lazy hold is released. Backgrounded, the stock lazy skip returns —
++	// an idle provider must not wake the radio — and a stopped portal stays
++	// paused regardless (the pause gate wins inside the scheduler).
++	syncLazyHold()
+ 	// The core's own powersave decides what the periodic work may do while the device is
+ 	// in use: with the host out of sight the statistic ticker sleeps once traffic is zero
+ 	// and idle sessions are closed; back in sight everything runs as configured. Built
+diff --git a/core/host_active_lazy_hold_test.go b/core/host_active_lazy_hold_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee378634593a9ee01d1ac33095c7a7c70f9902d9
+--- /dev/null
++++ b/core/host_active_lazy_hold_test.go
+@@ -0,0 +1,37 @@
++//go:build !android
++
++package core
++
++import (
++	"testing"
++
++	adapterprovider "github.com/metacubex/mihomo/adapter/provider"
++)
++
++// TestHostActivityHoldsTheProviderLazyGate proves the wrapper pushes the host
++// visibility state into the vendored scheduler: a visible host releases the
++// lazy hold (the owner's selected interval keeps measuring), a backgrounded
++// host holds it (idle lazy providers skip their ticks as before). The
++// Android-tagged host_active test covers the watcher side of the same
++// transition; this one runs on every desktop host.
++func TestHostActivityHoldsTheProviderLazyGate(t *testing.T) {
++	oldActive := hostActive.Load()
++	t.Cleanup(func() {
++		handleSetHostActive(oldActive)
++		stopDelayWatch()
++	})
++	stopDelayWatch()
++
++	if !handleSetHostActive(false) {
++		t.Fatal("backgrounding the host did not take")
++	}
++	if !adapterprovider.LazyHold() {
++		t.Fatal("a backgrounded host released the lazy hold")
++	}
++	if !handleSetHostActive(true) {
++		t.Fatal("activating the host did not take")
++	}
++	if adapterprovider.LazyHold() {
++		t.Fatal("a visible host still holds the lazy gate")
++	}
++}
+diff --git a/core/lib.go b/core/lib.go
+index f2db3db130e86045a36699043eaafa2828de688e..87bc1e0af8c1f5254464d30ab194fc8d282dee36 100644
+--- a/core/lib.go
++++ b/core/lib.go
+@@ -220,6 +220,11 @@ func SetEventListener(listener func([]byte)) {
+ 	eventListener = listener
+ 	listening.Store(listener != nil)
+ 	eventListenerLock.Unlock()
++	// A tile-only process has no listener: its lazy providers keep the stock
++	// skip until the app attaches. The engine attaching (or detaching) can
++	// also be the first visibility signal a resumed host sends, so the
++	// provider hold is recomputed from the current state.
++	syncLazyHold()
+ 	if listener == nil {
+ 		stopRouteWatch()
+ 	}
+diff --git a/core/profile_auto_ping.go b/core/profile_auto_ping.go
+index e6ea7db76f3b57a229079429eb546fe5346cd5b7..b464b48c65af08b922760495580a2d5ce503a0a8 100644
+--- a/core/profile_auto_ping.go
++++ b/core/profile_auto_ping.go
+@@ -34,6 +34,10 @@ func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
+ 		setNativePingScalar(group, "interval", strconv.Itoa(seconds), "!!int")
+ 		// A group the subscription declared lazy stays lazy: the owner's period
+ 		// must not make the core sweep every node while the portal is unused.
++		// The runtime scheduler releases the lazy skip while the host is
++		// visible (SetLazyHold in the vendored provider) so the selected
++		// period still refreshes the rows on screen, and holds it again in the
++		// background; a stopped portal stays paused regardless.
+ 		use := resolveAlias(mappingValue(group, "use"))
+ 		if use == nil || use.Kind != yaml.SequenceNode {
+ 			continue
+diff --git a/core/third_party/prizrak-core/adapter/provider/healthcheck.go b/core/third_party/prizrak-core/adapter/provider/healthcheck.go
+index c7a11ac3c0b763668f553057821d0b92f2c37fb0..9c61f30857e2ee622ff417b54a92c9bfebc32c84 100644
+--- a/core/third_party/prizrak-core/adapter/provider/healthcheck.go
++++ b/core/third_party/prizrak-core/adapter/provider/healthcheck.go
+@@ -56,6 +56,27 @@ type HealthCheck struct {
+ 	resetCh chan struct{}
+ }
+ 
++// lazyHold keeps the stock lazy skip while the host is out of sight. The
++// Portal wrapper sets it from the host's visibility: while the app is visible
++// the owner's selected interval must keep measuring — the rows on screen must
++// keep refreshing — even for a lazy provider nothing has touched for longer
++// than the interval. Backgrounded, an idle lazy provider must not wake the
++// radio, so the stock skip applies again. Manual checks are never held, and a
++// stopped portal's pause wins over both states. The hold defaults to released,
++// matching the wrapper's host-active default.
++var lazyHold atomic.Bool
++
++// SetLazyHold stores whether the automatic cycle must keep the lazy skip for
++// providers nobody touched within the interval.
++func SetLazyHold(hold bool) {
++	lazyHold.Store(hold)
++}
++
++// LazyHold reports the host's current hold state.
++func LazyHold() bool {
++	return lazyHold.Load()
++}
++
+ // healthCheckRegistry holds every live provider scheduler so a completed
+ // manual measurement of one group or leaf restarts the core's automatic
+ // countdowns too, not only the provider-wide check.
+@@ -184,19 +205,23 @@ func (hc *HealthCheck) check() {
+ // scheduledCheck is the automatic cycle's check; it runs on the scheduled
+ // single-flight so a manual check never coalesces with or resets it. A lazy
+ // provider that has not been touched within the interval skips its tick, as
+-// in the stock scheduler.
++// in the stock scheduler — but only while the host holds the lazy gate: with
++// the host active (app visible) the automatic cycle keeps measuring on the
++// configured interval, so the rows on screen keep refreshing.
+ func (hc *HealthCheck) scheduledCheck() {
+ 	if hc.paused() {
+ 		log.Debugln("Skip health check while the portal is stopped")
+ 		return
+ 	}
+-	lastTouch := hc.lastTouch.Load()
+-	since := time.Since(lastTouch)
+-	if !hc.lazy || since < hc.interval {
+-		hc.run(hc.scheduledDo)
+-	} else {
+-		log.Debugln("Skip once health check because we are lazy")
++	if hc.lazy {
++		lastTouch := hc.lastTouch.Load()
++		since := time.Since(lastTouch)
++		if since >= hc.interval && lazyHold.Load() {
++			log.Debugln("Skip once health check because we are lazy")
++			return
++		}
+ 	}
++	hc.run(hc.scheduledDo)
+ }
+ 
+ // run checks every url on the given single-flight: at most one check runs at a
+diff --git a/core/third_party/prizrak-core/adapter/provider/lazy_hold_test.go b/core/third_party/prizrak-core/adapter/provider/lazy_hold_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc7f857494832097a574f2108b111fa80d05ef3e
+--- /dev/null
++++ b/core/third_party/prizrak-core/adapter/provider/lazy_hold_test.go
+@@ -0,0 +1,99 @@
++package provider
++
++import (
++	"testing"
++	"time"
++
++	"github.com/metacubex/mihomo/common/singledo"
++	C "github.com/metacubex/mihomo/constant"
++)
++
++// TestAnAgedLazyProviderStillChecksWhileTheHostIsActive is the Android
++// regression: the owner selected a short interval, the app is visible, and no
++// traffic has touched the provider for far longer than the interval. The
++// automatic cycle must keep measuring — the rows on screen must keep
++// refreshing — while the host stays active. Only a backgrounded host may fall
++// back to the lazy skip. The hold defaults to released, matching the
++// wrapper's host-active default.
++func TestAnAgedLazyProviderStillChecksWhileTheHostIsActive(t *testing.T) {
++	t.Cleanup(func() { SetLazyHold(false) })
++	proxy := &scheduleProxy{}
++	hc := NewHealthCheck([]C.Proxy{proxy}, scheduleTestURL, 1000, 30, true, nil)
++	defer hc.close()
++	// The start touch happened long ago: nothing has used the provider since.
++	hc.touch()
++	hc.lastTouch.Store(time.Now().Add(-2 * time.Hour))
++
++	hc.scheduledCheck()
++	if got := proxy.count(); got != 1 {
++		t.Fatalf("active host: an aged lazy provider skipped its tick (%d checks, want 1)", got)
++	}
++}
++
++// TestABackgroundedHostKeepsTheLazySkip proves the energy behavior survives:
++// with the hold on, an idle lazy provider skips its ticks, while a touch
++// within the interval still lets one run, exactly like the stock scheduler.
++func TestABackgroundedHostKeepsTheLazySkip(t *testing.T) {
++	t.Cleanup(func() { SetLazyHold(false) })
++	SetLazyHold(true)
++	proxy := &scheduleProxy{}
++	hc := NewHealthCheck([]C.Proxy{proxy}, scheduleTestURL, 1000, 30, true, nil)
++	defer hc.close()
++
++	hc.touch()
++	hc.lastTouch.Store(time.Now().Add(-2 * time.Hour))
++	hc.scheduledCheck()
++	if got := proxy.count(); got != 0 {
++		t.Fatalf("backgrounded host: an aged lazy provider ran a check (%d checks, want 0)", got)
++	}
++
++	// A provider used within the interval is checked once, as in stock.
++	hc.touch()
++	hc.scheduledCheck()
++	if got := proxy.count(); got != 1 {
++		t.Fatalf("backgrounded host: a touched lazy provider skipped its tick (%d checks, want 1)", got)
++	}
++}
++
++// TestTheAutomaticCycleKeepsCheckingWhileTheHostIsActive drives the real
++// process() timer of a lazy provider whose start touch aged out: with the
++// host active every automatic tick must run, not only the first one.
++func TestTheAutomaticCycleKeepsCheckingWhileTheHostIsActive(t *testing.T) {
++	t.Cleanup(func() { SetLazyHold(false) })
++	proxy := &scheduleProxy{}
++	hc := NewHealthCheck([]C.Proxy{proxy}, scheduleTestURL, 1000, 30, true, nil)
++	hc.interval = 100 * time.Millisecond
++	// Drop the single-flight result window so the fast ticks are not coalesced
++	// by the one-second cooldown: this test measures cadence, not coalescing.
++	hc.singleDo = singledo.NewSingle[struct{}](0)
++	hc.scheduledDo = singledo.NewSingle[struct{}](0)
++	defer hc.close()
++
++	go hc.process()
++
++	// The initial check plus several automatic ticks must all run even though
++	// nothing touched the provider again.
++	deadline := time.Now().Add(3 * time.Second)
++	for proxy.count() < 4 {
++		if time.Now().After(deadline) {
++			t.Fatalf("active host: lazy cycle produced only %d checks, want >= 4", proxy.count())
++		}
++		time.Sleep(10 * time.Millisecond)
++	}
++}
++
++// TestAStoppedPortalSkipsEvenWhileTheHostIsActive proves the pause gate wins
++// over the released lazy hold: a stopped portal keeps its energy behavior.
++func TestAStoppedPortalSkipsEvenWhileTheHostIsActive(t *testing.T) {
++	t.Cleanup(func() { SetLazyHold(false) })
++	proxy := &scheduleProxy{}
++	hc := NewHealthCheck([]C.Proxy{proxy}, scheduleTestURL, 1000, 30, true, nil)
++	defer hc.close()
++	hc.touch()
++	hc.setPaused(true)
++
++	hc.scheduledCheck()
++	if got := proxy.count(); got != 0 {
++		t.Fatalf("stopped portal: a check ran while the schedule is paused (%d checks, want 0)", got)
++	}
++}
+diff --git a/lib/core/auto_ping_interval.dart b/lib/core/auto_ping_interval.dart
+index 3f0466f7d58ca635fdaea30f862276904ce5f0f3..d6b607023ee1c0d807bbe767b4c8749b74f70d80 100644
+--- a/lib/core/auto_ping_interval.dart
++++ b/lib/core/auto_ping_interval.dart
+@@ -2,9 +2,12 @@
+ ///
+ /// Passing null means "as in the subscription" and leaves every group and
+ /// provider unchanged. A selected period overrides existing values, including
+-/// provider health checks reached through `use:` groups. Native checks must not
+-/// go idle while the portal tunnel is disconnected, so the selected period is
+-/// non-lazy. The saved subscription itself is never modified.
++/// provider health checks reached through `use:` groups. The subscription's
++/// lazy flags are left as they are: the core's scheduler holds the lazy skip
++/// only while the host is out of sight (background/stopped energy behavior)
++/// and runs the selected period while the app is visible and the portal is
++/// running, so the rows on screen keep refreshing. The saved subscription
++/// itself is never modified.
+ library;
+ 
+ import '../common/constant.dart' show defaultTestUrl;

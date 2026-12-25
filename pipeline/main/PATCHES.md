@@ -138,3 +138,39 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-022. Product commit `1d2dcd1c` (1 product path); patch SHA-256 `b3107a100cecc4c114281de9902be1ce1ba9f1b981edc045e9fb5aff3b5bbe42`, 439 bytes.
 - Change: `pubspec.yaml` now reads `version: 0.8.00+2026122003` (literal `0.8.00`, not normalized). Pipeline driver now uses `VERSION = '0.8.00'`, `PATCH = 314`; the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 314 = 2026127314`, suffix 314, greater than patch 313's `2026127313`.
 - Verification: scratch `dart pub get --offline` exited 0 for `version: 0.8.00` and for `0.8.00+2026122003`; `pub_semver` probe parses both and preserves the raw literal in `toString()`; Flutter's manifest parser uses `Version.parse(verStr)` and returns `version.toString()` preserving leading zeros (source read). `python3 pipeline/release/test_build_release.py` passed 43 tests; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `e0cd50e0b1b774d8d1a95b6218fcf43ba1e64780`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; if a platform packaging step rejects `0.8.00`, report its exact output before altering the literal. Installed behavior was not tested.
+
+## 89-portal-sky-motion.patch
+
+- Requirement: R-MAIN-023. Product commit `a51a6e95` (3 product paths); patch SHA-256 `4dec0e45948e5eb4b61dd5de72ad76ee595053a5efc3d7c2717e0a89d3f0efd0`, 37606 bytes.
+- Change: all epoch-varying sky quantities now come from one deterministic `PortalSkyGeometry` contract — comet paths rotate into a fresh rim sector per epoch, planets resolve distinct headings/colours/sizes per flyby, nebulae sway around their base spots — and losing focus renders the lit disc once through a static blur instead of a sharp frozen frame, with no clock running while unfocused.
+- Verification: seeded geometry tests (`portal_geometry_test.dart`) and RED/GREEN blur widget tests in `portal_gateway_ticker_test.dart` passed in the lane; full main replay passed. No GPU measurement was made; installed behavior unverified.
+
+## 90-filter-data-direct-aggregate.patch
+
+- Requirement: R-MAIN-024. Product commit `e0dcbb0e` (2 product paths plus the non-product `docs/PORTAL_0_8_01_FILTER_FLOW_API.md`); patch SHA-256 `9e92ac18c0acbeffb01a7a2cddb279f466755a09e77c8a2cbfd1c0ceac476387`, 48756 bytes.
+- Change: every filter row carries its real routing target (`PortalFilterTarget.portal`/`direct`); DIRECT bytes feed the named hub aggregate and never the Portal, split traffic becomes two honest rows, tooltips count real open connections from the authoritative snapshot with an empty answer meaning zero, and rates split into upload and download.
+- Verification: RED/GREEN flow-ledger and tooltip tests in `portal_filter_flow_test.dart` passed in the lane; full main replay passed. Connection hosts stay display-only and are never logged.
+
+## 91-corner-hub-direct-switch.patch
+
+- Requirement: R-MAIN-025. Product commit `0d7c1e6e` (20 product paths); patch SHA-256 `6ac7845570e3aceb38bcc6b7edaee7a52340dc931ee8faee59340da3ba7dc0f8`, 266055 bytes.
+- Change: the reserved DIRECT slot becomes a noninteractive «Прямо» switch beside the Portal's upper right with its own upward exiting cable; one immutable `PortalCircuitLayout` geometry is shared by painter and widgets; direct-track cards plug into the hub; per-card detail panels show honest no-data/zero-connection states with at most six connections; seven-language ARB and generated-catalog strings added.
+- Verification: RED/GREEN circuit, layout-geometry, hero and detail-panel widget tests passed in the lane (including `portal_filter_circuit_layout_test.dart`); full main replay passed. Installed macOS/Windows behavior unverified.
+
+## 92-mihomo-lazy-hold-ping.patch
+
+- Requirement: R-MAIN-026. Product commit `1b64c043` (7 product paths); patch SHA-256 `44086e18ee7d44bd579051b9a04bdce752b0a0ba91684234e281ba6b622e8992`, 13185 bytes.
+- Change: the vendored provider's lazy health-check skip is now held only while the host is out of sight — `SetLazyHold` in the vendored scheduler, synced from host visibility and listener attach/detach — so the owner's selected interval keeps measuring while the app is visible and an idle provider cannot wake the radio in the background. Manual checks are never held and a stopped portal stays paused.
+- Verification: RED/GREEN Go tests (`core/host_active_lazy_hold_test.go`, `core/third_party/prizrak-core/adapter/provider/lazy_hold_test.go`) passed in the lane; full main replay passed. No device energy measurement was made.
+
+## 93-xray-one-measurement-sweep.patch
+
+- Requirement: R-MAIN-027. Product commit `33886068` (19 product paths); patch SHA-256 `28dca5a043e57ab678edf1f47cc06dc27ebe6a35d92233b23ab7e113d1bc0f18`, 109986 bytes.
+- Change: one shared Xray measurement session now drives the dashboard trail and the shade number; the headless sweep chunks exactly like the app's (six tags, four workers, eight-second dials) with a progressive picker that switches AUTO the moment a batch names a freshly faster eligible node; ties keep the selected node, refused picks are not retried, a zero-row sweep reports failure and cancellation never does. The notification line is written once from the same measurement, never a second probe.
+- Verification: the lane's Kotlin JUnit run passed 125 tests (progressive picker, coordinator sweep fence, measure-slot lifecycle) and the focused Dart suites passed; full main replay passed. Installed Android behavior was not re-tested.
+
+## 94-version-0.8.01.patch
+
+- Requirement: R-MAIN-028. Product commit `39337576` (1 product path); patch SHA-256 `e0e8b37aeff2fd911ebf8e697c38067fc21dc03ee4ede34919ce22e57a5b58a3`, 439 bytes.
+- Change: `pubspec.yaml` now reads `version: 0.8.01+2026122003` (literal `0.8.01`, not normalized). Pipeline driver now uses `VERSION = '0.8.01'`, `PATCH = 315` with the matching module docstring; the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 315 = 2026127315`, suffix 315, greater than patch 314's `2026127314`.
+- Verification: `python3 pipeline/release/test_build_release.py` passed its tests; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `5ccd9aa9350edb812a23ee503f72ae049310c950`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.

@@ -155,3 +155,45 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set `pubspec.yaml` to `0.8.00+2026122003`, keep the build base byte-for-byte compatible with the monotonic versionCode formula, set release driver `VERSION = '0.8.00'` and `PATCH = 314`, register the version bump as its own `pipeline/main` patch, and never normalize the literal silently.
 - Acceptance: literal acceptance checks for Dart pub/semver and Flutter manifest handling; publication of the version patch with exact hash; driver tests; main replay with zero differing paths and reverse pass; any platform packaging rejection must be reported with exact output before changing the literal.
 - Status: product commit `1d2dcd1c`, patch 88; driver `VERSION = '0.8.00'`, `PATCH = 314`. Scratch `dart pub get --offline` exited 0 for `version: 0.8.00` and `0.8.00+2026122003`; `pub_semver` probe parses and preserves the literal text, and Flutter's manifest parser uses `Version.parse(...).toString()` (source read). Calculated Android versionCode is `2026127314` (suffix 314, greater than patch 313's `2026127313`). `python3 pipeline/release/test_build_release.py` passed 43 tests; main replay passed. No platform build or packaging was run; if a platform packaging step rejects `0.8.00`, report its exact output before altering it. Installed behavior was not tested.
+
+## R-MAIN-023: Portal sky epoch motion and focus-loss blur
+
+- Source: owner-approved 0.8.01 motion lane. The sky's comet paths, planet looks and nebula spots were drawn from per-epoch noise with no pure contract, and losing focus froze the lit portal on one sharp frame.
+- Requirement: derive every epoch-varying sky quantity from one deterministic, testable motion contract (`PortalSkyGeometry`): a comet's whole path rotates into a fresh rim sector per epoch, consecutive planet flybys cross the sky in different directions with no two simultaneous planets matching in heading, colour or size, and nebulae sway gently inside the rim. On focus loss render the lit disc once through a static blur instead of a sharp frozen frame, with no clock running while unfocused.
+- Acceptance: seeded geometry tests for comets, planets, identities and nebulae; RED/GREEN widget tests for blur on window/app blur and unblur on refocus with zero transient callbacks while blurred; targeted analyzer and main replay.
+- Status: product commit `a51a6e95`, patch 89. Geometry tests and blur widget tests passed with the lane; full replay passed. Installed behavior and GPU usage were not measured.
+
+## R-MAIN-024: Named DIRECT aggregate and honest filter-flow data
+
+- Source: owner-approved 0.8.01 filter-data lane. DIRECT bytes were summed into the Portal picture and rows had no routing target, so a chain really exiting DIRECT could not be told apart from portal traffic.
+- Requirement: attribute every filter row to its real chain exit (`PortalFilterTarget.portal`/`direct`): chains whose exit is a real DIRECT outbound belong to the «Прямо» direct switch and a named group there keeps its own card while its bytes also sum into the switch's aggregate; one name whose traffic splits across both exits becomes two honest rows. Tooltips count real currently open connections from the latest `getConnections` snapshot (an empty answer is zero, a stale feed is "no data yet"), rates split into upload and download, and connection hosts are display-only and never logged.
+- Acceptance: RED/GREEN flow-ledger and tooltip tests for exit attribution, split names, snapshot authority, rate split and the DIRECT aggregate; targeted analyzer and main replay. `docs/PORTAL_0_8_01_FILTER_FLOW_API.md` documents the contract and is non-product.
+- Status: product commit `e0dcbb0e`, patch 90; main replay passed. Installed behavior was not tested.
+
+## R-MAIN-025: Corner hub UI with the direct switch
+
+- Source: owner-approved 0.8.01 corner-hub lane over the focus-gated Corner Rows candidate: the reserved upper-left DIRECT slot becomes a noninteractive «Прямо» switch beside the Portal's upper right, with its own upward exiting cable so DIRECT bytes are never drawn into the Portal picture.
+- Requirement: render the hub from one immutable `PortalCircuitLayout` geometry shared by painter and widgets; plug DIRECT-track cards into the hub and every other row into the Portal; per-card detail panels with honest no-data/zero-connection states and at most six connections; add the seven-language strings for the hub and detail states to the ARBs and the generated catalogs.
+- Acceptance: RED/GREEN circuit, layout-geometry, hero and detail-panel widget tests; seven-language ARB and generated-catalog checks; targeted analyzer and main replay.
+- Status: product commit `0d7c1e6e`, patch 91; main replay passed. Installed macOS/Windows behavior was not tested.
+
+## R-MAIN-026: Lazy ping skip only while the host is out of sight
+
+- Source: owner-approved 0.8.01 Mihomo lane. The owner's selected ping interval could go idle for lazy providers even while the rows were on screen, because the stock lazy skip was unconditional.
+- Requirement: hold the lazy health-check skip only while the host is out of sight: while the app is visible and the portal is running the scheduler keeps measuring on the selected interval (rows keep refreshing), and backgrounded an idle lazy provider must not wake the radio. A tile-only process with no event listener stays held until the app attaches; manual checks are never held and a stopped portal stays paused.
+- Acceptance: RED/GREEN Go tests for the lazy-hold gate, host-active sync on listener attach/detach and the visibility default; targeted analyzer and main replay.
+- Status: product commit `1b64c043`, patch 92; Go provider/core tests passed in the lane; main replay passed. No device energy measurement was made.
+
+## R-MAIN-027: One shared Xray measurement for app and shade
+
+- Source: owner-approved 0.8.01 Xray lane plus P0/P1 follow-ups. The native shade and the Dart sweep ran separate measurements that could disagree, and AUTO waited for the last row before switching.
+- Requirement: one shared measurement session drives the dashboard trail and the shade number — the notification carries the same number the dashboard holds, written once, never a second probe. The headless sweep chunks exactly like the app's (six tags, four workers, eight-second dials) and folds batches into a progressive picker; AUTO switches the moment a batch names a freshly faster eligible node, ties keep the selected node, refused picks are not retried within the run, and a sweep that measured no valid row is reported as a failure while cancellation never is.
+- Acceptance: RED/GREEN Kotlin tests for the progressive picker, the coordinator sweep fence and the measure-slot lifecycle; Dart tests for progressive AUTO, refused-pick accounting, shade latency/failure reporting and no-row failure; targeted analyzer and main replay.
+- Status: product commit `33886068`, patch 93; the lane's Kotlin JUnit run passed 125 tests and the focused Dart suites passed; main replay passed. Installed Android behavior was not re-tested.
+
+## R-MAIN-028: Set the 0.8.01 release version and patch 315
+
+- Source: owner correction for the 0.8.01 target: the exact literal product version is `0.8.01` (not normalized) with patch 315. Preserve the monotonic Android versionCode invariant.
+- Requirement: set `pubspec.yaml` to `0.8.01+2026122003`, keep the build base byte-for-byte compatible with the monotonic versionCode formula, set release driver `VERSION = '0.8.01'` and `PATCH = 315` with the matching module docstring, register the version bump as its own `pipeline/main` patch, and never normalize the literal silently.
+- Acceptance: driver tests including the versionCode suffix guard; publication of the version patch with exact hash; main replay with zero differing paths and reverse pass; any platform packaging rejection must be reported with exact output before changing the literal.
+- Status: product commit `39337576`, patch 94. Calculated Android versionCode is `2026127315` (suffix 315, greater than patch 314's `2026127314`). Driver tests and main replay passed. No platform build or packaging was run; installed behavior was not tested.

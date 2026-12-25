@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "e0cd50e0b1b774d8d1a95b6218fcf43ba1e64780",
+  "product_tree": "5ccd9aa9350edb812a23ee503f72ae049310c950",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -657,7 +657,7 @@
     },
     {
       "file": "39-tile-drag-quick-settings-guide.patch",
-      "title": "Drag the \u041f tile upward in the Quick Settings guide",
+      "title": "Drag the П tile upward in the Quick Settings guide",
       "id": "tile-drag-quick-settings-guide",
       "sha256": "ef059fd2eb2498cf18d68950a8f8ed514aee6344f5ac4b405500cd750fd58af4",
       "bytes": 21808,
@@ -1418,39 +1418,126 @@
       ]
     },
     {
-      "file": "65-android-hwid.patch", "title": "Restore FlClashX Android HWID", "id": "android-hwid",
-      "sha256": "4394b9a29ed5b2fec65612e0256d5934807f95dcc3385a09703d16eae68aa593", "bytes": 20715,
-      "paths": ["core/fetch_subscription_test.go", "lib/common/device_identity.dart", "test/common/device_identity_test.dart", "test/core/panel_api_hwid_test.dart", "test/core/service_test.dart", "test/helpers/android_device_info.dart", "test/models/profile_hwid_probe_test.dart"],
+      "file": "65-android-hwid.patch",
+      "title": "Restore FlClashX Android HWID",
+      "id": "android-hwid",
+      "sha256": "4394b9a29ed5b2fec65612e0256d5934807f95dcc3385a09703d16eae68aa593",
+      "bytes": 20715,
+      "paths": [
+        "core/fetch_subscription_test.go",
+        "lib/common/device_identity.dart",
+        "test/common/device_identity_test.dart",
+        "test/core/panel_api_hwid_test.dart",
+        "test/core/service_test.dart",
+        "test/helpers/android_device_info.dart",
+        "test/models/profile_hwid_probe_test.dart"
+      ],
       "requirement": "Android HWID uses the persisted app-scoped Android ID with an independent model header."
     },
     {
-      "file": "66-autoping-reset.patch", "title": "Reset manual ping deadlines", "id": "autoping-reset",
-      "sha256": "49ab83f42976da35c8ba49be930c9af9f05ea6514011309c3cae49f0d6cc60d0", "bytes": 202063,
-      "paths": ["android/app/src/main/kotlin/com/follow/clashx/AutoPingManualClock.kt", "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt", "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt", "android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt", "android/tests/app/AutoPingManualClockTest.kt", "core/delay.go", "core/native_healthcheck.go", "core/third_party/prizrak-core/adapter/provider/healthcheck.go", "core/third_party/prizrak-core/adapter/provider/healthcheck_schedule_test.go", "lib/core/auto_ping_period.dart", "lib/manager/android_manager.dart", "lib/models/config.dart", "lib/models/generated/config.freezed.dart", "lib/models/generated/config.g.dart", "lib/plugins/portal_runtime.dart", "lib/plugins/service.dart", "lib/providers/state/auto_ping.dart", "lib/views/dashboard/portal_controls.dart", "test/core/auto_ping_period_test.dart", "test/core/auto_ping_policy_test.dart", "test/providers/auto_ping_test.dart", "test/views/dashboard/auto_ping_manual_reset_test.dart", "test/views/dashboard/auto_ping_period_test.dart", "test/views/dashboard/xray_auto_ping_start_test.dart"],
+      "file": "66-autoping-reset.patch",
+      "title": "Reset manual ping deadlines",
+      "id": "autoping-reset",
+      "sha256": "49ab83f42976da35c8ba49be930c9af9f05ea6514011309c3cae49f0d6cc60d0",
+      "bytes": 202063,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/AutoPingManualClock.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt",
+        "android/tests/app/AutoPingManualClockTest.kt",
+        "core/delay.go",
+        "core/native_healthcheck.go",
+        "core/third_party/prizrak-core/adapter/provider/healthcheck.go",
+        "core/third_party/prizrak-core/adapter/provider/healthcheck_schedule_test.go",
+        "lib/core/auto_ping_period.dart",
+        "lib/manager/android_manager.dart",
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/plugins/portal_runtime.dart",
+        "lib/plugins/service.dart",
+        "lib/providers/state/auto_ping.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/auto_ping_period_test.dart",
+        "test/core/auto_ping_policy_test.dart",
+        "test/providers/auto_ping_test.dart",
+        "test/views/dashboard/auto_ping_manual_reset_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/dashboard/xray_auto_ping_start_test.dart"
+      ],
       "requirement": "Manual measurement completion resets Xray and Mihomo automatic ping deadlines."
     },
     {
-      "file": "67-autoping-platform.patch", "title": "Platform defaults and power-state warning", "id": "autoping-platform",
-      "sha256": "7d5513590916bb3cd9264d9f4e7b604568934825f89f2b2755b731c7d03cb869", "bytes": 87823,
-      "paths": ["lib/core/auto_ping_period.dart", "lib/core/power_status.dart", "lib/models/config.dart", "lib/models/generated/config.freezed.dart", "lib/models/generated/config.g.dart", "lib/providers/config.dart", "lib/providers/state.dart", "lib/providers/state/auto_ping.dart", "lib/views/dashboard/portal_controls.dart", "test/core/auto_ping_period_test.dart", "test/core/auto_ping_platform_defaults_test.dart", "test/core/auto_ping_policy_test.dart", "test/core/auto_ping_warning_test.dart", "test/core/power_status_test.dart", "test/providers/auto_ping_test.dart", "test/views/dashboard/auto_ping_battery_warning_test.dart", "test/views/dashboard/auto_ping_manual_reset_test.dart", "test/views/dashboard/auto_ping_period_test.dart", "test/views/dashboard/xray_auto_ping_start_test.dart"],
+      "file": "67-autoping-platform.patch",
+      "title": "Platform defaults and power-state warning",
+      "id": "autoping-platform",
+      "sha256": "7d5513590916bb3cd9264d9f4e7b604568934825f89f2b2755b731c7d03cb869",
+      "bytes": 87823,
+      "paths": [
+        "lib/core/auto_ping_period.dart",
+        "lib/core/power_status.dart",
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/providers/config.dart",
+        "lib/providers/state.dart",
+        "lib/providers/state/auto_ping.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/auto_ping_period_test.dart",
+        "test/core/auto_ping_platform_defaults_test.dart",
+        "test/core/auto_ping_policy_test.dart",
+        "test/core/auto_ping_warning_test.dart",
+        "test/core/power_status_test.dart",
+        "test/providers/auto_ping_test.dart",
+        "test/views/dashboard/auto_ping_battery_warning_test.dart",
+        "test/views/dashboard/auto_ping_manual_reset_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/dashboard/xray_auto_ping_start_test.dart"
+      ],
       "requirement": "Phone auto-ping defaults to 600 seconds, TV and desktop to 120 seconds, with a battery-only laptop warning."
     },
     {
-      "file": "68-access-route.patch", "title": "Unify Access entry and Back arbitration", "id": "access-route",
-      "sha256": "dac1753254b6bcbfb796eb1717ec85833a80166405f714dc0be1ba7529ec7fba", "bytes": 24144,
-      "paths": ["lib/pages/home.dart", "lib/ui/pop_scope.dart", "lib/views/navigation.dart", "lib/views/tools.dart", "test/views/access_route_test.dart"],
+      "file": "68-access-route.patch",
+      "title": "Unify Access entry and Back arbitration",
+      "id": "access-route",
+      "sha256": "dac1753254b6bcbfb796eb1717ec85833a80166405f714dc0be1ba7529ec7fba",
+      "bytes": 24144,
+      "paths": [
+        "lib/pages/home.dart",
+        "lib/ui/pop_scope.dart",
+        "lib/views/navigation.dart",
+        "lib/views/tools.dart",
+        "test/views/access_route_test.dart"
+      ],
       "requirement": "Settings and dashboard share root Access navigation while legacy pushed routes and unsaved changes Back safely."
     },
     {
-      "file": "69-windows-upgrade.patch", "title": "Reversible Windows upgrade and updater assets", "id": "windows-upgrade",
-      "sha256": "219ed867f79db084af79b8fdeea24fa3f66aca621515593cb5711ce2068f03a9", "bytes": 37551,
-      "paths": ["lib/common/request.dart", "lib/features/update/asset.dart", "test/features/update/asset_test.dart", "test/windows_upgrade_snapshot_test.dart", "windows/packaging/exe/inno_setup.iss", "windows/packaging/exe/restore_snapshot.ps1", "windows/packaging/exe/upgrade_snapshot.ps1"],
+      "file": "69-windows-upgrade.patch",
+      "title": "Reversible Windows upgrade and updater assets",
+      "id": "windows-upgrade",
+      "sha256": "219ed867f79db084af79b8fdeea24fa3f66aca621515593cb5711ce2068f03a9",
+      "bytes": 37551,
+      "paths": [
+        "lib/common/request.dart",
+        "lib/features/update/asset.dart",
+        "test/features/update/asset_test.dart",
+        "test/windows_upgrade_snapshot_test.dart",
+        "windows/packaging/exe/inno_setup.iss",
+        "windows/packaging/exe/restore_snapshot.ps1",
+        "windows/packaging/exe/upgrade_snapshot.ps1"
+      ],
       "requirement": "Retire legacy Windows binaries reversibly and recognize the published Windows installer names."
     },
     {
-      "file": "70-version-0.7.95.patch", "title": "Local 0.7.95 candidate version", "id": "version-0.7.95",
-      "sha256": "84e4b2346a4dcea85f208324e8a025ee6c03fbecb1df6a1994540dca61edc2c7", "bytes": 439,
-      "paths": ["pubspec.yaml"],
+      "file": "70-version-0.7.95.patch",
+      "title": "Local 0.7.95 candidate version",
+      "id": "version-0.7.95",
+      "sha256": "84e4b2346a4dcea85f208324e8a025ee6c03fbecb1df6a1994540dca61edc2c7",
+      "bytes": 439,
+      "paths": [
+        "pubspec.yaml"
+      ],
       "requirement": "Set the locally testable release candidate to 0.7.95 with a monotonic Android version code."
     },
     {
@@ -1593,7 +1680,9 @@
       "id": "version-0.7.96",
       "sha256": "325d27638280f16831adbb5999419fd1bdf00fc6ae5d9138ab4b15db810df5da",
       "bytes": 439,
-      "paths": ["pubspec.yaml"],
+      "paths": [
+        "pubspec.yaml"
+      ],
       "requirement": "R-095-004: ship all tested 0.7.95 follow-up patches as Portal 0.7.96 with a monotonic Android version code."
     },
     {
@@ -1683,7 +1772,10 @@
       "id": "tv-intro-protocol-badge",
       "sha256": "54a8bc41655ad0653188a296a73e885a562b16d6cc9fa3d2aeb48ce325e97299",
       "bytes": 7781,
-      "paths": ["lib/views/dashboard/portal_controls.dart", "test/views/dashboard/portal_mode_control_test.dart"],
+      "paths": [
+        "lib/views/dashboard/portal_controls.dart",
+        "test/views/dashboard/portal_mode_control_test.dart"
+      ],
       "requirement": "R-098-001: no automatic or manual Simple intro on TV; R-098-002: Xray server-row badges show the protocol, preserving delay, routing and Network badges."
     },
     {
@@ -1692,7 +1784,9 @@
       "id": "version-0.7.98",
       "sha256": "6070cd2cd336d190e33704c9e84591b18f042763bb6318c1f87e5e8d03522b57",
       "bytes": 439,
-      "paths": ["pubspec.yaml"],
+      "paths": [
+        "pubspec.yaml"
+      ],
       "requirement": "R-098-003: all-platform release metadata carries 0.7.98 with monotonic Android build and patch 312."
     },
     {
@@ -1701,7 +1795,9 @@
       "id": "versioncode-0.7.98",
       "sha256": "2e74037da5b21b5e659e5cecfb44d7bf9f089a3ad8a581501713f92fd5dfd35c",
       "bytes": 439,
-      "paths": ["pubspec.yaml"],
+      "paths": [
+        "pubspec.yaml"
+      ],
       "requirement": "R-098-003: correct pubspec build base so Android versionCode's last three digits equal patch 313 and exceed patch 311."
     },
     {
@@ -1778,8 +1874,122 @@
       "id": "version-0.8.00",
       "sha256": "b3107a100cecc4c114281de9902be1ce1ba9f1b981edc045e9fb5aff3b5bbe42",
       "bytes": 439,
-      "paths": ["pubspec.yaml"],
+      "paths": [
+        "pubspec.yaml"
+      ],
       "requirement": "R-MAIN-022: set the literal product version 0.8.00 with build base 2026122003 and release patch 314 so Android versionCode remains monotonic with suffix 314."
+    },
+    {
+      "id": "portal-sky-motion",
+      "file": "89-portal-sky-motion.patch",
+      "title": "Give the portal sky epoch motion and a focus-loss blur",
+      "requirement": "R-MAIN-023: give the portal sky deterministic epoch motion (rotating comet paths, per-flyby planet heading/colour/size identity, swaying nebulae) and blur the lit portal once on focus loss instead of freezing it sharply.",
+      "paths": [
+        "lib/views/dashboard/portal_gateway.dart",
+        "test/views/dashboard/portal_gateway_ticker_test.dart",
+        "test/views/dashboard/portal_geometry_test.dart"
+      ],
+      "sha256": "4dec0e45948e5eb4b61dd5de72ad76ee595053a5efc3d7c2717e0a89d3f0efd0",
+      "bytes": 37606
+    },
+    {
+      "id": "filter-data-direct-aggregate",
+      "file": "90-filter-data-direct-aggregate.patch",
+      "title": "Name the DIRECT aggregate and keep honest filter-flow data",
+      "requirement": "R-MAIN-024: attribute every filter row to its real chain exit so a named DIRECT aggregate feeds the hub and never the Portal, and keep tooltips honest with open-connection snapshots and split upload/download rates.",
+      "paths": [
+        "lib/views/dashboard/portal_filter_flow.dart",
+        "test/views/dashboard/portal_filter_flow_test.dart"
+      ],
+      "sha256": "9e92ac18c0acbeffb01a7a2cddb279f466755a09e77c8a2cbfd1c0ceac476387",
+      "bytes": 48756
+    },
+    {
+      "id": "corner-hub-direct-switch",
+      "file": "91-corner-hub-direct-switch.patch",
+      "title": "Corner hub UI with the direct switch and connection details",
+      "requirement": "R-MAIN-025: render the direct-switch hub beside the Portal with its own exiting cable, per-card connection detail panels and seven-language strings, with every DIRECT byte kept out of the Portal picture.",
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/dashboard/portal_filter_circuit.dart",
+        "test/views/dashboard/hero_test.dart",
+        "test/views/dashboard/portal_filter_circuit_layout_test.dart",
+        "test/views/dashboard/portal_filter_circuit_test.dart"
+      ],
+      "sha256": "6ac7845570e3aceb38bcc6b7edaee7a52340dc931ee8faee59340da3ba7dc0f8",
+      "bytes": 266055
+    },
+    {
+      "id": "mihomo-lazy-hold-ping",
+      "file": "92-mihomo-lazy-hold-ping.patch",
+      "title": "Hold the lazy ping skip only while the host is out of sight",
+      "requirement": "R-MAIN-026: hold the lazy health-check skip only while the host is out of sight so the owner's selected interval keeps measuring while the app is visible and an idle provider cannot wake the radio in the background.",
+      "paths": [
+        "core/host_active.go",
+        "core/host_active_lazy_hold_test.go",
+        "core/lib.go",
+        "core/profile_auto_ping.go",
+        "core/third_party/prizrak-core/adapter/provider/healthcheck.go",
+        "core/third_party/prizrak-core/adapter/provider/lazy_hold_test.go",
+        "lib/core/auto_ping_interval.dart"
+      ],
+      "sha256": "44086e18ee7d44bd579051b9a04bdce752b0a0ba91684234e281ba6b622e8992",
+      "bytes": 13185
+    },
+    {
+      "id": "xray-one-measurement-sweep",
+      "file": "93-xray-one-measurement-sweep.patch",
+      "title": "One shared measurement drives app and shade progressive AUTO",
+      "requirement": "R-MAIN-027: run one shared Xray measurement session for the app sweep and the native shade with chunked progressive AUTO, single-number latency reports and refused-pick/no-row failure accounting.",
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/XrayProgressivePicker.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/XrayShadeCatalog.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
+        "android/tests/app/PortalRuntimeCoordinatorXraySweepTest.kt",
+        "android/tests/app/ServiceStateMachineTest.kt",
+        "android/tests/app/XrayPluginMeasureSlotTest.kt",
+        "android/tests/app/XrayProgressivePickerTest.kt",
+        "lib/manager/android_manager.dart",
+        "lib/plugins/portal_runtime.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/manager/android_manager_test.dart",
+        "test/views/dashboard/auto_ping_manual_reset_test.dart",
+        "test/views/dashboard/xray_best_after_ping_test.dart",
+        "test/views/dashboard/xray_progressive_auto_test.dart"
+      ],
+      "sha256": "28dca5a043e57ab678edf1f47cc06dc27ebe6a35d92233b23ab7e113d1bc0f18",
+      "bytes": 109986
+    },
+    {
+      "id": "version-0.8.01",
+      "file": "94-version-0.8.01.patch",
+      "title": "Set product version 0.8.01 and patch 315",
+      "requirement": "R-MAIN-028: set the literal product version 0.8.01 with release driver VERSION '0.8.01' and PATCH 315, preserving the monotonic Android versionCode whose suffix is 315.",
+      "paths": [
+        "pubspec.yaml"
+      ],
+      "sha256": "e0e8b37aeff2fd911ebf8e697c38067fc21dc03ee4ede34919ce22e57a5b58a3",
+      "bytes": 439
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

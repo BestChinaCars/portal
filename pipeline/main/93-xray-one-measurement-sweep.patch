@@ -1,0 +1,2555 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt b/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
+index 318108a277a4e01ff1af8bae716526b2927dda79..5103f8f37de08d2836f0edd6b0cfba8b620d1510 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
+@@ -9,6 +9,7 @@ import com.follow.clashx.common.PortalRuntime
+ import com.follow.clashx.common.PortalRuntimeState
+ import com.follow.clashx.common.XrayTunHolder
+ import com.follow.clashx.models.SharedState
++import com.google.gson.JsonArray
+ import com.google.gson.JsonObject
+ import com.google.gson.JsonParser
+ import kotlinx.coroutines.CompletableDeferred
+@@ -101,6 +102,13 @@ data class PortalOutcome(
+ object PortalRuntimeCoordinator {
+     private const val TAG = "PortalRuntime"
+ 
++    /// The shade sweep's own batch shape: the same six-tag chunks, four
++    /// workers and eight-second dials the app's sweep uses, so the two sides
++    /// of the shared session produce the same numbers.
++    private const val XRAY_SWEEP_CHUNK = 6
++    private const val XRAY_SWEEP_WORKERS = 4
++    private const val XRAY_SWEEP_TIMEOUT_MS = 8000
++
+     /// The last document a run actually started on, for a start with no Flutter engine.
+     private const val SAVED_DOCUMENT = "portal-last-node.json"
+     private const val SAVED_CATALOG = "portal-xray-shade-catalog.json"
+@@ -118,6 +126,32 @@ object PortalRuntimeCoordinator {
+         ServiceController.invokeMethod(data, callback)
+     }
+ 
++    /// One batch of the shared Xray measurement session. Null means the real
++    /// plugin entry; tests replace it with a fake so the progressive loop is
++    /// driven without a JNI library.
++    @Volatile
++    internal var measureXray: ((String, String, String, Int, Int) -> Map<String, Any>)? = null
++
++    /// Closes the measurement instance after a shade sweep; the same seam shape.
++    @Volatile
++    internal var stopMeasureXray: (() -> Unit)? = null
++
++    /// Commits a successful shade switch to the notification and the live
++    /// Flutter engine, if any. Tests count it instead.
++    @Volatile
++    internal var commitXraySwitch: (PortalOutcome, String) -> Unit = { outcome, name ->
++        finishNextServerCommit(outcome, name)
++    }
++
++    /// Reads the saved node document and the saved shade catalog. Null means
++    /// the real files; tests replace both so the production fence runs
++    /// against a controlled, in-memory state.
++    @Volatile
++    internal var readSavedXrayDocument: (() -> String?)? = null
++
++    @Volatile
++    internal var readSavedXrayCatalogBody: (() -> String?)? = null
++
+     @Volatile
+     private var child: PortalChildGateway? = null
+ 
+@@ -301,18 +335,19 @@ object PortalRuntimeCoordinator {
+             state.setupParams?.testUrl?.takeIf { it.isNotBlank() }
+                 ?: "https://www.gstatic.com/generate_204",
+         )
+-        // Measuring never holds the tunnel lock: Stop and a profile change must remain usable.
++        if (catalog != null) {
++            return xrayShadeSweep(state, runtime, document, catalogBody, catalog, url)
++        }
++        // A saved list from before the catalog existed: one measure, best at the end.
++        val measure = measureXray ?: { config, tags, url0, timeoutMs, limit ->
++            XrayPlugin.obtain().measureForShade(config, tags, url0, timeoutMs, limit)
++        }
+         val answer = withContext(Dispatchers.IO) {
+-            XrayPlugin.obtain().measureForShade(
+-                catalog?.measurementDocument ?: legacy!!.measurementDocument,
+-                catalog?.tags ?: legacy!!.tags,
+-                url,
+-            )
++            measure(legacy!!.measurementDocument, legacy.tags, url, 8000, 4)
+         }
+         if (answer["ok"] != true) return PortalOutcome(ok = false, reason = "Xray measurement failed")
+         val rows = answer["rows"] as? String ?: ""
+-        val best = if (catalog != null) catalog.best(rows, state.currentServer)
+-            else legacy!!.best(rows, state.currentServer)
++        val best = legacy!!.best(rows, state.currentServer)
+         best ?: return PortalOutcome(ok = false, reason = "no Xray node answered")
+         return mutex.withLock {
+             val current = loadState()
+@@ -334,12 +369,183 @@ object PortalRuntimeCoordinator {
+                     }
+                     return@guarded outcome
+                 }
+-                finishNextServerCommit(outcome, best.name)
++                commitXraySwitch(outcome, best.name)
+                 outcome.copy(latency = best.delay, settledLeaf = best.name)
+             }
+         }
+     }
+ 
++    /**
++     * The headless shade sweep, chunked exactly like the app's own: each native
++     * batch folds into one running tally, and the fastest eligible node is
++     * switched to as soon as its batch lands — before later batches are even
++     * measured. The owner's rule: AUTO ON changes to a freshly faster server
++     * the moment its number appears, not after the last row.
++     *
++     * Every step is fenced by [stillCurrent] (run generation, profile, route
++     * revision, saved document and catalog): a result or a switch that belongs
++     * to a list that changed mid-run is dropped, never applied. A pick the
++     * child refused is marked and not retried within this run; an equal delay
++     * keeps the current node; excluded names never win. Each batch reports the
++     * current node's number to the notification, so the shade and the
++     * dashboard's trail carry the same measurement.
++     */
++    internal suspend fun xrayShadeSweep(
++        state: SharedState,
++        runtime: PortalRuntime,
++        document: String,
++        catalogBody: String,
++        catalog: XrayShadeCatalog,
++        url: String,
++        stillCurrent: (() -> Boolean)? = null,
++        switchChild: (suspend (XrayPingChoice) -> PortalOutcome)? = null,
++        reportProgress: (String, Int) -> Unit = { leaf, ms ->
++            ServiceState.reportXrayProgress(ms, leaf)
++        },
++    ): PortalOutcome {
++        val picker = XrayProgressivePicker(
++            entries = catalog.entryNames,
++            eligible = catalog.eligibleNames,
++            documents = catalog.documentsByName,
++            selected = state.currentServer,
++        )
++        // The fence expects the state the sweep itself last committed. The
++        // sweep's own switch moves the generation and the saved document
++        // (the winner's), so a fence pinned to the pre-sweep snapshot would
++        // cancel the very next batch and report the run failed. Only the
++        // sweep's own commits adopt the new values; anything else — a user
++        // switch, a close, a new list — still cancels.
++        var expectedRuntime = runtime
++        var expectedDocument = document
++        val savedDocumentNow = { readSavedXrayDocument?.invoke() ?: savedDocument() }
++        val fence = stillCurrent ?: {
++            PortalRuntimeState.current() == expectedRuntime &&
++                loadState().let { current ->
++                    current.nextAction && current.profileId == state.profileId &&
++                        current.routeRevision == state.routeRevision
++                } &&
++                savedDocumentNow() == expectedDocument &&
++                (readSavedXrayCatalogBody?.invoke() ?: savedXrayCatalog()) == catalogBody
++        }
++        val measure = measureXray ?: { config, tags, url0, timeoutMs, limit ->
++            XrayPlugin.obtain().measureForShade(config, tags, url0, timeoutMs, limit)
++        }
++        val stop = stopMeasureXray ?: { XrayPlugin.obtain().stopMeasureForShade() }
++        // The real switch rechecks the sweep's own fence under the
++        // coordinator's lock, so a user transaction that committed between
++        // the outer check and the lock cancels instead of being overwritten.
++        val switch = switchChild ?: { choice ->
++            shadeSwitchLocked(choice, document, stillCurrent = fence)
++        }
++        fun adoptCommit(document: String) {
++            // Adopt only what this sweep itself asked for: the portal still
++            // active on Xray, and the saved document the commit wrote. A
++            // user change that raced the commit leaves the old expectations
++            // in place, and the next fence check cancels.
++            val now = PortalRuntimeState.current()
++            if (now is PortalRuntime.Active && now.owner == PortalOwner.Xray &&
++                savedDocumentNow() == document
++            ) {
++                expectedRuntime = now
++                expectedDocument = document
++            }
++        }
++        var lastFailure = ""
++        try {
++            for (chunk in catalog.chunkedTags(XRAY_SWEEP_CHUNK)) {
++                if (!fence()) {
++                    return PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
++                }
++                val tags = JsonArray().apply { chunk.forEach { add(it) } }.toString()
++                val answer = measure(catalog.measurementDocument, tags, url, XRAY_SWEEP_TIMEOUT_MS, XRAY_SWEEP_WORKERS)
++                if (answer["ok"] != true) {
++                    lastFailure = (answer["message"] as? String).orEmpty()
++                        .ifEmpty { "Xray measurement failed" }
++                    GlobalState.log("$TAG shade batch failed: $lastFailure")
++                    continue
++                }
++                picker.fold(answer["rows"] as? String ?: "")
++                if (!fence()) {
++                    return PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
++                }
++                val winner = picker.winner() ?: continue
++                if (winner.name == picker.selectedName) {
++                    reportProgress(winner.name, winner.delay)
++                    continue
++                }
++                val outcome = switch(winner)
++                if (!outcome.ok) {
++                    picker.markFailed(winner.name)
++                    lastFailure = outcome.reason
++                    // The refused pick's restore put the original document
++                    // back under a new generation — the fence must expect
++                    // that, not the snapshot the sweep started from.
++                    adoptCommit(document)
++                    GlobalState.log(
++                        "$TAG shade pick ${winner.name} refused (${outcome.reason}); not retried this run",
++                    )
++                    continue
++                }
++                picker.markSelected(winner.name)
++                adoptCommit(winner.document)
++                reportProgress(winner.name, winner.delay)
++            }
++        } finally {
++            // One stop for the whole sweep, after the last batch — and after a
++            // cancelled run, so no measurement instance outlives its run.
++            runCatching { stop() }
++        }
++        val winner = picker.winner()
++        return if (winner == null) {
++            PortalOutcome(ok = false, reason = lastFailure.ifEmpty { "no Xray node answered" })
++        } else {
++            PortalOutcome(ok = true, latency = winner.delay, settledLeaf = winner.name)
++        }
++    }
++
++    /**
++     * The real switch for a shade winner, under the coordinator's lock:
++     * replace the child, restore the previous document on a refusal, and
++     * commit the name to the notification and the live engine only once the
++     * child acknowledged.
++     *
++     * The lock is the same one every user entry takes, so a concurrent
++     * switch, stop or mode change cannot interleave with the replacement —
++     * and it is *not* reentrant: callers must never hold it across this call
++     * (the sweep does not). [replace] is the injection point for tests.
++     */
++    internal suspend fun shadeSwitchLocked(
++        choice: XrayPingChoice,
++        document: String,
++        replace: suspend (String, String) -> PortalOutcome = { config, why ->
++            replaceChildLocked(config, why)
++        },
++        stillCurrent: () -> Boolean = { true },
++    ): PortalOutcome = mutex.withLock {
++        // The sweep checks its fence outside the lock; a user transaction
++        // can commit in the window before this line. Recheck under the same
++        // lock the replacement runs with — otherwise the replace overwrites
++        // the user's pick, or even reopens a portal the user just stopped.
++        if (!stillCurrent()) {
++            return@withLock PortalOutcome(
++                ok = false,
++                cancelled = true,
++                reason = "Xray list changed",
++            )
++        }
++        guarded {
++            val outcome = replace(choice.document, "shade-ping")
++            if (!outcome.ok) {
++                if (!outcome.cancelled && PortalRuntimeState.current().generation == outcome.runtime.generation) {
++                    replace(document, "shade-ping-restore")
++                }
++                return@guarded outcome
++            }
++            commitXraySwitch(outcome, choice.name)
++            outcome
++        }
++    }
++
+     /// Measures one leaf through the core's `asyncTestDelay` and carries the numeric value and
+     /// the physical record id back, so the shade can write a real latency instead of a placeholder.
+     private suspend fun measureDelay(server: String, state: SharedState): PortalOutcome {
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+index fdfc3f4dea8acc6e858208135e9cf271a69a8516..d2c5f02b0f0b7978e1ad7237eb6b3515c2e4f9d3 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+@@ -66,22 +66,35 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
+             ServicePlugin.notifyPingStarted(owner.label)
+         }
+         var outcome: PortalOutcome? = null
++        // The simple portal's Test prefers the app's own sweep when an engine
++        // is attached: one shared measurement session drives the dashboard's
++        // trail and the shade's number, so the two can never disagree. The
++        // headless fallback below is only taken when no engine answers.
++        var deferredToApp = false
+         try {
+             context?.let { Haptics.tap(it) }
+-            outcome = PortalRuntimeCoordinator.ping()
++            if (owner == PortalOwner.Xray && ServicePlugin.notifyPingRequested()) {
++                deferredToApp = true
++            } else {
++                outcome = PortalRuntimeCoordinator.ping()
++            }
+         } catch (error: CancellationException) {
+             throw error
+         } catch (error: Exception) {
+             GlobalState.log("Shade Test failed unexpectedly: ${error.message}")
+         } finally {
+             // The manual ping is complete now (not at its start): reset that core's
+-            // auto-ping countdown from this completion, headless included.
+-            notePingCompleted(owner?.label)
++            // auto-ping countdown from this completion, headless included. A run the
++            // app took over stamps its own completion when its sweep ends.
++            if (!deferredToApp) {
++                notePingCompleted(owner?.label)
++            }
+             // Cancellation, a haptic failure or a native timeout must never leave
+-            // the notification spinning or prevent the next Test from starting. The measured
+-            // number is carried through so the shade shows the same result the dashboard holds.
++            // the notification spinning or prevent the next Test from starting. A run
++            // handed to the app is not a failure: the spinner clears here, and the
++            // measured number arrives through the app's own report.
+             ServiceState.reportPingResult(
+-                ok = outcome?.ok == true,
++                ok = deferredToApp || outcome?.ok == true,
+                 latency = outcome?.latency,
+                 recordId = outcome?.recordId,
+                 leaf = outcome?.settledLeaf,
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
+index f98914acba868bfcb4cf2cfd1ae053d5b428c837..cf89ec09a7ab4d1ee967c138ee8405b9e6b90023 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
+@@ -72,6 +72,10 @@ object ServiceState {
+     /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
+     fun beginPing(): Boolean = machine.beginPing()
+ 
++    /// A fresh Xray reading from the shared measurement session, written into
++    /// the notification while a Test is in flight (progress, not completion).
++    fun reportXrayProgress(latency: Int, leaf: String) = machine.reportXrayProgress(latency, leaf)
++
+     internal fun captureRequestToken(): RunRequest = machine.captureRequestToken()
+ 
+     internal suspend fun handleServiceLost(token: RunRequest) = machine.handleServiceLost(token)
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+index d475f4224d6471345d6f71a395de4424f0d0b761..28958f3c32ab9daf705b8358fbf690d2e46fac42 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+@@ -386,6 +386,37 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+         return true
+     }
+ 
++    /**
++     * A fresh Xray reading from the shared measurement session — the app's own
++     * sweep or the native chunked shade run — lands here while the Test is in
++     * flight. The notification shows the same number the dashboard's trail
++     * holds for the named node, and a previous failed Test's line is cleared
++     * by the same write. This is progress, not completion: the in-flight fence
++     * stays up until [reportPingResult] finishes the run.
++     */
++    @Synchronized
++    fun reportXrayProgress(latency: Int, leaf: String) {
++        if (host.runtime == null && !isRunRequested) return
++        if (latency <= 0) return
++        val targetLeaf = leaf.trim()
++        val beforeServer = sharedState.currentServer
++        if (targetLeaf.isNotEmpty() && targetLeaf != selectedLeafOf(sharedState)) {
++            sharedState = freshness.commitServer(sharedState, targetLeaf)
++        }
++        val line = "⚡ $latency ms"
++        sharedState = freshness.recordNativeLatency(sharedState, line)
++        pingError = ""
++        host.persistNotificationState(
++            currentServer = if (sharedState.currentServer != beforeServer) {
++                sharedState.currentServer
++            } else {
++                null
++            },
++            latency = line,
++        )
++        applySharedState()
++    }
++
+     private fun takeFlutterStart(): RunRequest? {
+         val live = flutterStarts.firstOrNull(arbiter::isLatestRequest)
+         if (live == null) {
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/XrayProgressivePicker.kt b/android/app/src/main/kotlin/com/follow/clashx/XrayProgressivePicker.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..754c5d48d7ee256ea336a112c10070463947df1b
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/follow/clashx/XrayProgressivePicker.kt
+@@ -0,0 +1,84 @@
++package com.follow.clashx
++
++import com.google.gson.JsonParser
++
++/**
++ * The running tally of one shade sweep: every measured batch folds into one
++ * ledger, and [winner] answers as soon as a batch lands — the shade selects
++ * a freshly faster eligible node without waiting for the last row.
++ *
++ * The rules are the dashboard's, spelled for a headless run:
++ *
++ * - a node is a candidate only when it is in the eligible set (the app's
++ *   AUTO exclusions), has a document to run on, and its row carries a real
++ *   delay (no error, above zero);
++ * - the winner is the smallest delay measured so far; on an equal delay the
++ *   currently selected node wins, so an AUTO run never churns on a tie;
++ * - [markFailed] records a pick the child refused; a failed node is not
++ *   retried within the same run, whatever later batches report for it.
++ */
++internal class XrayProgressivePicker(
++    private val entries: Map<String, String>,
++    private val eligible: Set<String>,
++    private val documents: Map<String, String>,
++    selected: String,
++) {
++    private val bestDelay = mutableMapOf<String, Int>()
++    private val failed = mutableSetOf<String>()
++    private var selected = selected
++
++    /** The names this run refused; never retried, and visible to the caller. */
++    val failedPicks: Set<String> get() = failed
++
++    /** The node the run currently carries; a successful switch moves it. */
++    val selectedName: String get() = selected
++
++    /** The child now runs [name]: ties from here on keep it, and it is never
++     * re-picked against itself. */
++    fun markSelected(name: String) {
++        selected = name
++    }
++
++    /** Folds one measured batch into the tally: each row keeps its fastest reading. */
++    fun fold(rowsJson: String) {
++        val measured = runCatching {
++            JsonParser.parseString(rowsJson).asJsonObject.getAsJsonArray("rows")
++        }.getOrNull() ?: return
++        for (element in measured) {
++            val row = runCatching { element.asJsonObject }.getOrNull() ?: continue
++            val tag = runCatching { row.get("tag").asString }.getOrNull() ?: continue
++            val name = entries[tag] ?: continue
++            if (name !in eligible || name !in documents) continue
++            val delay = runCatching { row.get("delay").asInt }.getOrNull() ?: continue
++            if (delay <= 0 || runCatching {
++                    row.has("error") && row.get("error").asString.isNotEmpty()
++                }.getOrDefault(false)) {
++                continue
++            }
++            val earlier = bestDelay[name]
++            if (earlier == null || delay < earlier) bestDelay[name] = delay
++        }
++    }
++
++    /** The best reading of one name, or null when it never answered. */
++    fun delayOf(name: String): Int? = bestDelay[name]
++
++    /** Refuses [name] for the rest of this run. */
++    fun markFailed(name: String) {
++        failed += name
++    }
++
++    /**
++     * The fastest eligible node measured so far, or null while none has
++     * answered. On equal delays the currently selected node wins.
++     */
++    fun winner(): XrayPingChoice? {
++        val winner = bestDelay.entries
++            .filter { it.key !in failed }
++            .minWithOrNull(
++                compareBy<Map.Entry<String, Int>> { it.value }
++                    .thenBy { if (it.key == selected) 0 else 1 },
++            ) ?: return null
++        return XrayPingChoice(winner.key, winner.value, documents.getValue(winner.key))
++    }
++}
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/XrayShadeCatalog.kt b/android/app/src/main/kotlin/com/follow/clashx/XrayShadeCatalog.kt
+index e0ae7c4cc119f42140039c1c13ed6522eee104cf..ec91dd217873170df89635fc60cdc0414950cd34 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/XrayShadeCatalog.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/XrayShadeCatalog.kt
+@@ -13,6 +13,18 @@ internal class XrayShadeCatalog private constructor(
+ ) {
+     val tags: String get() = JsonArray().apply { entries.keys.forEach { add(it) } }.toString()
+ 
++    /** Tag → server name, in catalog order. */
++    val entryNames: Map<String, String> get() = entries
++
++    /** The names AUTO may switch to; excluded names are measured but never picked. */
++    val eligibleNames: Set<String> get() = eligible
++
++    /** Each name's own runnable document, for the switch the sweep commits. */
++    val documentsByName: Map<String, String> get() = documents
++
++    /** The tag list split into native batches of [size], one measure call each. */
++    fun chunkedTags(size: Int): List<List<String>> = entries.keys.chunked(size)
++
+     fun nameForDocument(document: String): String? = runCatching {
+         val selected = JsonParser.parseString(document)
+         documents.entries.firstOrNull { JsonParser.parseString(it.value) == selected }?.key
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt
+index 2ce2f154ecaea52e279ee914c0c68e988adebaf6..6ed313f49b0cf34efc175ed3584ff9b596e9f35c 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt
+@@ -3,6 +3,7 @@ package com.follow.clashx.plugins
+ import com.follow.clashx.AutoPingManualClock
+ import com.follow.clashx.PortalOutcome
+ import com.follow.clashx.PortalRuntimeCoordinator
++import com.follow.clashx.ServiceState
+ import com.follow.clashx.common.Components
+ import com.follow.clashx.common.GlobalState
+ import com.follow.clashx.common.PortalMeasureBridge
+@@ -169,6 +170,25 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+                 result.success(null)
+             }
+ 
++            // The shade's latency line, written from the same measurement the
++            // dashboard's trail holds: the app's own sweep reports the selected
++            // node's number here, and the native machine owns the notification
++            // line — one value, one owner, no second measurement.
++            "reportXrayLatency" -> {
++                val latency = (call.argument<Number>("latency") ?: 0).toInt()
++                val leaf = call.argument<String>("leaf") ?: ""
++                ServiceState.reportXrayProgress(latency, leaf)
++                result.success(null)
++            }
++
++            // An app-run sweep that failed after the shade deferred to it:
++            // the stale latency must not keep looking fresh. The machine
++            // clears the number and surfaces the localized failure line.
++            "reportXrayTestFailed" -> {
++                ServiceState.reportPingResult(ok = false)
++                result.success(null)
++            }
++
+             "manualPingAt" -> {
+                 val owner = PortalOwner.of(call.argument<String>("owner"))
+                 result.success(owner?.let { AutoPingManualClock.at(it.label) })
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+index 2c9e816950ff2964222b9487d29353f4969ecbd4..0f55ffa1633aa480aaf9cf3468882ed967833176 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+@@ -181,8 +181,15 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+             }
+         }
+         PortalMeasureBridge.stop = {
++            // The invalidation happens on the calling thread, and the native close is
++            // queued on the measurement executor itself — never on the start/stop queue,
++            // and never directly: `XrayMeasureStop` must not run while a measurement is
++            // still inside `XrayMeasure`, or the sweep's answer is garbage. Queued
++            // measures that were already submitted see the newer generation and answer
++            // "cancelled" without touching the core; the close behind them leaves the
++            // slot empty for the next sweep.
+             measureGeneration.incrementAndGet()
+-            val task = executor.submit(Callable { stopMeasure() })
++            val task = measureExecutor.submit(Callable { stopMeasure() })
+             runCatching { task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
+         }
+         // Same thread discipline as a measurement: the Go entry point is entered on this
+@@ -221,6 +228,10 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         measureGeneration.incrementAndGet()
+         takeCore()
+         requestNativeStop()
++        // The engine is gone: a measurement it queued is invalidated, and the
++        // instance it left behind is closed on the measurement queue, after any
++        // batch still running — never while `XrayMeasure` is inside the core.
++        measureExecutor.execute { stopMeasure() }
+     }
+ 
+     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+@@ -317,13 +328,17 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+     /// waiting see a newer command — and the native call is queued behind whatever the
+     /// executor is doing, then waited for. Its own failure is reported as a failure: the
+     /// plugin used to answer `ok` for a stop that was merely enqueued.
++    ///
++    /// The measurement slot is deliberately untouched: a sweep runs beside the tunnel, and
++    /// a switch that closes this child must let the sweep in flight finish and deliver its
++    /// numbers. Closing the measurement instance is the sweep's own business
++    /// ([PortalMeasureBridge.stop]), never a side effect of the child going away.
+     override fun stop(): PortalChildStop {
+         val token = nextOperation()
+-        measureGeneration.incrementAndGet()
+         val wasRunning = takeCore()
+         val task = executor.submit(Callable {
+             if (!wasRunning || !libraryLoaded) return@Callable Result.success(Unit)
+-            runCatching { XrayMeasureStop(); XrayStop() }
++            runCatching { XrayStop() }
+         })
+         val outcome = try {
+             task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS)
+@@ -467,15 +482,26 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         return mapOf("ok" to true, "message" to "", "rows" to answer)
+     }
+ 
+-    /** A headless shade sweep shares the measurement executor with Flutter. */
+-    fun measureForShade(config: String, tags: String, url: String): Map<String, Any> {
++    /**
++     * One batch of a headless shade sweep, on the measurement executor the app's own
++     * sweep shares. The coordinator calls this once per chunk of tags — the same
++     * `XrayMeasure` entry the Dart side drives through the bridge — so the shade and
++     * the dashboard measure with one mechanism and one slot.
++     */
++    fun measureForShade(
++        config: String,
++        tags: String,
++        url: String,
++        timeoutMs: Int,
++        limit: Int,
++    ): Map<String, Any> {
+         val generation = measureGeneration.get()
+         val task = measureExecutor.submit(Callable {
+             if (generation != measureGeneration.get()) {
+                 mapOf<String, Any>("ok" to false, "message" to "measurement cancelled")
+             } else {
+                 try {
+-                    measure(config, tags, url, 8000, 4)
++                    measure(config, tags, url, timeoutMs, limit)
+                 } finally {
+                     stopMeasure()
+                 }
+@@ -489,6 +515,17 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         }
+     }
+ 
++    /**
++     * Closes the measurement instance after the shade's sweep ended. The
++     * close is queued on the measurement executor like every batch — never
++     * run inline on the caller's thread — so `XrayMeasureStop` can never
++     * race a batch that is still inside `XrayMeasure`, whoever started it.
++     */
++    fun stopMeasureForShade(): Boolean {
++        val task = measureExecutor.submit(Callable { stopMeasure() })
++        return runCatching { task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
++    }
++
+     /// What the tunnel's own core has timed so far, as JSON, without measuring anything.
+     private fun observatory(): Map<String, Any> {
+         ensureLibrary()?.let { problem ->
+diff --git a/android/tests/app/PortalRuntimeCoordinatorXraySweepTest.kt b/android/tests/app/PortalRuntimeCoordinatorXraySweepTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb86ca998df3047f2485b77f53f9cc7a6698dd93
+--- /dev/null
++++ b/android/tests/app/PortalRuntimeCoordinatorXraySweepTest.kt
+@@ -0,0 +1,574 @@
++package com.follow.clashx
++
++import com.follow.clashx.common.PortalOwner
++import com.follow.clashx.common.PortalRuntime
++import com.follow.clashx.common.PortalRuntimeState
++import com.follow.clashx.models.SharedState
++import com.google.gson.JsonArray
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.test.runTest
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * The headless shade sweep: one shared measurement session, chunked the same
++ * way the app's own sweep is (six tags per native call), selecting the
++ * fastest eligible node as each batch lands — never waiting for the last
++ * row. The coordinator's file access and the plugin's JNI entry are seams;
++ * this pins the loop itself: fencing, tie-current, exclusions, refused picks
++ * and per-batch notification progress.
++ */
++class PortalRuntimeCoordinatorXraySweepTest {
++    private val names = listOf("A", "B", "C", "D", "E", "F", "G", "H")
++
++    @After
++    fun reset() {
++        PortalRuntimeCoordinator.loadState = { AndroidServiceStateHost.loadSharedState() }
++        PortalRuntimeCoordinator.invoke = { data, callback ->
++            ServiceController.invokeMethod(data, callback)
++        }
++        PortalRuntimeCoordinator.measureXray = null
++        PortalRuntimeCoordinator.stopMeasureXray = null
++        PortalRuntimeCoordinator.readSavedXrayDocument = null
++        PortalRuntimeCoordinator.readSavedXrayCatalogBody = null
++        PortalRuntimeCoordinator.commitXraySwitch = { outcome, name ->
++            PortalRuntimeCoordinator.finishNextServerCommit(outcome, name)
++        }
++        // Tests now consume real generations (own commits, revokes), so a
++        // reset pinned to generation 0 would be refused as stale and leave
++        // the previous test's Active in place.
++        PortalRuntimeState.publish(PortalRuntime.Off(PortalRuntimeState.nextGeneration()))
++    }
++
++    private fun state(current: String) = SharedState(
++        nextAction = true,
++        currentServer = current,
++        profileId = 7L,
++        routeRevision = 3L,
++    )
++
++    private fun document(): String = """{"outbounds":[{"tag":"t-a","protocol":"socks"}]}"""
++
++    private fun catalog(
++        document: String,
++        eligible: List<String> = names,
++        entries: List<String> = names,
++    ): XrayShadeCatalog {
++        val root = JsonObject()
++        root.addProperty("version", 1)
++        root.addProperty("profileId", 7L)
++        root.addProperty("measurement", """{"outbounds":[]}""")
++        root.addProperty("url", "https://www.gstatic.com/generate_204")
++        val entryArray = JsonArray()
++        for (name in entries) {
++            entryArray.add(JsonObject().apply {
++                addProperty("tag", "t-$name")
++                addProperty("name", name)
++            })
++        }
++        root.add("entries", entryArray)
++        val documents = JsonArray()
++        for (name in entries) {
++            documents.add(JsonObject().apply {
++                addProperty("name", name)
++                addProperty(
++                    "document",
++                    if (name == "A") document
++                    else JsonObject().apply { addProperty("tag", "t-$name") }.toString(),
++                )
++            })
++        }
++        root.add("documents", documents)
++        val eligibleArray = JsonArray()
++        for (name in eligible) eligibleArray.add(name)
++        root.add("eligible", eligibleArray)
++        return XrayShadeCatalog.parse(root.toString(), 7L, document)
++            ?: error("the test catalog must parse")
++    }
++
++    private fun tagsOf(tags: String): List<String> =
++        JsonParser.parseString(tags).asJsonArray.map { it.asString }
++
++    private fun answerFor(
++        tags: List<String>,
++        delay: (String) -> Int?,
++    ): Map<String, Any> {
++        val rows = tags.joinToString(",") { tag ->
++            val value = delay(tag)
++            if (value == null) "{\"tag\":\"$tag\",\"delay\":-1}"
++            else "{\"tag\":\"$tag\",\"delay\":$value}"
++        }
++        return mapOf("ok" to true, "message" to "", "rows" to "{\"rows\":[$rows]}")
++    }
++
++    private fun activeRuntime(): PortalRuntime =
++        PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++
++    @Test
++    fun `each batch switches to its fastest node before the sweep ends`() = runTest {
++        val runtime = activeRuntime()
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        val catalog = catalog(document)
++        val measuredBatches = mutableListOf<List<String>>()
++        val switched = mutableListOf<XrayPingChoice>()
++        val reported = mutableListOf<Pair<String, Int>>()
++        var stops = 0
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, timeoutMs, limit ->
++            assertEquals(8000, timeoutMs)
++            assertEquals(4, limit)
++            val chunk = tagsOf(tags)
++            measuredBatches += chunk
++            answerFor(chunk) { tag ->
++                when (tag) {
++                    "t-A" -> 80
++                    "t-B" -> 30
++                    "t-G" -> 10
++                    else -> 90
++                }
++            }
++        }
++        PortalRuntimeCoordinator.stopMeasureXray = { stops++ }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog,
++            url = "https://www.gstatic.com/generate_204",
++            stillCurrent = { true },
++            switchChild = { choice ->
++                switched += choice
++                PortalOutcome(ok = true, runtime = runtime)
++            },
++            reportProgress = { leaf, ms -> reported += leaf to ms },
++        )
++
++        assertEquals(2, measuredBatches.size)
++        assertEquals(listOf("t-A", "t-B", "t-C", "t-D", "t-E", "t-F"), measuredBatches[0])
++        assertEquals(listOf("t-G", "t-H"), measuredBatches[1])
++        // B won the first batch and was switched to before the second batch
++        // was even measured; G won the second.
++        assertEquals(listOf("B", "G"), switched.map { it.name })
++        assertEquals(1, stops)
++        assertTrue(reported.contains("B" to 30))
++        assertTrue(reported.contains("G" to 10))
++        assertTrue(outcome.ok)
++        assertEquals(10, outcome.latency)
++        assertEquals("G", outcome.settledLeaf)
++    }
++
++    @Test
++    fun `an equal delay keeps the current server and still reports its number`() = runTest {
++        val runtime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        val switched = mutableListOf<XrayPingChoice>()
++        val reported = mutableListOf<Pair<String, Int>>()
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++            answerFor(tagsOf(tags)) { tag -> if (tag == "t-B") 20 else 20 }
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog(document),
++            url = "url",
++            stillCurrent = { true },
++            switchChild = { choice ->
++                switched += choice
++                PortalOutcome(ok = true, runtime = runtime)
++            },
++            reportProgress = { leaf, ms -> reported += leaf to ms },
++        )
++
++        assertTrue(switched.isEmpty())
++        assertEquals("A", outcome.settledLeaf)
++        assertEquals(20, outcome.latency)
++        assertTrue(reported.contains("A" to 20))
++    }
++
++    @Test
++    fun `excluded names never win whatever they measure`() = runTest {
++        val runtime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        val switched = mutableListOf<XrayPingChoice>()
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++            answerFor(tagsOf(tags)) { tag -> if (tag == "t-B") 5 else 90 }
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog(document, eligible = listOf("A")),
++            url = "url",
++            stillCurrent = { true },
++            switchChild = { choice ->
++                switched += choice
++                PortalOutcome(ok = true, runtime = runtime)
++            },
++            reportProgress = { _, _ -> },
++        )
++
++        assertTrue(switched.isEmpty())
++        assertEquals("A", outcome.settledLeaf)
++        assertEquals(90, outcome.latency)
++    }
++
++    @Test
++    fun `a refused pick is marked and never retried while the sweep goes on`() = runTest {
++        val runtime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        val attempts = mutableListOf<String>()
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++            answerFor(tagsOf(tags)) { tag ->
++                when (tag) {
++                    "t-A" -> 80
++                    "t-B" -> 5
++                    "t-G" -> 50
++                    else -> 90
++                }
++            }
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog(document),
++            url = "url",
++            stillCurrent = { true },
++            switchChild = { choice ->
++                attempts += choice.name
++                if (choice.name == "B") {
++                    PortalOutcome(ok = false, reason = "refused", runtime = runtime)
++                } else {
++                    PortalOutcome(ok = true, runtime = runtime)
++                }
++            },
++            reportProgress = { _, _ -> },
++        )
++
++        // B refused once; the second batch must not attempt B again even
++        // though its 5 ms is still the fastest number seen.
++        assertEquals(listOf("B", "G"), attempts)
++        assertTrue(outcome.ok)
++        assertEquals("G", outcome.settledLeaf)
++        assertEquals(50, outcome.latency)
++    }
++
++    @Test
++    fun `a list that changes mid-sweep cancels before measuring or switching again`() = runTest {
++        val runtime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        var current = true
++        var measures = 0
++        val switched = mutableListOf<XrayPingChoice>()
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++            measures++
++            val answer = answerFor(tagsOf(tags)) { tag -> if (tag == "t-B") 5 else 90 }
++            // The list changes while the first batch was being measured.
++            current = false
++            answer
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog(document),
++            url = "url",
++            stillCurrent = { current },
++            switchChild = { choice ->
++                switched += choice
++                PortalOutcome(ok = true, runtime = runtime)
++            },
++            reportProgress = { _, _ -> },
++        )
++        assertEquals(1, measures)
++        assertTrue(switched.isEmpty())
++        assertFalse(outcome.ok)
++        assertTrue(outcome.cancelled)
++    }
++
++    @Test
++    fun `a failed batch is skipped and a later one still selects`() = runTest {
++        val runtime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        var first = true
++        val switched = mutableListOf<XrayPingChoice>()
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++            if (first) {
++                first = false
++                mapOf("ok" to false, "message" to "core refused the batch")
++            } else {
++                answerFor(tagsOf(tags)) { tag -> if (tag == "t-G") 10 else 90 }
++            }
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog(document),
++            url = "url",
++            stillCurrent = { true },
++            switchChild = { choice ->
++                switched += choice
++                PortalOutcome(ok = true, runtime = runtime)
++            },
++            reportProgress = { _, _ -> },
++        )
++
++        assertEquals(listOf("G"), switched.map { it.name })
++        assertTrue(outcome.ok)
++        assertEquals("G", outcome.settledLeaf)
++    }
++
++    @Test
++    fun `a sweep where nothing answered reports the failure`() = runTest {
++        val runtime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(runtime)
++        val document = document()
++        PortalRuntimeCoordinator.measureXray = { _, _, _, _, _ ->
++            mapOf("ok" to false, "message" to "no answer from the core")
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = runtime,
++            document = document,
++            catalogBody = "catalog",
++            catalog = catalog(document),
++            url = "url",
++            stillCurrent = { true },
++            switchChild = { PortalOutcome(ok = true, runtime = runtime) },
++            reportProgress = { _, _ -> },
++        )
++
++        assertFalse(outcome.ok)
++        assertEquals("no answer from the core", outcome.reason)
++    }
++
++    private class FakeChild : PortalChildGateway {
++        var startCalls = 0
++        var stopCalls = 0
++        override val running = false
++        override val coreLine = ""
++        override fun start(config: String): PortalChildStart {
++            startCalls++
++            return PortalChildStart(ok = true, epoch = 1L)
++        }
++
++        override fun stop(): PortalChildStop {
++            stopCalls++
++            return PortalChildStop(ok = true)
++        }
++    }
++
++    /**
++     * The production fence — the one a headless shade sweep really runs with.
++     * The sweep's own switch commits a new generation and the winner's
++     * document; a fence that still expects the pre-sweep snapshot cancels the
++     * very next batch and reports "Failed" over a run that was succeeding.
++     */
++    @Test
++    fun `an own switch does not trip the production fence - later batches measure and pick again`() =
++        runTest {
++            val allNames = listOf("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M")
++            var savedDoc = document()
++            var currentRuntime: PortalRuntime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++            PortalRuntimeState.publish(currentRuntime)
++            PortalRuntimeCoordinator.loadState = { state("A") }
++            PortalRuntimeCoordinator.readSavedXrayDocument = { savedDoc }
++            PortalRuntimeCoordinator.readSavedXrayCatalogBody = { "catalog-body" }
++            val measuredBatches = mutableListOf<List<String>>()
++            val switched = mutableListOf<String>()
++            val reported = mutableListOf<Pair<String, Int>>()
++            PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++                measuredBatches += tagsOf(tags)
++                answerFor(tagsOf(tags)) { tag ->
++                    when (tag) {
++                        "t-A" -> 90
++                        "t-B" -> 30
++                        "t-H" -> 10
++                        else -> 80
++                    }
++                }
++            }
++
++            val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++                state = state("A"),
++                runtime = currentRuntime,
++                document = savedDoc,
++                catalogBody = "catalog-body",
++                catalog = catalog(savedDoc, entries = allNames),
++                url = "url",
++                // No override: the production fence, seams and all.
++                stillCurrent = null,
++                switchChild = { choice ->
++                    switched += choice.name
++                    // What the real commit does: a new generation, and the
++                    // winner's document becomes the saved one.
++                    currentRuntime = PortalRuntime.Active(
++                        PortalRuntimeState.nextGeneration(),
++                        PortalOwner.Xray,
++                        1,
++                    )
++                    PortalRuntimeState.publish(currentRuntime, "shade-ping")
++                    savedDoc = choice.document
++                    PortalOutcome(ok = true, runtime = currentRuntime)
++                },
++                reportProgress = { leaf, ms -> reported += leaf to ms },
++            )
++
++            assertEquals(3, measuredBatches.size)
++            assertEquals(listOf("B", "H"), switched)
++            assertTrue(outcome.ok)
++            assertEquals("H", outcome.settledLeaf)
++            assertEquals(10, outcome.latency)
++            assertTrue(reported.contains("B" to 30))
++            assertTrue(reported.contains("H" to 10))
++        }
++
++    @Test
++    fun `an external change after an own commit still cancels the sweep`() = runTest {
++        val allNames = listOf("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M")
++        var savedDoc = document()
++        var currentRuntime: PortalRuntime = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1)
++        PortalRuntimeState.publish(currentRuntime)
++        PortalRuntimeCoordinator.loadState = { state("A") }
++        PortalRuntimeCoordinator.readSavedXrayDocument = { savedDoc }
++        PortalRuntimeCoordinator.readSavedXrayCatalogBody = { "catalog-body" }
++        var measures = 0
++        PortalRuntimeCoordinator.measureXray = { _, tags, _, _, _ ->
++            measures++
++            // The user closes the portal while the second batch is measuring.
++            if (measures == 2) PortalRuntimeState.revoke("user-stop")
++            answerFor(tagsOf(tags)) { tag -> if (tag == "t-B") 30 else 90 }
++        }
++
++        val outcome = PortalRuntimeCoordinator.xrayShadeSweep(
++            state = state("A"),
++            runtime = currentRuntime,
++            document = savedDoc,
++            catalogBody = "catalog-body",
++            catalog = catalog(savedDoc, entries = allNames),
++            url = "url",
++            stillCurrent = null,
++            switchChild = { choice ->
++                currentRuntime = PortalRuntime.Active(
++                    PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1,
++                )
++                PortalRuntimeState.publish(currentRuntime, "shade-ping")
++                savedDoc = choice.document
++                PortalOutcome(ok = true, runtime = currentRuntime)
++            },
++            reportProgress = { _, _ -> },
++        )
++
++        assertEquals(2, measures)
++        assertFalse(outcome.ok)
++        assertTrue(outcome.cancelled)
++    }
++
++    @Test
++    fun `a shade switch holds the coordinator mutex across the child replacement`() = runTest {
++        val fake = FakeChild()
++        PortalRuntimeCoordinator.attachChild(fake)
++        PortalRuntimeState.publish(
++            PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 1),
++        )
++        val gate = CompletableDeferred<Unit>()
++        val phases = mutableListOf<String>()
++        val observe = PortalRuntimeState.addObserver { _, next, why ->
++            if (next.phase == "Stopping" || next.phase == "Off") {
++                phases += "${next.phase}:$why"
++            }
++        }
++        try {
++            val switch = launch {
++                PortalRuntimeCoordinator.shadeSwitchLocked(
++                    XrayPingChoice("B", 30, "doc-b"),
++                    "doc-a",
++                    replace = { _, _ ->
++                        gate.await()
++                        PortalOutcome(ok = true)
++                    },
++                )
++            }
++            testScheduler.runCurrent()
++            val closeJob = launch { PortalRuntimeCoordinator.close("user-stop") }
++            testScheduler.runCurrent()
++            // Without the coordinator's mutex the close runs past the gated
++            // replacement and tears the tunnel down under the switch.
++            assertTrue(
++                "the user's stop must wait for the shade switch",
++                closeJob.isActive,
++            )
++            assertTrue("no Stopping/Off may publish while the switch is pending", phases.isEmpty())
++            gate.complete(Unit)
++            testScheduler.advanceUntilIdle()
++            switch.join()
++            closeJob.join()
++            assertEquals(listOf("Stopping:user-stop", "Off:user-stop"), phases)
++            assertEquals(1, fake.stopCalls)
++            assertEquals(0, fake.startCalls)
++        } finally {
++            observe()
++            PortalRuntimeCoordinator.detachChild(fake)
++        }
++    }
++
++    /**
++     * The fence is checked before the lock and rechecked under it: a user
++     * transaction — a stop, a row tap, a mode change — that commits in the
++     * window between the two must cancel the switch. Without the under-lock
++     * recheck the sweep replaces the child on stale assumptions, overwriting
++     * the user's pick or even reopening a portal the user just stopped.
++     */
++    @Test
++    fun `a user change between the outer fence and the lock cancels the switch`() = runTest {
++        val replaceCalls = mutableListOf<String>()
++        var fenceCalls = 0
++        val outcome = PortalRuntimeCoordinator.shadeSwitchLocked(
++            XrayPingChoice("B", 30, "doc-b"),
++            "doc-a",
++            replace = { config, _ ->
++                replaceCalls += config
++                PortalOutcome(ok = true)
++            },
++            stillCurrent = {
++                fenceCalls++
++                // The user's change landed after the outer fence checks: the
++                // under-lock recheck must see it and refuse the replacement.
++                false
++            },
++        )
++
++        assertTrue(
++            "the under-lock recheck must be consulted before the replacement",
++            fenceCalls >= 1,
++        )
++        assertTrue("the stale switch must read as cancelled", outcome.cancelled)
++        assertTrue(replaceCalls.isEmpty())
++    }
++}
+diff --git a/android/tests/app/ServiceStateMachineTest.kt b/android/tests/app/ServiceStateMachineTest.kt
+index 3241e8500f8eea4070c2729c5b367620c639dea1..311d720eccdda14eb423613f1b6a1c89fc414895 100644
+--- a/android/tests/app/ServiceStateMachineTest.kt
++++ b/android/tests/app/ServiceStateMachineTest.kt
+@@ -366,6 +366,58 @@ class ServiceStateMachineTest {
+         assertEquals("", host.notificationParams.last().latency)
+     }
+ 
++    @Test
++    fun `a fresh Xray reading writes its number and clears a failed Test line`() = runTest {
++        val host = FakeHost(backgroundScope)
++        host.storedSharedState = configuredState().copy(pingFailedText = "Сбой")
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(host.storedSharedState)
++        machine.requestStart().await()
++        machine.reportPingResult(ok = false)
++        assertEquals("Сбой", host.notificationParams.last().pingError)
++
++        machine.reportXrayProgress(42, "node-a")
++
++        assertEquals("⚡ 42 ms", host.notificationParams.last().latency)
++        assertEquals("", host.notificationParams.last().pingError)
++        assertFalse(host.notificationParams.last().pingInFlight)
++    }
++
++    @Test
++    fun `a fresh Xray reading for a new leaf commits the route too`() = runTest {
++        val host = FakeHost(backgroundScope)
++        host.storedSharedState = configuredState().copy(
++            nextAction = true,
++            currentServer = "node-a",
++        )
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(host.storedSharedState)
++        machine.requestStart().await()
++
++        machine.reportXrayProgress(17, "node-b")
++
++        assertEquals("node-b", host.notificationParams.last().server)
++        assertEquals("⚡ 17 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a non-positive Xray reading is dropped`() = runTest {
++        val host = FakeHost(backgroundScope)
++        host.storedSharedState = configuredState().copy(
++            nextAction = true,
++            currentServer = "node-a",
++            latency = "⚡ 30 ms",
++        )
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(host.storedSharedState)
++        machine.requestStart().await()
++
++        machine.reportXrayProgress(0, "node-b")
++
++        assertEquals("⚡ 30 ms", host.notificationParams.last().latency)
++        assertEquals("node-a", host.notificationParams.last().server)
++    }
++
+     @Test
+     fun `a repeat tap while a test is in flight is refused and starts no second request`() = runTest {
+         val host = FakeHost(backgroundScope)
+diff --git a/android/tests/app/XrayPluginMeasureSlotTest.kt b/android/tests/app/XrayPluginMeasureSlotTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7581ba67a265929db6d222e2ba25099f43c41d42
+--- /dev/null
++++ b/android/tests/app/XrayPluginMeasureSlotTest.kt
+@@ -0,0 +1,39 @@
++package com.follow.clashx
++
++import com.follow.clashx.plugins.XrayPlugin
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * The measurement slot's shutdown discipline, JVM-side. The stop is queued on
++ * the measurement executor like every batch — never run inline on the
++ * caller's thread — so a closing portal or an app batch can never race
++ * `XrayMeasureStop` against a batch still inside `XrayMeasure`. With no
++ * library loaded the calls answer promptly instead of throwing; the real
++ * overlap proof needs the device library and is a device gate, not a unit
++ * one.
++ */
++class XrayPluginMeasureSlotTest {
++    @Test
++    fun `stopMeasureForShade answers false without a loaded library and does not throw`() {
++        val plugin = XrayPlugin()
++        val started = System.nanoTime()
++        val stopped = plugin.stopMeasureForShade()
++        val elapsedMs = (System.nanoTime() - started) / 1_000_000
++        assertFalse(stopped)
++        assertTrue(
++            "the stop must return promptly, not sit out the whole timeout",
++            elapsedMs < 10_000,
++        )
++    }
++
++    @Test
++    fun `a shade batch and its stop serialize on the measurement executor without deadlock`() {
++        val plugin = XrayPlugin()
++        val measure = plugin.measureForShade("{}", "[]", "https://x.invalid", 8000, 4)
++        val stopped = plugin.stopMeasureForShade()
++        assertFalse(measure["ok"] as Boolean)
++        assertFalse(stopped)
++    }
++}
+diff --git a/android/tests/app/XrayProgressivePickerTest.kt b/android/tests/app/XrayProgressivePickerTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..993cb7cf4dccc1062993f8c2f597c36b577597f6
+--- /dev/null
++++ b/android/tests/app/XrayProgressivePickerTest.kt
+@@ -0,0 +1,102 @@
++package com.follow.clashx
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++/**
++ * The running tally behind the progressive shade sweep: every batch folds
++ * into one ledger, the winner is available before later batches exist, a
++ * refused pick stays excluded for the rest of the run, and the current
++ * server wins ties. Pure rules, no Android — the coordinator loop calls
++ * these, so they must hold on their own.
++ */
++class XrayProgressivePickerTest {
++    private fun picker(
++        selected: String = "A",
++        eligible: Set<String> = setOf("A", "B", "C"),
++    ) = XrayProgressivePicker(
++        entries = mapOf("t-a" to "A", "t-b" to "B", "t-c" to "C"),
++        eligible = eligible,
++        documents = mapOf("A" to "doc-a", "B" to "doc-b", "C" to "doc-c"),
++        selected = selected,
++    )
++
++    private fun rows(vararg pairs: Pair<String, Int>): String =
++        "{\"rows\":[${pairs.joinToString(",") { (tag, delay) ->
++            "{\"tag\":\"$tag\",\"delay\":$delay}"
++        }}]}"
++
++    @Test
++    fun `a faster node wins as soon as its batch lands, before later batches exist`() {
++        val picker = picker()
++        picker.fold(rows("t-a" to 80, "t-b" to 40))
++        assertEquals("B", picker.winner()?.name)
++        assertEquals(40, picker.winner()?.delay)
++        assertEquals("doc-b", picker.winner()?.document)
++        picker.fold(rows("t-c" to 10))
++        assertEquals("C", picker.winner()?.name)
++    }
++
++    @Test
++    fun `a later batch cannot erase a faster reading of the same name`() {
++        val picker = picker()
++        picker.fold(rows("t-b" to 30))
++        picker.fold(rows("t-b" to 90, "t-c" to 50))
++        assertEquals(30, picker.delayOf("B"))
++        assertEquals("B", picker.winner()?.name)
++    }
++
++    @Test
++    fun `an equal delay keeps the current server`() {
++        val picker = picker(selected = "A")
++        picker.fold(rows("t-a" to 20, "t-b" to 20))
++        assertEquals("A", picker.winner()?.name)
++    }
++
++    @Test
++    fun `names outside the eligible set never win`() {
++        val picker = picker(eligible = setOf("A"))
++        picker.fold(rows("t-b" to 5, "t-a" to 40))
++        assertEquals("A", picker.winner()?.name)
++    }
++
++    @Test
++    fun `a failed pick is not retried within the run, later numbers notwithstanding`() {
++        val picker = picker()
++        picker.fold(rows("t-a" to 80, "t-b" to 40))
++        picker.markFailed("B")
++        assertEquals("A", picker.winner()?.name)
++        picker.fold(rows("t-b" to 5))
++        assertEquals("A", picker.winner()?.name)
++        picker.fold(rows("t-c" to 30))
++        assertEquals("C", picker.winner()?.name)
++    }
++
++    @Test
++    fun `error rows and non-positive delays are ignored`() {
++        val picker = picker()
++        picker.fold(
++            """{"rows":[{"tag":"t-a","delay":80},
++                {"tag":"t-b","delay":-1},
++                {"tag":"t-c","delay":5,"error":"timeout"}]}""",
++        )
++        assertEquals("A", picker.winner()?.name)
++        assertNull(picker.delayOf("B"))
++        assertNull(picker.delayOf("C"))
++    }
++
++    @Test
++    fun `unknown tags contribute nothing`() {
++        val picker = picker()
++        picker.fold(rows("t-unknown" to 1))
++        assertNull(picker.winner())
++    }
++
++    @Test
++    fun `no measured rows means no winner`() {
++        val picker = picker()
++        picker.fold("""{"rows":[]}""")
++        assertNull(picker.winner())
++    }
++}
+diff --git a/lib/manager/android_manager.dart b/lib/manager/android_manager.dart
+index bee6fe7a8c061d4c884db4063c418017a1864bdb..3d33a7ee179866428a60a2c8b8b59ffd771088e3 100644
+--- a/lib/manager/android_manager.dart
++++ b/lib/manager/android_manager.dart
+@@ -13,6 +13,8 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+         xrayBestAfterPingProvider,
+         testDelayWithEngine,
+         delayRunMessageProvider;
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
++    show portalModeSwitching;
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+@@ -191,7 +193,28 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
+   Future<void> _runShadePing() async {
+     final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
+     if (simple) {
+-      await ref.read(xrayBestAfterPingProvider)();
++      final profileId = ref.read(currentProfileIdProvider);
++      try {
++        await ref.read(xrayBestAfterPingProvider)();
++      } catch (error) {
++        // The sweep's own log already carries the reason; a failed shade
++        // Test must not take the manager down with it.
++        commonPrint.log(
++          'shade Xray sweep failed: $error',
++          logLevel: LogLevel.warning,
++        );
++        // An honest failure surfaces in the shade: the stale latency is
++        // cleared and the failure line shown. A cancelled run — the mode,
++        // profile or selection changed mid-sweep — is not a failure: the
++        // machine already reset its state on the transition, and reporting
++        // here would paint a false "Test failed" over a healthy portal.
++        if (mounted &&
++            !portalModeSwitching.value &&
++            ref.read(patchClashConfigProvider).mode == Mode.global &&
++            ref.read(currentProfileIdProvider) == profileId) {
++          unawaited(portalRuntime.reportXrayTestFailed());
++        }
++      }
+       return;
+     }
+     // The shade's Test re-picks the selected filter's URLTest group, when its
+diff --git a/lib/plugins/portal_runtime.dart b/lib/plugins/portal_runtime.dart
+index ad682fbe3198a3d0d3549494bd959194c75c5dbd..13c66b79c8d961a22a490ca55ef6584006c7a66e 100644
+--- a/lib/plugins/portal_runtime.dart
++++ b/lib/plugins/portal_runtime.dart
+@@ -460,6 +460,47 @@ class PortalRuntime {
+     }
+   }
+ 
++  /// The shade's latency line, written from the same measurement the
++  /// dashboard's trail holds for the named node: the app's own sweep reports
++  /// its fresh number here so the notification and the list can never
++  /// disagree. A missing channel (desktop) is a no-op.
++  Future<void> reportXrayLatency({
++    required int latency,
++    String leaf = '',
++  }) async {
++    try {
++      await _channel.invokeMethod<void>('reportXrayLatency', {
++        'latency': latency,
++        'leaf': leaf,
++      });
++    } on MissingPluginException {
++      // No portal runtime here: nothing to write.
++    } on PlatformException catch (error) {
++      commonPrint.log(
++        'portal xray latency report failed: ${error.code}',
++        logLevel: LogLevel.warning,
++      );
++    }
++  }
++
++  /// An app-run sweep failed after the shade deferred to it: the stale
++  /// latency must not keep looking fresh. The native machine clears the
++  /// number and surfaces the localized failure line. Cancellation is never
++  /// reported through this — the caller decides whether the run failed or
++  /// was merely superseded.
++  Future<void> reportXrayTestFailed() async {
++    try {
++      await _channel.invokeMethod<void>('reportXrayTestFailed');
++    } on MissingPluginException {
++      // No portal runtime here: nothing to write.
++    } on PlatformException catch (error) {
++      commonPrint.log(
++        'portal xray test failure report failed: ${error.code}',
++        logLevel: LogLevel.warning,
++      );
++    }
++  }
++
+   /// Records that a manual ping for [owner] finished at this moment.
+   ///
+   /// The native side keeps the completion stamp so a headless notification ping
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index c9eebcc291b1d93f291edaf21c5bab46f4180b72..4da7eb5dc2c3958efcd3c289bd842d556a82b1e2 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -448,12 +448,21 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
+   /// The mode the newest sweep belongs to.
+   Mode? get sweepMode => ledger.mode;
+ 
++  /// Picks this sweep attempted and the child refused: a refused node is not
++  /// retried within the same run, whatever later batches report for it. The
++  /// same refusal also keeps the end-of-sweep AUTO pass off that node.
++  final Set<String> failedPicks = {};
++
+   /// Starts a sweep for [mode] and answers its number.
+-  int beginSweep(Mode mode) => ledger.begin(mode);
++  int beginSweep(Mode mode) {
++    failedPicks.clear();
++    return ledger.begin(mode);
++  }
+ 
+   /// Supersedes whatever is running — a mode switch, a new list.
+   void cancelSweep() {
+     ledger.cancel();
++    failedPicks.clear();
+     _generation++;
+   }
+ 
+@@ -501,6 +510,7 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
+   void resetForProfile() {
+     ledger.reset();
+     state = const {};
++    failedPicks.clear();
+     _generation++;
+   }
+ 
+@@ -2468,9 +2478,11 @@ final xrayServerSelectionProvider =
+     );
+ 
+ /// A manual bolt press always requests fresh measurements, even with AUTO off.
++/// The answer says what the run actually produced: a press whose sweep
++/// measured no valid row at all is a failure, not a silent success.
+ final xrayManualSweepProvider =
+     Provider<
+-      Future<void> Function(
++      Future<XraySweepOutcome> Function(
+         List<XrayServerConfig>, {
+         void Function()? onRequest,
+       })
+@@ -2517,11 +2529,22 @@ final xrayBestAfterPingProvider =
+           final manual = read(autoPingManualProvider.notifier);
+           manual.started(AutoPingCore.xray);
+           try {
+-            await read(xrayManualSweepProvider)(servers, onRequest: onRequest);
++            final outcome = await read(xrayManualSweepProvider)(
++              servers,
++              onRequest: onRequest,
++            );
+             if (!current() ||
+                 !identical(read(xrayServersProvider.future), list)) {
+               return;
+             }
++            // A sweep that measured no valid row at all — every batch failed
++            // or every row was dead — is a failure, not a silent success: the
++            // shade must not keep a stale number. A cancelled or superseded
++            // run is not a failure and reports nothing.
++            if (!outcome.cancelled && outcome.measured == 0) {
++              await _reportShadeXrayTestFailed();
++              return;
++            }
+             final after = read(tcpDelayProvider);
+             await _pickBestXray(
+               read,
+@@ -2531,6 +2554,20 @@ final xrayBestAfterPingProvider =
+                   if (!identical(before[name], after[name])) name,
+               },
+             );
++            // The shade's number is the dashboard's number: whatever node the
++            // sweep settled on, its fresh trail value is what the notification
++            // shows — the same measurement, never a second probe.
++            final selectedName = read(portalSelectionProvider).xray;
++            if (selectedName.isNotEmpty) {
++              final selectedMs = newestDelay(after[selectedName]);
++              if (selectedMs != null && selectedMs > 0) {
++                await _reportShadeXrayLatency(
++                  read,
++                  leaf: selectedName,
++                  ms: selectedMs,
++                );
++              }
++            }
+           } finally {
+             if (ref.mounted) {
+               manual.completed(AutoPingCore.xray);
+@@ -2570,6 +2607,9 @@ Future<void> _pickBestXray(
+         excluded.servers.contains(server.name)) {
+       continue;
+     }
++    // A node the child already refused in this sweep is not asked again: the
++    // same stale answer is the only thing a retry can produce.
++    if (notifier.failedPicks.contains(server.name)) continue;
+     final ms = newestDelay(delays[server.name]);
+     if (ms == null || ms <= 0) continue;
+     if (candidates != null
+@@ -2586,7 +2626,16 @@ Future<void> _pickBestXray(
+     }
+   }
+   if (best == null || best.name == selected) return;
++  // AUTO changes to a *faster* server: a fresh candidate that is not faster
++  // than the number the selected node already holds is not a reason to move.
++  final selectedMs = newestDelay(delays[selected]);
++  if (selectedMs != null && selectedMs > 0 && fastest! >= selectedMs) return;
+   await read(xrayServerSelectionProvider)(best);
++  if (read(portalSelectionProvider).xray == best.name) {
++    // The shade's number is the same measurement the dashboard's trail holds
++    // for the node now selected: one value, written once, no second measure.
++    await _reportShadeXrayLatency(read, leaf: best.name, ms: fastest!);
++  }
+ }
+ 
+ /// The failure as a sentence, in the app's own log and on the screen.
+@@ -2602,27 +2651,29 @@ void _reportPortalFailure(String reason) {
+ /// periodic checks; this callback also lets the list lifecycle be tested offline.
+ final xrayStartupSweepProvider =
+     Provider<Future<void> Function(List<XrayServerConfig>)>(
+-      (ref) =>
+-          (servers) => testDelayWithChild(
+-            ref.read,
+-            servers,
+-            wasRunning:
+-                portalRuntime.status.value.active &&
+-                portalRuntime.status.value.owner == PortalOwner.xray,
+-          ),
++      (ref) => (servers) async {
++        await testDelayWithChild(
++          ref.read,
++          servers,
++          wasRunning:
++              portalRuntime.status.value.active &&
++              portalRuntime.status.value.owner == PortalOwner.xray,
++        );
++      },
+     );
+ 
+ /// A scheduled sweep must honour even intervals shorter than the cache's
+ /// freshness window. The child observatory is used instead while it is running.
+ final xrayIntervalSweepProvider =
+     Provider<Future<void> Function(List<XrayServerConfig>)>(
+-      (ref) =>
+-          (servers) => testDelayWithChild(
+-            ref.read,
+-            servers,
+-            wasRunning: ref.read(runTimeProvider) != null,
+-            force: true,
+-          ),
++      (ref) => (servers) async {
++        await testDelayWithChild(
++          ref.read,
++          servers,
++          wasRunning: ref.read(runTimeProvider) != null,
++          force: true,
++        );
++      },
+     );
+ 
+ final xrayObservatoryReaderProvider =
+@@ -2985,13 +3036,116 @@ Future<void> forceMihomoUrlTest(ProviderReader read) async {
+ /// legacy shade/child sweep waits its turn on this tail.
+ Future<void> _sweepTail = Future.value();
+ 
+-Future<void> _exclusiveSweep(Future<void> Function() body) {
++Future<T> _exclusiveSweep<T>(Future<T> Function() body) {
+   final turn = _sweepTail.then((_) => body());
+   // A failed turn must not poison the tail for the one behind it.
+   _sweepTail = turn.then((_) {}, onError: (_) {});
+   return turn;
+ }
+ 
++/// What one child sweep produced: how many rows got a real number, whether
++/// the run was cancelled, and the last failure text. A bolt that measured
++/// nothing at all is a failure, not a silent success — the caller decides
++/// how to surface it, and cancellation is never reported as one.
++typedef XraySweepOutcome = ({int measured, bool cancelled, String failure});
++
++/// The shade's failed-Test line, written from the same run that just ended:
++/// the stale latency must not keep looking fresh. Desktop builds have no
++/// native notification and drop the write.
++Future<void> _reportShadeXrayTestFailed() async {
++  if (!system.isAndroid) return;
++  await portalRuntime.reportXrayTestFailed();
++}
++
++/// Replaces the shared sweep and pick queues with fresh ones.
++///
++/// Tests need this between runs: a turn that completed in a previous test's
++/// fake-async zone never schedules callbacks registered from this test's
++/// zone, so every later sweep would queue behind a tail that cannot move.
++/// Production never resets it — the queues live for the process, and the
++/// event loop that completes one turn is the one that serves the next.
++void resetSweepQueuesForTesting() {
++  _sweepTail = Future.value();
++  _pickTail = Future.value();
++}
++
++/// Writes the shade's latency line from the same measurement the dashboard's
++/// trail holds: the selected node's number, never a second probe. Desktop
++/// builds have no native notification and drop the write.
++Future<void> _reportShadeXrayLatency(
++  ProviderReader read, {
++  required String leaf,
++  required int ms,
++}) async {
++  if (!system.isAndroid) return;
++  await portalRuntime.reportXrayLatency(latency: ms, leaf: leaf);
++}
++
++/// AUTO switches on a batch the moment its numbers land, before the sweep
++/// finishes — the owner's rule. Picks are serialized on one tail so two
++/// batches can never restart the child over each other, and every pick is
++/// gated by the sweep's own fence: a run that was cancelled meanwhile picks
++/// nothing.
++Future<void> _pickTail = Future.value();
++
++Future<void> _progressiveXrayPick(
++  ProviderReader read,
++  List<XrayServerConfig> servers,
++  Set<String> candidates,
++  bool Function() currentSweep,
++) {
++  final turn = _pickTail.then((_) async {
++    if (!currentSweep()) return;
++    final settings = read(appSettingProvider);
++    if (!settings.portalXrayAutoSelectEnabled) return;
++    final selected = read(portalSelectionProvider).xray;
++    final excluded = portalAutoExclusion(
++      settings,
++      read(currentProfileIdProvider),
++    );
++    final delay = read(tcpDelayProvider.notifier);
++    final delays = read(tcpDelayProvider);
++    XrayServerConfig? best;
++    int? fastest;
++    for (final server in servers) {
++      if (!candidates.contains(server.name)) continue;
++      if (excluded.countries.contains(serverCountryCode(server)) ||
++          excluded.servers.contains(server.name)) {
++        continue;
++      }
++      if (delay.failedPicks.contains(server.name)) continue;
++      final ms = newestDelay(delays[server.name]);
++      if (ms == null || ms <= 0) continue;
++      if (fastest == null ||
++          ms < fastest ||
++          (ms == fastest && server.name == selected)) {
++        best = server;
++        fastest = ms;
++      }
++    }
++    if (best == null || best.name == selected) return;
++    // AUTO changes to a *faster* server: an equal or higher number than the
++    // selected node's own reading is a tie or a downgrade, never a switch.
++    final selectedMs = newestDelay(delays[selected]);
++    if (selectedMs != null && selectedMs > 0 && fastest! >= selectedMs) return;
++    await read(xrayServerSelectionProvider)(best);
++    if (!currentSweep()) return;
++    if (read(portalSelectionProvider).xray != best.name) {
++      // The child refused (and the previous node was restored): this run must
++      // not keep retrying a server the core just refused.
++      delay.failedPicks.add(best.name);
++      commonPrint.log(
++        'portal AUTO: pick ${best.name} was refused; not retried this run',
++        logLevel: LogLevel.warning,
++      );
++      return;
++    }
++    await _reportShadeXrayLatency(read, leaf: best.name, ms: fastest!);
++  });
++  _pickTail = turn.then((_) {}, onError: (_) {});
++  return turn;
++}
++
+ /// Only the applied Mihomo core measures network-mode rows. A single row
+ /// calls its native URLTest; a filter uses Mihomo's native group URLTest; a list
+ /// opening requests one native provider check, never a host-side node sweep.
+@@ -3072,14 +3226,15 @@ Future<void> testDelayWithEngine(
+ }
+ 
+ /// and the core is told to stop.
+-Future<void> testDelayWithChild(
++Future<XraySweepOutcome> testDelayWithChild(
+   ProviderReader read,
+   List<XrayServerConfig> servers, {
+   required bool wasRunning,
+   bool force = false,
+   void Function()? onRequest,
+ }) {
+-  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value();
++  const none = (measured: 0, cancelled: false, failure: '');
++  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
+   if (servers.isEmpty) {
+     commonPrint.log(
+       'portal test: the simple portal has no servers to measure '
+@@ -3087,7 +3242,7 @@ Future<void> testDelayWithChild(
+       logLevel: LogLevel.warning,
+     );
+     read(delayRunMessageProvider.notifier).set('в подписке нет серверов Xray');
+-    return Future.value();
++    return Future.value(none);
+   }
+   if (system.isDesktop &&
+       servers.length > 1 &&
+@@ -3108,7 +3263,7 @@ Future<void> testDelayWithChild(
+       'portal test: the simple portal has servers but no measurable addresses',
+       logLevel: LogLevel.warning,
+     );
+-    return Future.value();
++    return Future.value((measured: 0, cancelled: false, failure: 'no measurable addresses'));
+   }
+   final delay = read(tcpDelayProvider.notifier);
+   final requestGeneration = delay.sweepId;
+@@ -3125,7 +3280,7 @@ Future<void> testDelayWithChild(
+       'portal test: every row was measured within '
+       '${_delayFreshness.inMinutes} minutes, nothing to do',
+     );
+-    return Future.value();
++    return Future.value(none);
+   }
+   // The rows that are about to be asked show a turning indicator, not a dash: an empty number
+   // reads as "no answer", and these have not been asked yet. Marked at the press so the
+@@ -3139,7 +3294,7 @@ Future<void> testDelayWithChild(
+         read(currentProfileIdProvider) != requestProfile ||
+         read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+       read(delayBusyProvider.notifier).removeAll(pending.map((e) => e.name));
+-      return;
++      return (measured: 0, cancelled: true, failure: 'cancelled');
+     }
+     final url = xrayPingUrl(
+       algorithm,
+@@ -3156,7 +3311,10 @@ Future<void> testDelayWithChild(
+     var failure = '';
+     // One desktop process gets one four-dial round. Four processes run concurrently, so a
+     // stalled round cannot erase completed batches and 26 rows take roughly two rounds.
+-    final chunkWidth = system.isDesktop ? _sweepChunkDesktop : _sweepChunk;
++    // A host can only be one platform: the Android override used by tests must not leave
++    // the desktop branch live beside it, or real child-process futures pollute the sweep.
++    final desktop = system.isDesktop && !system.isAndroid;
++    final chunkWidth = desktop ? _sweepChunkDesktop : _sweepChunk;
+     final desktopAnswers =
+         <int, Future<({bool ok, String message, String rows})>>{};
+     var nextDesktopIndex = 0;
+@@ -3183,7 +3341,7 @@ Future<void> testDelayWithChild(
+           break;
+         }
+         final chunk = pending.skip(index).take(chunkWidth).toList();
+-        if (system.isDesktop) {
++        if (desktop) {
+           while (desktopAnswers.length < _sweepDesktopProcesses &&
+               nextDesktopIndex < pending.length) {
+             final start = nextDesktopIndex;
+@@ -3272,6 +3430,28 @@ Future<void> testDelayWithChild(
+           delay.record(name, value);
+           if (value != null && counted.add(name)) measured++;
+         }
++        // AUTO switches the moment a batch names a faster eligible node —
++        // before the sweep finishes, never waiting for the last row. The pick
++        // is gated by the same sweep/mode/profile/algorithm fence the loop
++        // itself checks, and serialized so two batches cannot restart the
++        // child over each other.
++        if (read(appSettingProvider).portalXrayAutoSelectEnabled) {
++          final freshWinners = {
++            for (final name in byName.keys)
++              if (tally[name] != null) name,
++          };
++          if (freshWinners.isNotEmpty) {
++            await _progressiveXrayPick(
++              read,
++              servers,
++              freshWinners,
++              () => delay.isCurrentSweep(sweep, Mode.global) &&
++                  read(patchClashConfigProvider).mode == requestMode &&
++                  read(currentProfileIdProvider) == requestProfile &&
++                  read(appSettingProvider).portalPingXrayAlgorithm == algorithm,
++            );
++          }
++        }
+       }
+     } finally {
+       // A cancellation can happen with other desktop rounds already running. Their owned
+@@ -3304,6 +3484,14 @@ Future<void> testDelayWithChild(
+         ),
+       );
+     }
++    // The run's own answer: how many rows got a number, whether it was
++    // cancelled, and the last failure. A caller whose sweep measured nothing
++    // at all reads this as a failure instead of guessing from the trail.
++    return (
++      measured: measured,
++      cancelled: failure == 'cancelled',
++      failure: failure,
++    );
+   });
+ }
+ 
+diff --git a/test/manager/android_manager_test.dart b/test/manager/android_manager_test.dart
+index 7092952fc798df14d25efbbc1b31d431ed1fe669..0a24e804af3cbf42bbe77eb3de60a6de52530a5a 100644
+--- a/test/manager/android_manager_test.dart
++++ b/test/manager/android_manager_test.dart
+@@ -1,6 +1,7 @@
+ import 'dart:async';
+ import 'dart:convert';
+ 
++import 'package:fl_clash/common/constant.dart' show packageName;
+ import 'package:fl_clash/common/system.dart' show system;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/manager/android_manager.dart';
+@@ -14,6 +15,7 @@ import 'package:fl_clash/providers/state.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:shared_preferences/shared_preferences.dart';
+@@ -38,19 +40,23 @@ void main() {
+   late ProviderContainer container;
+   late SharedPreferences store;
+   var shadePings = 0;
++  late Future<void> Function({void Function()? onRequest}) shadePing;
+ 
+   setUp(() async {
+     await mockPreferences();
+     store = await SharedPreferences.getInstance();
+     _RecordingSetupAction.requests.clear();
+     shadePings = 0;
++    shadePing = ({onRequest}) async {
++      shadePings++;
++    };
+     container = ProviderContainer(
+       overrides: [
+         profilesProvider.overrideWith(TestProfiles.new),
+         setupActionProvider.overrideWith(_RecordingSetupAction.new),
+-        xrayBestAfterPingProvider.overrideWithValue(({onRequest}) async {
+-          shadePings++;
+-        }),
++        xrayBestAfterPingProvider.overrideWithValue(
++          ({onRequest}) => shadePing(onRequest: onRequest),
++        ),
+         // Bypassing private addresses computes the routes in Isolate.run, which
+         // the fake clock never lets finish.
+         networkSettingProvider.overrideWithBuild(
+@@ -150,6 +156,87 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
++  /// The shade's number must never keep looking fresh after a failed Test:
++  /// an app-run sweep that fails reports the failure natively so the stale
++  /// latency is cleared and the localized failure line shows.
++  testWidgets('a failed app sweep reports the shade failure', (tester) async {
++    final reports = <String>[];
++    const channel = MethodChannel('$packageName/portal');
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      channel,
++      (call) async {
++        if (call.method == 'reportXrayTestFailed') reports.add(call.method);
++        return null;
++      },
++    );
++    addTearDown(
++      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        channel,
++        null,
++      ),
++    );
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    shadePing = ({onRequest}) async {
++      throw StateError('the core refused every node');
++    };
++    await pumpAndroidManager(tester);
++    final listener =
++        tester.state(find.byType(AndroidManager)) as ServiceListener;
++    listener.onPingRequested();
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 50));
++
++    expect(reports, ['reportXrayTestFailed']);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    // The shared-state debounce timer must fire before the test ends.
++    await tester.pump(const Duration(seconds: 2));
++  });
++
++  /// A cancelled run — the mode changed mid-sweep — is not a failure: the
++  /// machine already reset its state on the transition, and reporting here
++  /// would paint a false "Test failed" over a healthy portal.
++  testWidgets('a cancelled app sweep never reports a failure', (tester) async {
++    final reports = <String>[];
++    const channel = MethodChannel('$packageName/portal');
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      channel,
++      (call) async {
++        if (call.method == 'reportXrayTestFailed') reports.add(call.method);
++        return null;
++      },
++    );
++    addTearDown(
++      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        channel,
++        null,
++      ),
++    );
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    shadePing = ({onRequest}) async {
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      throw StateError('cancelled by the mode switch');
++    };
++    await pumpAndroidManager(tester);
++    final listener =
++        tester.state(find.byType(AndroidManager)) as ServiceListener;
++    listener.onPingRequested();
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 50));
++
++    expect(reports, isEmpty);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    // The mode change reschedules the shared-state debounce: let it fire.
++    await tester.pump(const Duration(seconds: 2));
++  });
++
+   testWidgets(
+     'a headless shade pick is restored to the matching profile on UI attach',
+     (tester) async {
+diff --git a/test/views/dashboard/auto_ping_manual_reset_test.dart b/test/views/dashboard/auto_ping_manual_reset_test.dart
+index 58d048cbffc799165535e66bae4ee2410fcccbfe..274500ffa8965b50aa85f08f3c68acbfad2c3e03 100644
+--- a/test/views/dashboard/auto_ping_manual_reset_test.dart
++++ b/test/views/dashboard/auto_ping_manual_reset_test.dart
+@@ -52,6 +52,7 @@ void main() {
+         }),
+         xrayManualSweepProvider.overrideWithValue((servers, {onRequest}) async {
+           await manualRelease.future;
++          return (measured: 1, cancelled: false, failure: '');
+         }),
+         autoPingManualPingAtProvider.overrideWithValue(
+           (core) async =>
+diff --git a/test/views/dashboard/xray_best_after_ping_test.dart b/test/views/dashboard/xray_best_after_ping_test.dart
+index bc9a05188d199c21ddba42ee731343b551ee2a14..0be03332c9c3df7636a8f829b0c3086308c9175d 100644
+--- a/test/views/dashboard/xray_best_after_ping_test.dart
++++ b/test/views/dashboard/xray_best_after_ping_test.dart
+@@ -43,6 +43,11 @@ void main() {
+                 .read(tcpDelayProvider.notifier)
+                 .record(entry.key, entry.value);
+           }
++          return (
++            measured: results.values.where((v) => (v ?? 0) > 0).length,
++            cancelled: false,
++            failure: '',
++          );
+         }),
+         xrayServerSelectionProvider.overrideWithValue((server) async {
+           picks.add(server.name);
+diff --git a/test/views/dashboard/xray_progressive_auto_test.dart b/test/views/dashboard/xray_progressive_auto_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..3bc82e8c3cb9e832305163d05b46769e57f37daf
+--- /dev/null
++++ b/test/views/dashboard/xray_progressive_auto_test.dart
+@@ -0,0 +1,467 @@
++import 'dart:async';
++import 'dart:convert';
++
++import 'package:fl_clash/common/constant.dart' show packageName;
++import 'package:fl_clash/common/system.dart' show system;
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter/services.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++import '../../helpers/test_profiles.dart';
++
++/// Eight servers so the shared child sweep runs in two native batches
++/// (six plus two): every assertion about "before the sweep finishes" rests
++/// on the second batch still being in flight.
++List<XrayServerConfig> _servers(int count) => [
++      for (var i = 0; i < count; i++)
++        XrayServerConfig(
++          name: 'Node$i',
++          protocol: 'socks',
++          port: 1080 + i,
++          config: {
++            'outbounds': [
++              {
++                'protocol': 'socks',
++                'settings': {
++                  'servers': [
++                    {'address': 'localhost', 'port': 1080 + i},
++                  ],
++                },
++              },
++            ],
++          },
++        ),
++    ];
++
++class _RecordingSetup extends SetupAction {
++  final documents = <Map<String, dynamic>>[];
++  Completer<void>? pending;
++  bool failNext = false;
++
++  @override
++  Future<PortalRuntimeAnswer> startPortalChild(String document) async {
++    documents.add(jsonDecode(document) as Map<String, dynamic>);
++    await pending?.future;
++    if (failNext) {
++      failNext = false;
++      return const PortalRuntimeAnswer(
++        ok: false,
++        reason: 'test node refused',
++        status: PortalRuntimeStatus.unknown(),
++      );
++    }
++    return const PortalRuntimeAnswer(
++      ok: true,
++      status: PortalRuntimeStatus(
++        generation: 1,
++        phase: 'Active',
++        owner: PortalOwner.xray,
++      ),
++    );
++  }
++}
++
++/// Fake Android portal channel: the measurement batches answer with the
++/// delays [delays] names, the batch named [held] waits for a release, and
++/// every latency report the app sends to the shade is recorded.
++class _FakePortalChannel {
++  _FakePortalChannel(this.tester) {
++    const channel = MethodChannel('$packageName/portal');
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      channel,
++      (call) async {
++        switch (call.method) {
++          case 'measureStart':
++            final tags =
++                (jsonDecode(call.arguments['tags'] as String) as List)
++                    .cast<String>();
++            measureCalls++;
++            if (heldBatch >= 0 && measureCalls == heldBatch + 1) {
++              heldEntries.add((Completer<Object?>(), tags));
++              return heldEntries.last.$1.future;
++            }
++            return answerFor(tags);
++          case 'measureStop':
++            stopMeasureCalls++;
++            return {'ok': true};
++          case 'setXrayCatalog':
++            return true;
++          case 'reportXrayLatency':
++            latencyReports.add((
++              call.arguments['leaf'] as String,
++              call.arguments['latency'] as int,
++            ));
++            return null;
++          case 'reportXrayTestFailed':
++            testFailedReports.add(call.method);
++            return null;
++          case 'noteManualPing':
++          case 'noteTest':
++            return null;
++          default:
++            return null;
++        }
++      },
++    );
++  }
++
++  final WidgetTester tester;
++
++  /// Per-tag delays for every batch: the tag `node-i` belongs to `Node$i`.
++  final Map<String, int> delays = {};
++
++  /// Which batch index (0-based) is held open until [release] is called.
++  int heldBatch = -1;
++
++  final List<(Completer<Object?>, List<String>)> heldEntries = [];
++  final List<(String, int)> latencyReports = [];
++  final List<String> testFailedReports = [];
++  int measureCalls = 0;
++  int stopMeasureCalls = 0;
++
++  /// The rows the core would answer for one batch: every tag gets its delay.
++  Map<String, Object> answerFor(List<String> tags) => {
++        'ok': true,
++        'message': '',
++        'rows': jsonEncode({
++          'rows': [
++            for (final tag in tags)
++              {'tag': tag, 'delay': delays[tag] ?? -1},
++          ],
++        }),
++      };
++
++  void holdBatch(int index) => heldBatch = index;
++
++  Future<void> release() async {
++    for (final (completer, tags) in heldEntries) {
++      completer.complete(answerFor(tags));
++    }
++    heldEntries.clear();
++  }
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
++    for (var i = 0; i < 200 && !done(); i++) {
++      await tester.pump(const Duration(milliseconds: 50));
++    }
++  }
++
++  Future<void> settle(WidgetTester tester) async {
++    for (var i = 0; i < 30; i++) {
++      await tester.pump(const Duration(milliseconds: 50));
++    }
++  }
++
++  /// Drains the sweep's detached future chain before the test ends: the
++  /// measurement stop is the sweep finally's last await, so once it has been
++  /// counted the whole run has completed and the shared sweep queue is free
++  /// for the next test. Left undrained, a test ends with the chain frozen
++  /// mid-await and every later sweep queues behind a tail that never moves.
++  Future<void> drainSweep(
++    WidgetTester tester,
++    _FakePortalChannel channel, {
++    required int stops,
++  }) async {
++    await pumpUntil(tester, () => channel.stopMeasureCalls >= stops);
++    await settle(tester);
++  }
++
++  Future<ProviderContainer> mount(
++    WidgetTester tester, {
++    required bool autoSelect,
++    _RecordingSetup? setup,
++    int serverCount = 8,
++    String? initialPick,
++  }) async {
++    // Must run inside this test's zone, not in setUp: a Dart future fires its
++    // listeners in the zone that created it, and a queue left over from the
++    // previous test's dead fake-async zone can never release this test's
++    // sweep. Fresh queues, created here, belong to this test.
++    resetSweepQueuesForTesting();
++    system.setAndroidForTesting(true);
++    addTearDown(() => system.setAndroidForTesting(null));
++    const profile = Profile(
++      id: 1,
++      type: ProfileType.url,
++      url: 'https://example.invalid/sub',
++      autoUpdateDuration: Duration.zero,
++    );
++    final servers = _servers(serverCount);
++    final container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        xrayServersProvider.overrideWith((ref) => Future.value(servers)),
++        if (setup != null) setupActionProvider.overrideWith(() => setup),
++        xrayObservatoryReaderProvider.overrideWithValue(
++          () async => (ok: false, message: '', rows: ''),
++        ),
++        profilePortalRowsProvider.overrideWith((ref) async => const []),
++        profilePortalGroupsProvider.overrideWith((ref) async => const []),
++        portalNoteIndexProvider.overrideWith(
++          (ref) async => const PortalNoteIndex.empty(),
++        ),
++        viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++      ],
++    );
++    addTearDown(container.dispose);
++    globalState.container = container;
++    container.listen(currentProfileIdProvider, (_, _) {});
++    container.listen(appSettingProvider, (_, _) {});
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalPingXrayInterval: 600));
++    container.read(currentProfileIdProvider.notifier).value = 1;
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: 1,
++      simpleProfileId: 1,
++      simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
++    ));
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    // The portal is open: a pick restarts the child, so every switch is
++    // visible as a startPortalChild call on the recording setup.
++    container.read(runTimeProvider.notifier).value = 1;
++    if (initialPick != null) {
++      // Before the widget tree exists: the startup sweep can measure and
++      // attempt a pick within the first pumps, and a restore target must
++      // already be stored by then.
++      container.read(portalSelectionProvider.notifier).pickXray(initialPick);
++    }
++    if (autoSelect) {
++      container.read(autoPingProvider.notifier).setAutoSelectEnabled(true);
++    }
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          locale: Locale('en'),
++          child: Scaffold(body: PortalServerList(showFilterStrip: false)),
++        ),
++      ),
++    );
++    // No pumpAndSettle here: the real sweep marks its rows busy, and the
++    // spinners schedule frames for as long as a batch is held open.
++    await settle(tester);
++    return container;
++  }
++
++  testWidgets(
++    'AUTO switches to each newly faster node as its batch arrives, '
++    'before the sweep ends, and reports that number to the shade',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = 200;
++      }
++      channel.delays['node-0'] = 100;
++      channel.delays['node-2'] = 10;
++      channel.delays['node-6'] = 300;
++      channel.delays['node-7'] = 5;
++      channel.holdBatch(1); // the second six-and-two batch stays in flight
++
++      final container = await mount(tester, autoSelect: true, setup: setup);
++      await pumpUntil(tester, () => channel.measureCalls >= 2);
++      expect(channel.measureCalls, 2, reason: 'the sweep must be mid-flight');
++
++      // The owner's rule: the first batch already names Node2 as the fastest
++      // eligible node, so the switch must already be done — not deferred to
++      // the end of the sweep.
++      await pumpUntil(tester, () => setup.documents.isNotEmpty);
++      expect(setup.documents, hasLength(1));
++      expect(container.read(portalSelectionProvider).xray, 'Node2');
++      expect(
++        channel.latencyReports,
++        contains(('Node2', 10)),
++        reason: 'the shade shows the same measurement the dashboard trail holds',
++      );
++      expect(
++        container.read(tcpDelayProvider)['Node2']?.first,
++        10,
++        reason: 'the shade number and the trail are one measurement',
++      );
++
++      await channel.release();
++      await settle(tester);
++      await pumpUntil(tester, () => setup.documents.length >= 2);
++      expect(container.read(portalSelectionProvider).xray, 'Node7');
++      expect(
++        channel.latencyReports,
++        contains(('Node7', 5)),
++        reason: 'the last batch switches again to the newly faster node',
++      );
++      // Let the sweep's detached chain finish before the test ends, or the
++      // shared sweep queue freezes and blocks the next test's run.
++      await drainSweep(tester, channel, stops: 1);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'a refused pick is attempted when its batch lands and is never retried '
++    'within the same run',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup()..failNext = true;
++      final channel = _FakePortalChannel(tester);
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = 200;
++      }
++      channel.delays['node-0'] = 100;
++      channel.delays['node-2'] = 10;
++      channel.delays['node-6'] = 300;
++      channel.delays['node-7'] = 200;
++      channel.holdBatch(1);
++
++      final container = await mount(
++        tester,
++        autoSelect: true,
++        setup: setup,
++        initialPick: 'Node0',
++      );
++      await pumpUntil(tester, () => channel.measureCalls >= 2);
++
++      // The pick happens while the sweep is still running, fails, and the
++      // previously confirmed node is restored: two starts, no more.
++      await pumpUntil(tester, () => setup.documents.length >= 2);
++      expect(setup.documents, hasLength(2));
++      expect(container.read(portalSelectionProvider).xray, 'Node0');
++      expect(
++        channel.latencyReports,
++        isEmpty,
++        reason: 'a refused node never reports a shade number',
++      );
++
++      await channel.release();
++      await settle(tester);
++      // The rest of the sweep and the final AUTO pass must not retry Node2,
++      // and no slower candidate may displace the confirmed Node0.
++      expect(setup.documents, hasLength(2));
++      expect(container.read(portalSelectionProvider).xray, 'Node0');
++      await drainSweep(tester, channel, stops: 1);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'AUTO off measures without switching mid-sweep; the bolt still selects '
++    'at the end',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = 200;
++      }
++      channel.delays['node-0'] = 100;
++      channel.delays['node-2'] = 10;
++      channel.delays['node-6'] = 300;
++      channel.delays['node-7'] = 300;
++      channel.holdBatch(1);
++
++      final container = await mount(tester, autoSelect: false, setup: setup);
++      await pumpUntil(tester, () => channel.measureCalls >= 2);
++      expect(
++        setup.documents,
++        isEmpty,
++        reason: 'without AUTO a running sweep must not switch servers',
++      );
++      expect(container.read(portalSelectionProvider).xray, isEmpty);
++      await channel.release();
++      await settle(tester);
++
++      // The bolt measures and selects on demand even with AUTO off. The
++      // sweep's own awaits need pumping (a bare await of a channel-bound
++      // future deadlocks in the fake async zone), so the bolt future is
++      // driven by pumps, not awaited outright.
++      final bolt = container.read(xrayBestAfterPingProvider)();
++      await pumpUntil(tester, () => setup.documents.isNotEmpty);
++      await settle(tester);
++      await bolt;
++      await drainSweep(tester, channel, stops: 2);
++      expect(container.read(portalSelectionProvider).xray, 'Node2');
++      expect(channel.latencyReports, contains(('Node2', 10)));
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'a mode switch mid-sweep cancels the run: no rows, no picks',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      channel.delays['node-0'] = 100;
++      channel.delays['node-2'] = 10;
++      channel.holdBatch(0);
++
++      final container = await mount(tester, autoSelect: true, setup: setup);
++      await pumpUntil(tester, () => channel.measureCalls >= 1);
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((s) => s.copyWith(mode: Mode.rule));
++      await settle(tester);
++      await channel.release();
++      await settle(tester);
++      expect(setup.documents, isEmpty);
++      expect(container.read(portalSelectionProvider).xray, isEmpty);
++      expect(container.read(tcpDelayProvider), isEmpty);
++      await drainSweep(tester, channel, stops: 1);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'a bolt sweep that measured no valid row reports the shade failure, '
++    'never a silent success with a stale number',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      // Every batch answers, every row is dead: the sweep returns normally
++      // with zero measurements, and that must surface as a failure.
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = -1;
++      }
++
++      final container = await mount(tester, autoSelect: false, setup: setup);
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 1);
++      expect(
++        channel.testFailedReports,
++        isEmpty,
++        reason: 'the automatic startup sweep never reports to the shade',
++      );
++
++      final bolt = container.read(xrayBestAfterPingProvider)();
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 2);
++      await settle(tester);
++      await bolt;
++      await settle(tester);
++      expect(channel.testFailedReports, ['reportXrayTestFailed']);
++      expect(
++        channel.latencyReports,
++        isEmpty,
++        reason: 'no number was measured, so none may be reported',
++      );
++      expect(setup.documents, isEmpty);
++      await drainSweep(tester, channel, stops: 2);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++}
