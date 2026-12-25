@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
@@ -538,6 +539,204 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       expect(tester.binding.transientCallbackCount, 0);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('losing focus blurs the lit portal instead of freezing it sharply', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _mount(tester, _hosted(container));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(find.byType(ImageFiltered), findsNothing);
+
+      // Window blur: the gate closes, the clock stops, and the portal turns
+      // into one static out-of-focus picture instead of a frozen frame.
+      _blur(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byType(ImageFiltered), findsOneWidget);
+
+      // The blur is one static layer: time spent unfocused must neither
+      // drop it nor wake any clock.
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      // Refocus: unblur and resume the endless clock.
+      _focus(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(find.byType(ImageFiltered), findsNothing);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a hidden window and a hidden app both blur the portal', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _mount(tester, _hosted(container));
+      expect(find.byType(ImageFiltered), findsNothing);
+
+      _hide(container); // minimize
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _show(container); // restore
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a covering overlay blurs the portal until its lease is released', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    PortalOverlayPauseToken? token;
+    try {
+      await _mount(tester, _hosted(container));
+      expect(find.byType(ImageFiltered), findsNothing);
+
+      // The tour, simple intro and exclusion editor each hold a pause lease:
+      // while any lease lives, the portal is blurred and silent.
+      token = PortalOverlayPause.instance.acquire();
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      token.release();
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      token?.release();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a covering route blurs the portal until it pops', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    final navigatorKey = GlobalKey<NavigatorState>();
+    try {
+      await _mount(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Navigator(
+              key: navigatorKey,
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => _hosted(container),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
+
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+      );
+      await tester.pumpAndSettle();
+      // The covered route is offstage behind the opaque route above it, so
+      // the finder must not skip offstage widgets.
+      expect(find.byType(ImageFiltered, skipOffstage: false), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      navigatorKey.currentState!.pop();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('the static off-state hole is never blurred', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _mount(tester, _hosted(container, start: false));
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      // Losing focus changes nothing: the idle hole is already a still
+      // picture, so there is no frozen frame to soften.
+      _blur(container);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('an unfocused portal creates and fires no periodic timers', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    final created = <Duration>[];
+    final fired = <String>[];
+    try {
+      await runZoned(
+        () async {
+          await _mount(tester, _hosted(container));
+          expect(tester.binding.transientCallbackCount, greaterThan(0));
+          expect(created, isEmpty,
+              reason: 'the gateway itself must own no periodic timer');
+
+          _blur(container);
+          await tester.pump();
+          expect(tester.binding.transientCallbackCount, 0);
+          await tester.pump(const Duration(seconds: 30));
+          await tester.pump(const Duration(seconds: 30));
+          expect(fired, isEmpty,
+              reason: 'no periodic callback may wake a blurred portal');
+          expect(created, isEmpty,
+              reason: 'offscreen time must not spawn a periodic timer');
+        },
+        zoneSpecification: ZoneSpecification(
+          createPeriodicTimer: (zone, parent, zoneSpecification, period, callback) {
+            created.add(period);
+            return parent.createPeriodicTimer(zone, period, (timer) {
+              fired.add('periodic');
+              callback(timer);
+            });
+          },
+        ),
+      );
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());

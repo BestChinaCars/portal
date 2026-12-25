@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/material.dart' as m show Icon, Icons;
+import 'package:flutter/material.dart' as m
+    show Icon, Icons, ImageFiltered;
 import 'package:flutter/services.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -229,40 +231,53 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
             .copyWith(color: Colors.white.withValues(alpha: 0.92)),
       );
     }
-    return SizedBox.square(
-      dimension: widget.size,
-      child: AnimatedBuilder(
-        animation: _clock,
-        builder: (context, child) {
-          final t = reduced ? 0.0 : _clock.value;
-          final pulse = reduced ? 1.0 : 0.97 + 0.05 * _pulseWave(t);
-          return Transform.scale(
-            scale: pulse,
-            child: CustomPaint(
-              painter: _GatewayPainter(
-                portal: portal,
-                turn: t,
-                active: widget.isStart || _igniting(),
-                intensity: widget.intensity,
-                space: _space,
-                ignite: _ignite(),
-                collapse: _collapse(),
-              ),
-              child: Center(
-                child: IconTheme.merge(
-                  // Same reason as the timer: the core sits on the dark sky.
-                  data: IconThemeData(color: Colors.white.withValues(alpha: 0.9)),
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(color: portal),
-                    child: child!,
-                  ),
+    final Widget disc = AnimatedBuilder(
+      animation: _clock,
+      builder: (context, child) {
+        final t = reduced ? 0.0 : _clock.value;
+        final pulse = reduced ? 1.0 : 0.97 + 0.05 * _pulseWave(t);
+        return Transform.scale(
+          scale: pulse,
+          child: CustomPaint(
+            painter: _GatewayPainter(
+              portal: portal,
+              turn: t,
+              active: widget.isStart || _igniting(),
+              intensity: widget.intensity,
+              space: _space,
+              ignite: _ignite(),
+              collapse: _collapse(),
+            ),
+            child: Center(
+              child: IconTheme.merge(
+                // Same reason as the timer: the core sits on the dark sky.
+                data: IconThemeData(color: Colors.white.withValues(alpha: 0.9)),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: portal),
+                  child: child!,
                 ),
               ),
             ),
-          );
-        },
-        child: core,
-      ),
+          ),
+        );
+      },
+      child: core,
+    );
+    // Losing focus must not leave the sky sharply frozen: on the gate's
+    // closing edge the whole disc is rendered once through a static blur,
+    // so the portal reads as out of focus instead of paused. One cheap
+    // raster: the clock is already stopped, so ImageFiltered keeps a single
+    // still image and is dropped again the moment focus returns.
+    final blurred = !PortalVisualFocusScope.isActiveOf(context) &&
+        (widget.isStart || _igniting() || _collapse() < 1.0);
+    return SizedBox.square(
+      dimension: widget.size,
+      child: blurred
+          ? m.ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 1.6, sigmaY: 1.6),
+              child: disc,
+            )
+          : disc,
     );
   }
 
@@ -343,9 +358,19 @@ class _GatewayPainter extends CustomPainter {
     canvas.drawRect(skyRect, sky);
 
     for (final nebula in space.nebulae) {
+      // Nebulae drift gently around their base spot on the endless clock,
+      // so the colour pools breathe instead of sitting pinned to the sky.
+      final drift = PortalSkyGeometry.nebulaSpot(
+        x: nebula.x,
+        y: nebula.y,
+        phase: nebula.phase,
+        speed: nebula.speed,
+        amplitude: nebula.amplitude,
+        turn: turn,
+      );
       final spot = Offset(
-        center.dx + nebula.x * skyR * 0.8,
-        center.dy + nebula.y * skyR * 0.8,
+        center.dx + drift.dx * skyR * 0.8,
+        center.dy + drift.dy * skyR * 0.8,
       );
       final paint = Paint()
         ..shader =
@@ -426,18 +451,29 @@ class _GatewayPainter extends CustomPainter {
     void paintComets(bool front) {
       for (final comet in space.comets.where((c) => c.front == front)) {
         final cometPhase = turn * 0.14 + comet.offset;
-        final cometEpoch = cometPhase.floorToDouble();
+        final cometEpoch = PortalSkyGeometry.cometEpoch(
+          offset: comet.offset,
+          turn: turn,
+        );
         final progress = cometPhase - cometEpoch;
-        final heading = (_noise(comet.seed + cometEpoch * 11.17) - 0.5) * 0.55;
-        final dx = comet.dx * math.cos(heading) - comet.dy * math.sin(heading);
-        final dy = comet.dx * math.sin(heading) + comet.dy * math.cos(heading);
+        // The whole path — entry spot and travel direction — rotates into a
+        // fresh rim sector on every epoch, so a comet never enters through
+        // the same edge twice in a row.
+        final path = PortalSkyGeometry.cometPath(
+          seed: comet.seed,
+          epoch: cometEpoch,
+          x: comet.x,
+          y: comet.y,
+          dx: comet.dx,
+          dy: comet.dy,
+        );
         final head = Offset(
-          center.dx + comet.x * radius + dx * radius * progress,
-          center.dy + comet.y * radius + dy * radius * progress,
+          center.dx + (path.start.dx + path.direction.dx * progress) * radius,
+          center.dy + (path.start.dy + path.direction.dy * progress) * radius,
         );
         final tail = Offset(
-          head.dx - dx * radius * 0.22,
-          head.dy - dy * radius * 0.22,
+          head.dx - path.direction.dx * radius * 0.22,
+          head.dy - path.direction.dy * radius * 0.22,
         );
         final mid = Offset(
           (tail.dx + head.dx) / 2,
@@ -472,37 +508,55 @@ class _GatewayPainter extends CustomPainter {
     paintStars(false);
     paintComets(false);
 
+    // Flyby bookkeeping: each visible planet resolves its heading and its
+    // colour/size identity against the planets already flying, so two of
+    // them can never move near-parallel or wear the same look at once.
+    final flybys = <({_Planet planet, int epoch, double z, double visibility})>[];
     for (final planet in space.planets) {
       final phase = planet.z + flow * 0.27 * planet.speed;
-      final epoch = phase.floorToDouble();
+      final epoch = PortalSkyGeometry.epochOf(phase);
       final z = phase - epoch;
-      final angle =
-          planet.angle + (_noise(planet.seed + epoch * 5.73) - 0.5) * 1.25;
-      final distance = skyR * 0.9 * z * z;
-      final planetCenter = Offset(
-        center.dx + math.cos(angle) * distance,
-        center.dy + math.sin(angle) * distance,
-      );
-      final color = _SpaceField._palette[
-        (_noise(planet.seed + epoch * 2.93) * _SpaceField._palette.length)
-            .floor()
-            .clamp(0, _SpaceField._palette.length - 1)
-      ];
-      final variedRadius = 0.045 + _noise(planet.seed + epoch * 8.29) * 0.075;
-      final planetRadius = skyR * variedRadius * (0.35 + z * 2.1);
-      // Each flyby receives its own colour, size, surface and optional ring.
-      // Radius shrinks at both depth boundaries; no whole-field jump.
+      // Each flyby receives its own heading, colour, size, surface and
+      // optional ring. Radius shrinks at both depth boundaries; no
+      // whole-field jump.
       final fadeIn = (z / 0.12).clamp(0.0, 1.0);
       final fadeOut = ((1.0 - z) / 0.12).clamp(0.0, 1.0);
       final visibility = fadeIn * fadeOut;
       if (visibility <= 0.01) continue;
+      flybys.add((planet: planet, epoch: epoch, z: z, visibility: visibility));
+    }
+    flybys.sort((a, b) => a.planet.seed.compareTo(b.planet.seed));
+    final takenHeadings = <double>[];
+    final takenIdentities = <({int color, int size})>[];
+    for (final flyby in flybys) {
+      final planet = flyby.planet;
+      final heading = PortalSkyGeometry.resolvePlanetHeading(
+        heading: planet.angle +
+            PortalSkyGeometry.planetHeadingRotation(planet.seed, flyby.epoch),
+        taken: takenHeadings,
+      );
+      takenHeadings.add(heading);
+      final identity = PortalSkyGeometry.resolvePlanetIdentity(
+        color: PortalSkyGeometry.planetColorIndex(planet.seed, flyby.epoch),
+        size: PortalSkyGeometry.planetSizeIndex(planet.seed, flyby.epoch),
+        taken: takenIdentities,
+      );
+      takenIdentities.add(identity);
+      final distance = skyR * 0.9 * flyby.z * flyby.z;
+      final planetCenter = Offset(
+        center.dx + math.cos(heading) * distance,
+        center.dy + math.sin(heading) * distance,
+      );
+      final planetRadius = skyR *
+          PortalSkyGeometry.planetBaseRadius(identity.size) *
+          (0.35 + flyby.z * 2.1);
       drawPortalPlanet(canvas,
           center: planetCenter,
-          radius: planetRadius * math.min(1, visibility * 2),
-          color: color,
-          ring: _noise(planet.seed + epoch * 5.67) > 0.52,
-          rotation: -0.42 + angle + turn * planet.speed * 0.23,
-          craters: 1 + (_noise(planet.seed + epoch * 3.73) * 3).floor());
+          radius: planetRadius * math.min(1, flyby.visibility * 2),
+          color: _SpaceField._palette[identity.color],
+          ring: PortalSkyGeometry.planetHasRing(planet.seed, flyby.epoch),
+          rotation: -0.42 + heading + turn * planet.speed * 0.23,
+          craters: 1 + (_noise(planet.seed + flyby.epoch * 3.73) * 3).floor());
     }
 
     if (ignite < 1) {
@@ -594,9 +648,6 @@ typedef _Planet = ({
   double angle,
   double z,
   double speed,
-  double radius,
-  Color color,
-  bool ring,
   double seed,
 });
 typedef _Star = ({
@@ -617,7 +668,15 @@ typedef _Comet = ({
   double seed,
   bool front,
 });
-typedef _Nebula = ({double x, double y, double radius, Color color});
+typedef _Nebula = ({
+  double x,
+  double y,
+  double radius,
+  Color color,
+  double phase,
+  double speed,
+  double amplitude,
+});
 
 /// A randomly generated sky for the portal. Stars and planets carry their own depth and
 /// speed and travel toward the viewer, so the picture flows instead of cutting to a new
@@ -668,9 +727,6 @@ class _SpaceField {
           // Staggered so one is always on its way in while another passes by.
           z: i / planetCount + random.nextDouble() * 0.08,
           speed: 0.5 + random.nextDouble() * 0.5,
-          radius: 0.05 + random.nextDouble() * 0.06,
-          color: _palette[random.nextInt(_palette.length)],
-          ring: random.nextDouble() < 0.5,
           seed: random.nextDouble() * 10000,
         ),
     ];
@@ -690,7 +746,8 @@ class _SpaceField {
     ];
 
     // Restrained nebulae, not cloud bands: soft colour pools the stars drift
-    // through, kept at the same low detail as the rest of the sky.
+    // through, kept at the same low detail as the rest of the sky. Each one
+    // sways slowly around its base spot on its own phase.
     final nebulae = <_Nebula>[
       for (var i = 0; i < 3; i++)
         (
@@ -698,6 +755,9 @@ class _SpaceField {
           y: unit() * 0.7,
           radius: 0.35 + random.nextDouble() * 0.35,
           color: _palette[random.nextInt(_palette.length)],
+          phase: random.nextDouble() * math.pi * 2,
+          speed: 0.04 + random.nextDouble() * 0.05,
+          amplitude: 0.03 + random.nextDouble() * 0.05,
         ),
     ];
 
@@ -707,6 +767,174 @@ class _SpaceField {
       comets: comets,
       nebulae: nebulae,
     );
+  }
+}
+
+/// Pure deterministic per-epoch motion contracts for the portal sky.
+///
+/// Every epoch-varying quantity the painter draws is derived here, so the
+/// motion contracts can be tested from a seed without rendering a frame:
+///
+///  * a comet's whole path rotates by one of [cometSectorCount] rim sectors
+///    per epoch, advancing [cometSectorStride] sectors each pass, so it
+///    enters through a different edge every epoch and visits every sector
+///    over one cycle;
+///  * a planet's heading rotates the same way, so consecutive flybys cross
+///    the sky in clearly different directions, and [resolvePlanetHeading]
+///    keeps two simultaneously visible planets a quarter turn apart;
+///  * a planet's palette colour advances by [planetColorStride] (mod
+///    [planetPaletteLength]) and its size by [planetSizeStride] (mod
+///    [planetSizeCount]) per flyby, so a planet never repeats its own look
+///    on the next pass; [resolvePlanetIdentity] steps a flyby's identity
+///    forward until no simultaneously visible planet matches it;
+///  * [nebulaSpot] sways a nebula slowly around its base spot — gentle
+///    motion that never leaves the rim.
+abstract final class PortalSkyGeometry {
+  static const cometSectorCount = 8;
+  static const cometSectorStride = 3;
+  static const planetSectorCount = 8;
+  static const planetSectorStride = 3;
+  static const planetPaletteLength = 5;
+  static const planetColorStride = 2;
+  static const planetSizeCount = 4;
+  static const planetSizeStride = 1;
+
+  /// 0-based rotating sector for [epoch], advancing [stride] per epoch so
+  /// consecutive epochs are far apart and a full cycle visits every sector.
+  static int sectorOf(double seed, int epoch, int count, int stride) {
+    final start = (_noise(seed) * count).floor();
+    return (start + epoch * stride) % count;
+  }
+
+  /// The epoch a comet's pass belongs to on the endless clock.
+  static int cometEpoch({required double offset, required double turn}) =>
+      (turn * 0.14 + offset).floor();
+
+  /// The epoch of a depth phase: an epoch boundary is a pass boundary.
+  static int epochOf(double phase) => phase.floor();
+
+  /// The rotation applied to a comet's whole path in [epoch]. The entry
+  /// spot and the travel direction rotate together, so the comet enters
+  /// through a fresh edge on every pass while its shape never changes.
+  static double cometPathRotation(double seed, int epoch) {
+    final sector = sectorOf(seed, epoch, cometSectorCount, cometSectorStride);
+    final wobble = (_noise(seed + epoch * 11.17) - 0.5) * 0.55;
+    return sector * 2 * math.pi / cometSectorCount + wobble;
+  }
+
+  /// The rotated path of one comet pass: start spot and travel direction,
+  /// in units of the portal radius.
+  static ({Offset start, Offset direction}) cometPath({
+    required double seed,
+    required int epoch,
+    required double x,
+    required double y,
+    required double dx,
+    required double dy,
+  }) {
+    final rotation = cometPathRotation(seed, epoch);
+    final s = math.sin(rotation);
+    final c = math.cos(rotation);
+    return (
+      start: Offset(x * c - y * s, x * s + y * c),
+      direction: Offset(dx * c - dy * s, dx * s + dy * c),
+    );
+  }
+
+  /// The rotation applied to a planet's heading in [epoch]: a whole sector
+  /// turn plus a small organic wobble, so consecutive flybys cross the sky
+  /// in clearly different directions.
+  static double planetHeadingRotation(double seed, int epoch) {
+    final sector = sectorOf(seed, epoch, planetSectorCount, planetSectorStride);
+    final wobble = (_noise(seed + epoch * 5.73) - 0.5) * 0.35;
+    return sector * 2 * math.pi / planetSectorCount + wobble;
+  }
+
+  /// Palette index (0..[planetPaletteLength]) of a planet flyby. Advancing
+  /// by [planetColorStride] per epoch means a planet never repeats its own
+  /// colour on the next pass, and every colour returns over a full cycle.
+  static int planetColorIndex(double seed, int epoch) =>
+      ((_noise(seed + 17.3) * planetPaletteLength).floor() +
+          epoch * planetColorStride) %
+      planetPaletteLength;
+
+  /// Size step (0..[planetSizeCount]) of a planet flyby. Advancing by
+  /// [planetSizeStride] per epoch means a planet never repeats its own size
+  /// on the next pass.
+  static int planetSizeIndex(double seed, int epoch) =>
+      ((_noise(seed + 41.7) * planetSizeCount).floor() +
+          epoch * planetSizeStride) %
+      planetSizeCount;
+
+  /// The discrete base radius a size step maps to, inside the same range
+  /// the sky always used.
+  static double planetBaseRadius(int sizeIndex) => 0.05 + sizeIndex * 0.02;
+
+  /// Whether a flyby wears the Saturn ring.
+  static bool planetHasRing(double seed, int epoch) =>
+      _noise(seed + epoch * 5.67) > 0.52;
+
+  /// Steps a flyby's colour and size forward until they differ from every
+  /// identity in [taken]. The caller feeds planets in a fixed order (seed
+  /// order), so one frame always resolves the same way: two planets that
+  /// would have matched visibly never do.
+  static ({int color, int size}) resolvePlanetIdentity({
+    required int color,
+    required int size,
+    required List<({int color, int size})> taken,
+  }) {
+    var c = color % planetPaletteLength;
+    var s = size % planetSizeCount;
+    while (taken.any((identity) => identity.color == c)) {
+      c = (c + 1) % planetPaletteLength;
+    }
+    while (taken.any((identity) => identity.size == s)) {
+      s = (s + 1) % planetSizeCount;
+    }
+    return (color: c, size: s);
+  }
+
+  /// Nudges [heading] until it is at least a quarter turn away from every
+  /// heading in [taken], so two planets never fly near-parallel directions.
+  static double resolvePlanetHeading({
+    required double heading,
+    required List<double> taken,
+  }) {
+    var resolved = _wrapTwoPi(heading);
+    for (final other in taken) {
+      if (angularDistance(resolved, other) < math.pi / 2) {
+        resolved = _wrapTwoPi(other + math.pi / 2);
+      }
+    }
+    return resolved;
+  }
+
+  /// Unsigned angular distance in radians, always within [0, pi].
+  static double angularDistance(double a, double b) {
+    final delta = (a - b).abs() % (2 * math.pi);
+    return delta > math.pi ? 2 * math.pi - delta : delta;
+  }
+
+  /// A nebula's gently drifting spot for one moment of the endless clock,
+  /// in units of the portal radius: a slow two-axis sway around its base.
+  static Offset nebulaSpot({
+    required double x,
+    required double y,
+    required double phase,
+    required double speed,
+    required double amplitude,
+    required double turn,
+  }) {
+    final drift = turn * speed;
+    return Offset(
+      x + math.sin(drift + phase) * amplitude,
+      y + math.cos(drift * 0.8 + phase) * amplitude,
+    );
+  }
+
+  static double _wrapTwoPi(double value) {
+    final wrapped = value % (2 * math.pi);
+    return wrapped < 0 ? wrapped + 2 * math.pi : wrapped;
   }
 }
 
