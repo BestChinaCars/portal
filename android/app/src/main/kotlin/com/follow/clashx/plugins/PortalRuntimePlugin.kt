@@ -159,6 +159,19 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }.start()
             }
 
+            "traffic" -> {
+                val bridge = PortalMeasureBridge.traffic
+                if (bridge == null) {
+                    result.success(mapOf("ok" to false))
+                    return
+                }
+                Thread {
+                    val answer = runCatching { bridge() }.getOrDefault(mapOf("ok" to false))
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        runCatching { result.success(answer) }
+                    }
+                }.start()
+            }
             "status" -> result.success(PortalRuntimeCoordinator.status())
 
             // The completion instant of a manual ping, per core. Native notification

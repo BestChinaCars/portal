@@ -13,6 +13,7 @@ extern void XrayStop(void);
 extern char *XrayVersion(void);
 extern char *XrayMeasure(char *configJSON, char *tagsJSON, char *url, int timeoutMs, int limit);
 extern char *XrayObservatory(void);
+extern char *XrayTraffic(void);
 extern void XrayMeasureStop(void);
 
 // Every line the library logs goes through here: an app process has no console, and Android
@@ -108,6 +109,16 @@ Java_com_follow_clashx_plugins_XrayPlugin_XrayObservatory(JNIEnv *env, jobject t
     (void) thiz;
     char *answer = XrayObservatory();
     if (answer == NULL) return (*env)->NewStringUTF(env, "{\"rows\":[],\"running\":false}");
+    jstring out = (*env)->NewStringUTF(env, answer);
+    free(answer);
+    return out;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_follow_clashx_plugins_XrayPlugin_XrayTraffic(JNIEnv *env, jobject thiz) {
+    (void) thiz;
+    char *answer = XrayTraffic();
+    if (answer == NULL) return (*env)->NewStringUTF(env, "{\"running\":false}");
     jstring out = (*env)->NewStringUTF(env, answer);
     free(answer);
     return out;

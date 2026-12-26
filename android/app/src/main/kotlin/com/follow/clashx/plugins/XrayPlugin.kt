@@ -9,6 +9,8 @@ import com.follow.clashx.PortalChildStop
 import com.follow.clashx.PortalRuntimeCoordinator
 import com.follow.clashx.common.Components
 import com.follow.clashx.common.GlobalState
+import com.follow.clashx.common.PortalRuntime
+import com.follow.clashx.common.PortalOwner
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.PortalMeasureBridge
 import com.follow.clashx.common.XrayChildControl
@@ -103,6 +105,15 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     /// and keeping it is what lets a tap replace the core without replacing the tunnel.
     @Volatile private var cachedTun: XrayTun? = null
 
+    // Owned by the start/stop executor. A node pick restarts the Xray instance
+    // without replacing the VPN, so carry the stopped instance's final bytes
+    // into the next snapshot; a new fd epoch starts a fresh session.
+    private var trafficEpoch = 0L
+    private var trafficBaseUp = 0L
+    private var trafficBaseDown = 0L
+    private var trafficRawUp = 0L
+    private var trafficRawDown = 0L
+
     /// Every command takes a number; only the newest one may touch the core.
     ///
     /// A stop has to invalidate a start that is already waiting *and* one still queued
@@ -147,6 +158,9 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     /// burst observatory, the core times every node on its own period, and this reads what the
     /// core already knows — the same way a mihomo panel reads url-test history.
     private external fun XrayObservatory(): String?
+
+    /// Cumulative inbound payload bytes on the running tunnel instance.
+    private external fun XrayTraffic(): String?
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -204,6 +218,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
                 mapOf<String, Any>("ok" to false, "message" to (error.message ?: "$error"))
             }
         }
+        attachTrafficBridge()
         XrayChildControl.stop = {
             nextOperation()
             // The service is closing the descriptor it owns: the tunnel in hand is gone with
@@ -224,6 +239,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         PortalMeasureBridge.start = null
         PortalMeasureBridge.stop = null
         PortalMeasureBridge.observatory = null
+        PortalMeasureBridge.traffic = null
         nextOperation()
         measureGeneration.incrementAndGet()
         takeCore()
@@ -338,7 +354,10 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         val wasRunning = takeCore()
         val task = executor.submit(Callable {
             if (!wasRunning || !libraryLoaded) return@Callable Result.success(Unit)
-            runCatching { XrayStop() }
+            runCatching {
+                rememberStoppedTraffic()
+                XrayStop()
+            }
         })
         val outcome = try {
             task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS)
@@ -378,6 +397,13 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
             ?: return failure("the portal has no open tunnel: the VPN that owns it is not up")
         // A stop that arrived while the tunnel was being waited for wins: nothing opens.
         if (!isCurrent(token)) return cancelled()
+        if (trafficEpoch != tun.epoch) {
+            trafficEpoch = tun.epoch
+            trafficBaseUp = 0L
+            trafficBaseDown = 0L
+            trafficRawUp = 0L
+            trafficRawDown = 0L
+        }
         // The descriptor, not merely its number: a tunnel the service closed between the take
         // and this line reports -1 (and 0..2 are the standard streams), while its number may
         // already belong to the next file the process opened. proxy/tun would then ioctl that
@@ -540,6 +566,56 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         return mapOf("ok" to true, "message" to "", "rows" to answer)
     }
 
+    private fun nativeTraffic(): Pair<Long, Long>? {
+        if (!libraryLoaded) return null
+        val answer = runCatching { XrayTraffic()?.let(::JSONObject) }.getOrNull()
+            ?: return null
+        if (!answer.optBoolean("running") || !answer.has("up") || !answer.has("down")) return null
+        val up = answer.optLong("up", -1L)
+        val down = answer.optLong("down", -1L)
+        return if (up >= 0 && down >= 0) up to down else null
+    }
+
+    private fun rememberStoppedTraffic() {
+        val epoch = cachedTun?.epoch ?: trafficEpoch
+        if (epoch != trafficEpoch) {
+            trafficEpoch = epoch
+            trafficBaseUp = 0L
+            trafficBaseDown = 0L
+            trafficRawUp = 0L
+            trafficRawDown = 0L
+        }
+        val (up, down) = nativeTraffic() ?: (trafficRawUp to trafficRawDown)
+        trafficBaseUp += up
+        trafficBaseDown += down
+        trafficRawUp = 0L
+        trafficRawDown = 0L
+    }
+
+    private fun traffic(): Map<String, Any> {
+        val before = PortalRuntimeState.current()
+        if (before !is PortalRuntime.Active || before.owner != PortalOwner.Xray ||
+            !coreRunning || cachedTun?.epoch != before.fdEpoch) {
+            return mapOf("ok" to false)
+        }
+        val (up, down) = nativeTraffic() ?: return mapOf("ok" to false)
+        if (PortalRuntimeState.current() != before || !coreRunning) return mapOf("ok" to false)
+        if (trafficEpoch != before.fdEpoch) {
+            trafficEpoch = before.fdEpoch
+            trafficBaseUp = 0L
+            trafficBaseDown = 0L
+        }
+        trafficRawUp = up
+        trafficRawDown = down
+        return mapOf(
+            "ok" to true,
+            "up" to trafficBaseUp + up,
+            "down" to trafficBaseDown + down,
+            "generation" to before.generation,
+            "fdEpoch" to before.fdEpoch,
+        )
+    }
+
     /// Closes the measurement instance, if one is running. The tunnel's core is not stopped.
     private fun stopMeasure(): Boolean {
         if (!libraryLoaded) return false
@@ -618,6 +694,13 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
             },
         )
         root.put("inbounds", inbounds)
+        // Stats on the tagged tun inbound count the actual payload the owner
+        // carries, including DNS and direct routes. Keep all panel policy fields.
+        val policy = root.optJSONObject("policy") ?: JSONObject().also { root.put("policy", it) }
+        val system = policy.optJSONObject("system") ?: JSONObject().also { policy.put("system", it) }
+        system.put("statsInboundUplink", true)
+        system.put("statsInboundDownlink", true)
+        if (root.optJSONObject("stats") == null) root.put("stats", JSONObject())
         // The tunnel's DNS is the core's own business: the VpnService hands every resolver
         // query to 198.18.0.2:53, and the core must answer it with its DNS module instead of
         // routing the packet somewhere that cannot exist.
@@ -983,19 +1066,29 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         return isCurrent(token)
     }
 
-    /// Opens the core library once, and answers with what a start should say when it cannot.
+    /** Samples on the core's worker, including when no Flutter engine exists. */
+    private fun attachTrafficBridge() {
+        PortalMeasureBridge.traffic = {
+            val task = executor.submit(Callable { traffic() })
+            try {
+                task.get(TRAFFIC_WAIT_MS, TimeUnit.MILLISECONDS)
+            } catch (error: Exception) {
+                task.cancel(true)
+                mapOf("ok" to false)
+            }
+        }
+    }
+
     /// Makes this instance usable without a Flutter engine.
-    ///
-    /// Nothing here touches the channel — it does not exist yet — and nothing here is a second
-    /// copy of the core: the same fields, the same executor and the same native handle the
-    /// engine will use later.
     private fun attachHeadless() {
         if (this::appContext.isInitialized) return
         appContext = com.follow.clashx.common.GlobalState.application
+        attachTrafficBridge()
         PortalRuntimeCoordinator.attachChild(this)
         GlobalState.log("$TAG core attached without an engine")
     }
 
+    /// Opens the core library once, and answers with what a start should say when it cannot.
     private fun ensureLibrary(): String? {
         if (libraryLoaded) return null
         libraryProblem?.let { return it }
@@ -1048,6 +1141,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     private fun stopCoreHere() {
         if (!takeCore()) return
         if (!libraryLoaded) return
+        rememberStoppedTraffic()
         runCatching { XrayStop() }.onFailure { Log.w(TAG, "stop: ${it.message}") }
     }
 
@@ -1061,6 +1155,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     private fun requestNativeStop() {
         executor.execute {
             if (!libraryLoaded) return@execute
+            rememberStoppedTraffic()
             runCatching { XrayStop() }.onFailure { Log.w(TAG, "stop: ${it.message}") }
         }
     }
@@ -1127,6 +1222,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         /// room for the answer to travel, after which the caller is told it failed rather than
         /// left waiting on a wedged core.
         private const val MEASURE_WAIT_MS = 130_000L
+        private const val TRAFFIC_WAIT_MS = 1_000L
 
         /// How often the log is read, and how finely a sleep is cut so a stop does not wait
         /// out a whole interval before the start gives up.

@@ -176,4 +176,8 @@ object PortalMeasureBridge {
     /// portal channel, not to the core's.
     @Volatile
     var observatory: (() -> Map<String, Any>)? = null
+
+    /// Cumulative payload bytes on the active Xray tun, or ok=false if it moved.
+    @Volatile
+    var traffic: (() -> Map<String, Any>)? = null
 }

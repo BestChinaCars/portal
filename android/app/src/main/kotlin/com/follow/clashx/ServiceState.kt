@@ -1,11 +1,52 @@
 package com.follow.clashx
 
+import com.follow.clashx.common.GlobalState
+import com.follow.clashx.common.PortalMeasureBridge
+import com.follow.clashx.common.PortalOwner
+import com.follow.clashx.common.PortalRuntime
+import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.models.SharedState
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object ServiceState {
     private val machine = ServiceStateMachine(AndroidServiceStateHost)
+    private val trafficLock = Any()
+    private var trafficJob: Job? = null
+
+    init {
+        // The notification remains alive while the Activity is paused or absent.
+        // Follow the native owner, not the last mode Flutter wrote, so the shade
+        // keeps sampling Xray without waking the dashboard's one-second ticker.
+        PortalRuntimeState.addObserver { _, next, _ -> followTraffic(next) }
+        followTraffic(PortalRuntimeState.current())
+    }
+
+    private fun followTraffic(runtime: PortalRuntime) = synchronized(trafficLock) {
+        trafficJob?.cancel()
+        trafficJob = null
+        if (runtime !is PortalRuntime.Active || runtime.owner != PortalOwner.Xray) return@synchronized
+        trafficJob = GlobalState.launch {
+            while (PortalRuntimeState.current() == runtime) {
+                val answer = withContext(Dispatchers.IO) {
+                    runCatching { PortalMeasureBridge.traffic?.invoke() }.getOrNull()
+                }
+                val up = (answer?.get("up") as? Number)?.toLong()
+                val down = (answer?.get("down") as? Number)?.toLong()
+                if (answer?.get("ok") == true && up != null && down != null &&
+                    answer?.get("generation") == runtime.generation &&
+                    answer["fdEpoch"] == runtime.fdEpoch) {
+                    machine.reportXrayTraffic(runtime.generation, runtime.fdEpoch, up, down)
+                }
+                delay(3_000L)
+            }
+        }
+    }
 
     val runState = machine.runState
 

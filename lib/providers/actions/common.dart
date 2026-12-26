@@ -4,6 +4,8 @@ part of '../action.dart';
 class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
   bool _isUpdatingTraffic = false;
+  XrayTrafficSnapshot? _lastXrayTraffic;
+  final Stopwatch _xrayClock = Stopwatch();
 
   @override
   void build() {}
@@ -57,7 +59,28 @@ class CommonAction extends _$CommonAction {
     }
     _isUpdatingTraffic = true;
     try {
+      if (system.isAndroid) {
+        final status = ref.read(portalStatusProvider);
+        if (status.active && status.owner == PortalOwner.xray) {
+          final sample = await portalRuntime.readTraffic();
+          final current = ref.read(portalStatusProvider);
+          if (sample != null &&
+              current.active &&
+              current.owner == PortalOwner.xray &&
+              sample.generation == status.generation &&
+              sample.fdEpoch == status.fdEpoch &&
+              current.generation == status.generation &&
+              current.fdEpoch == status.fdEpoch) {
+            _recordXrayTraffic(sample);
+          }
+          return;
+        }
+        // A core switch is not a Mihomo traffic sample. In particular, do not
+        // replace the Xray total with the idle engine's counters during start.
+        if (!status.active || status.owner != PortalOwner.mihomo) return;
+      }
       if (system.isDesktop &&
+          !system.isAndroid &&
           ref.read(patchClashConfigProvider).mode == Mode.global) {
         final traffic = await DesktopXrayChild.readTraffic();
         if (traffic != null) {
@@ -83,6 +106,32 @@ class CommonAction extends _$CommonAction {
     } finally {
       _isUpdatingTraffic = false;
     }
+  }
+
+  void _recordXrayTraffic(XrayTrafficSnapshot sample) {
+    final previous = _lastXrayTraffic;
+    final baseline =
+        previous == null ||
+        previous.fdEpoch != sample.fdEpoch ||
+        previous.generation != sample.generation ||
+        sample.up < previous.up ||
+        sample.down < previous.down;
+    final seconds = _xrayClock.elapsedMicroseconds / 1000000.0;
+    _xrayClock
+      ..reset()
+      ..start();
+    final rate = baseline || seconds <= 0
+        ? const Traffic()
+        : Traffic(
+            up: ((sample.up - previous.up) / seconds).round(),
+            down: ((sample.down - previous.down) / seconds).round(),
+          );
+    _lastXrayTraffic = sample;
+    ref.read(trafficsProvider.notifier).addTraffic(rate);
+    ref.read(totalTrafficProvider.notifier).value = Traffic(
+      up: sample.up,
+      down: sample.down,
+    );
   }
 
   Future<Traffic?> _readTraffic(Future<Traffic> Function() request) async {

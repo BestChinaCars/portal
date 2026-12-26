@@ -2,6 +2,7 @@ package com.follow.clashx
 
 import com.follow.clashx.common.GlobalState
 import com.follow.clashx.common.PortalOwner
+import com.follow.clashx.common.PortalRuntime
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.RunIntentArbiter
 import com.follow.clashx.models.SharedState
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
@@ -72,6 +74,33 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     @Volatile
     private var lastNotificationParams: NotificationParams? = null
+
+    private var xrayStatsEpoch = 0L
+    private var xrayStats: String? = null
+
+    /** The native sampler keeps the shade fresh without a resumed Flutter Activity. */
+    @Synchronized
+    fun reportXrayTraffic(generation: Long, fdEpoch: Long, up: Long, down: Long) {
+        val current = PortalRuntimeState.current()
+        if (current !is PortalRuntime.Active || current.owner != PortalOwner.Xray ||
+            current.generation != generation || current.fdEpoch != fdEpoch ||
+            up < 0 || down < 0) return
+        xrayStatsEpoch = fdEpoch
+        xrayStats = "↓ ${trafficText(down)} · ↑ ${trafficText(up)}"
+        applySharedState()
+    }
+
+    private fun trafficText(bytes: Long): String {
+        val units = arrayOf("B", "KB", "MB", "GB", "TB")
+        var size = bytes.toDouble()
+        var index = 0
+        while (size >= 1024 && index < units.lastIndex) {
+            size /= 1024
+            index++
+        }
+        val value = String.format(Locale.US, "%.1f", size).trimEnd('0').trimEnd('.')
+        return "$value${units[index]}"
+    }
 
     /// The failure line the notification shows after a failed Test; empty while none is pending.
     @Volatile
@@ -538,13 +567,16 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     @Synchronized
     private fun applySharedState() {
         host.updateNativeSubscription(sharedState)
+        val runtime = PortalRuntimeState.current()
+        val nativeStats = if (runtime is PortalRuntime.Active && runtime.owner == PortalOwner.Xray &&
+            xrayStatsEpoch == runtime.fdEpoch) xrayStats else null
         val params = notificationParams(
             sharedState,
             pingError,
             pingInFlight.get(),
             startedAtMillis = host.runtime?.startedAtMillis
                 ?.takeIf { isRunRequested } ?: 0L,
-        )
+        ).let { if (nativeStats != null) it.copy(stats = nativeStats) else it }
         if (params == lastNotificationParams) return
         lastNotificationParams = params
         host.updateNotificationParams(params)

@@ -38,7 +38,7 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(ServicePlugin())
         flutterEngine.plugins.add(PortalRuntimePlugin())
         flutterEngine.plugins.add(TilePlugin())
-        flutterEngine.plugins.add(XrayPlugin())
+        flutterEngine.plugins.add(XrayPlugin.obtain())
         ServiceState.attachFlutterEngine(flutterEngine)
         flutterEngine.addEngineLifecycleListener(stopVibrationOnRestart)
     }

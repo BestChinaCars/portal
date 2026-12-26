@@ -135,6 +135,21 @@ class PortalRuntimeAnswer {
   }
 }
 
+/// A cumulative Xray inbound byte snapshot for one native tunnel generation.
+class XrayTrafficSnapshot {
+  const XrayTrafficSnapshot({
+    required this.generation,
+    required this.fdEpoch,
+    required this.up,
+    required this.down,
+  });
+
+  final int generation;
+  final int fdEpoch;
+  final int up;
+  final int down;
+}
+
 /// The portal's one entry, from the app's side.
 ///
 /// Every call is one transaction on the native side: a single mutex, one generation, and an
@@ -387,6 +402,43 @@ class PortalRuntime {
       return status.value;
     } on MissingPluginException {
       return status.value;
+    }
+  }
+
+  /// Reads only the running Xray tunnel's inbound counters; a missing or stale
+  /// native answer must never be treated as a successful zero sample.
+  Future<XrayTrafficSnapshot?> readTraffic() async {
+    try {
+      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'traffic',
+      );
+      if (result?['ok'] != true) return null;
+      final generation = (result?['generation'] as num?)?.toInt();
+      final fdEpoch = (result?['fdEpoch'] as num?)?.toInt();
+      final up = (result?['up'] as num?)?.toInt();
+      final down = (result?['down'] as num?)?.toInt();
+      if (generation == null ||
+          fdEpoch == null ||
+          up == null ||
+          down == null ||
+          up < 0 ||
+          down < 0) {
+        return null;
+      }
+      return XrayTrafficSnapshot(
+        generation: generation,
+        fdEpoch: fdEpoch,
+        up: up,
+        down: down,
+      );
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'Xray traffic unavailable: ${error.code}',
+        logLevel: LogLevel.warning,
+      );
+      return null;
+    } on MissingPluginException {
+      return null;
     }
   }
 

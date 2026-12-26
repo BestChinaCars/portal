@@ -211,6 +211,26 @@ func XrayStop() {
 	stopLocked()
 }
 
+// XrayTraffic reads the running tunnel's inbound payload counters. A missing
+// instance or disabled counter is an error, never a successful zero sample.
+// This does not reset counters: both the dashboard and the native notification
+// can sample independently without stealing bytes from one another.
+//
+//export XrayTraffic
+func XrayTraffic() *C.char {
+	coreMutex.Lock()
+	defer coreMutex.Unlock()
+	if coreInstance == nil || coreInstance.Stats == nil {
+		return C.CString(`{"running":false}`)
+	}
+	up := coreInstance.Stats.GetCounter("inbound>>>tun-in>>>traffic>>>uplink")
+	down := coreInstance.Stats.GetCounter("inbound>>>tun-in>>>traffic>>>downlink")
+	if up == nil || down == nil {
+		return C.CString(`{"running":false}`)
+	}
+	return C.CString(fmt.Sprintf(`{"running":true,"up":%d,"down":%d}`, up.Value(), down.Value()))
+}
+
 // XrayVersion returns the Xray-core version string, e.g. "26.11.9".
 // The returned string is malloc'd and must be freed by the caller.
 //
