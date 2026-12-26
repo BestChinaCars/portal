@@ -29,6 +29,7 @@ class AutoFastestButton extends StatefulWidget {
     this.onLongPressStart,
     this.semanticLabel,
     this.inactiveColor,
+    this.activeColor,
     this.width = 56,
     this.height = 48,
   }) : assert(
@@ -46,6 +47,7 @@ class AutoFastestButton extends StatefulWidget {
   final bool enabled;
 
   /// Optional ink for surfaces where the default dimmed label loses contrast.
+  final Color? activeColor;
   final Color? inactiveColor;
 
   /// The tap: toggle the automatic selection.
@@ -119,7 +121,7 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
     final animate = enabled && !reduceMotion;
     _syncPulse(animate);
 
-    const onColor = AutoFastestButton.onColor;
+    final onColor = widget.activeColor ?? AutoFastestButton.onColor;
     final offColor =
         widget.inactiveColor ??
         colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
@@ -137,7 +139,7 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
             color: enabled ? onColor : offColor,
             // The classic static glow stays for reduced motion.
             shadows: enabled && reduceMotion
-                ? const [Shadow(color: Color(0x9900F5A0), blurRadius: 8)]
+                ? [Shadow(color: onColor.withValues(alpha: .6), blurRadius: 8)]
                 : const [],
           ),
         ),
@@ -173,10 +175,12 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
             key: AutoFastestButton.shimmerKey,
             blendMode: BlendMode.srcIn,
             shaderCallback: (bounds) => LinearGradient(
-              colors: const [
-                Color(0xFF00F5A0),
-                Color(0xFFB9FFE4),
-                Color(0xFF00F5A0),
+              colors: [
+                onColor,
+                widget.activeColor == null
+                    ? const Color(0xFFB9FFE4)
+                    : const Color(0xFFE4F6FF),
+                onColor,
               ],
               stops: [head, center, tail],
             ).createShader(bounds),

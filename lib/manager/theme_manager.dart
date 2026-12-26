@@ -53,7 +53,7 @@ ThemeData watchAppTheme(
   );
   // The hero always has a dark sky, including with a light system theme.
   final colorScheme = spaceDashboard
-      ? PortalPalette.dark
+      ? PortalPalette.dashboard
       : ref.watch(genColorSchemeProvider(brightness));
   final locales = [
     ?getLocaleForString(locale),

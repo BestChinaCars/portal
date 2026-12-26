@@ -19,14 +19,6 @@ float hash(vec2 p){
  q+=dot(q,q.yzx+33.33);
  return fract((q.x+q.y)*q.z);
 }
-float wire(vec2 p,float r){
- if(p.x<0. && p.y>0.) return abs(length(p)-r);
- return min(length(vec2(p.x+r,max(p.y,0.))),length(vec2(min(p.x,0.),p.y-r)));
-}
-vec3 lamp(vec2 p,vec3 color,float a){
- float d=box(vec2(p.x,abs(p.y)-7.),vec2(4.,4.));
- return color*(.035*mask(d)+a*(mask(d)+.44*exp(-max(d,0.)*.095)));
-}
 float orbit(vec2 p,float r,float n){
  float a=atan(p.y,p.x+.0001)/6.2831853;
  return mask(abs(length(p)-r)-2.8)*smoothstep(.42,.55,abs(fract(a*n+.25)-.5)*2.);
@@ -61,15 +53,8 @@ void main(){
  float on=smoothstep(.03,.24,power), gate=smoothstep(.54,.96,power);
  float red=1.-smoothstep(.24,.62,power);
  float pulse=.93+.07*sin(time*2.7);
- vec3 c=vec3(.070,.015,.199);
- float w=min(max(p.x-160.,wire(p-vec2(91,156),41.)),max(440.-p.x,wire(vec2(497.-p.x,y-397.),34.)));
- if(p.x>420. && y<380.) w=wire(vec2(p.x-565.,363.-y),34.);
- vec2 q=p-vec2(42,245);
- w=min(w,max(p.x-160.,min(length(vec2(min(q.x,0.),q.y)),length(q-vec2(1)*min(0.,(q.x+q.y)*.5)))));
- c=mix(c,vec3(.160,.066,.352),mask(w-10.5));
- c+=lamp(p-vec2(55,131),vec3(1.,.01,.26),on);
- c+=lamp(p.yx-vec2(240,62),vec3(1.,.73,.11),smoothstep(.07,.22,power));
- c+=lamp(p-vec2(531,369),vec3(.43,1.,.08),smoothstep(.11,.26,power));
+ // The dashboard draws the static wall and cables underneath this layer.
+ vec3 c=vec3(0.);
  // Distance along both rails from floor to centre of lintel
  float path=clamp(495.-y,0.,333.)+max(134.-x,0.)* (1.-smoothstep(198.,220.,y));
  float front=605.*smoothstep(.16,.76,power)-65.;
@@ -155,5 +140,10 @@ void main(){
  // The housing and field are fully opaque. Flutter expects premultiplied RGBA.
  float alpha=smoothstep(0.,38.,min(p.x,600.-p.x))
             *smoothstep(74.,127.,y)*(1.-smoothstep(557.,600.,y));
- frag=vec4(clamp(c,0.,1.)*alpha,alpha);
+ // Premultiply only once. Light spills over the native background without
+ // introducing a rectangular, separately coloured patch behind the gateway.
+ float solid=step(127.,y)*step(y,494.999)*step(x,166.);
+ vec3 rgb=clamp(c,0.,1.);
+ float coverage=max(solid,max(rgb.r,max(rgb.g,rgb.b)));
+ frag=vec4(rgb,coverage)*alpha;
 }

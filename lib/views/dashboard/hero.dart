@@ -263,13 +263,16 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         child: Theme(
           data: watchAppTheme(ref, Brightness.dark, spaceDashboard: true),
           child: Material(
-            color: PortalPalette.page,
+            color: Color(PortalPalette.wall.sky),
             child: DecoratedBox(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(0, -.2),
+                  center: const Alignment(0, -.68),
                   radius: 1.15,
-                  colors: [Color(0xff290961), PortalPalette.page],
+                  colors: [
+                    Color(PortalPalette.wall.haze),
+                    Color(PortalPalette.wall.sky),
+                  ],
                 ),
               ),
               child: body,
@@ -351,7 +354,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
           (_) => const ProfilesView(),
         ),
         icon: Badge(
-          backgroundColor: space ? PortalPalette.cyan : const Color(0xFF00F5A0),
+          backgroundColor: space
+              ? PortalPalette.dashboard.primary
+              : const Color(0xFF00F5A0),
           textColor: space ? PortalPalette.page : const Color(0xFF07110C),
           isLabelVisible: ref.watch(portalProfilesBadgeProvider),
           label: Text('${ref.watch(profilesProvider).length}'),
@@ -571,6 +576,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
           final panel = widget.space
               ? PortalStage(
                   gateSize: Size(gateWidth, _gatewaySide),
+                  wallInset: _heroSide,
                   powered: running,
                   suspended: suspended,
                   child: controls,
@@ -1003,7 +1009,9 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
         tooltip: appLocalizations.connections,
         onPressed: widget.onPressed,
         icon: Badge(
-          backgroundColor: space ? PortalPalette.cyan : const Color(0xFF00F5A0),
+          backgroundColor: space
+              ? PortalPalette.dashboard.primary
+              : const Color(0xFF00F5A0),
           textColor: space ? PortalPalette.page : const Color(0xFF07110C),
           isLabelVisible: _badgeVisible,
           label: Text('$_requestCount'),

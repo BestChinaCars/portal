@@ -1808,6 +1808,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
             child: AutoFastestButton(
               key: const ValueKey('portal-xray-auto'),
               width: 48,
+              activeColor: space ? theme.colorScheme.primary : null,
               inactiveColor: space ? theme.colorScheme.onSurfaceVariant : null,
               primaryLabel: context.appLocalizations.portalAutoFastest
                   .split('\n')
@@ -1916,7 +1917,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
                       // there: it opens the period menu, it is not an off switch.
                       color: (autoPing.enabled || mode != Mode.global)
                           ? (space
-                                ? PortalPalette.cyan
+                                ? theme.colorScheme.primary
                                 : const Color(0xFF00F5A0))
                           : theme.colorScheme.onSurfaceVariant.withValues(
                               alpha: space ? 1 : 0.4,
@@ -4967,7 +4968,20 @@ class _ServerRowState extends ConsumerState<_ServerRow>
           margin: const EdgeInsets.symmetric(vertical: 1),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            color: scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
+            color: space
+                ? Color.lerp(
+                    scheme.surfaceContainer,
+                    scheme.primaryContainer,
+                    t,
+                  )
+                : scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
+            border: space
+                ? Border.all(
+                    color: scheme.primary.withValues(alpha: .07 + .56 * t),
+                    width: .8,
+                    strokeAlign: BorderSide.strokeAlignOutside,
+                  )
+                : null,
             gradient: sweep <= 0
                 ? null
                 : LinearGradient(

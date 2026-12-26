@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'portal_visual_focus.dart';
+import '../../ui/portal_palette.dart';
 
 /// Only descendants of the Space hero use its dark palette. Dialogs and other
 /// routes keep the app's selected brightness and ordinary controls.
@@ -52,12 +53,14 @@ class PortalStage extends StatefulWidget {
   const PortalStage({
     super.key,
     required this.gateSize,
+    this.wallInset = 0,
     required this.powered,
     required this.suspended,
     required this.child,
   });
 
   final Size gateSize;
+  final double wallInset;
   final bool powered;
   final bool suspended;
   final Widget child;
@@ -219,6 +222,24 @@ class _PortalStageState extends State<PortalStage>
       children: [
         if (visual != PortalVisualState.hidden)
           Positioned(
+            top: 0,
+            left: -widget.wallInset,
+            right: -widget.wallInset,
+            height: gate.height,
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: PortalWallPainter(
+                    gate,
+                    Color(PortalPalette.wall.cable),
+                    PortalPalette.dashboard.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (visual != PortalVisualState.hidden)
+          Positioned(
             top: -gate.height * 127 / 368,
             width: gate.width * 600 / 332,
             height: gate.height * 600 / 368,
@@ -267,11 +288,11 @@ class PortalStagePainter extends CustomPainter {
         ..setFloat(2, time)
         ..setFloat(3, power);
       canvas.drawRect(Offset.zero & size, Paint()..shader = effect);
-      return;
     }
     canvas.save();
     canvas.scale(size.width / 600, size.height / 600);
-    _paintFallback(canvas);
+    if (effect == null) _paintFallback(canvas);
+    _signals(canvas);
     canvas.restore();
   }
 
@@ -280,6 +301,51 @@ class PortalStagePainter extends CustomPainter {
       oldDelegate.shader != shader ||
       oldDelegate.clock != clock ||
       oldDelegate.power != power;
+
+  // Reuse the gated stage clock, including slow standby and reduced motion.
+  void _signals(Canvas canvas) {
+    final paint = Paint();
+    void pair(
+      double x,
+      double y,
+      Color hue,
+      int index, {
+      bool vertical = false,
+    }) {
+      final ramp = ((power - .055 * index) * 6).clamp(0.0, 1.0);
+      final wave = .5 + .5 * math.sin(time * 1.65 - index * 1.8);
+      final strength = .48 + .19 * wave + .33 * ramp;
+      canvas.save();
+      canvas.translate(x, y);
+      if (vertical) canvas.rotate(math.pi / 2);
+      final socket = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-17, -8, 34, 16),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(socket, paint..color = const Color(0xFF110F3B));
+      canvas.drawCircle(
+        Offset.zero,
+        31,
+        paint
+          ..shader = ui.Gradient.radial(Offset.zero, 31, [
+            hue.withValues(alpha: .5 * strength),
+            hue.withValues(alpha: 0),
+          ]),
+      );
+      paint.shader = null;
+      for (final dx in [-7.0, 7.0]) {
+        canvas.drawRect(
+          Rect.fromCenter(center: Offset(dx, 0), width: 9, height: 8),
+          paint..color = Color.lerp(const Color(0xff302956), hue, strength)!,
+        );
+      }
+      canvas.restore();
+    }
+
+    pair(56, 169, const Color(0xFFFF4777), 0, vertical: true);
+    pair(86, 259, const Color(0xFFFFBF55), 1);
+    pair(531, 365, const Color(0xFF70FFA7), 2, vertical: true);
+  }
 
   // The fallback follows the same housing, red fade, travelling light and
   // bottom-up blue field, including during a reversal.
@@ -394,6 +460,128 @@ class PortalStagePainter extends CustomPainter {
         );
         paint.style = PaintingStyle.fill;
       }
+    }
+    canvas.restore();
+  }
+}
+
+// Static wall. Horizontal units follow gate width, vertical units follow height.
+// Edge glands deliberately terminate at the viewport, including desktop widths.
+class PortalWallPainter extends CustomPainter {
+  const PortalWallPainter(this.gate, this.cable, this.accent);
+  final Size gate;
+  final Color cable, accent;
+  @override
+  bool shouldRepaint(PortalWallPainter oldDelegate) =>
+      oldDelegate.gate != gate ||
+      oldDelegate.cable != cable ||
+      oldDelegate.accent != accent;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || gate.isEmpty) return;
+    final sx = gate.width / 332, sy = gate.height / 368;
+    final left = 300 - size.width / (2 * sx), right = 600 - left;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.translate(size.width / 2, -127 * sy);
+    canvas.scale(sx, sy);
+    canvas.translate(-300, 0);
+    final ink = Paint();
+    void plate(
+      double x,
+      double y,
+      double w,
+      double h,
+      Color color, {
+      double radius = 3,
+    }) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, w, h),
+          Radius.circular(radius),
+        ),
+        ink..color = color,
+      );
+    }
+
+    final dim = cable.withValues(alpha: .26);
+    for (final flip in [false, true]) {
+      canvas.save();
+      if (flip) {
+        canvas.translate(600, 0);
+        canvas.scale(-1, 1);
+      }
+      final level = flip ? 210.0 : 385.0;
+      if (left < -85) {
+        plate(left, level - 45, -left + 42, 2, dim);
+        plate(40, level - 45, 2, 90, dim);
+        plate(left, level + 44, -left + 42, 2, dim);
+        plate(-68, level - 22, 84, 44, cable.withValues(alpha: .18), radius: 7);
+        for (int i = 0; i < 5; i++) {
+          plate(
+            -55 + i * 13,
+            level - 10,
+            6,
+            20,
+            i < 2
+                ? accent.withValues(alpha: .55)
+                : cable.withValues(alpha: .72),
+          );
+        }
+        for (int i = 0; i < 3; i++) {
+          plate(left + 14 + i * 11, level - 15, 4, 30, dim);
+        }
+      }
+      canvas.restore();
+    }
+    final lines = Path()
+      ..moveTo(left - 12, 143)
+      ..lineTo(30, 143)
+      ..quadraticBezierTo(56, 143, 56, 169)
+      ..quadraticBezierTo(56, 205, 94, 205)
+      ..lineTo(150, 205)
+      ..moveTo(left - 12, 233)
+      ..lineTo(-18, 233)
+      ..cubicTo(16, 233, 10, 259, 47, 259)
+      ..lineTo(150, 259)
+      ..moveTo(450, 430)
+      ..lineTo(496, 430)
+      ..quadraticBezierTo(531, 430, 531, 395)
+      ..lineTo(531, 351)
+      ..quadraticBezierTo(531, 318, 565, 318)
+      ..lineTo(right + 12, 318);
+    ink.style = PaintingStyle.stroke;
+    ink.strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      lines,
+      ink
+        ..strokeWidth = 26
+        ..color = const Color(0x66060321),
+    );
+    canvas.drawPath(
+      lines,
+      ink
+        ..strokeWidth = 21
+        ..color = Color.lerp(cable, const Color(0xFF100B36), .37)!,
+    );
+    canvas.drawPath(
+      lines,
+      ink
+        ..strokeWidth = 10
+        ..color = cable.withValues(alpha: .42),
+    );
+    ink.style = PaintingStyle.fill;
+    for (final y in [143.0, 233.0, 318.0]) {
+      final x = y == 318 ? right - 32 : left;
+      plate(x, y - 16, 32, 32, const Color(0xFF151039));
+      plate(x + (y == 318 ? 0 : 24), y - 17, 8, 34, cable);
+      plate(
+        x + (y == 318 ? 13 : 8),
+        y - 8,
+        4,
+        16,
+        accent.withValues(alpha: .72),
+      );
     }
     canvas.restore();
   }
