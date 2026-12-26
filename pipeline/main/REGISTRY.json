@@ -2377,8 +2377,6 @@
     "lib/views/dashboard/portal_gateway.dart",
     "lib/views/dashboard/portal_stage.dart",
     "lib/views/dashboard/widgets/auto_fastest_button.dart",
-    "pipeline/0.7.84/native/xray-android/lib/jni_bridge.c",
-    "pipeline/0.7.84/native/xray-android/lib/main.go",
     "test/manager/android_manager_test.dart",
     "test/providers/common_action_test.dart",
     "test/views/dashboard/hero_test.dart",
@@ -2386,8 +2384,8 @@
     "test/views/dashboard/portal_mode_control_test.dart",
     "test/views/dashboard/portal_palette_test.dart"
    ],
-   "sha256": "5ec4406ff6ec233d49330d73278d9965dc0c9c23073f5f819b7afd8bb60268c8",
-   "bytes": 196006
+   "sha256": "cf33eefea50c7379bcf6e4f272a7a3fae41ea5d41c9d57b434db6fbbd53b0372",
+   "bytes": 193334
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
