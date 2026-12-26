@@ -316,3 +316,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 326 (pipeline-only)
 
 - Requirement: R-MAIN-052. PATCH 325 -> 326; Android versionCode 2026127326.
+
+
+## 108-portal-space-theme.patch
+
+- Requirement: R-MAIN-053. Product commit `e2ba418a` (39 product paths, 3 new files: lib/ui/portal_palette.dart, lib/views/dashboard/portal_stage.dart, test/views/dashboard/portal_palette_test.dart); patch SHA-256 `2a5772cfabeb094e89cede39c52d6f638b9d1905db529763981ecbf9c44f9cc2`, 285553 bytes.
+- Change: ThemeStyle.space added; Theme mode selector offers FLClashX / Portal Classic / Portal Space in seven locales; Portal Space renders the StartScreen gateway (П frame with sky, neon palette, status panels, Rules row, protocol/flag rows) on top of current 106 behaviour; switching themes does not stop or start the portal; fresh install stays Portal Classic; contrast test in portal_palette_test.
+- Verification: lane suites 1,162 passed; integration analysis clean; integration gate views+providers+common+models 3383 passed, 3 pre-existing failures in About/DNS-default tests (out of theme scope).
+
+## Release driver patch 327 (pipeline-only)
+
+- Requirement: R-MAIN-054. PATCH 326 -> 327; Android versionCode 2026127327.

@@ -350,3 +350,14 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-052: Advance the release driver to patch 326
 
 - Status: pipeline-only; Android versionCode 2026127326.
+
+
+## R-MAIN-053: Selectable themes — FLClashX / Portal Classic / Portal Space
+
+- Source: owner 27 Dec ~01:31 ("сделай из этого выбираемую в настройках тему..."), names given by owner.
+- Requirement: the StartScreen design lives as ThemeStyle.space selectable in Settings; only the interface changes; other screens/system behaviour do not break.
+- Status: product commit `e2ba418a`, patch 108; lane suites 1,162 passed; integration gate 3,383 passed (3 pre-existing About/DNS failures unrelated).
+
+## R-MAIN-054: Advance the release driver to patch 327
+
+- Status: pipeline-only; Android versionCode 2026127327.

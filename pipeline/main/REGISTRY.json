@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "a51e4be75dfb91412018a43ec1681255e9b6b884",
+ "product_tree": "80a2ff70071d0739e71e550224482120547aa824",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2265,6 +2265,55 @@
    ],
    "sha256": "c77101f78ac36754b9ceeed18842c3fa7a4717543e0c46d8d2ce26304d8cbbe6",
    "bytes": 5005
+  },
+  {
+   "id": "portal-space-theme",
+   "file": "108-portal-space-theme.patch",
+   "title": "Portal Space theme: StartScreen design selectable in Settings (FLClashX / Portal Classic / Portal Space)",
+   "requirement": "R-MAIN-053: Settings Theme mode offers FLClashX (original), Portal Classic (enhanced) and Portal Space (space, StartScreen look with the current 106 behaviour); the selector only changes theme; switching keeps the session (0 start/stop); default fresh install stays Portal Classic.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/enum/enum.dart",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/manager/theme_manager.dart",
+    "lib/models/generated/config.g.dart",
+    "lib/providers/state/theme.dart",
+    "lib/ui/portal_palette.dart",
+    "lib/ui/ui.dart",
+    "lib/views/dashboard/dashboard.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/portal_gateway.dart",
+    "lib/views/dashboard/portal_stage.dart",
+    "lib/views/theme.dart",
+    "test/common/migration_test.dart",
+    "test/common/preferences_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_gateway_ticker_test.dart",
+    "test/views/dashboard/portal_mode_control_test.dart",
+    "test/views/dashboard/portal_palette_test.dart",
+    "test/views/dashboard/portal_stars_escape_test.dart",
+    "test/views/theme_test.dart"
+   ],
+   "sha256": "2a5772cfabeb094e89cede39c52d6f638b9d1905db529763981ecbf9c44f9cc2",
+   "bytes": 285553
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
