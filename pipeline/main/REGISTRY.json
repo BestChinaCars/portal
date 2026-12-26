@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "333da62600a6d857ab6baf4c76c362485bd9f841",
+ "product_tree": "e489d2177e682e0be5050f2c8cc5daaf46168ab3",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2328,6 +2328,23 @@
    ],
    "sha256": "1dd5425aa1e913d90a2a610d42cdfa788420aedc6b84ee3ddc92f634c8545013",
    "bytes": 6979
+  },
+  {
+   "id": "dns-disable-mapping",
+   "file": "110-dns-disable-mapping.patch",
+   "title": "DNS fake-ip-disable-mapping override key (core parity)",
+   "requirement": "R-MAIN-057: DnsOverrideKey parity with prizrak-core v1.19.35 (RawDNS fake-ip-disable-mapping bool); editor toggle and tests.",
+   "paths": [
+    "lib/enum/enum.dart",
+    "lib/features/editor/clash_schema.dart",
+    "lib/models/clash_config.dart",
+    "lib/models/generated/clash_config.freezed.dart",
+    "lib/models/generated/clash_config.g.dart",
+    "lib/views/config/dns.dart",
+    "test/models/dns_override_test.dart"
+   ],
+   "sha256": "498fc211dd8670fbcb3243d4ead103438928329710ab1f3dc4c4f4bb353ed267",
+   "bytes": 60482
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

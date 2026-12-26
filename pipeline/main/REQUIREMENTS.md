@@ -371,3 +371,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-056: Advance the release driver to patch 328
 
 - Status: pipeline-only; Android versionCode 2026127328.
+
+
+## R-MAIN-057: DNS fake-ip-disable-mapping parity with prizrak-core
+
+- Source: pre-existing failing test/models/dns_override_test.dart parity (core RawDNS key added in prizrak-core v1.19.35).
+- Status: product commit `c2328cf2`, patch 110; dns_override_test 27 passed.
+
+## R-MAIN-058: Advance the release driver to patch 329
+
+- Status: pipeline-only; Android versionCode 2026127329.

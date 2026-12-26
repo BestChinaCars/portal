@@ -338,3 +338,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 328 (pipeline-only)
 
 - Requirement: R-MAIN-056. PATCH 327 -> 328; Android versionCode 2026127328.
+
+
+## 110-dns-disable-mapping.patch
+
+- Requirement: R-MAIN-057. Product commit `c2328cf2`; patch SHA-256 `498fc211dd8670fbcb3243d4ead103438928329710ab1f3dc4c4f4bb353ed267`, 60482 bytes.
+- Change: Dns.fakeIpDisableMapping bool (default false), DnsOverrideKey entry, clash_schema boolean, dns editor toggle, regenerated freezed/g.dart via build_runner, tests.
+- Verification: dns_override_test 27 passed, models 360 passed (lane), analyze clean, git diff --check clean.
+
+## Release driver patch 329 (pipeline-only)
+
+- Requirement: R-MAIN-058. PATCH 328 -> 329; Android versionCode 2026127329.
