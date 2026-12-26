@@ -191,7 +191,13 @@ func TestRouteChangesSplitResetsFromMoves(t *testing.T) {
 func TestStartingTheListenersAdvancesTheEpoch(t *testing.T) {
 	recorder := recordRoutes(t)
 	withCurrentConfig(t, nil)
-	t.Cleanup(func() { isRunning.Store(false) })
+	t.Cleanup(func() {
+		isRunning.Store(false)
+		// The start also restarts the delay watch (handleStartListener); a
+		// watcher left alive would keep ticking through every test after this
+		// one and race the watch-count assertions under -shuffle.
+		stopDelayWatch()
+	})
 	handleWatchRoute(true, 0)
 	before := routeState().CoreEpoch
 

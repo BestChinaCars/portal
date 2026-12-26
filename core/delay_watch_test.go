@@ -258,3 +258,57 @@ func TestConcurrentStartsLeaveOneDelayWatchForTheStop(t *testing.T) {
 	stopDelayWatch()
 	waitForDelayWatches(t, 0, "after the stop")
 }
+
+// The engine stop ends the delay watch (handleStopListener), and the start
+// resumes the paused checks — but the start must also resume the watch. The
+// portal-open transaction stops the warm engine listener and then starts the
+// tunnel; without the restart the checks keep producing fresh native history
+// records that no event ever carries to the UI again, which is the frozen
+// three-slot trail observed on the device.
+func TestEngineStartRestartsTheDelayWatchItsStopEnded(t *testing.T) {
+	setTestListener(t)
+	oldActive := hostActive.Swap(true)
+	t.Cleanup(func() {
+		hostActive.Store(oldActive)
+		stopDelayWatch()
+	})
+	withCurrentConfig(t, nil)
+	stopAfter(t)
+
+	stopDelayWatch()
+	waitForDelayWatches(t, 0, "before the engine start")
+	handleStartListener()
+	waitForDelayWatches(t, 1, "after the engine start")
+
+	handleStopListener()
+	waitForDelayWatches(t, 0, "after the engine stop")
+	handleStartListener()
+	waitForDelayWatches(t, 1, "after the second engine start")
+}
+
+// A start while the host is out of sight must not spin up the watcher: the
+// background energy contract says no timer for a host that cannot see the
+// events. The engine start still resumes the paused checks.
+func TestEngineStartOutOfTheHostsSightStartsNoDelayWatch(t *testing.T) {
+	oldActive := hostActive.Swap(false)
+	t.Cleanup(func() {
+		hostActive.Store(oldActive)
+		stopDelayWatch()
+	})
+	withCurrentConfig(t, nil)
+	stopAfter(t)
+	stopDelayWatch()
+	waitForDelayWatches(t, 0, "before the hidden start")
+
+	handleStartListener()
+
+	if runningDelayWatches() != 0 {
+		t.Fatal("the engine start spun up the delay watch while the host was out of sight")
+	}
+	delayWatcher.mu.Lock()
+	running := delayWatcher.cancel != nil
+	delayWatcher.mu.Unlock()
+	if running {
+		t.Fatal("the delay watch was left attached for a host that cannot see events")
+	}
+}

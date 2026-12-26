@@ -60,6 +60,14 @@ func handleStartListener() bool {
 	// A probe already out left before the TUN routes and over the DNS
 	// connections just dropped, so its answer must not stand for this route.
 	bumpRouteEpoch()
+	// The stop that ended the previous run ended the delay watch with the
+	// checks; the checks just resumed, and the watch must resume with them,
+	// or every fresh native history record the resumed checks produce stays
+	// in the core and the rows on screen freeze. A headless start (a tile
+	// with no Flutter listener) still starts no watcher: startDelayWatch
+	// returns early when the host wants no events, so the background energy
+	// contract is unchanged.
+	startDelayWatch()
 	return true
 }
 
