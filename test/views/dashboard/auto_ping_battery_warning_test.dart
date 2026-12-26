@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,7 @@ void main() {
     ({
       ProviderContainer container,
       ValueNotifier<PowerStatus> power,
+      ValueNotifier<int> reads,
       AppLocalizations l10n,
     })
   >
@@ -40,6 +42,7 @@ void main() {
     required PowerStatus power,
     bool simple = false,
   }) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     system.setAndroidForTesting(mobile);
     system.setTVForTesting(tv);
     addTearDown(() {
@@ -47,7 +50,9 @@ void main() {
       system.setTVForTesting(false);
     });
     final status = ValueNotifier<PowerStatus>(power);
+    final reads = ValueNotifier<int>(0);
     addTearDown(status.dispose);
+    addTearDown(reads.dispose);
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -57,7 +62,10 @@ void main() {
         autoPingMobileProvider.overrideWithValue(mobile),
         autoPingTvProvider.overrideWithValue(tv),
         autoPingPowerStatusProvider.overrideWithValue(
-          () async => status.value,
+          () async {
+            reads.value++;
+            return status.value;
+          },
         ),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
@@ -96,6 +104,7 @@ void main() {
     return (
       container: container,
       power: status,
+      reads: reads,
       l10n: await AppLocalizations.load(const Locale('en')),
     );
   }
@@ -118,6 +127,59 @@ void main() {
   const laptopBattery = PowerStatus(
     hasBattery: true,
     source: PowerSource.battery,
+  );
+
+  testWidgets(
+    'period dialog pauses battery work on inactive, blur, and minimize',
+    (tester) async {
+      final opened = await openDialog(
+        tester,
+        mobile: false,
+        tv: false,
+        power: laptopAc,
+      );
+      final visual = opened.container.read(portalWindowVisualProvider.notifier);
+      expect(opened.reads.value, greaterThan(0));
+
+      Future<void> expectHeld() async {
+        final reads = opened.reads.value;
+        final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+        await tester.pump(autoPingPowerPollInterval * 2);
+        await tester.pump();
+        expect(opened.reads.value, reads);
+        expect(
+          tester.widget<AlertDialog>(find.byType(AlertDialog)),
+          same(dialog),
+        );
+      }
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await expectHeld();
+      opened.power.value = laptopBattery;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      expect(opened.reads.value, greaterThan(1));
+      expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
+
+      visual.setFocused(false);
+      await tester.pump();
+      await expectHeld();
+      final beforeFocus = opened.reads.value;
+      visual.setFocused(true);
+      await tester.pump();
+      expect(opened.reads.value, greaterThan(beforeFocus));
+
+      visual.setVisible(false);
+      await tester.pump();
+      await expectHeld();
+      final beforeShow = opened.reads.value;
+      visual.setVisible(true);
+      await tester.pump();
+      expect(opened.reads.value, greaterThan(beforeShow));
+      await close(tester, opened.container);
+    },
   );
 
   for (final simple in [false, true]) {

@@ -16,7 +16,9 @@ import 'package:fl_clash/views/views.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/focus.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/navigation.dart';
@@ -1059,7 +1061,7 @@ void main() {
     }
   });
 
-  testWidgets('the strip focus takes the group mark out of the portal centre', (tester) async {
+  testWidgets('network portal never draws a filter icon, including after focus clears', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -1082,7 +1084,8 @@ void main() {
         of: find.byType(PortalGatewayCore),
         matching: find.byType(CommonTargetIcon),
       ),
-      findsOneWidget,
+      findsNothing,
+      reason: 'network mode leaves the portal centre free of filter icons',
     );
     container.read(portalFilterFocusProvider.notifier).select('Auto');
     await tester.pump();
@@ -1102,7 +1105,8 @@ void main() {
         of: find.byType(PortalGatewayCore),
         matching: find.byType(CommonTargetIcon),
       ),
-      findsOneWidget,
+      findsNothing,
+      reason: 'clearing focus must not restore the network filter icon',
     );
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
@@ -1186,6 +1190,151 @@ void main() {
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  testWidgets(
+    'TV D-pad skips corner cards and DIRECT hub but reaches ordered server rows',
+    (tester) async {
+      system.setTVForTesting(true);
+      addTearDown(() => system.setTVForTesting(false));
+      final now = DateTime.now();
+      setUp_(
+        profiles: [_profile()],
+        running: true,
+        groups: [
+          _group('Alpha', ['Node A', 'Node B', 'Node C'], now: 'Node A'),
+          _group('Beta', ['Node D'], now: 'Node D'),
+        ],
+        size: const Size(1280, 900),
+        clock: () => now,
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      container.read(portalGroupProvider.notifier).pick('Alpha');
+      final flow = container.read(portalFlowProvider.notifier);
+      for (final (id, chain) in [
+        ('alpha', ['Node A', 'Alpha']),
+        ('beta', ['DIRECT', 'Beta']),
+      ]) {
+        flow.onRequest(
+          TrackerInfo(
+            id: id,
+            start: now,
+            metadata: const Metadata(),
+            chains: chain,
+            rule: 'MATCH',
+            rulePayload: '',
+          ),
+          now.subtract(const Duration(seconds: 1)),
+        );
+        flow.onTraffic({id: (upload: 4096, download: 0)}, now);
+      }
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: RemoteFocusAdapter(
+            enabled: system.isTV,
+            child: TestApp(
+              locale: const Locale('en'),
+              child: FocusTraversalGroup(
+                policy: PageTraversalPolicy(),
+                child: const PageFocusScope(
+                  child: PortalVisualFocusScope(
+                    child: Scaffold(body: HeroDashboard()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Direct'), findsOneWidget);
+      final circuit = find.byType(PortalFilterCircuit);
+      expect(
+        find.descendant(of: circuit, matching: find.text('Alpha')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: circuit, matching: find.text('Beta')),
+        findsOneWidget,
+      );
+      final excluded = find.byWidgetPredicate(
+        (widget) => widget is ExcludeFocus && widget.excluding,
+      );
+      for (final label in ['Alpha', 'Beta']) {
+        expect(find.ancestor(
+          of: find.descendant(of: circuit, matching: find.text(label)),
+          matching: excluded,
+        ), findsOneWidget);
+      }
+      expect(find.ancestor(of: find.text('Direct'), matching: excluded),
+          findsOneWidget);
+      final gateway = find.byType(PortalGatewayCore);
+      Focus.of(tester.element(gateway)).requestFocus();
+      await tester.pump();
+      expect(Focus.of(tester.element(gateway)).hasFocus, isTrue);
+
+      final seen = <String>[];
+      for (var step = 0; step < 40 && seen.length < 3; step++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump(const Duration(milliseconds: 100));
+        final focused = find.byElementPredicate(
+          (element) =>
+              identical(element, FocusManager.instance.primaryFocus?.context),
+        );
+        expect(focused, findsOneWidget);
+        expect(
+          find.ancestor(
+            of: focused,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is ExcludeFocus && widget.excluding,
+            ),
+          ),
+          findsNothing,
+          reason: 'TV focus entered a corner card or the DIRECT hub',
+        );
+        final row = find.ancestor(of: focused, matching: find.byType(ListTile));
+        if (row.evaluate().isEmpty) continue;
+        for (final node in ['Node A', 'Node B', 'Node C']) {
+          if (find
+                  .descendant(of: row.first, matching: find.text(node))
+                  .evaluate()
+                  .isNotEmpty &&
+              !seen.contains(node)) {
+            seen.add(node);
+          }
+        }
+      }
+      expect(seen, [
+        'Node A',
+        'Node B',
+        'Node C',
+      ], reason: 'D-pad must reach each server row from the portal in order');
+      var gatewayReached = false;
+      for (var step = 0; step < 12 && !gatewayReached; step++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump(const Duration(milliseconds: 100));
+        final focused = find.byElementPredicate((element) =>
+            identical(element, FocusManager.instance.primaryFocus?.context));
+        expect(find.ancestor(of: focused, matching: excluded), findsNothing);
+        gatewayReached = Focus.of(tester.element(gateway)).hasFocus;
+      }
+      expect(gatewayReached, isTrue,
+          reason: 'the gateway must remain reachable by D-pad from server rows');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      final action =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      expect(action.requests, [false]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
 
   testWidgets('simple mode shows no corner rows even while the portal runs', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [

@@ -2029,7 +2029,6 @@ class SetupAction extends _$SetupAction {
     globalState.lastConfigCounts = null;
     if (system.isAndroid) {
       await ref.read(vpnOptionsProvider.future);
-      await preferences.saveShareState(ref.read(sharedStateProvider));
       await preferences.saveAppliedConfigMd5(null);
     }
     // Recaptured so _start's catch can roll back after safeRun swallows it.
@@ -2053,6 +2052,11 @@ class SetupAction extends _$SetupAction {
                   .read(portalDelayReportsProvider.notifier)
                   .activate(profileId),
             );
+            // Android can run QuickSetup during preloadInvoke. Save the same
+            // delay scope before either setup can start.
+            if (system.isAndroid) {
+              await preferences.saveShareState(ref.read(sharedStateProvider));
+            }
             message = await _core.setupConfig(
               params: setupParams,
               preloadInvoke: preloadInvoke,

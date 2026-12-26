@@ -410,8 +410,8 @@ void main() {
         (const Size(1280, 800), PointerDeviceKind.mouse),
       ]) {
         final container = await pumpHero(tester, size: size);
-        // Default: the connected group's mark sits in the portal centre.
-        expect(centerIcon(), findsOneWidget);
+        // Network mode never overlays a selected filter icon on the portal.
+        expect(centerIcon(), findsNothing);
         expect(tester.takeException(), isNull);
 
         // 1. Select a strip chip: visual focus lights Beta and the centre
@@ -449,8 +449,8 @@ void main() {
           reason: '$size $kind: the centre icon must stay absent after a card tap',
         );
 
-        // 3. Tap outside blank space: only the visual focus clears; routing
-        // facts and the selected group stay put; the mark returns.
+        // 3. Tap outside blank space: only visual focus clears; routing
+        // facts and the selected group stay put; no mark returns.
         final title = tester.getRect(find.text('portal-connect'));
         await tester.tapAt(
           Offset(title.right + 10, title.center.dy),
@@ -468,8 +468,8 @@ void main() {
         expect(container.read(portalBypassProvider), bypass);
         expect(
           centerIcon(),
-          findsOneWidget,
-          reason: '$size $kind: the connected mark returns once focus clears',
+          findsNothing,
+          reason: '$size $kind: clearing focus never restores a network filter icon',
         );
 
         // 4. Select Beta again and open its pinned detail panel by long press.
@@ -516,7 +516,7 @@ void main() {
         expect(container.read(portalSelectionProvider), routing);
         expect(container.read(portalPendingProvider), pending);
         expect(container.read(portalBypassProvider), bypass);
-        expect(centerIcon(), findsOneWidget);
+        expect(centerIcon(), findsNothing);
         expect(tester.takeException(), isNull);
         await close(tester);
         container.dispose();

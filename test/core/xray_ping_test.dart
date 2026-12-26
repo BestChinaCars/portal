@@ -123,6 +123,40 @@ void main() {
     },
   );
 
+  test('sweep shares protect every fallback and cap the outer wait', () {
+    // Nine batches with 90s left get 10s each. Two worker rounds split
+    // the 9s available for the probes after allowing for core overhead.
+    for (final (algorithm, expectedMs) in [
+      (PingAlgorithm.beautiful, 1500),
+      (PingAlgorithm.normal, 2250),
+      (PingAlgorithm.native, 4500),
+    ]) {
+      final budget = xraySweepBudget(
+        algorithm,
+        remaining: const Duration(seconds: 90),
+        batches: 9,
+        rounds: 2,
+        maxTimeoutMs: 8000,
+        minimum: const Duration(seconds: 45),
+      );
+      expect(budget.timeoutMs, expectedMs);
+      expect(budget.deadline, const Duration(seconds: 10));
+    }
+  });
+
+  test('a single row keeps the full native fallback window', () {
+    final budget = xraySweepBudget(
+      PingAlgorithm.beautiful,
+      remaining: const Duration(seconds: 120),
+      batches: 1,
+      rounds: 1,
+      maxTimeoutMs: 8000,
+      minimum: const Duration(seconds: 45),
+    );
+    expect(budget.timeoutMs, 8000);
+    expect(budget.deadline, const Duration(seconds: 45));
+  });
+
   setUp(() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {

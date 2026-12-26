@@ -353,6 +353,11 @@ class EngineDelayNotifier extends Notifier<Map<String, List<int?>>> {
     ref.listen(portalDelayReportsProvider, (previous, next) {
       for (final entry in next.entries) {
         if (previous?[entry.key] == entry.value) continue;
+        if (entry.value.reordered case final readings?) {
+          // An older slot changed. Keep the newest reading's freshness.
+          state = {...state, entry.key: readings};
+          continue;
+        }
         _adoptCoreReport(entry.key, entry.value.delay);
       }
     });
@@ -515,17 +520,14 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
     _generation++;
   }
 
-  /// The node the child is carrying traffic on, or null when no child holds the tunnel.
-  ///
-  /// One answer, written from a sweep that measured the row itself.
-  void record(String name, int? ms) {
+  /// A native timeout is fresh. A sweep that ran out of time before getting
+  /// a result for the row must leave it eligible for the next measurement.
+  void record(String name, int? ms, {bool markFresh = true}) {
     // Newest first: the fresh measurement lands in the newest slot and the older ones move
     // left. The value (or the timeout) has arrived, so the row stops spinning.
     state = {...state, name: pushDelayReading(state[name] ?? const [], ms)};
     ref.read(delayBusyProvider.notifier).remove(name);
-    // A dash counts as a measurement too: asking again inside the window would only spend
-    // another timeout on a node that just refused.
-    ledger.record(name, ms);
+    if (markFresh) ledger.record(name, ms);
   }
 
   /// Revokes every sweep in flight, for a list that is gone or has been replaced.
@@ -3371,6 +3373,7 @@ Future<XraySweepOutcome> testDelayWithChild(
   required bool wasRunning,
   bool force = false,
   void Function()? onRequest,
+  Stopwatch Function() createStopwatch = Stopwatch.new,
 }) {
   const none = (measured: 0, cancelled: false, failure: '');
   if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
@@ -3440,8 +3443,9 @@ Future<XraySweepOutcome> testDelayWithChild(
       read(appSettingProvider).testUrl,
       (jsonDecode(measure.config) as Map)['outbounds'] as List,
     );
-    final watch = Stopwatch()..start();
+    final watch = createStopwatch()..start();
     final sweep = delay.beginSweep(Mode.global);
+    var returnedTags = 0;
     var measured = 0;
     final counted = <String>{};
     // A group row owns several tags and may straddle two requests; the row keeps the best
@@ -3454,32 +3458,67 @@ Future<XraySweepOutcome> testDelayWithChild(
     // the desktop branch live beside it, or real child-process futures pollute the sweep.
     final desktop = system.isDesktop && !system.isAndroid;
     final chunkWidth = desktop ? _sweepChunkDesktop : _sweepChunk;
+    final parallelWidth = chunkWidth * (desktop ? _sweepDesktopProcesses : 1);
     final desktopAnswers =
         <int, Future<({bool ok, String message, String rows})>>{};
     var nextDesktopIndex = 0;
-    // What the owner can see: a sweep of the whole list would spend its first seconds on nodes
-    // that are scrolled out of sight. The filter is the app's own, and the list already draws
-    // only what it passes.
     final visible = _visibleServerNames(read);
+
+    bool current() =>
+        delay.isCurrentSweep(sweep, Mode.global) &&
+        read(patchClashConfigProvider).mode == requestMode &&
+        read(currentProfileIdProvider) == requestProfile &&
+        read(appSettingProvider).portalPingXrayAlgorithm == algorithm;
+
+    // A batch or sweep timeout is a missing answer for each outstanding row.
+    // Never erase a faster member already returned for a split balancer.
+    void unanswered(Iterable<String> names) {
+      for (final name in names) {
+        if (tally.containsKey(name)) continue;
+        tally[name] = null;
+        delay.record(name, null, markFresh: false);
+      }
+    }
+
+    // A progressive AUTO restart can still be in flight at the deadline.
+    // Settle the rows on time without detaching the restart or releasing the
+    // measurement slot to the next sweep before cleanup.
+    void expire() {
+      if (!current() || returnedTags == pending.length) return;
+      failure = 'deadline';
+      unanswered(pending.map((entry) => entry.name));
+    }
+
     // The sweep now owns the turn and is about to dispatch the first measurement request.
     // Whoever asked to be told on a real request (the tour's bolt) is told here, once the
     // queue has drained to this sweep — never while a previous sweep still occupies the core.
     onRequest?.call();
+    read(delayRunMessageProvider.notifier).set('');
+    final deadline = Timer(_sweepDeadline - watch.elapsed, expire);
+    bool shouldStop() {
+      if (!current()) {
+        failure = 'cancelled';
+        return true;
+      }
+      if (!deadline.isActive) return true;
+      if (watch.elapsed < _sweepDeadline) return false;
+      expire();
+      return true;
+    }
+
     try {
       for (var index = 0; index < pending.length; index += chunkWidth) {
-        // A newer sweep — a mode switch, a tap on the other list — owns the map from here.
-        if (!delay.isCurrentSweep(sweep, Mode.global) ||
-            read(patchClashConfigProvider).mode != requestMode ||
-            read(currentProfileIdProvider) != requestProfile ||
-            read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
-          failure = 'cancelled';
-          break;
-        }
-        if (watch.elapsed > _sweepDeadline) {
-          failure = 'deadline';
-          break;
-        }
+        if (shouldStop()) break;
         final chunk = pending.skip(index).take(chunkWidth).toList();
+        final budget = xraySweepBudget(
+          algorithm,
+          remaining: _sweepDeadline - watch.elapsed,
+          batches:
+              (pending.length - index + parallelWidth - 1) ~/ parallelWidth,
+          rounds: (chunk.length + _sweepWorkers - 1) ~/ _sweepWorkers,
+          maxTimeoutMs: _sweepTimeoutMs,
+          minimum: Duration(seconds: desktop ? 12 : 45),
+        );
         if (desktop) {
           while (desktopAnswers.length < _sweepDesktopProcesses &&
               nextDesktopIndex < pending.length) {
@@ -3489,11 +3528,8 @@ Future<XraySweepOutcome> testDelayWithChild(
               config: measure.config,
               tags: [for (final entry in batch) entry.tag],
               url: url,
-              timeoutMs: _sweepTimeoutMs,
-              processDeadline: xrayProbeBudget(
-                algorithm,
-                timeoutMs: _sweepTimeoutMs,
-              ),
+              timeoutMs: budget.timeoutMs,
+              processDeadline: budget.deadline,
             );
             nextDesktopIndex += chunkWidth;
           }
@@ -3503,51 +3539,33 @@ Future<XraySweepOutcome> testDelayWithChild(
         // implementation, one set of numbers.
         // The native call is bounded here as well: a measurement that never answers must not leave
         // the rows spinning for ever — the owner has to see either a number or a reason.
-        final answerBudget = xrayProbeBudget(
-          algorithm,
-          timeoutMs: _sweepTimeoutMs,
-          rounds: (chunk.length + _sweepWorkers - 1) ~/ _sweepWorkers,
-          minimum: const Duration(seconds: 45),
-        );
         final answer = system.isAndroid
             ? await portalRuntime
                   .startMeasure(
                     config: measure.config,
                     tags: jsonEncode([for (final entry in chunk) entry.tag]),
                     url: url,
-                    timeoutMs: _sweepTimeoutMs,
+                    timeoutMs: budget.timeoutMs,
                     limit: _sweepWorkers,
                   )
                   .timeout(
-                    answerBudget,
-                    onTimeout: () {
-                      commonPrint.log(
-                        'portal test: the core did not answer in ${answerBudget.inSeconds}s',
-                        logLevel: LogLevel.warning,
-                      );
-                      return (
-                        ok: false,
-                        message:
-                            'ядро не ответило за ${answerBudget.inSeconds} с',
-                        rows: '',
-                      );
-                    },
+                    budget.deadline,
+                    onTimeout: () => (
+                      ok: false,
+                      message:
+                          'ядро не ответило за ${budget.deadline.inMilliseconds} мс',
+                      rows: '',
+                    ),
                   )
             : await desktopAnswers.remove(index)!;
-        if (!delay.isCurrentSweep(sweep, Mode.global) ||
-            read(patchClashConfigProvider).mode != requestMode ||
-            read(currentProfileIdProvider) != requestProfile ||
-            read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
-          failure = 'cancelled';
-          break;
-        }
+        if (shouldStop()) break;
         if (!answer.ok) {
           failure = answer.message;
           commonPrint.log(
-            'portal test: the sweep did not run${failure.isEmpty ? '' : ': $failure'}',
+            'portal test: batch failed: $failure',
             logLevel: LogLevel.warning,
           );
-          read(delayRunMessageProvider.notifier).set(failure);
+          unanswered(chunk.map((entry) => entry.name));
           continue;
         }
         final rowError = measuredError(answer.rows);
@@ -3557,15 +3575,16 @@ Future<XraySweepOutcome> testDelayWithChild(
         final byTag = {for (final row in rows) row.tag: row};
         for (final entry in chunk) {
           final row = byTag[entry.tag];
-          if (row != null && row.delay == null && row.error.isNotEmpty) {
+          if (row == null) continue;
+          returnedTags++;
+          if (row.delay == null && row.error.isNotEmpty) {
             commonPrint.log('portal delay ${entry.name}: ${row.error}');
           }
         }
         mergeBest(tally, byName);
+        unanswered(chunk.map((entry) => entry.name));
         for (final name in byName.keys) {
           final value = tally[name];
-          // A name the list is not drawing keeps its number (it is a fact about the node) but
-          // is not counted as what the owner asked for.
           delay.record(name, value);
           if (value != null && counted.add(name)) measured++;
         }
@@ -3580,19 +3599,12 @@ Future<XraySweepOutcome> testDelayWithChild(
               if (tally[name] != null) name,
           };
           if (freshWinners.isNotEmpty) {
-            await _progressiveXrayPick(
-              read,
-              servers,
-              freshWinners,
-              () => delay.isCurrentSweep(sweep, Mode.global) &&
-                  read(patchClashConfigProvider).mode == requestMode &&
-                  read(currentProfileIdProvider) == requestProfile &&
-                  read(appSettingProvider).portalPingXrayAlgorithm == algorithm,
-            );
+            await _progressiveXrayPick(read, servers, freshWinners, current);
           }
         }
       }
     } finally {
+      deadline.cancel();
       // A cancellation can happen with other desktop rounds already running. Their owned
       // processes finish or are killed by measure's deadline before the sweep is released.
       await Future.wait(desktopAnswers.values);
@@ -3601,12 +3613,19 @@ Future<XraySweepOutcome> testDelayWithChild(
         delayBusyProvider.notifier,
       ).removeAll([for (final entry in pending) entry.name]);
       await portalRuntime.stopMeasure();
+      if (!current()) {
+        failure = 'cancelled';
+      } else if (measured == 0 && failure.isNotEmpty) {
+        read(delayRunMessageProvider.notifier).set(failure);
+      }
       // Nothing to clear: the identifier only grows, so a sweep that has been superseded can
       // never look current again.
       watch.stop();
+      final coverage =
+          'rows=${pending.length}/${measure.entries.length} measured=$measured '
+          'visible=${visible.length} returned_tags=$returnedTags';
       commonPrint.log(
-        'portal test: sweep rows=${pending.length}/${measure.entries.length} measured=$measured '
-        'visible=${visible.length} kept_open=${wasRunning ? 'yes' : 'no'} '
+        'portal test: sweep $coverage kept_open=${wasRunning ? 'yes' : 'no'} '
         'duration_ms=${watch.elapsedMilliseconds}'
         '${failure.isEmpty ? '' : ' error=$failure'}',
       );
@@ -3616,10 +3635,7 @@ Future<XraySweepOutcome> testDelayWithChild(
           raised: 'none',
           durationMs: watch.elapsedMilliseconds,
           stoppedAfter: false,
-          detail:
-              'rows=${pending.length}/${measure.entries.length} measured=$measured'
-              ' visible=${visible.length}'
-              '${failure.isEmpty ? '' : ' error=$failure'}',
+          detail: '$coverage${failure.isEmpty ? '' : ' error=$failure'}',
         ),
       );
     }
@@ -3793,7 +3809,8 @@ class _AutoPingPeriodDialog extends ConsumerStatefulWidget {
       _AutoPingPeriodDialogState();
 }
 
-class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
+class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
+    with WidgetsBindingObserver {
   late PingAlgorithm _algorithm = widget.algorithm;
   late bool _enabled = widget.initial.enabled;
   late bool _default = widget.initial.asInSubscription && !widget.simple;
@@ -3817,8 +3834,9 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
   );
 
   bool get _powerPollVisible =>
-      ref.read(appVisibleProvider) &&
-      ref.read(portalWindowVisualProvider).visible;
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      ref.read(portalWindowVisualProvider).visible &&
+      ref.read(portalWindowVisualProvider).focused;
 
   void _syncPowerPoll() {
     if (!mounted) return;
@@ -3837,16 +3855,19 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
   @override
   void initState() {
     super.initState();
-    ref.listenManual(appVisibleProvider, (_, _) => _syncPowerPoll());
-    ref.listenManual(
-      portalWindowVisualProvider.select((visual) => visual.visible),
-      (_, _) => _syncPowerPoll(),
-    );
+    WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(portalWindowVisualProvider, (_, _) => _syncPowerPoll());
+    _syncPowerPoll();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
     _syncPowerPoll();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _powerTimer?.cancel();
     super.dispose();
   }
@@ -3860,7 +3881,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
     } catch (_) {
       next = const PowerStatus.unknown();
     }
-    if (!mounted) return;
+    if (!mounted || !_powerPollVisible) return;
     if (next != _power) {
       setState(() => _power = next);
     }
@@ -4102,8 +4123,7 @@ String _periodLabel(AppLocalizations l10n, Duration value) {
 /// switch does is fill the gaps — only rows older than this are asked again.
 const _delayFreshness = Duration(minutes: 2);
 
-/// How many nodes one sweep call carries. Small enough that the first numbers land while the
-/// list is still being looked at, large enough that a 24-node subscription is three calls.
+/// Tags per Android call. Six tags on four workers can require two rounds.
 const _sweepChunk = 6;
 
 /// A process handles exactly one round of four forced outbound dials.
@@ -4116,7 +4136,7 @@ const _sweepWorkers = 4;
 
 const _sweepTimeoutMs = 8000;
 
-/// The whole sweep, however many calls it takes. Past this the rest keep a dash.
+/// The whole sweep, including all worker rounds and progressive picks.
 const _sweepDeadline = Duration(seconds: 120);
 
 /// The server names the list is drawing right now, for the sweep's log line.
@@ -4440,9 +4460,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                               }
                               return;
                             }
-                            ref
-                                .read(portalFilterFocusProvider.notifier)
-                                .select(item.name);
+                            if (ref.read(portalFilterFocusProvider) == item.name) {
+                              ref.read(portalFilterFocusProvider.notifier).clear();
+                            } else {
+                              ref.read(portalFilterFocusProvider.notifier).select(item.name);
+                            }
                             activate();
                           }
 

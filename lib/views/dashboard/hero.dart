@@ -25,6 +25,7 @@ import 'portal_filter_circuit.dart';
 import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
 import 'portal_visual_focus.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,6 +80,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   final _hubKey = GlobalKey();
   final _circuitKey = GlobalKey();
   final _titleKey = GlobalKey();
+  final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
 
   /// Guards against the tour being pushed twice when the profile list and the first frame
   /// both qualify in the same launch.
@@ -192,6 +194,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
 
   @override
   void dispose() {
+    _gatewayFocusNode.dispose();
     tourScrollLocked.removeListener(_onLockChanged);
     _probe.unwatch(routedOutbound);
     super.dispose();
@@ -447,13 +450,36 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                     ],
                   );
                 },
-                child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+                child: _ConnectButton(
+                  key: tutorialKeys[TutorialTarget.start],
+                  focusNode: _gatewayFocusNode,
+                ),
               )
-            : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+            : _ConnectButton(
+                key: tutorialKeys[TutorialTarget.start],
+                focusNode: _gatewayFocusNode,
+              ),
         const SizedBox(height: 12),
         PortalPlanCard(key: portalPlanCardKey),
         const SizedBox(height: _gap),
-        const PortalModeSwitch(),
+        if (system.isTV)
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (_, event) {
+              if (event is! KeyDownEvent ||
+                  event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                return KeyEventResult.ignored;
+              }
+              // The narrow mode controls sit left of the centred gateway;
+              // default vertical traversal jumps over it to the header.
+              _gatewayFocusNode.requestFocus();
+              return KeyEventResult.handled;
+            },
+            child: const PortalModeSwitch(),
+          )
+        else
+          const PortalModeSwitch(),
       ],
     );
     final physics = tourScrollLocked.value
@@ -643,7 +669,9 @@ final ValueNotifier<int?> portalOpenedAtMs = ValueNotifier<int?>(null);
 final heroScroll = ScrollController();
 
 class _ConnectButton extends ConsumerStatefulWidget {
-  const _ConnectButton({super.key});
+  const _ConnectButton({super.key, required this.focusNode});
+
+  final FocusNode focusNode;
 
   @override
   ConsumerState<_ConnectButton> createState() => _ConnectButtonState();
@@ -670,15 +698,14 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     }
   }
 
-  /// The mark of whatever is carrying traffic right now: the group's own icon when
-  /// the panel ships one, its monogram otherwise. While the strip's visual focus
-  /// selects a filter, the centre yields to the session counter instead — the
-  /// off art (power glyph) and the connected art stay untouched.
+  /// Only Simple mode shows its connected group's real icon. In Network
+  /// mode the centre stays visually empty, while retaining the gateway's
+  /// session and live-rate counters (its centre branch owns both).
   Widget? _connectedMark({required bool watch}) {
-    final focus = watch
-        ? ref.watch(portalFilterFocusProvider)
-        : ref.read(portalFilterFocusProvider);
-    if (focus != null) return null;
+    final mode = watch
+        ? ref.watch(patchClashConfigProvider.select((config) => config.mode))
+        : ref.read(patchClashConfigProvider).mode;
+    if (mode != Mode.global) return const SizedBox.shrink();
     final groups = watch ? ref.watch(groupsProvider) : ref.read(groupsProvider);
     if (groups.isEmpty) return null;
     final current = watch
@@ -795,6 +822,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
+                    focusNode: widget.focusNode,
                     customBorder: const CircleBorder(),
                     onTap: () {
                       _portalHaptics(starting: !isStart);

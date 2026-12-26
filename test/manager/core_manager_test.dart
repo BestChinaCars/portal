@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../helpers/scratch_temp.dart';
@@ -27,8 +28,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/preferences.dart';
 import '../helpers/test_database_providers.dart';
 import '../helpers/test_profiles.dart';
 
@@ -179,6 +182,105 @@ void main() {
   });
 
   tearDownAll(() => trashDir(profileSwitchTempDir));
+
+  testWidgets('Android quick setup keeps new delay events on the active trail', (
+    tester,
+  ) async {
+    final oldMd5 = globalState.lastConfigMd5;
+    final oldCounts = globalState.lastConfigCounts;
+    system.setAndroidForTesting(true);
+    addTearDown(() {
+      system.setAndroidForTesting(null);
+      globalState.lastConfigMd5 = oldMd5;
+      globalState.lastConfigCounts = oldCounts;
+    });
+    await mockPreferences();
+    final prefs = await SharedPreferences.getInstance();
+    final profile = Profile.normal(label: 'network');
+    final core = _coreInterface();
+    when(() => core.setupConfig(any())).thenAnswer((_) async => '');
+    when(core.getExternalProviders).thenAnswer((_) async => []);
+    when(core.getProxies).thenAnswer(
+      (_) async => const ProxiesData(
+        all: ['Auto'],
+        proxies: {
+          'Auto': {
+            'name': 'Auto',
+            'type': 'URLTest',
+            'all': ['node'],
+          },
+          'node': {'name': 'node', 'type': 'ss'},
+        },
+      ),
+    );
+    final container = await _pumpCoreManager(
+      tester,
+      core,
+      patchConfig: _tunOffRule,
+      overrides: [
+        profilesProvider.overrideWith(() => TestProfiles([profile])),
+        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+        setupStateProvider.overrideWith((_, _) => _nullProfileSetupState),
+      ],
+    );
+    globalState.container = container;
+    container.listen(sharedStateProvider, (_, _) {});
+    await tester.runAsync(
+      () async => (await profile.file).writeAsString(
+        'proxies: [{name: node, type: direct}]',
+      ),
+    );
+    SetupParams? saved;
+    final applying = container
+        .read(setupActionProvider.notifier)
+        .applyProfile(
+          force: true,
+          silence: true,
+          preloadInvoke: () async {
+            // Android can read the stored state as soon as the service starts.
+            saved = SharedState.fromJson(
+              jsonDecode(prefs.getString('sharedState')!),
+            ).setupParams!;
+          },
+        );
+    await _waitForSetupToSettle(tester, () => saved != null);
+    expect(await applying, isTrue);
+    final applied =
+        verify(() => core.setupConfig(captureAny())).captured.single
+            as SetupParams;
+    void emit(SetupParams params, int ms, int generation) {
+      coreEventManager.sendEvent(
+        CoreEvent(
+          type: CoreEventType.delay,
+          data: {
+            'name': 'node',
+            'url': 'http://localhost/204',
+            'record-id': 'node-$ms',
+            'value': ms,
+            'profile-id': params.profileId,
+            'history-scope': params.historyScope,
+            'generation': generation,
+          },
+        ),
+      );
+    }
+
+    for (final ms in [532, 418, 435]) {
+      emit(applied, ms, 1);
+    }
+    await tester.pump();
+    expect(container.read(engineDelayProvider)['node'], [435, 418, 532]);
+    emit(saved!, 502, 2);
+    await tester.pump();
+    expect(container.read(engineDelayProvider)['node'], [502, 435, 418]);
+    // Later debounced saves must retain the very same scope.
+    final refreshed = container.read(sharedStateProvider).setupParams!;
+    expect(refreshed.profileId, profile.id);
+    expect(refreshed.historyScope, applied.historyScope);
+    await tester.pump(const Duration(milliseconds: 350));
+    debouncer.cancel(FunctionTag.updateDelay);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'native Auto group reports shift older slots instead of replacing',

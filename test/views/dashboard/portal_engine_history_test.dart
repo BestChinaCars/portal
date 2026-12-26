@@ -105,6 +105,36 @@ void main() {
     expect(trail.historyOf('Эстония'), [180, 198, 214]);
   });
 
+  test('a late watcher echo of a row RPC leaves the newer reading first', () {
+    // Both testDelayWithEngine and CoreManager.onDelay use the report sink.
+    coreReports(214, recordId: 'auto-1');
+    coreReports(198, recordId: 'row');
+    coreReports(180, recordId: 'auto-2');
+    coreReports(198, recordId: 'row');
+    expect(trail.historyOf('Эстония'), [180, 198, 214]);
+    expect(
+      container.read(portalDelayReportsProvider)['Эстония']!.delay.recordId,
+      'auto-2',
+    );
+  });
+
+  test('a row RPC can arrive before an earlier bolt in the same batch', () {
+    coreReports(214, recordId: '$testUrl@100');
+    coreReports(180, recordId: '$testUrl@300');
+    // The watcher now delivers the earlier bolt and the row's echo in order.
+    coreReports(198, recordId: '$testUrl@200');
+    coreReports(180, recordId: '$testUrl@300');
+    // A record older than all three retained readings cannot displace one.
+    coreReports(215, recordId: '$testUrl@90');
+    expect(trail.historyOf('Эстония'), [180, 198, 214]);
+    expect(
+      container.read(portalDelayReportsProvider)['Эстония']!.delay.recordId,
+      '$testUrl@300',
+    );
+    container.read(portalDelayReportsProvider.notifier).activate(null);
+    expect(trail.historyOf('Эстония'), [180, 198, 214]);
+  });
+
   test('three slots, newest first, and the oldest falls off', () {
     coreReports(214);
     coreReports(198);

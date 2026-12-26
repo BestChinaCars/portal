@@ -513,6 +513,114 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('mouse crosses the card-panel gap and reaches six live connection rows', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: const ['Panel Work'],
+        child: const SizedBox(width: 168, height: 204),
+        detailsLoader: (_) async => details(
+          openConnections: 6,
+          connections: [
+            for (var i = 1; i <= 6; i++) PortalConnectionDetails(
+              uploadBytesPerSecond: i * 1024,
+              downloadBytesPerSecond: i * 2048,
+              active: true,
+              host: 'live-$i.example.org',
+            ),
+          ],
+        ),
+      ),
+    )));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    final card = tester.getRect(find.ancestor(
+      of: find.text('Panel Work'), matching: find.byType(Container),
+    ).first);
+    await mouse.moveTo(card.center);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('live-6.example.org'), findsOneWidget);
+    final panel = tester.getRect(find.ancestor(
+      of: find.text('live-1.example.org'), matching: find.byType(Container),
+    ).first);
+    expect(panel.left - card.right, closeTo(6, 0.1));
+    for (final dx in [card.right - 1, card.right + 1, card.right + 3, panel.left + 2]) {
+      await mouse.moveTo(Offset(dx, card.center.dy));
+      await tester.pump();
+      expect(find.text('live-6.example.org'), findsOneWidget,
+          reason: 'panel must survive the pointer crossing at x=$dx');
+    }
+    await mouse.moveTo(tester.getCenter(find.text('live-6.example.org')));
+    await tester.pump();
+    expect(find.textContaining('↑'), findsNWidgets(6));
+    expect(find.textContaining('↓'), findsNWidgets(6));
+    await tester.tap(find.text('live-6.example.org'));
+    await tester.pump();
+    expect(find.text('live-6.example.org'), findsOneWidget);
+    await mouse.moveTo(const Offset(1, 1));
+    await tester.pump();
+    expect(find.text('live-6.example.org'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('DIRECT card mouse reaches the panel across the right-side gap', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['DIRECT', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: const ['Panel Work'],
+        child: const SizedBox(width: 168, height: 204),
+        detailsLoader: (_) async => details(),
+      ),
+    )));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    final card = tester.getRect(find.ancestor(
+      of: find.text('Panel Work'), matching: find.byType(Container),
+    ).first);
+    await mouse.moveTo(card.center);
+    await tester.pump();
+    await tester.pump();
+    final panel = tester.getRect(find.ancestor(
+      of: find.text('example-1.org'), matching: find.byType(Container),
+    ).first);
+    expect(card.left - panel.right, closeTo(6, 0.1));
+    for (final dx in [card.left + 1, card.left - 1, card.left - 3, panel.right - 2]) {
+      await mouse.moveTo(Offset(dx, card.center.dy));
+      await tester.pump();
+      expect(find.text('example-5.org'), findsOneWidget,
+          reason: 'DIRECT panel must survive the pointer crossing at x=$dx');
+    }
+    await mouse.moveTo(tester.getCenter(find.text('example-5.org')));
+    await tester.pump();
+    expect(find.textContaining('↑'), findsNWidgets(5));
+    expect(find.textContaining('↓'), findsNWidgets(5));
+    await mouse.moveTo(const Offset(1, 1));
+    await tester.pump();
+    expect(find.text('example-5.org'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a missing detail source shows the honest no-connection-data state', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();

@@ -904,7 +904,9 @@ void main() {
       for (final file in Directory(
         '$root/outbound',
       ).listSync().whereType<File>())
-        if (!file.path.endsWith('_test.go'))
+        // Disabled-protocol stubs redeclare the full core's option structs.
+        // Their reduced fields must not win by directory enumeration order.
+        if (!file.path.endsWith('_test.go') && !file.path.endsWith('_stub.go'))
           for (final match in RegExp(
             r'^type (\w+) struct \{\n([\s\S]*?)\n\}',
             multiLine: true,

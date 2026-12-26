@@ -10,6 +10,7 @@ import com.follow.clashx.service.models.AccessControlProps
 import com.follow.clashx.service.models.NotificationParams
 import com.follow.clashx.service.models.VpnOptions
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -1029,6 +1030,21 @@ class ServiceStateMachineTest {
         assertEquals(listOf(MISSING_CONFIG_MESSAGE), host.toasts)
         assertEquals(0, host.setupCalls)
         assertFalse(machine.isRunRequested)
+    }
+
+    @Test
+    fun `prepareCore keeps the applied profile and delay scope through Gson`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val saved = """{"setupParams":{"test-url":"http://localhost/204","selected-map":{},
+            "profile-id":1234567890123,"history-scope":"apply-17"}}"""
+        host.storedSharedState = Gson().fromJson(saved, SharedState::class.java)
+        val machine = ServiceStateMachine(host)
+
+        assertTrue(machine.prepareCore())
+
+        val params = JsonParser.parseString(host.lastSetupParams).asJsonObject
+        assertEquals(1234567890123L, params.get("profile-id")?.asLong)
+        assertEquals("apply-17", params.get("history-scope")?.asString)
     }
 
     @Test

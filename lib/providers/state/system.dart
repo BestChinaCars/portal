@@ -323,6 +323,15 @@ SharedState sharedState(Ref ref) {
   );
   final pingServers = pingTarget.servers;
   final pingGroup = pingTarget.urlTestGroup;
+  // Android re-applies config.yaml from these parameters on service start.
+  // Keep the scope on later shared-state saves too, even before the first ping.
+  String? historyScope;
+  if (mode == Mode.rule) {
+    ref.watch(portalDelayEpochProvider);
+    historyScope = ref
+        .read(portalDelayReportsProvider.notifier)
+        .activeScopeFor(profileId);
+  }
   return SharedState(
     currentProfileName: currentProfileName,
     currentServer: currentServer,
@@ -346,6 +355,8 @@ SharedState sharedState(Ref ref) {
       selectedMap: selectedMap,
       testUrl: testUrl,
       skipCertVerify: !appSetting.checkCertificate,
+      profileId: historyScope == null ? null : profileId,
+      historyScope: historyScope,
     ),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
   );

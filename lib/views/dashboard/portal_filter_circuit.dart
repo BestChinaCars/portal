@@ -595,7 +595,13 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
   void _hoverExit() {
     _hoverRefs = _hoverRefs > 0 ? _hoverRefs - 1 : 0;
     if (_hoverRefs == 0 && !_pinned) {
-      _closeDetails();
+      // MouseTracker reports exits before enters on the same pointer move.
+      // Let the bridge's enter claim the hover before dismissing the panel.
+      scheduleMicrotask(() {
+        if (mounted && _hoverRefs == 0 && !_pinned && _detailName != null) {
+          _closeDetails();
+        }
+      });
     } else {
       setState(() {});
     }
@@ -925,28 +931,34 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     final rate = flow.reserved
         ? '—'
         : '${(flow.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    final panelLeft = left.clamp(0.0, layout.width - panelWidth);
     return Positioned(
-      left: left.clamp(0.0, layout.width - panelWidth),
+      // The mouse region bridges the six visual pixels between card and
+      // panel. Its padding is not a tap target; only the panel surface is.
+      left: onLeft ? panelLeft - 6 : panelLeft,
       top: top,
-      width: panelWidth,
-      child: TapRegion(
-        groupId: portalFilterFocusTapGroup,
-        behavior: HitTestBehavior.opaque,
-        child: TapRegion(
-          behavior: HitTestBehavior.opaque,
-          onTapOutside: (event) => _handlePanelTapOutside(event, slot),
-          child: GestureDetector(
+      width: panelWidth + 6,
+      child: MouseRegion(
+        hitTestBehavior: HitTestBehavior.opaque,
+        onEnter: (_) {
+          _hoverRefs++;
+          setState(() {});
+        },
+        onExit: (_) => _hoverExit(),
+        child: Padding(
+          padding: EdgeInsets.only(left: onLeft ? 6 : 0, right: onLeft ? 0 : 6),
+          child: TapRegion(
+            groupId: portalFilterFocusTapGroup,
             behavior: HitTestBehavior.opaque,
-            // The panel is its own interactive surface: a tap on it must not
-            // bubble to the page's blank-tap handler and clear the strip focus.
-            onTap: () {},
-            child: MouseRegion(
-              onEnter: (_) {
-                _hoverRefs++;
-                setState(() {});
-              },
-              onExit: (_) => _hoverExit(),
-              child: Container(
+            child: TapRegion(
+              behavior: HitTestBehavior.opaque,
+              onTapOutside: (event) => _handlePanelTapOutside(event, slot),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // The panel is its own interactive surface: a tap on it must
+                // not clear the strip focus via the page's blank-tap handler.
+                onTap: () {},
+                child: Container(
           padding: const EdgeInsets.all(8),
           decoration: ShapeDecoration(
             color: const Color(0xFF141C28),
@@ -1015,6 +1027,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
             ),
           ),
         ),
+      ),
       ),
     );
   }

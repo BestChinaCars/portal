@@ -605,7 +605,15 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
           );
     return Stack(
       children: [
-        child,
+        NotificationListener<ScrollUpdateNotification>(
+          onNotification: (_) {
+            // In the narrow dashboard the anchors scroll beneath this fixed
+            // overlay without rebuilding it. Re-measure after that frame.
+            _scheduleMeasure(_sceneFlows ?? const <PortalFilterFlow>[]);
+            return false;
+          },
+          child: child,
+        ),
         if (geometry != null && geometry.hasDirectLane)
           Positioned.fill(
             child: RepaintBoundary(

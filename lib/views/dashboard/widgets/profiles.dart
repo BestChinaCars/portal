@@ -9,6 +9,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -182,8 +183,26 @@ class _SyncButton extends ConsumerStatefulWidget {
   ConsumerState<_SyncButton> createState() => _SyncButtonState();
 }
 
-class _SyncButtonState extends ConsumerState<_SyncButton> {
+class _SyncButtonState extends ConsumerState<_SyncButton>
+    with PortalVisualGateAware<_SyncButton> {
   Timer? _doneTimer;
+  bool _refreshOnResume = false;
+
+  @override
+  void onPortalVisualPaused() {
+    if (_doneTimer != null) {
+      _doneTimer?.cancel();
+      _doneTimer = null;
+      _refreshOnResume = true;
+    }
+  }
+
+  @override
+  void onPortalVisualResumed() {
+    if (_refreshOnResume) {
+      setState(() => _refreshOnResume = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -193,13 +212,13 @@ class _SyncButtonState extends ConsumerState<_SyncButton> {
 
   Future<void> _sync() async {
     final done = await syncProfile(ref, widget.profile);
-    if (!done || !mounted) {
+    if (!done || !mounted || !portalGateOpen) {
       return;
     }
     setState(() {
       _doneTimer?.cancel();
       _doneTimer = Timer(_SyncButton.doneDuration, () {
-        if (mounted) {
+        if (mounted && portalGateOpen) {
           setState(() => _doneTimer = null);
         }
       });
@@ -257,13 +276,25 @@ class _PlanFigures extends StatefulWidget {
   State<_PlanFigures> createState() => _PlanFiguresState();
 }
 
-class _PlanFiguresState extends State<_PlanFigures> {
+class _PlanFiguresState extends State<_PlanFigures>
+    with PortalVisualGateAware<_PlanFigures> {
   Timer? _tick;
 
   @override
-  void initState() {
-    super.initState();
-    _schedule();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (portalGateOpen && _tick == null) _schedule();
+  }
+
+  @override
+  void onPortalVisualPaused() {
+    _tick?.cancel();
+    _tick = null;
+  }
+
+  @override
+  void onPortalVisualResumed() {
+    setState(_schedule);
   }
 
   @override
@@ -285,6 +316,7 @@ class _PlanFiguresState extends State<_PlanFigures> {
   void _schedule() {
     _tick?.cancel();
     _tick = null;
+    if (!portalGateOpen) return;
     final left = widget.expiry?.difference(DateTime.now());
     if (left == null || left.isNegative) {
       return;
@@ -298,7 +330,7 @@ class _PlanFiguresState extends State<_PlanFigures> {
       microseconds: left.inMicroseconds % unit.inMicroseconds,
     );
     _tick = Timer(rest + const Duration(milliseconds: 1), () {
-      if (mounted) {
+      if (mounted && portalGateOpen) {
         setState(_schedule);
       }
     });

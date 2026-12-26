@@ -42,4 +42,8 @@ data class SetupParams(
     val selectedMap: Map<String, String>,
     @SerializedName("skip-cert-verify")
     val skipCertVerify: Boolean = false,
+    @SerializedName("profile-id")
+    val profileId: Long? = null,
+    @SerializedName("history-scope")
+    val historyScope: String? = null,
 )

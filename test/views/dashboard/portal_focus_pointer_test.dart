@@ -38,6 +38,19 @@ class _RecordingSetupAction extends SetupAction {
   }
 }
 
+class _RecordingProxiesAction extends ProxiesAction {
+  final picks = <(String, String)>[];
+
+  @override
+  Future<void> changeProxy({
+    required String groupName,
+    required String proxyName,
+    bool reportFailure = true,
+  }) async {
+    picks.add((groupName, proxyName));
+  }
+}
+
 class _Ips extends OutboundIpProbe {
   @override
   void refresh(Iterable<String> targets) {}
@@ -100,6 +113,7 @@ void main() {
     WidgetTester tester, {
     required Size size,
     bool reduceMotion = false,
+    bool betaDirect = false,
     DateTime Function()? clock,
   }) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -122,6 +136,8 @@ void main() {
           ),
         ),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
+        if (betaDirect)
+          proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
         suspendProvider.overrideWithValue(false),
         viewSizeProvider.overrideWithBuild((_, _) => size),
         portalAvailabilityProvider.overrideWith(
@@ -140,7 +156,7 @@ void main() {
     container.listen(groupsProvider, (_, _) {});
     container.read(groupsProvider.notifier).value = indexGroupMembers([
       _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
-      _group('Beta', ['Node B'], now: 'Node B'),
+      _group('Beta', ['Node B'], now: betaDirect ? 'DIRECT' : 'Node B'),
     ]);
     container.read(appSettingProvider.notifier).update(
       (s) => s.copyWith(
@@ -340,6 +356,38 @@ void main() {
         await tester.tapAt(tester.getCenter(chip('Auto')), kind: kind);
         await tester.pump(const Duration(milliseconds: 400));
         expect(container.read(portalFilterFocusProvider), 'Auto');
+        await close(tester);
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    },
+  );
+
+  testWidgets(
+    'repeating a selected DIRECT chip clears focus while enabling its route',
+    (tester) async {
+      for (final (size, kind) in [
+        (const Size(450, 900), PointerDeviceKind.touch),
+        (const Size(1280, 800), PointerDeviceKind.mouse),
+      ]) {
+        final container = await pumpHero(tester, size: size, betaDirect: true);
+        await tester.tapAt(tester.getCenter(chip('Beta')), kind: kind);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(container.read(portalFilterFocusProvider), 'Beta');
+        expect(container.read(portalGroupProvider), 'Beta');
+
+        await tester.tapAt(tester.getCenter(chip('Beta')), kind: kind);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(container.read(portalFilterFocusProvider), isNull,
+            reason: '$size $kind: a repeated tap clears visual focus');
+        expect(container.read(portalGroupProvider), 'Beta');
+        expect(container.read(portalPendingProvider)['Beta'], 'Node B');
+        expect(
+          (container.read(proxiesActionProvider.notifier)
+                  as _RecordingProxiesAction)
+              .picks,
+          contains(('Beta', 'Node B')),
+        );
         await close(tester);
         container.dispose();
         await tester.pump(const Duration(milliseconds: 1));

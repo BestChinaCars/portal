@@ -159,6 +159,12 @@ bool matchesXrayPingAlgorithm(Object? reported, PingAlgorithm expected) =>
     ? reported == null || reported == '' || reported == 'native'
     : reported == expected.name;
 
+int _probeAttempts(PingAlgorithm algorithm) => switch (algorithm) {
+  PingAlgorithm.beautiful => 3,
+  PingAlgorithm.normal => 2,
+  PingAlgorithm.native => 1,
+};
+
 /// Every fallback gets its own timeout. The outer process/channel deadline must
 /// leave room for all attempts, including multiple rounds of a bounded worker pool.
 Duration xrayProbeBudget(
@@ -167,11 +173,36 @@ Duration xrayProbeBudget(
   int rounds = 1,
   Duration minimum = const Duration(seconds: 12),
 }) {
-  final attempts = switch (algorithm) {
-    PingAlgorithm.beautiful => 3,
-    PingAlgorithm.normal => 2,
-    PingAlgorithm.native => 1,
-  };
-  final budget = Duration(milliseconds: timeoutMs * attempts * rounds + 4000);
+  final budget = Duration(
+    milliseconds: timeoutMs * _probeAttempts(algorithm) * rounds + 4000,
+  );
   return budget > minimum ? budget : minimum;
+}
+
+/// Share the time left across the remaining sequential batches, including
+/// this one. Recompute after each batch so quick answers give time back and
+/// AUTO restarts count against the same deadline. Leave 10% for core startup
+/// and delivery of the answer, even when every worker uses every fallback.
+({int timeoutMs, Duration deadline}) xraySweepBudget(
+  PingAlgorithm algorithm, {
+  required Duration remaining,
+  required int batches,
+  required int rounds,
+  required int maxTimeoutMs,
+  Duration minimum = const Duration(seconds: 12),
+}) {
+  final share = remaining ~/ batches;
+  final attempts = rounds * _probeAttempts(algorithm);
+  // Zero asks the native core to use its default timeout.
+  final timeoutMs = (share.inMilliseconds * 9 ~/ (10 * attempts)).clamp(
+    1,
+    maxTimeoutMs,
+  );
+  final guard = xrayProbeBudget(
+    algorithm,
+    timeoutMs: timeoutMs,
+    rounds: rounds,
+    minimum: minimum,
+  );
+  return (timeoutMs: timeoutMs, deadline: guard < share ? guard : share);
 }

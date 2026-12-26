@@ -425,6 +425,79 @@ void main() {
     }
   });
 
+  testWidgets('the bus follows a scrolled header without waiting for traffic', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final now = DateTime.now();
+    final container = ProviderContainer(
+      overrides: [portalFilterClockProvider.overrideWithValue(() => now)],
+    );
+    addTearDown(container.dispose);
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(
+      TrackerInfo(
+        id: 'scroll-bus',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['DIRECT', 'Panel Filter'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+      now.subtract(const Duration(seconds: 1)),
+    );
+    sink.onTraffic({'scroll-bus': (upload: 4096, download: 2048)}, now);
+    final hubKey = GlobalKey();
+    final circuitKey = GlobalKey();
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: PortalVisualFocusScope(
+            child: SizedBox(
+              width: 420,
+              height: 300,
+              child: PortalDirectBusOverlay(
+                hubKey: hubKey,
+                circuitKey: circuitKey,
+                subscriptionFilters: const ['Panel Filter'],
+                clock: () => now,
+                child: SingleChildScrollView(
+                  controller: scroll,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(key: hubKey, width: 48, height: 48),
+                      const SizedBox(height: 8),
+                      SizedBox(key: circuitKey, width: 420, height: 254),
+                      const SizedBox(height: 400),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    PortalDirectBusGeometry geometry() => (tester
+        .widget<CustomPaint>(find.byWidgetPredicate(
+          (widget) => widget is CustomPaint && widget.painter is PortalDirectBusPainter,
+        ))
+        .painter! as PortalDirectBusPainter).geometry;
+    expect(geometry().hasDirectLane, isTrue);
+    final initialTop = geometry().circuitTop;
+    scroll.jumpTo(24);
+    await tester.pump();
+    await tester.pump();
+    expect(geometry().circuitTop, closeTo(initialTop - 24, 0.1));
+    expect(geometry().circuitTop,
+        closeTo(tester.getTopLeft(find.byKey(circuitKey)).dy, 0.1));
+  });
+
   testWidgets('a hidden gate freezes the bus scene and ignores traffic until reopened', (
     tester,
   ) async {

@@ -6,6 +6,9 @@ part of '../state.dart';
 /// measurements, and a reader that only saw the value could not tell them apart.
 typedef PortalDelayReport = ({int seq, Delay delay});
 
+/// A late record can fill an older slot without changing the latest delay.
+typedef PortalDelayUpdate = ({int seq, Delay delay, List<int?>? reordered});
+
 /// The engine's delay reports, as the engine makes them.
 ///
 /// `core/delay_watch.go` reads mihomo's own history and sends one `delay` event per new record —
@@ -21,7 +24,7 @@ typedef PortalDelayReport = ({int seq, Delay delay});
 final portalDelayReportsProvider =
     NotifierProvider<
       PortalDelayReportsNotifier,
-      Map<String, PortalDelayReport>
+      Map<String, PortalDelayUpdate>
     >(PortalDelayReportsNotifier.new);
 
 final portalDelayEpochProvider =
@@ -36,7 +39,7 @@ class PortalDelayEpochNotifier extends Notifier<int> {
 }
 
 class PortalDelayReportsNotifier
-    extends Notifier<Map<String, PortalDelayReport>> {
+    extends Notifier<Map<String, PortalDelayUpdate>> {
   int _seq = 0;
   int? _profileId;
   int _generation = 0;
@@ -49,11 +52,11 @@ class PortalDelayReportsNotifier
   /// kept here, bounded to [delayTrailLength] per name. One history record is one measurement:
   /// the same recordId reported again does not take a second slot, and a different record with
   /// the same number is a second measurement. Cleared with the rest of the sink's memory on a
-  /// profile change, a mode change or a new apply.
+  /// profile or mode change. Reapplying the same profile keeps its readings.
   final Map<String, List<PortalDelayReport>> _history = {};
 
   @override
-  Map<String, PortalDelayReport> build() {
+  Map<String, PortalDelayUpdate> build() {
     _profileId = ref.read(currentProfileIdProvider);
     ref.listen(currentProfileIdProvider, (previous, next) {
       if (previous != next) clear();
@@ -92,8 +95,10 @@ class PortalDelayReportsNotifier
       delay.profileId == ref.read(currentProfileIdProvider) &&
       delay.historyScope == _scope;
 
-  bool hasActiveScopeFor(int? profileId) =>
-      _profileId == profileId && _scope != null;
+  String? activeScopeFor(int? profileId) =>
+      _profileId == profileId ? _scope : null;
+
+  bool hasActiveScopeFor(int? profileId) => activeScopeFor(profileId) != null;
 
   bool report(Delay delay) {
     if (ref.read(patchClashConfigProvider).mode == Mode.global) return false;
@@ -118,12 +123,34 @@ class PortalDelayReportsNotifier
     // Remember the report before notifying. A consumer created by this very notification
     // reads the history snapshot in its build and then registers its listener, so a report
     // remembered after the notification would be missed by the listener it just created.
-    _remember(delay.name, report);
-    state = {...state, delay.name: report};
-    return true;
+    // The row RPC and the watcher both enter here. An echo must also
+    // leave the live map alone, or it pushes a second slot on screen.
+    final history = _remember(delay.name, report);
+    if (history == null) return false;
+    final newest = history.last.seq == report.seq;
+    state = {
+      ...state,
+      delay.name: (
+        seq: report.seq,
+        delay: history.last.delay,
+        reordered: newest
+            ? null
+            : history.reversed.map((r) => delayReading(r.delay.value)).toList(),
+      ),
+    };
+    // Only the newest measurement can update the scalar delay map.
+    return newest;
   }
 
-  void _remember(String name, PortalDelayReport report) {
+  // core/delay.go stamps each physical record as URL@UnixNano. Legacy IDs
+  // without that suffix keep arrival order.
+  int? _recordTime(String? id) {
+    if (id == null) return null;
+    final at = id.lastIndexOf('@');
+    return at < 0 ? null : int.tryParse(id.substring(at + 1));
+  }
+
+  List<PortalDelayReport>? _remember(String name, PortalDelayReport report) {
     final list = _history[name] ?? <PortalDelayReport>[];
     // One history record is one measurement: the same recordId reported again (the engine
     // re-reading mihomo's history) must not take a second slot. A record the core did not stamp
@@ -131,12 +158,26 @@ class PortalDelayReportsNotifier
     final recordId = report.delay.recordId;
     if (recordId != null &&
         list.any((item) => item.delay.recordId == recordId)) {
-      return;
+      return null;
     }
-    final next = [...list, report];
-    _history[name] = next.length > delayTrailLength
-        ? next.sublist(next.length - delayTrailLength)
-        : next;
+    // A row RPC can arrive before a watcher batch containing an earlier
+    // provider check. Insert that check behind the RPC, within this apply.
+    var index = list.length;
+    final time = _recordTime(recordId);
+    while (time != null && index > 0) {
+      final previous = list[index - 1].delay;
+      if (previous.historyScope != report.delay.historyScope ||
+          previous.generation != report.delay.generation ||
+          (_recordTime(previous.recordId) ?? time) <= time) {
+        break;
+      }
+      index--;
+    }
+    if (index == 0 && list.length == delayTrailLength) return null;
+    final next = [...list]..insert(index, report);
+    if (next.length > delayTrailLength) next.removeAt(0);
+    _history[name] = next;
+    return next;
   }
 
   void clear() {
