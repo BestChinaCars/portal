@@ -1,0 +1,480 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 647a0eb0..8a9ffc24 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -55,6 +55,10 @@ const heroMaxWidth = 520.0;
+ 
+ const _gap = 12.0;
+ 
++/// Horizontal inset of the dashboard body. The header is exempt: its corner
++/// buttons sit flush at the screen's own edges.
++const _heroSide = 16.0;
++
+ /// The hero home page: the service's logo and name over the plan, the
+ /// server and one connect button, the way the fork drew it.
+ /// True while the tour is up: the working screen does not scroll under it.
+@@ -259,9 +263,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+         : slots.networkProfileId;
+     final profile = profiles.getProfile(selectedId) ?? profiles.firstOrNull;
+     final padding = EdgeInsets.fromLTRB(
+-      16,
++      _heroSide,
+       MediaQuery.paddingOf(context).top + 8,
+-      16,
++      _heroSide,
+       16 + context.bottomInset,
+     );
+     if (profile == null) {
+@@ -547,22 +551,40 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+             );
+             if (wide) {
+               // The connection, plan, mode and horizontal filter tiles remain fixed.
+-              // Only server rows have a vertical scroll position.
++              // Only server rows have a vertical scroll position. The header is
++              // full-bleed: the Settings and Subscriptions buttons sit in the
++              // screen's own corners, so the side-bus wires below can enter
++              // them vertically at their own x.
+               return Padding(
+-                padding: padding,
++                padding: EdgeInsets.only(top: padding.top),
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                   children: [
+                     header,
+-                    const SizedBox(height: 8),
+-                    controls,
+-                    const SizedBox(height: 4),
+-                    const PortalFilterStrip(),
+                     Expanded(
+-                      child: SingleChildScrollView(
+-                        controller: heroScroll,
+-                        physics: physics,
+-                        child: servers,
++                      child: Padding(
++                        padding: EdgeInsets.fromLTRB(
++                          _heroSide,
++                          0,
++                          _heroSide,
++                          padding.bottom,
++                        ),
++                        child: Column(
++                          crossAxisAlignment: CrossAxisAlignment.stretch,
++                          children: [
++                            const SizedBox(height: 8),
++                            controls,
++                            const SizedBox(height: 4),
++                            const PortalFilterStrip(),
++                            Expanded(
++                              child: SingleChildScrollView(
++                                controller: heroScroll,
++                                physics: physics,
++                                child: servers,
++                              ),
++                            ),
++                          ],
++                        ),
+                       ),
+                     ),
+                   ],
+@@ -571,18 +593,27 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+             }
+             // The narrow layout still scrolls as one page, but it must fill the window
+             // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
++            // Header again stays full-bleed for the corner buttons.
+             return SingleChildScrollView(
+               controller: heroScroll,
+               physics: physics,
+-              padding: padding.copyWith(bottom: _gap),
++              padding: EdgeInsets.only(top: padding.top, bottom: _gap),
+               child: Column(
+                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                 children: [
+                   header,
+-                  const SizedBox(height: 8),
+-                  controls,
+-                  const SizedBox(height: 4),
+-                  servers,
++                  Padding(
++                    padding: const EdgeInsets.symmetric(horizontal: _heroSide),
++                    child: Column(
++                      crossAxisAlignment: CrossAxisAlignment.stretch,
++                      children: [
++                        const SizedBox(height: 8),
++                        controls,
++                        const SizedBox(height: 4),
++                        servers,
++                      ],
++                    ),
++                  ),
+                 ],
+               ),
+             );
+diff --git a/lib/views/dashboard/portal_direct_bus.dart b/lib/views/dashboard/portal_direct_bus.dart
+index 6d95377f..87d87b00 100644
+--- a/lib/views/dashboard/portal_direct_bus.dart
++++ b/lib/views/dashboard/portal_direct_bus.dart
+@@ -43,7 +43,8 @@ class PortalSideBusLane {
+   final double railX;
+   final Offset cardCenter;
+ 
+-  /// Card edge -> side rail -> horizontal knee -> hub bottom edge.
++  /// Card edge -> side rail -> straight vertical run into the hub bottom
++  /// edge. The wire enters the corner button vertically, at its own [railX].
+   final List<Offset> path;
+ }
+ 
+@@ -109,20 +110,20 @@ class PortalDirectBusGeometry {
+     int index,
+     int count,
+   ) {
++    // Every wire lives inside the hub's own width, so its vertical run
++    // enters the corner button's bottom edge straight up at the same x.
++    final span = math.max(1.0, hub.width - 2 * edgeInset);
++    final pitch = count > 1
++        ? math.min(wirePitch, span / (count - 1))
++        : wirePitch;
+     final railX = right
+-        ? overlayWidth - edgeInset - wirePitch * (count - index - 1)
+-        : edgeInset + wirePitch * (count - index - 1);
++        ? hub.right - edgeInset - pitch * (count - index - 1)
++        : hub.left + edgeInset + pitch * (count - index - 1);
+     final card = Offset(
+       circuitLeft + (right ? slot.rect.right : slot.rect.left),
+       circuitTop + slot.rect.center.dy,
+     );
+-    // Stagger the short knees beneath the buttons; all long vertical runs
+-    // remain distinct and stop precisely at their own card centre height.
+-    final kneeY = hub.bottom + 2 + index.toDouble();
+-    final fraction = (index + 1) / (count + 1);
+-    final entryX = right
+-        ? hub.right - 8 - (hub.width - 16) * fraction
+-        : hub.left + 8 + (hub.width - 16) * fraction;
++    // No extra knee: the side rail rises vertically into the button bottom.
+     return PortalSideBusLane(
+       slot: slot,
+       hubRect: hub,
+@@ -131,9 +132,7 @@ class PortalDirectBusGeometry {
+       path: [
+         card,
+         Offset(railX, card.dy),
+-        Offset(railX, kneeY),
+-        Offset(entryX, kneeY),
+-        Offset(entryX, hub.bottom),
++        Offset(railX, hub.bottom),
+       ],
+     );
+   }
+@@ -150,20 +149,6 @@ class PortalDirectBusGeometry {
+     subscriptionsRect.centerLeft,
+     connectionsRect.centerRight,
+   ];
+-  List<Offset> get appsOutlet => [
+-    Offset(appsRect.center.dx, appsRect.top),
+-    Offset(appsRect.center.dx, 0),
+-  ];
+-  List<Offset> get connectionsOutlet {
+-    final x = connectionsRect.center.dx;
+-    final step = math.min(10.0, connectionsRect.top / 3);
+-    return [
+-      Offset(x, connectionsRect.top),
+-      Offset(x, connectionsRect.top - step),
+-      Offset(x - step, connectionsRect.top - 2 * step),
+-      Offset(x - step, 0),
+-    ];
+-  }
+ }
+ 
+ /// A canvas path through a polyline. All bends are angular, never rounded.
+@@ -177,6 +162,20 @@ Path polylinePath(List<Offset> points) {
+   return path;
+ }
+ 
++/// Packets on a side-bus lane travel from the corner button into the card:
++/// the lane path is written card-first, so the sampler gets it reversed.
++List<Offset> busPackets({
++  required double phase,
++  required int bytesPerSecond,
++  required int index,
++  required PortalSideBusLane lane,
++}) => pathPackets(
++  phase: phase,
++  bytesPerSecond: bytesPerSecond,
++  index: index,
++  points: lane.path.reversed.toList(),
++);
++
+ /// Noninteractive overlay for both side buses. It shares the dashboard's
+ /// visual focus gate and never adds its own periodic timer.
+ class PortalDirectBusOverlay extends ConsumerStatefulWidget {
+@@ -593,11 +592,12 @@ class PortalDirectBusPainter extends CustomPainter {
+         stroke(color, flow.active ? 0.85 : 0.48, 1.4),
+       );
+       if (!flow.reserved && flow.active) {
+-        for (final packet in pathPackets(
++        // The owner's direction: from the corner button into the card.
++        for (final packet in busPackets(
+           phase: phase.value,
+           bytesPerSecond: flow.bytesPerSecond,
+           index: colorByIndex[flow.name] ?? 0,
+-          points: lane.path,
++          lane: lane,
+         )) {
+           canvas.drawCircle(packet, 2, Paint()..color = color);
+         }
+@@ -606,11 +606,9 @@ class PortalDirectBusPainter extends CustomPainter {
+     final ink = stroke(laneColor(0), 0.65, 1.5);
+     if (geometry.leftLanes.isNotEmpty) {
+       canvas.drawPath(polylinePath(geometry.settingsToApps), ink);
+-      canvas.drawPath(polylinePath(geometry.appsOutlet), ink);
+     }
+     if (geometry.rightLanes.isNotEmpty) {
+       canvas.drawPath(polylinePath(geometry.subscriptionsToConnections), ink);
+-      canvas.drawPath(polylinePath(geometry.connectionsOutlet), ink);
+     }
+   }
+ 
+diff --git a/lib/views/dashboard/portal_filter_circuit.dart b/lib/views/dashboard/portal_filter_circuit.dart
+index 9df0a8f2..0f061e4d 100644
+--- a/lib/views/dashboard/portal_filter_circuit.dart
++++ b/lib/views/dashboard/portal_filter_circuit.dart
+@@ -374,6 +374,14 @@ List<Offset> pathPackets({
+   ];
+ }
+ 
++/// Which way the balls roll along a card's portal track: download arrives
++/// from the portal, upload leaves toward it. Only the heavier direction is
++/// animated — the track never carries packets both ways at once.
++List<Offset> portalTrackPoints(List<Offset> track, PortalFilterFlow flow) =>
++    flow.downloadBytesPerSecond > flow.uploadBytesPerSecond
++        ? track.reversed.toList()
++        : track;
++
+ /// The wall clock the corner rows age against; overridable in tests so the
+ /// hub, the circuit and the bus overlay share one controllable clock.
+ final portalFilterClockProvider = Provider<DateTime Function()>(
+@@ -1174,7 +1182,7 @@ class _CircuitPainter extends CustomPainter {
+         phase: phase.value,
+         bytesPerSecond: flow.bytesPerSecond,
+         index: colorByIndex[flow.name] ?? 0,
+-        points: track,
++        points: portalTrackPoints(track, flow),
+       )) {
+         canvas.drawCircle(p, 2.4, Paint()..color = color);
+       }
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 326c2108..e948b8ef 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -352,7 +352,7 @@ void main() {
+       expect(tester.getRect(find.text('portal-connect')).right,
+           lessThanOrEqualTo(readoutRect.left));
+       expect(readoutRect.top, lessThan(tester.getRect(button).top),
+-          reason: 'Direct + live rate sit beside the outlet knee');
++          reason: 'Direct + live rate sit slightly above the button row');
+       expect(
+         tester.getRect(find.descendant(of: _directReadout(), matching: find.text('Direct'))).right,
+         lessThanOrEqualTo(tester.getRect(button).left),
+@@ -368,13 +368,18 @@ void main() {
+       final overlayRect = tester.getRect(find.byType(PortalDirectBusOverlay));
+       expect(geometry.connectionsRect,
+           tester.getRect(button).shift(-overlayRect.topLeft));
+-      expect(geometry.connectionsOutlet.first.dy, geometry.connectionsRect.top);
+-      expect(geometry.connectionsOutlet.last.dy, 0);
+-      final knee = geometry.connectionsOutlet[1] + overlayRect.topLeft;
+-      expect(knee.dx - readoutRect.right, inInclusiveRange(0, 30));
+-      expect(knee.dy, inInclusiveRange(readoutRect.top, readoutRect.bottom));
+-      expect(geometry.rightLanes.single.path.last.dy,
+-          geometry.subscriptionsRect.bottom);
++      // The side-bus wire enters the Subscriptions button vertically: its
++      // last leg shares the rail's x and ends on the button's bottom edge.
++      final lane = geometry.rightLanes.single;
++      expect(lane.path.last.dy, geometry.subscriptionsRect.bottom);
++      expect(lane.path.last.dx, lane.railX);
++      expect(
++        lane.railX,
++        inInclusiveRange(
++          geometry.subscriptionsRect.left,
++          geometry.subscriptionsRect.right,
++        ),
++      );
+ 
+       await tester.pumpWidget(const SizedBox.shrink());
+       container.dispose();
+diff --git a/test/views/dashboard/portal_bus_screenshot_test.dart b/test/views/dashboard/portal_bus_screenshot_test.dart
+index 6a9bedf2..fb680255 100644
+--- a/test/views/dashboard/portal_bus_screenshot_test.dart
++++ b/test/views/dashboard/portal_bus_screenshot_test.dart
+@@ -229,6 +229,10 @@ void main() {
+         return false;
+       }
+ 
++      // The corner buttons sit flush with the screen's own edges.
++      expect(geometry.settingsRect.left, 0);
++      expect(geometry.subscriptionsRect.right, closeTo(size.width, 0.01));
++
+       for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
+         expect(lane.path.first, lane.cardCenter);
+         expect(lane.path.last.dy, lane.hubRect.bottom);
+@@ -244,18 +248,21 @@ void main() {
+           reason: 'width ${size.width}: knee meets its own card',
+         );
+         expect(
+-          laneInkNear(lane.path.last.dx, lane.hubRect.bottom + 1),
+-          isTrue,
+-          reason: 'width ${size.width}: trace enters corner button below',
++          lane.path.last.dx,
++          lane.railX,
++          reason: 'width ${size.width}: trace enters the button vertically',
+         );
+-      }
+-      for (final outlet in [geometry.appsOutlet, geometry.connectionsOutlet]) {
+         expect(
+-          laneInkNear(outlet.last.dx, 1),
++          laneInkNear(lane.railX, lane.hubRect.bottom + 1),
+           isTrue,
+-          reason: 'width ${size.width}: header bus exits the top edge',
++          reason: 'width ${size.width}: trace enters corner button below',
+         );
+       }
++      // The owner removed the upward sprouts from Apps and Connections:
++      // every drawn bus point stays at or below its corner button.
++      for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
++        expect(lane.path.every((p) => p.dy >= lane.hubRect.bottom), isTrue);
++      }
+ 
+       await tester.pumpWidget(const SizedBox.shrink());
+       container.dispose();
+diff --git a/test/views/dashboard/portal_filter_circuit_layout_test.dart b/test/views/dashboard/portal_filter_circuit_layout_test.dart
+index cc56d7e7..8f130e31 100644
+--- a/test/views/dashboard/portal_filter_circuit_layout_test.dart
++++ b/test/views/dashboard/portal_filter_circuit_layout_test.dart
+@@ -179,6 +179,30 @@ void main() {
+     }
+   });
+ 
++  test('portal balls run only with the heavier direction', () {
++    const track = <Offset>[Offset(0, 0), Offset(10, 0), Offset(10, 10)];
++    PortalFilterFlow flowWith({required int up, required int down}) =>
++        PortalFilterFlow(
++          name: 'F',
++          bytesPerSecond: up + down,
++          uploadBytesPerSecond: up,
++          downloadBytesPerSecond: down,
++          active: true,
++          reserved: false,
++          target: PortalFilterTarget.portal,
++          openConnections: 0,
++        );
++    // Download from the portal wins -> balls come from the disc into the card.
++    expect(
++      portalTrackPoints(track, flowWith(up: 100, down: 900)),
++      track.reversed.toList(),
++    );
++    // Upload to the portal wins -> balls leave the card toward the disc.
++    expect(portalTrackPoints(track, flowWith(up: 900, down: 100)), track);
++    // A tie keeps the upload direction; never both directions at once.
++    expect(portalTrackPoints(track, flowWith(up: 500, down: 500)), track);
++  });
++
+   test('normal track endpoints stay hidden at the minimum pulse scale', () {
+     for (final width in [320.0, 420.0, 1200.0]) {
+       final layout = PortalCircuitLayout(width: width, flows: flowsWith(10));
+diff --git a/test/views/dashboard/portal_side_bus_contract_test.dart b/test/views/dashboard/portal_side_bus_contract_test.dart
+index 87956dc4..02eee02d 100644
+--- a/test/views/dashboard/portal_side_bus_contract_test.dart
++++ b/test/views/dashboard/portal_side_bus_contract_test.dart
+@@ -26,10 +26,10 @@ PortalDirectBusGeometry geometry(double width, {int left = 2, int right = 3}) =>
+       circuitLeft: 16,
+       circuitTop: 96,
+       circuitBottom: 96 + PortalCircuitLayout.height,
+-      settingsRect: const Rect.fromLTWH(16, 32, 48, 48),
+-      appsRect: const Rect.fromLTWH(64, 32, 48, 48),
+-      connectionsRect: Rect.fromLTWH(width - 112, 32, 48, 48),
+-      subscriptionsRect: Rect.fromLTWH(width - 64, 32, 48, 48),
++      settingsRect: const Rect.fromLTWH(0, 32, 48, 48),
++      appsRect: const Rect.fromLTWH(48, 32, 48, 48),
++      connectionsRect: Rect.fromLTWH(width - 96, 32, 48, 48),
++      subscriptionsRect: Rect.fromLTWH(width - 48, 32, 48, 48),
+       flows: [
+         flow('DIRECT', direct: true),
+         for (var i = 0; i < right; i++) flow('D$i', direct: true),
+@@ -60,9 +60,14 @@ void main() {
+                 (lane.slot.direct ? lane.slot.rect.right : lane.slot.rect.left),
+           );
+           expect(lane.path.first, lane.cardCenter);
++          expect(lane.path, hasLength(3));
+           expect(lane.path.last.dy, lane.hubRect.bottom);
++          // The wire rises straight up into the corner button at its own x:
++          // the rail column never bends again before the button's bottom.
++          expect(lane.path.last.dx, lane.railX);
++          expect(lane.path[1].dx, lane.railX);
+           expect(
+-            lane.path.last.dx,
++            lane.railX,
+             inInclusiveRange(lane.hubRect.left, lane.hubRect.right),
+           );
+           final after = lane.cardCenter.dy + 1;
+@@ -85,7 +90,7 @@ void main() {
+   });
+ 
+   test(
+-    'both header chains are connected to the corner buttons and leave the top',
++    'both header chains link the corner pair and no wire leaves the top',
+     () {
+       final bus = geometry(420);
+       expect(bus.settingsToApps.first, bus.settingsRect.centerRight);
+@@ -98,20 +103,43 @@ void main() {
+         bus.subscriptionsToConnections.last,
+         bus.connectionsRect.centerRight,
+       );
+-      expect(
+-        bus.appsOutlet.first,
+-        Offset(bus.appsRect.center.dx, bus.appsRect.top),
+-      );
+-      expect(bus.appsOutlet.last.dy, 0);
+-      expect(
+-        bus.connectionsOutlet.first,
+-        Offset(bus.connectionsRect.center.dx, bus.connectionsRect.top),
+-      );
+-      expect(bus.connectionsOutlet.last.dy, 0);
+-      expect(bus.connectionsOutlet.length, greaterThan(2));
++      // The owner removed the upward sprouts from Apps and Connections:
++      // nothing in the bus geometry may rise above its button anymore.
++      for (final lane in [...bus.leftLanes, ...bus.rightLanes]) {
++        expect(lane.path.last.dy, lane.hubRect.bottom);
++        expect(
++          lane.path.every((point) => point.dy >= lane.hubRect.bottom),
++          isTrue,
++        );
++      }
+     },
+   );
+ 
++  test('bus packets run from the corner button into the card', () {
++    final bus = geometry(420);
++    final lane = bus.leftLanes.first;
++    final start = busPackets(
++      phase: 0,
++      bytesPerSecond: 1024,
++      index: 0,
++      lane: lane,
++    );
++    expect(start, isNotEmpty);
++    // Phase 0, index 0 sits on the button end of the lane, not on the card.
++    expect(start.first, lane.path.last);
++    expect((start.first - lane.cardCenter).distance, greaterThan(1));
++    final later = busPackets(
++      phase: 0.05,
++      bytesPerSecond: 1024,
++      index: 0,
++      lane: lane,
++    );
++    expect(
++      (later.first - lane.path.last).distance,
++      greaterThan((start.first - lane.path.last).distance),
++    );
++  });
++
+   test('card count and wire count follow traffic and side overflow', () {
+     expect(geometry(420, left: 0, right: 0).hasCards, isFalse);
+     expect(geometry(420, left: 0, right: 1).leftLanes, isEmpty);

@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "767dff196622de5880df383c1d638c67ccb514de",
+ "product_tree": "f9358a7f04d5b1178cf916d242662d4934c75b5b",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2167,6 +2167,23 @@
    ],
    "sha256": "40d0a6221ae2add97b607ae9166fcf8212cf37111b7fb9d3e0fa0c7541804b9e",
    "bytes": 213162
+  },
+  {
+    "id": "corner-bus-direction",
+    "file": "102-corner-bus-direction.patch",
+    "title": "Corner buttons flush at screen edges, vertical bus entry, no top sprouts, traffic-driven ball direction",
+    "requirement": "R-MAIN-041: owner 0.8.01 correction — gear and subscriptions buttons strictly in the screen corners, every bus wire enters its corner button vertically from below, upward sprouts from apps and connections buttons removed, packets roll only with the heavier direction.",
+    "paths": [
+      "lib/views/dashboard/hero.dart",
+      "lib/views/dashboard/portal_direct_bus.dart",
+      "lib/views/dashboard/portal_filter_circuit.dart",
+      "test/views/dashboard/hero_test.dart",
+      "test/views/dashboard/portal_bus_screenshot_test.dart",
+      "test/views/dashboard/portal_filter_circuit_layout_test.dart",
+      "test/views/dashboard/portal_side_bus_contract_test.dart"
+    ],
+    "sha256": "c52c4ac75ade76367be617181f5d3f12fe1943cb95e252b1247cd0166b48be44",
+    "bytes": 20403
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

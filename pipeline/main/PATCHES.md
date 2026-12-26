@@ -250,3 +250,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-040. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 319 -> 320 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
 - Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 320 = 2026127320`, suffix 320, greater than patch 319's `2026127319` - monotonic.
 - Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports zero differing paths, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
+
+## 102-corner-bus-direction.patch
+
+- Requirement: R-MAIN-041. Product commit `28d1e661` (7 paths); patch SHA-256 `c52c4ac75ade76367be617181f5d3f12fe1943cb95e252b1247cd0166b48be44`, 20403 bytes.
+- Change: header full-bleed (corner buttons flush at screen edges in narrow and wide layouts; body keeps 16 px side inset); side-bus lane shortened to card -> rail -> vertical rise into the hub bottom at its own railX inside the hub width (no stagger knee); appsOutlet and connectionsOutlet removed from geometry and painter; bus packets run button -> card; portal track packets follow the heavier of download/upload only.
+- Verification: `flutter test --no-pub test/views/dashboard` 612 passed; tutorial/home/access suites 102 passed; touched-file analyzer clean; `git diff --check` clean. No platform build in this step.

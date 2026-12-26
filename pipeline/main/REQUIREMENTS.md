@@ -285,3 +285,10 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set release driver `PATCH = 320` (pipeline file, no product patch); preserve the monotonic versionCode invariant.
 - Acceptance: driver tests; main replay with zero differing paths and reverse pass.
 - Status: pipeline-only commit; recomputed Android versionCode `2026127320`. Driver tests and main replay passed. No platform build or packaging was run.
+
+## R-MAIN-041: Corner buttons, vertical bus entry, no top sprouts, traffic-driven ball direction
+
+- Source: owner correction of 26 Dec 2026 (voice + list): gear and subscriptions buttons must stand strictly in the corners; wires must enter the corner buttons vertically; the upward sprouts from the apps and connections buttons must be removed; packets run button -> card and portal track only with the heavier direction.
+- Requirement: header full-bleed so settings left edge and subscriptions right edge sit at the screen edge; each side-bus wire keeps its own x inside the hub width and enters the hub bottom edge with a vertical final leg; appsOutlet/connectionsOutlet removed; bus packets sampled button -> card; portal track packets sampled per heavier of download/upload.
+- Acceptance: widget/pixel tests for flush corner rects, vertical entry, absence of outlets, packet direction; dashboard suite 612 passed; analyzer clean; diff --check clean.
+- Status: product commit `28d1e661`, patch 102. Written and tested; Android Vivo build/install pending in this step.
