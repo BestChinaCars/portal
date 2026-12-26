@@ -1,0 +1,2128 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/models/State.kt b/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
+index a31bb0b12080051052535cbf911a9d6a520f768c..758fa2930f8598a1c023cf5da0508b8676f3afcb 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
+@@ -42,4 +42,8 @@ data class SetupParams(
+     val selectedMap: Map<String, String>,
+     @SerializedName("skip-cert-verify")
+     val skipCertVerify: Boolean = false,
++    @SerializedName("profile-id")
++    val profileId: Long? = null,
++    @SerializedName("history-scope")
++    val historyScope: String? = null,
+ )
+diff --git a/android/tests/app/ServiceStateMachineTest.kt b/android/tests/app/ServiceStateMachineTest.kt
+index 58cefe219b21c5603a3a5f3f32216faf1ff501c7..3493846babc8b46e8a7f94c38fa5d22682eb8286 100644
+--- a/android/tests/app/ServiceStateMachineTest.kt
++++ b/android/tests/app/ServiceStateMachineTest.kt
+@@ -10,6 +10,7 @@ import com.follow.clashx.service.models.AccessControlProps
+ import com.follow.clashx.service.models.NotificationParams
+ import com.follow.clashx.service.models.VpnOptions
+ import com.google.gson.Gson
++import com.google.gson.JsonParser
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.toList
+@@ -1031,6 +1032,21 @@ class ServiceStateMachineTest {
+         assertFalse(machine.isRunRequested)
+     }
+ 
++    @Test
++    fun `prepareCore keeps the applied profile and delay scope through Gson`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val saved = """{"setupParams":{"test-url":"http://localhost/204","selected-map":{},
++            "profile-id":1234567890123,"history-scope":"apply-17"}}"""
++        host.storedSharedState = Gson().fromJson(saved, SharedState::class.java)
++        val machine = ServiceStateMachine(host)
++
++        assertTrue(machine.prepareCore())
++
++        val params = JsonParser.parseString(host.lastSetupParams).asJsonObject
++        assertEquals(1234567890123L, params.get("profile-id")?.asLong)
++        assertEquals("apply-17", params.get("history-scope")?.asString)
++    }
++
+     @Test
+     fun `handleStartAction loads the stored configuration and sets the core up`() = runTest {
+         val host = FakeHost(backgroundScope)
+diff --git a/lib/core/xray_ping.dart b/lib/core/xray_ping.dart
+index b48628a3be2aa84ee0e2cc2dd7f1cce5afc9c987..79fd203300fcf9358bc223979ec51523c81e9ea2 100644
+--- a/lib/core/xray_ping.dart
++++ b/lib/core/xray_ping.dart
+@@ -159,6 +159,12 @@ bool matchesXrayPingAlgorithm(Object? reported, PingAlgorithm expected) =>
+     ? reported == null || reported == '' || reported == 'native'
+     : reported == expected.name;
+ 
++int _probeAttempts(PingAlgorithm algorithm) => switch (algorithm) {
++  PingAlgorithm.beautiful => 3,
++  PingAlgorithm.normal => 2,
++  PingAlgorithm.native => 1,
++};
++
+ /// Every fallback gets its own timeout. The outer process/channel deadline must
+ /// leave room for all attempts, including multiple rounds of a bounded worker pool.
+ Duration xrayProbeBudget(
+@@ -167,11 +173,36 @@ Duration xrayProbeBudget(
+   int rounds = 1,
+   Duration minimum = const Duration(seconds: 12),
+ }) {
+-  final attempts = switch (algorithm) {
+-    PingAlgorithm.beautiful => 3,
+-    PingAlgorithm.normal => 2,
+-    PingAlgorithm.native => 1,
+-  };
+-  final budget = Duration(milliseconds: timeoutMs * attempts * rounds + 4000);
++  final budget = Duration(
++    milliseconds: timeoutMs * _probeAttempts(algorithm) * rounds + 4000,
++  );
+   return budget > minimum ? budget : minimum;
+ }
++
++/// Share the time left across the remaining sequential batches, including
++/// this one. Recompute after each batch so quick answers give time back and
++/// AUTO restarts count against the same deadline. Leave 10% for core startup
++/// and delivery of the answer, even when every worker uses every fallback.
++({int timeoutMs, Duration deadline}) xraySweepBudget(
++  PingAlgorithm algorithm, {
++  required Duration remaining,
++  required int batches,
++  required int rounds,
++  required int maxTimeoutMs,
++  Duration minimum = const Duration(seconds: 12),
++}) {
++  final share = remaining ~/ batches;
++  final attempts = rounds * _probeAttempts(algorithm);
++  // Zero asks the native core to use its default timeout.
++  final timeoutMs = (share.inMilliseconds * 9 ~/ (10 * attempts)).clamp(
++    1,
++    maxTimeoutMs,
++  );
++  final guard = xrayProbeBudget(
++    algorithm,
++    timeoutMs: timeoutMs,
++    rounds: rounds,
++    minimum: minimum,
++  );
++  return (timeoutMs: timeoutMs, deadline: guard < share ? guard : share);
++}
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 653fd248dd061ac46ca871f290954e94986f37cb..6036a1c03144afb0a50dbce20d57633063c1bb01 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -2029,7 +2029,6 @@ class SetupAction extends _$SetupAction {
+     globalState.lastConfigCounts = null;
+     if (system.isAndroid) {
+       await ref.read(vpnOptionsProvider.future);
+-      await preferences.saveShareState(ref.read(sharedStateProvider));
+       await preferences.saveAppliedConfigMd5(null);
+     }
+     // Recaptured so _start's catch can roll back after safeRun swallows it.
+@@ -2053,6 +2052,11 @@ class SetupAction extends _$SetupAction {
+                   .read(portalDelayReportsProvider.notifier)
+                   .activate(profileId),
+             );
++            // Android can run QuickSetup during preloadInvoke. Save the same
++            // delay scope before either setup can start.
++            if (system.isAndroid) {
++              await preferences.saveShareState(ref.read(sharedStateProvider));
++            }
+             message = await _core.setupConfig(
+               params: setupParams,
+               preloadInvoke: preloadInvoke,
+diff --git a/lib/providers/state/portal_delay_reports.dart b/lib/providers/state/portal_delay_reports.dart
+index 4a2aa845d622ac578077c90b443d3a07c0da455f..755f22364c1a82473b0adce1c2ab4d5f8c77f219 100644
+--- a/lib/providers/state/portal_delay_reports.dart
++++ b/lib/providers/state/portal_delay_reports.dart
+@@ -6,6 +6,9 @@ part of '../state.dart';
+ /// measurements, and a reader that only saw the value could not tell them apart.
+ typedef PortalDelayReport = ({int seq, Delay delay});
+ 
++/// A late record can fill an older slot without changing the latest delay.
++typedef PortalDelayUpdate = ({int seq, Delay delay, List<int?>? reordered});
++
+ /// The engine's delay reports, as the engine makes them.
+ ///
+ /// `core/delay_watch.go` reads mihomo's own history and sends one `delay` event per new record —
+@@ -21,7 +24,7 @@ typedef PortalDelayReport = ({int seq, Delay delay});
+ final portalDelayReportsProvider =
+     NotifierProvider<
+       PortalDelayReportsNotifier,
+-      Map<String, PortalDelayReport>
++      Map<String, PortalDelayUpdate>
+     >(PortalDelayReportsNotifier.new);
+ 
+ final portalDelayEpochProvider =
+@@ -36,7 +39,7 @@ class PortalDelayEpochNotifier extends Notifier<int> {
+ }
+ 
+ class PortalDelayReportsNotifier
+-    extends Notifier<Map<String, PortalDelayReport>> {
++    extends Notifier<Map<String, PortalDelayUpdate>> {
+   int _seq = 0;
+   int? _profileId;
+   int _generation = 0;
+@@ -49,11 +52,11 @@ class PortalDelayReportsNotifier
+   /// kept here, bounded to [delayTrailLength] per name. One history record is one measurement:
+   /// the same recordId reported again does not take a second slot, and a different record with
+   /// the same number is a second measurement. Cleared with the rest of the sink's memory on a
+-  /// profile change, a mode change or a new apply.
++  /// profile or mode change. Reapplying the same profile keeps its readings.
+   final Map<String, List<PortalDelayReport>> _history = {};
+ 
+   @override
+-  Map<String, PortalDelayReport> build() {
++  Map<String, PortalDelayUpdate> build() {
+     _profileId = ref.read(currentProfileIdProvider);
+     ref.listen(currentProfileIdProvider, (previous, next) {
+       if (previous != next) clear();
+@@ -92,8 +95,10 @@ class PortalDelayReportsNotifier
+       delay.profileId == ref.read(currentProfileIdProvider) &&
+       delay.historyScope == _scope;
+ 
+-  bool hasActiveScopeFor(int? profileId) =>
+-      _profileId == profileId && _scope != null;
++  String? activeScopeFor(int? profileId) =>
++      _profileId == profileId ? _scope : null;
++
++  bool hasActiveScopeFor(int? profileId) => activeScopeFor(profileId) != null;
+ 
+   bool report(Delay delay) {
+     if (ref.read(patchClashConfigProvider).mode == Mode.global) return false;
+@@ -118,12 +123,34 @@ class PortalDelayReportsNotifier
+     // Remember the report before notifying. A consumer created by this very notification
+     // reads the history snapshot in its build and then registers its listener, so a report
+     // remembered after the notification would be missed by the listener it just created.
+-    _remember(delay.name, report);
+-    state = {...state, delay.name: report};
+-    return true;
++    // The row RPC and the watcher both enter here. An echo must also
++    // leave the live map alone, or it pushes a second slot on screen.
++    final history = _remember(delay.name, report);
++    if (history == null) return false;
++    final newest = history.last.seq == report.seq;
++    state = {
++      ...state,
++      delay.name: (
++        seq: report.seq,
++        delay: history.last.delay,
++        reordered: newest
++            ? null
++            : history.reversed.map((r) => delayReading(r.delay.value)).toList(),
++      ),
++    };
++    // Only the newest measurement can update the scalar delay map.
++    return newest;
+   }
+ 
+-  void _remember(String name, PortalDelayReport report) {
++  // core/delay.go stamps each physical record as URL@UnixNano. Legacy IDs
++  // without that suffix keep arrival order.
++  int? _recordTime(String? id) {
++    if (id == null) return null;
++    final at = id.lastIndexOf('@');
++    return at < 0 ? null : int.tryParse(id.substring(at + 1));
++  }
++
++  List<PortalDelayReport>? _remember(String name, PortalDelayReport report) {
+     final list = _history[name] ?? <PortalDelayReport>[];
+     // One history record is one measurement: the same recordId reported again (the engine
+     // re-reading mihomo's history) must not take a second slot. A record the core did not stamp
+@@ -131,12 +158,26 @@ class PortalDelayReportsNotifier
+     final recordId = report.delay.recordId;
+     if (recordId != null &&
+         list.any((item) => item.delay.recordId == recordId)) {
+-      return;
++      return null;
++    }
++    // A row RPC can arrive before a watcher batch containing an earlier
++    // provider check. Insert that check behind the RPC, within this apply.
++    var index = list.length;
++    final time = _recordTime(recordId);
++    while (time != null && index > 0) {
++      final previous = list[index - 1].delay;
++      if (previous.historyScope != report.delay.historyScope ||
++          previous.generation != report.delay.generation ||
++          (_recordTime(previous.recordId) ?? time) <= time) {
++        break;
++      }
++      index--;
+     }
+-    final next = [...list, report];
+-    _history[name] = next.length > delayTrailLength
+-        ? next.sublist(next.length - delayTrailLength)
+-        : next;
++    if (index == 0 && list.length == delayTrailLength) return null;
++    final next = [...list]..insert(index, report);
++    if (next.length > delayTrailLength) next.removeAt(0);
++    _history[name] = next;
++    return next;
+   }
+ 
+   void clear() {
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index 3e7f5f6b8a4c7e0f6290a452af19dd1a6e602f39..0308a36ab6c617dfa411ec1424bb16327dd119c7 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -323,6 +323,15 @@ SharedState sharedState(Ref ref) {
+   );
+   final pingServers = pingTarget.servers;
+   final pingGroup = pingTarget.urlTestGroup;
++  // Android re-applies config.yaml from these parameters on service start.
++  // Keep the scope on later shared-state saves too, even before the first ping.
++  String? historyScope;
++  if (mode == Mode.rule) {
++    ref.watch(portalDelayEpochProvider);
++    historyScope = ref
++        .read(portalDelayReportsProvider.notifier)
++        .activeScopeFor(profileId);
++  }
+   return SharedState(
+     currentProfileName: currentProfileName,
+     currentServer: currentServer,
+@@ -346,6 +355,8 @@ SharedState sharedState(Ref ref) {
+       selectedMap: selectedMap,
+       testUrl: testUrl,
+       skipCertVerify: !appSetting.checkCertificate,
++      profileId: historyScope == null ? null : profileId,
++      historyScope: historyScope,
+     ),
+     vpnOptions: ref.watch(vpnOptionsProvider).value,
+   );
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index d973814a0468e75927bb1bd4a2dd2f6ab6fa4a0e..3f83c5fd0e3ef6e0ab830e0335a78591c86026d6 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -25,6 +25,7 @@ import 'portal_filter_circuit.dart';
+ import 'portal_filter_flow.dart';
+ import 'portal_gateway.dart';
+ import 'portal_visual_focus.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+@@ -79,6 +80,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   final _hubKey = GlobalKey();
+   final _circuitKey = GlobalKey();
+   final _titleKey = GlobalKey();
++  final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
+ 
+   /// Guards against the tour being pushed twice when the profile list and the first frame
+   /// both qualify in the same launch.
+@@ -192,6 +194,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+ 
+   @override
+   void dispose() {
++    _gatewayFocusNode.dispose();
+     tourScrollLocked.removeListener(_onLockChanged);
+     _probe.unwatch(routedOutbound);
+     super.dispose();
+@@ -447,13 +450,36 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                     ],
+                   );
+                 },
+-                child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
++                child: _ConnectButton(
++                  key: tutorialKeys[TutorialTarget.start],
++                  focusNode: _gatewayFocusNode,
++                ),
+               )
+-            : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
++            : _ConnectButton(
++                key: tutorialKeys[TutorialTarget.start],
++                focusNode: _gatewayFocusNode,
++              ),
+         const SizedBox(height: 12),
+         PortalPlanCard(key: portalPlanCardKey),
+         const SizedBox(height: _gap),
+-        const PortalModeSwitch(),
++        if (system.isTV)
++          Focus(
++            canRequestFocus: false,
++            skipTraversal: true,
++            onKeyEvent: (_, event) {
++              if (event is! KeyDownEvent ||
++                  event.logicalKey != LogicalKeyboardKey.arrowUp) {
++                return KeyEventResult.ignored;
++              }
++              // The narrow mode controls sit left of the centred gateway;
++              // default vertical traversal jumps over it to the header.
++              _gatewayFocusNode.requestFocus();
++              return KeyEventResult.handled;
++            },
++            child: const PortalModeSwitch(),
++          )
++        else
++          const PortalModeSwitch(),
+       ],
+     );
+     final physics = tourScrollLocked.value
+@@ -643,7 +669,9 @@ final ValueNotifier<int?> portalOpenedAtMs = ValueNotifier<int?>(null);
+ final heroScroll = ScrollController();
+ 
+ class _ConnectButton extends ConsumerStatefulWidget {
+-  const _ConnectButton({super.key});
++  const _ConnectButton({super.key, required this.focusNode});
++
++  final FocusNode focusNode;
+ 
+   @override
+   ConsumerState<_ConnectButton> createState() => _ConnectButtonState();
+@@ -670,15 +698,14 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+     }
+   }
+ 
+-  /// The mark of whatever is carrying traffic right now: the group's own icon when
+-  /// the panel ships one, its monogram otherwise. While the strip's visual focus
+-  /// selects a filter, the centre yields to the session counter instead — the
+-  /// off art (power glyph) and the connected art stay untouched.
++  /// Only Simple mode shows its connected group's real icon. In Network
++  /// mode the centre stays visually empty, while retaining the gateway's
++  /// session and live-rate counters (its centre branch owns both).
+   Widget? _connectedMark({required bool watch}) {
+-    final focus = watch
+-        ? ref.watch(portalFilterFocusProvider)
+-        : ref.read(portalFilterFocusProvider);
+-    if (focus != null) return null;
++    final mode = watch
++        ? ref.watch(patchClashConfigProvider.select((config) => config.mode))
++        : ref.read(patchClashConfigProvider).mode;
++    if (mode != Mode.global) return const SizedBox.shrink();
+     final groups = watch ? ref.watch(groupsProvider) : ref.read(groupsProvider);
+     if (groups.isEmpty) return null;
+     final current = watch
+@@ -795,6 +822,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+                 child: Material(
+                   type: MaterialType.transparency,
+                   child: InkWell(
++                    focusNode: widget.focusNode,
+                     customBorder: const CircleBorder(),
+                     onTap: () {
+                       _portalHaptics(starting: !isStart);
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 70d04d55a14e50fc3eb04f41685e5b70e4e93038..bba6c5a690df13a443ad9b696fe3282b0d9a5acc 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -353,6 +353,11 @@ class EngineDelayNotifier extends Notifier<Map<String, List<int?>>> {
+     ref.listen(portalDelayReportsProvider, (previous, next) {
+       for (final entry in next.entries) {
+         if (previous?[entry.key] == entry.value) continue;
++        if (entry.value.reordered case final readings?) {
++          // An older slot changed. Keep the newest reading's freshness.
++          state = {...state, entry.key: readings};
++          continue;
++        }
+         _adoptCoreReport(entry.key, entry.value.delay);
+       }
+     });
+@@ -515,17 +520,14 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
+     _generation++;
+   }
+ 
+-  /// The node the child is carrying traffic on, or null when no child holds the tunnel.
+-  ///
+-  /// One answer, written from a sweep that measured the row itself.
+-  void record(String name, int? ms) {
++  /// A native timeout is fresh. A sweep that ran out of time before getting
++  /// a result for the row must leave it eligible for the next measurement.
++  void record(String name, int? ms, {bool markFresh = true}) {
+     // Newest first: the fresh measurement lands in the newest slot and the older ones move
+     // left. The value (or the timeout) has arrived, so the row stops spinning.
+     state = {...state, name: pushDelayReading(state[name] ?? const [], ms)};
+     ref.read(delayBusyProvider.notifier).remove(name);
+-    // A dash counts as a measurement too: asking again inside the window would only spend
+-    // another timeout on a node that just refused.
+-    ledger.record(name, ms);
++    if (markFresh) ledger.record(name, ms);
+   }
+ 
+   /// Revokes every sweep in flight, for a list that is gone or has been replaced.
+@@ -3371,6 +3373,7 @@ Future<XraySweepOutcome> testDelayWithChild(
+   required bool wasRunning,
+   bool force = false,
+   void Function()? onRequest,
++  Stopwatch Function() createStopwatch = Stopwatch.new,
+ }) {
+   const none = (measured: 0, cancelled: false, failure: '');
+   if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
+@@ -3440,8 +3443,9 @@ Future<XraySweepOutcome> testDelayWithChild(
+       read(appSettingProvider).testUrl,
+       (jsonDecode(measure.config) as Map)['outbounds'] as List,
+     );
+-    final watch = Stopwatch()..start();
++    final watch = createStopwatch()..start();
+     final sweep = delay.beginSweep(Mode.global);
++    var returnedTags = 0;
+     var measured = 0;
+     final counted = <String>{};
+     // A group row owns several tags and may straddle two requests; the row keeps the best
+@@ -3454,32 +3458,67 @@ Future<XraySweepOutcome> testDelayWithChild(
+     // the desktop branch live beside it, or real child-process futures pollute the sweep.
+     final desktop = system.isDesktop && !system.isAndroid;
+     final chunkWidth = desktop ? _sweepChunkDesktop : _sweepChunk;
++    final parallelWidth = chunkWidth * (desktop ? _sweepDesktopProcesses : 1);
+     final desktopAnswers =
+         <int, Future<({bool ok, String message, String rows})>>{};
+     var nextDesktopIndex = 0;
+-    // What the owner can see: a sweep of the whole list would spend its first seconds on nodes
+-    // that are scrolled out of sight. The filter is the app's own, and the list already draws
+-    // only what it passes.
+     final visible = _visibleServerNames(read);
++
++    bool current() =>
++        delay.isCurrentSweep(sweep, Mode.global) &&
++        read(patchClashConfigProvider).mode == requestMode &&
++        read(currentProfileIdProvider) == requestProfile &&
++        read(appSettingProvider).portalPingXrayAlgorithm == algorithm;
++
++    // A batch or sweep timeout is a missing answer for each outstanding row.
++    // Never erase a faster member already returned for a split balancer.
++    void unanswered(Iterable<String> names) {
++      for (final name in names) {
++        if (tally.containsKey(name)) continue;
++        tally[name] = null;
++        delay.record(name, null, markFresh: false);
++      }
++    }
++
++    // A progressive AUTO restart can still be in flight at the deadline.
++    // Settle the rows on time without detaching the restart or releasing the
++    // measurement slot to the next sweep before cleanup.
++    void expire() {
++      if (!current() || returnedTags == pending.length) return;
++      failure = 'deadline';
++      unanswered(pending.map((entry) => entry.name));
++    }
++
+     // The sweep now owns the turn and is about to dispatch the first measurement request.
+     // Whoever asked to be told on a real request (the tour's bolt) is told here, once the
+     // queue has drained to this sweep — never while a previous sweep still occupies the core.
+     onRequest?.call();
++    read(delayRunMessageProvider.notifier).set('');
++    final deadline = Timer(_sweepDeadline - watch.elapsed, expire);
++    bool shouldStop() {
++      if (!current()) {
++        failure = 'cancelled';
++        return true;
++      }
++      if (!deadline.isActive) return true;
++      if (watch.elapsed < _sweepDeadline) return false;
++      expire();
++      return true;
++    }
++
+     try {
+       for (var index = 0; index < pending.length; index += chunkWidth) {
+-        // A newer sweep — a mode switch, a tap on the other list — owns the map from here.
+-        if (!delay.isCurrentSweep(sweep, Mode.global) ||
+-            read(patchClashConfigProvider).mode != requestMode ||
+-            read(currentProfileIdProvider) != requestProfile ||
+-            read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+-          failure = 'cancelled';
+-          break;
+-        }
+-        if (watch.elapsed > _sweepDeadline) {
+-          failure = 'deadline';
+-          break;
+-        }
++        if (shouldStop()) break;
+         final chunk = pending.skip(index).take(chunkWidth).toList();
++        final budget = xraySweepBudget(
++          algorithm,
++          remaining: _sweepDeadline - watch.elapsed,
++          batches:
++              (pending.length - index + parallelWidth - 1) ~/ parallelWidth,
++          rounds: (chunk.length + _sweepWorkers - 1) ~/ _sweepWorkers,
++          maxTimeoutMs: _sweepTimeoutMs,
++          minimum: Duration(seconds: desktop ? 12 : 45),
++        );
+         if (desktop) {
+           while (desktopAnswers.length < _sweepDesktopProcesses &&
+               nextDesktopIndex < pending.length) {
+@@ -3489,11 +3528,8 @@ Future<XraySweepOutcome> testDelayWithChild(
+               config: measure.config,
+               tags: [for (final entry in batch) entry.tag],
+               url: url,
+-              timeoutMs: _sweepTimeoutMs,
+-              processDeadline: xrayProbeBudget(
+-                algorithm,
+-                timeoutMs: _sweepTimeoutMs,
+-              ),
++              timeoutMs: budget.timeoutMs,
++              processDeadline: budget.deadline,
+             );
+             nextDesktopIndex += chunkWidth;
+           }
+@@ -3503,51 +3539,33 @@ Future<XraySweepOutcome> testDelayWithChild(
+         // implementation, one set of numbers.
+         // The native call is bounded here as well: a measurement that never answers must not leave
+         // the rows spinning for ever — the owner has to see either a number or a reason.
+-        final answerBudget = xrayProbeBudget(
+-          algorithm,
+-          timeoutMs: _sweepTimeoutMs,
+-          rounds: (chunk.length + _sweepWorkers - 1) ~/ _sweepWorkers,
+-          minimum: const Duration(seconds: 45),
+-        );
+         final answer = system.isAndroid
+             ? await portalRuntime
+                   .startMeasure(
+                     config: measure.config,
+                     tags: jsonEncode([for (final entry in chunk) entry.tag]),
+                     url: url,
+-                    timeoutMs: _sweepTimeoutMs,
++                    timeoutMs: budget.timeoutMs,
+                     limit: _sweepWorkers,
+                   )
+                   .timeout(
+-                    answerBudget,
+-                    onTimeout: () {
+-                      commonPrint.log(
+-                        'portal test: the core did not answer in ${answerBudget.inSeconds}s',
+-                        logLevel: LogLevel.warning,
+-                      );
+-                      return (
+-                        ok: false,
+-                        message:
+-                            'ядро не ответило за ${answerBudget.inSeconds} с',
+-                        rows: '',
+-                      );
+-                    },
++                    budget.deadline,
++                    onTimeout: () => (
++                      ok: false,
++                      message:
++                          'ядро не ответило за ${budget.deadline.inMilliseconds} мс',
++                      rows: '',
++                    ),
+                   )
+             : await desktopAnswers.remove(index)!;
+-        if (!delay.isCurrentSweep(sweep, Mode.global) ||
+-            read(patchClashConfigProvider).mode != requestMode ||
+-            read(currentProfileIdProvider) != requestProfile ||
+-            read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+-          failure = 'cancelled';
+-          break;
+-        }
++        if (shouldStop()) break;
+         if (!answer.ok) {
+           failure = answer.message;
+           commonPrint.log(
+-            'portal test: the sweep did not run${failure.isEmpty ? '' : ': $failure'}',
++            'portal test: batch failed: $failure',
+             logLevel: LogLevel.warning,
+           );
+-          read(delayRunMessageProvider.notifier).set(failure);
++          unanswered(chunk.map((entry) => entry.name));
+           continue;
+         }
+         final rowError = measuredError(answer.rows);
+@@ -3557,15 +3575,16 @@ Future<XraySweepOutcome> testDelayWithChild(
+         final byTag = {for (final row in rows) row.tag: row};
+         for (final entry in chunk) {
+           final row = byTag[entry.tag];
+-          if (row != null && row.delay == null && row.error.isNotEmpty) {
++          if (row == null) continue;
++          returnedTags++;
++          if (row.delay == null && row.error.isNotEmpty) {
+             commonPrint.log('portal delay ${entry.name}: ${row.error}');
+           }
+         }
+         mergeBest(tally, byName);
++        unanswered(chunk.map((entry) => entry.name));
+         for (final name in byName.keys) {
+           final value = tally[name];
+-          // A name the list is not drawing keeps its number (it is a fact about the node) but
+-          // is not counted as what the owner asked for.
+           delay.record(name, value);
+           if (value != null && counted.add(name)) measured++;
+         }
+@@ -3580,19 +3599,12 @@ Future<XraySweepOutcome> testDelayWithChild(
+               if (tally[name] != null) name,
+           };
+           if (freshWinners.isNotEmpty) {
+-            await _progressiveXrayPick(
+-              read,
+-              servers,
+-              freshWinners,
+-              () => delay.isCurrentSweep(sweep, Mode.global) &&
+-                  read(patchClashConfigProvider).mode == requestMode &&
+-                  read(currentProfileIdProvider) == requestProfile &&
+-                  read(appSettingProvider).portalPingXrayAlgorithm == algorithm,
+-            );
++            await _progressiveXrayPick(read, servers, freshWinners, current);
+           }
+         }
+       }
+     } finally {
++      deadline.cancel();
+       // A cancellation can happen with other desktop rounds already running. Their owned
+       // processes finish or are killed by measure's deadline before the sweep is released.
+       await Future.wait(desktopAnswers.values);
+@@ -3601,12 +3613,19 @@ Future<XraySweepOutcome> testDelayWithChild(
+         delayBusyProvider.notifier,
+       ).removeAll([for (final entry in pending) entry.name]);
+       await portalRuntime.stopMeasure();
++      if (!current()) {
++        failure = 'cancelled';
++      } else if (measured == 0 && failure.isNotEmpty) {
++        read(delayRunMessageProvider.notifier).set(failure);
++      }
+       // Nothing to clear: the identifier only grows, so a sweep that has been superseded can
+       // never look current again.
+       watch.stop();
++      final coverage =
++          'rows=${pending.length}/${measure.entries.length} measured=$measured '
++          'visible=${visible.length} returned_tags=$returnedTags';
+       commonPrint.log(
+-        'portal test: sweep rows=${pending.length}/${measure.entries.length} measured=$measured '
+-        'visible=${visible.length} kept_open=${wasRunning ? 'yes' : 'no'} '
++        'portal test: sweep $coverage kept_open=${wasRunning ? 'yes' : 'no'} '
+         'duration_ms=${watch.elapsedMilliseconds}'
+         '${failure.isEmpty ? '' : ' error=$failure'}',
+       );
+@@ -3616,10 +3635,7 @@ Future<XraySweepOutcome> testDelayWithChild(
+           raised: 'none',
+           durationMs: watch.elapsedMilliseconds,
+           stoppedAfter: false,
+-          detail:
+-              'rows=${pending.length}/${measure.entries.length} measured=$measured'
+-              ' visible=${visible.length}'
+-              '${failure.isEmpty ? '' : ' error=$failure'}',
++          detail: '$coverage${failure.isEmpty ? '' : ' error=$failure'}',
+         ),
+       );
+     }
+@@ -3793,7 +3809,8 @@ class _AutoPingPeriodDialog extends ConsumerStatefulWidget {
+       _AutoPingPeriodDialogState();
+ }
+ 
+-class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
++class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
++    with WidgetsBindingObserver {
+   late PingAlgorithm _algorithm = widget.algorithm;
+   late bool _enabled = widget.initial.enabled;
+   late bool _default = widget.initial.asInSubscription && !widget.simple;
+@@ -3817,8 +3834,9 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
+   );
+ 
+   bool get _powerPollVisible =>
+-      ref.read(appVisibleProvider) &&
+-      ref.read(portalWindowVisualProvider).visible;
++      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
++      ref.read(portalWindowVisualProvider).visible &&
++      ref.read(portalWindowVisualProvider).focused;
+ 
+   void _syncPowerPoll() {
+     if (!mounted) return;
+@@ -3837,16 +3855,19 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
+   @override
+   void initState() {
+     super.initState();
+-    ref.listenManual(appVisibleProvider, (_, _) => _syncPowerPoll());
+-    ref.listenManual(
+-      portalWindowVisualProvider.select((visual) => visual.visible),
+-      (_, _) => _syncPowerPoll(),
+-    );
++    WidgetsBinding.instance.addObserver(this);
++    ref.listenManual(portalWindowVisualProvider, (_, _) => _syncPowerPoll());
++    _syncPowerPoll();
++  }
++
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
+     _syncPowerPoll();
+   }
+ 
+   @override
+   void dispose() {
++    WidgetsBinding.instance.removeObserver(this);
+     _powerTimer?.cancel();
+     super.dispose();
+   }
+@@ -3860,7 +3881,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
+     } catch (_) {
+       next = const PowerStatus.unknown();
+     }
+-    if (!mounted) return;
++    if (!mounted || !_powerPollVisible) return;
+     if (next != _power) {
+       setState(() => _power = next);
+     }
+@@ -4102,8 +4123,7 @@ String _periodLabel(AppLocalizations l10n, Duration value) {
+ /// switch does is fill the gaps — only rows older than this are asked again.
+ const _delayFreshness = Duration(minutes: 2);
+ 
+-/// How many nodes one sweep call carries. Small enough that the first numbers land while the
+-/// list is still being looked at, large enough that a 24-node subscription is three calls.
++/// Tags per Android call. Six tags on four workers can require two rounds.
+ const _sweepChunk = 6;
+ 
+ /// A process handles exactly one round of four forced outbound dials.
+@@ -4116,7 +4136,7 @@ const _sweepWorkers = 4;
+ 
+ const _sweepTimeoutMs = 8000;
+ 
+-/// The whole sweep, however many calls it takes. Past this the rest keep a dash.
++/// The whole sweep, including all worker rounds and progressive picks.
+ const _sweepDeadline = Duration(seconds: 120);
+ 
+ /// The server names the list is drawing right now, for the sweep's log line.
+@@ -4440,9 +4460,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                               }
+                               return;
+                             }
+-                            ref
+-                                .read(portalFilterFocusProvider.notifier)
+-                                .select(item.name);
++                            if (ref.read(portalFilterFocusProvider) == item.name) {
++                              ref.read(portalFilterFocusProvider.notifier).clear();
++                            } else {
++                              ref.read(portalFilterFocusProvider.notifier).select(item.name);
++                            }
+                             activate();
+                           }
+ 
+diff --git a/lib/views/dashboard/portal_direct_bus.dart b/lib/views/dashboard/portal_direct_bus.dart
+index ca44a53ee2503e059bca0a47328671d14c19f8e3..305c7b9a4f0abac39b654b688cf42b2c37435ab2 100644
+--- a/lib/views/dashboard/portal_direct_bus.dart
++++ b/lib/views/dashboard/portal_direct_bus.dart
+@@ -605,7 +605,15 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
+           );
+     return Stack(
+       children: [
+-        child,
++        NotificationListener<ScrollUpdateNotification>(
++          onNotification: (_) {
++            // In the narrow dashboard the anchors scroll beneath this fixed
++            // overlay without rebuilding it. Re-measure after that frame.
++            _scheduleMeasure(_sceneFlows ?? const <PortalFilterFlow>[]);
++            return false;
++          },
++          child: child,
++        ),
+         if (geometry != null && geometry.hasDirectLane)
+           Positioned.fill(
+             child: RepaintBoundary(
+diff --git a/lib/views/dashboard/portal_filter_circuit.dart b/lib/views/dashboard/portal_filter_circuit.dart
+index 34ee872fa875d021362a9b172de10994a3b80453..461b14d095d3b8da6bced04762e971f285229afa 100644
+--- a/lib/views/dashboard/portal_filter_circuit.dart
++++ b/lib/views/dashboard/portal_filter_circuit.dart
+@@ -595,7 +595,13 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+   void _hoverExit() {
+     _hoverRefs = _hoverRefs > 0 ? _hoverRefs - 1 : 0;
+     if (_hoverRefs == 0 && !_pinned) {
+-      _closeDetails();
++      // MouseTracker reports exits before enters on the same pointer move.
++      // Let the bridge's enter claim the hover before dismissing the panel.
++      scheduleMicrotask(() {
++        if (mounted && _hoverRefs == 0 && !_pinned && _detailName != null) {
++          _closeDetails();
++        }
++      });
+     } else {
+       setState(() {});
+     }
+@@ -925,28 +931,34 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+     final rate = flow.reserved
+         ? '—'
+         : '${(flow.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
++    final panelLeft = left.clamp(0.0, layout.width - panelWidth);
+     return Positioned(
+-      left: left.clamp(0.0, layout.width - panelWidth),
++      // The mouse region bridges the six visual pixels between card and
++      // panel. Its padding is not a tap target; only the panel surface is.
++      left: onLeft ? panelLeft - 6 : panelLeft,
+       top: top,
+-      width: panelWidth,
+-      child: TapRegion(
+-        groupId: portalFilterFocusTapGroup,
+-        behavior: HitTestBehavior.opaque,
+-        child: TapRegion(
+-          behavior: HitTestBehavior.opaque,
+-          onTapOutside: (event) => _handlePanelTapOutside(event, slot),
+-          child: GestureDetector(
++      width: panelWidth + 6,
++      child: MouseRegion(
++        hitTestBehavior: HitTestBehavior.opaque,
++        onEnter: (_) {
++          _hoverRefs++;
++          setState(() {});
++        },
++        onExit: (_) => _hoverExit(),
++        child: Padding(
++          padding: EdgeInsets.only(left: onLeft ? 6 : 0, right: onLeft ? 0 : 6),
++          child: TapRegion(
++            groupId: portalFilterFocusTapGroup,
+             behavior: HitTestBehavior.opaque,
+-            // The panel is its own interactive surface: a tap on it must not
+-            // bubble to the page's blank-tap handler and clear the strip focus.
+-            onTap: () {},
+-            child: MouseRegion(
+-              onEnter: (_) {
+-                _hoverRefs++;
+-                setState(() {});
+-              },
+-              onExit: (_) => _hoverExit(),
+-              child: Container(
++            child: TapRegion(
++              behavior: HitTestBehavior.opaque,
++              onTapOutside: (event) => _handlePanelTapOutside(event, slot),
++              child: GestureDetector(
++                behavior: HitTestBehavior.opaque,
++                // The panel is its own interactive surface: a tap on it must
++                // not clear the strip focus via the page's blank-tap handler.
++                onTap: () {},
++                child: Container(
+           padding: const EdgeInsets.all(8),
+           decoration: ShapeDecoration(
+             color: const Color(0xFF141C28),
+@@ -1016,6 +1028,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+           ),
+         ),
+       ),
++      ),
+     );
+   }
+ 
+diff --git a/lib/views/dashboard/widgets/profiles.dart b/lib/views/dashboard/widgets/profiles.dart
+index 0e0050a6837f2a2f7934e7805e9a1097ee909439..d3cbe489ffd21687996eea0973a629c2d316c54a 100644
+--- a/lib/views/dashboard/widgets/profiles.dart
++++ b/lib/views/dashboard/widgets/profiles.dart
+@@ -9,6 +9,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/dashboard/layout.dart';
+ import 'package:fl_clash/views/dashboard/style.dart';
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/profiles/custom/custom.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -182,8 +183,26 @@ class _SyncButton extends ConsumerStatefulWidget {
+   ConsumerState<_SyncButton> createState() => _SyncButtonState();
+ }
+ 
+-class _SyncButtonState extends ConsumerState<_SyncButton> {
++class _SyncButtonState extends ConsumerState<_SyncButton>
++    with PortalVisualGateAware<_SyncButton> {
+   Timer? _doneTimer;
++  bool _refreshOnResume = false;
++
++  @override
++  void onPortalVisualPaused() {
++    if (_doneTimer != null) {
++      _doneTimer?.cancel();
++      _doneTimer = null;
++      _refreshOnResume = true;
++    }
++  }
++
++  @override
++  void onPortalVisualResumed() {
++    if (_refreshOnResume) {
++      setState(() => _refreshOnResume = false);
++    }
++  }
+ 
+   @override
+   void dispose() {
+@@ -193,13 +212,13 @@ class _SyncButtonState extends ConsumerState<_SyncButton> {
+ 
+   Future<void> _sync() async {
+     final done = await syncProfile(ref, widget.profile);
+-    if (!done || !mounted) {
++    if (!done || !mounted || !portalGateOpen) {
+       return;
+     }
+     setState(() {
+       _doneTimer?.cancel();
+       _doneTimer = Timer(_SyncButton.doneDuration, () {
+-        if (mounted) {
++        if (mounted && portalGateOpen) {
+           setState(() => _doneTimer = null);
+         }
+       });
+@@ -257,13 +276,25 @@ class _PlanFigures extends StatefulWidget {
+   State<_PlanFigures> createState() => _PlanFiguresState();
+ }
+ 
+-class _PlanFiguresState extends State<_PlanFigures> {
++class _PlanFiguresState extends State<_PlanFigures>
++    with PortalVisualGateAware<_PlanFigures> {
+   Timer? _tick;
+ 
+   @override
+-  void initState() {
+-    super.initState();
+-    _schedule();
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    if (portalGateOpen && _tick == null) _schedule();
++  }
++
++  @override
++  void onPortalVisualPaused() {
++    _tick?.cancel();
++    _tick = null;
++  }
++
++  @override
++  void onPortalVisualResumed() {
++    setState(_schedule);
+   }
+ 
+   @override
+@@ -285,6 +316,7 @@ class _PlanFiguresState extends State<_PlanFigures> {
+   void _schedule() {
+     _tick?.cancel();
+     _tick = null;
++    if (!portalGateOpen) return;
+     final left = widget.expiry?.difference(DateTime.now());
+     if (left == null || left.isNegative) {
+       return;
+@@ -298,7 +330,7 @@ class _PlanFiguresState extends State<_PlanFigures> {
+       microseconds: left.inMicroseconds % unit.inMicroseconds,
+     );
+     _tick = Timer(rest + const Duration(milliseconds: 1), () {
+-      if (mounted) {
++      if (mounted && portalGateOpen) {
+         setState(_schedule);
+       }
+     });
+diff --git a/test/core/xray_ping_test.dart b/test/core/xray_ping_test.dart
+index 04a26c36667b79be799a709e09fd592da7d04a0e..81ddf7e90deaff88df167eeb2ae70c61bcdf6be4 100644
+--- a/test/core/xray_ping_test.dart
++++ b/test/core/xray_ping_test.dart
+@@ -123,6 +123,40 @@ void main() {
+     },
+   );
+ 
++  test('sweep shares protect every fallback and cap the outer wait', () {
++    // Nine batches with 90s left get 10s each. Two worker rounds split
++    // the 9s available for the probes after allowing for core overhead.
++    for (final (algorithm, expectedMs) in [
++      (PingAlgorithm.beautiful, 1500),
++      (PingAlgorithm.normal, 2250),
++      (PingAlgorithm.native, 4500),
++    ]) {
++      final budget = xraySweepBudget(
++        algorithm,
++        remaining: const Duration(seconds: 90),
++        batches: 9,
++        rounds: 2,
++        maxTimeoutMs: 8000,
++        minimum: const Duration(seconds: 45),
++      );
++      expect(budget.timeoutMs, expectedMs);
++      expect(budget.deadline, const Duration(seconds: 10));
++    }
++  });
++
++  test('a single row keeps the full native fallback window', () {
++    final budget = xraySweepBudget(
++      PingAlgorithm.beautiful,
++      remaining: const Duration(seconds: 120),
++      batches: 1,
++      rounds: 1,
++      maxTimeoutMs: 8000,
++      minimum: const Duration(seconds: 45),
++    );
++    expect(budget.timeoutMs, 8000);
++    expect(budget.deadline, const Duration(seconds: 45));
++  });
++
+   setUp(() async {
+     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+     server.listen((request) async {
+diff --git a/test/manager/core_manager_test.dart b/test/manager/core_manager_test.dart
+index 006217cc75a6bfbfd51817f96a614abae495d268..0ae31a7cb45115773d9f29b7933b185de0e4fb3b 100644
+--- a/test/manager/core_manager_test.dart
++++ b/test/manager/core_manager_test.dart
+@@ -1,3 +1,4 @@
++import 'dart:convert';
+ import 'dart:io';
+ 
+ import '../helpers/scratch_temp.dart';
+@@ -27,8 +28,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:mocktail/mocktail.dart';
+ import 'package:riverpod_annotation/riverpod_annotation.dart';
++import 'package:shared_preferences/shared_preferences.dart';
+ 
+ import '../helpers/app_paths.dart';
++import '../helpers/preferences.dart';
+ import '../helpers/test_database_providers.dart';
+ import '../helpers/test_profiles.dart';
+ 
+@@ -180,6 +183,105 @@ void main() {
+ 
+   tearDownAll(() => trashDir(profileSwitchTempDir));
+ 
++  testWidgets('Android quick setup keeps new delay events on the active trail', (
++    tester,
++  ) async {
++    final oldMd5 = globalState.lastConfigMd5;
++    final oldCounts = globalState.lastConfigCounts;
++    system.setAndroidForTesting(true);
++    addTearDown(() {
++      system.setAndroidForTesting(null);
++      globalState.lastConfigMd5 = oldMd5;
++      globalState.lastConfigCounts = oldCounts;
++    });
++    await mockPreferences();
++    final prefs = await SharedPreferences.getInstance();
++    final profile = Profile.normal(label: 'network');
++    final core = _coreInterface();
++    when(() => core.setupConfig(any())).thenAnswer((_) async => '');
++    when(core.getExternalProviders).thenAnswer((_) async => []);
++    when(core.getProxies).thenAnswer(
++      (_) async => const ProxiesData(
++        all: ['Auto'],
++        proxies: {
++          'Auto': {
++            'name': 'Auto',
++            'type': 'URLTest',
++            'all': ['node'],
++          },
++          'node': {'name': 'node', 'type': 'ss'},
++        },
++      ),
++    );
++    final container = await _pumpCoreManager(
++      tester,
++      core,
++      patchConfig: _tunOffRule,
++      overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        setupStateProvider.overrideWith((_, _) => _nullProfileSetupState),
++      ],
++    );
++    globalState.container = container;
++    container.listen(sharedStateProvider, (_, _) {});
++    await tester.runAsync(
++      () async => (await profile.file).writeAsString(
++        'proxies: [{name: node, type: direct}]',
++      ),
++    );
++    SetupParams? saved;
++    final applying = container
++        .read(setupActionProvider.notifier)
++        .applyProfile(
++          force: true,
++          silence: true,
++          preloadInvoke: () async {
++            // Android can read the stored state as soon as the service starts.
++            saved = SharedState.fromJson(
++              jsonDecode(prefs.getString('sharedState')!),
++            ).setupParams!;
++          },
++        );
++    await _waitForSetupToSettle(tester, () => saved != null);
++    expect(await applying, isTrue);
++    final applied =
++        verify(() => core.setupConfig(captureAny())).captured.single
++            as SetupParams;
++    void emit(SetupParams params, int ms, int generation) {
++      coreEventManager.sendEvent(
++        CoreEvent(
++          type: CoreEventType.delay,
++          data: {
++            'name': 'node',
++            'url': 'http://localhost/204',
++            'record-id': 'node-$ms',
++            'value': ms,
++            'profile-id': params.profileId,
++            'history-scope': params.historyScope,
++            'generation': generation,
++          },
++        ),
++      );
++    }
++
++    for (final ms in [532, 418, 435]) {
++      emit(applied, ms, 1);
++    }
++    await tester.pump();
++    expect(container.read(engineDelayProvider)['node'], [435, 418, 532]);
++    emit(saved!, 502, 2);
++    await tester.pump();
++    expect(container.read(engineDelayProvider)['node'], [502, 435, 418]);
++    // Later debounced saves must retain the very same scope.
++    final refreshed = container.read(sharedStateProvider).setupParams!;
++    expect(refreshed.profileId, profile.id);
++    expect(refreshed.historyScope, applied.historyScope);
++    await tester.pump(const Duration(milliseconds: 350));
++    debouncer.cancel(FunctionTag.updateDelay);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets(
+     'native Auto group reports shift older slots instead of replacing',
+     (tester) async {
+diff --git a/test/providers/custom_state_test.dart b/test/providers/custom_state_test.dart
+index c1a2dfda9db6c7374a20905c3bad109508cf5483..5a28ef3b69eb4320535f0bd6a913a41b704a251e 100644
+--- a/test/providers/custom_state_test.dart
++++ b/test/providers/custom_state_test.dart
+@@ -904,7 +904,9 @@ void main() {
+       for (final file in Directory(
+         '$root/outbound',
+       ).listSync().whereType<File>())
+-        if (!file.path.endsWith('_test.go'))
++        // Disabled-protocol stubs redeclare the full core's option structs.
++        // Their reduced fields must not win by directory enumeration order.
++        if (!file.path.endsWith('_test.go') && !file.path.endsWith('_stub.go'))
+           for (final match in RegExp(
+             r'^type (\w+) struct \{\n([\s\S]*?)\n\}',
+             multiLine: true,
+diff --git a/test/views/dashboard/auto_ping_battery_warning_test.dart b/test/views/dashboard/auto_ping_battery_warning_test.dart
+index b7c975e3764f7d2218981a50efc20e41d8eb24b3..3590914e3d68ec914096c7ea063b28c05389e61e 100644
+--- a/test/views/dashboard/auto_ping_battery_warning_test.dart
++++ b/test/views/dashboard/auto_ping_battery_warning_test.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/providers/portal_window_visual.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -30,6 +31,7 @@ void main() {
+     ({
+       ProviderContainer container,
+       ValueNotifier<PowerStatus> power,
++      ValueNotifier<int> reads,
+       AppLocalizations l10n,
+     })
+   >
+@@ -40,6 +42,7 @@ void main() {
+     required PowerStatus power,
+     bool simple = false,
+   }) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     system.setAndroidForTesting(mobile);
+     system.setTVForTesting(tv);
+     addTearDown(() {
+@@ -47,7 +50,9 @@ void main() {
+       system.setTVForTesting(false);
+     });
+     final status = ValueNotifier<PowerStatus>(power);
++    final reads = ValueNotifier<int>(0);
+     addTearDown(status.dispose);
++    addTearDown(reads.dispose);
+     tester.view.physicalSize = const Size(600, 900);
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.reset);
+@@ -57,7 +62,10 @@ void main() {
+         autoPingMobileProvider.overrideWithValue(mobile),
+         autoPingTvProvider.overrideWithValue(tv),
+         autoPingPowerStatusProvider.overrideWithValue(
+-          () async => status.value,
++          () async {
++            reads.value++;
++            return status.value;
++          },
+         ),
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
+         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+@@ -96,6 +104,7 @@ void main() {
+     return (
+       container: container,
+       power: status,
++      reads: reads,
+       l10n: await AppLocalizations.load(const Locale('en')),
+     );
+   }
+@@ -120,6 +129,59 @@ void main() {
+     source: PowerSource.battery,
+   );
+ 
++  testWidgets(
++    'period dialog pauses battery work on inactive, blur, and minimize',
++    (tester) async {
++      final opened = await openDialog(
++        tester,
++        mobile: false,
++        tv: false,
++        power: laptopAc,
++      );
++      final visual = opened.container.read(portalWindowVisualProvider.notifier);
++      expect(opened.reads.value, greaterThan(0));
++
++      Future<void> expectHeld() async {
++        final reads = opened.reads.value;
++        final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
++        await tester.pump(autoPingPowerPollInterval * 2);
++        await tester.pump();
++        expect(opened.reads.value, reads);
++        expect(
++          tester.widget<AlertDialog>(find.byType(AlertDialog)),
++          same(dialog),
++        );
++      }
++
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
++      await tester.pump();
++      await expectHeld();
++      opened.power.value = laptopBattery;
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await tester.pump();
++      await tester.pump();
++      expect(opened.reads.value, greaterThan(1));
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
++
++      visual.setFocused(false);
++      await tester.pump();
++      await expectHeld();
++      final beforeFocus = opened.reads.value;
++      visual.setFocused(true);
++      await tester.pump();
++      expect(opened.reads.value, greaterThan(beforeFocus));
++
++      visual.setVisible(false);
++      await tester.pump();
++      await expectHeld();
++      final beforeShow = opened.reads.value;
++      visual.setVisible(true);
++      await tester.pump();
++      expect(opened.reads.value, greaterThan(beforeShow));
++      await close(tester, opened.container);
++    },
++  );
++
+   for (final simple in [false, true]) {
+     final core = simple ? 'Xray' : 'Mihomo';
+ 
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index d9388d536eed2a20701d78cff46fc753d6295b78..67c6132441f9426ee0b24e3e120df3303a7ca2d1 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -16,7 +16,9 @@ import 'package:fl_clash/views/views.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/focus.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:flutter/services.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/profiles/add.dart';
+ import 'package:fl_clash/views/navigation.dart';
+@@ -1059,7 +1061,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('the strip focus takes the group mark out of the portal centre', (tester) async {
++  testWidgets('network portal never draws a filter icon, including after focus clears', (tester) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     addTearDown(() {
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -1082,7 +1084,8 @@ void main() {
+         of: find.byType(PortalGatewayCore),
+         matching: find.byType(CommonTargetIcon),
+       ),
+-      findsOneWidget,
++      findsNothing,
++      reason: 'network mode leaves the portal centre free of filter icons',
+     );
+     container.read(portalFilterFocusProvider.notifier).select('Auto');
+     await tester.pump();
+@@ -1102,7 +1105,8 @@ void main() {
+         of: find.byType(PortalGatewayCore),
+         matching: find.byType(CommonTargetIcon),
+       ),
+-      findsOneWidget,
++      findsNothing,
++      reason: 'clearing focus must not restore the network filter icon',
+     );
+     await tester.pumpWidget(const SizedBox.shrink());
+     container.dispose();
+@@ -1187,6 +1191,151 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets(
++    'TV D-pad skips corner cards and DIRECT hub but reaches ordered server rows',
++    (tester) async {
++      system.setTVForTesting(true);
++      addTearDown(() => system.setTVForTesting(false));
++      final now = DateTime.now();
++      setUp_(
++        profiles: [_profile()],
++        running: true,
++        groups: [
++          _group('Alpha', ['Node A', 'Node B', 'Node C'], now: 'Node A'),
++          _group('Beta', ['Node D'], now: 'Node D'),
++        ],
++        size: const Size(1280, 900),
++        clock: () => now,
++      );
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.read(portalGroupProvider.notifier).pick('Alpha');
++      final flow = container.read(portalFlowProvider.notifier);
++      for (final (id, chain) in [
++        ('alpha', ['Node A', 'Alpha']),
++        ('beta', ['DIRECT', 'Beta']),
++      ]) {
++        flow.onRequest(
++          TrackerInfo(
++            id: id,
++            start: now,
++            metadata: const Metadata(),
++            chains: chain,
++            rule: 'MATCH',
++            rulePayload: '',
++          ),
++          now.subtract(const Duration(seconds: 1)),
++        );
++        flow.onTraffic({id: (upload: 4096, download: 0)}, now);
++      }
++      tester.view.physicalSize = const Size(1280, 900);
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.reset);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: RemoteFocusAdapter(
++            enabled: system.isTV,
++            child: TestApp(
++              locale: const Locale('en'),
++              child: FocusTraversalGroup(
++                policy: PageTraversalPolicy(),
++                child: const PageFocusScope(
++                  child: PortalVisualFocusScope(
++                    child: Scaffold(body: HeroDashboard()),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      expect(find.text('Direct'), findsOneWidget);
++      final circuit = find.byType(PortalFilterCircuit);
++      expect(
++        find.descendant(of: circuit, matching: find.text('Alpha')),
++        findsOneWidget,
++      );
++      expect(
++        find.descendant(of: circuit, matching: find.text('Beta')),
++        findsOneWidget,
++      );
++      final excluded = find.byWidgetPredicate(
++        (widget) => widget is ExcludeFocus && widget.excluding,
++      );
++      for (final label in ['Alpha', 'Beta']) {
++        expect(find.ancestor(
++          of: find.descendant(of: circuit, matching: find.text(label)),
++          matching: excluded,
++        ), findsOneWidget);
++      }
++      expect(find.ancestor(of: find.text('Direct'), matching: excluded),
++          findsOneWidget);
++      final gateway = find.byType(PortalGatewayCore);
++      Focus.of(tester.element(gateway)).requestFocus();
++      await tester.pump();
++      expect(Focus.of(tester.element(gateway)).hasFocus, isTrue);
++
++      final seen = <String>[];
++      for (var step = 0; step < 40 && seen.length < 3; step++) {
++        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
++        await tester.pump(const Duration(milliseconds: 100));
++        final focused = find.byElementPredicate(
++          (element) =>
++              identical(element, FocusManager.instance.primaryFocus?.context),
++        );
++        expect(focused, findsOneWidget);
++        expect(
++          find.ancestor(
++            of: focused,
++            matching: find.byWidgetPredicate(
++              (widget) => widget is ExcludeFocus && widget.excluding,
++            ),
++          ),
++          findsNothing,
++          reason: 'TV focus entered a corner card or the DIRECT hub',
++        );
++        final row = find.ancestor(of: focused, matching: find.byType(ListTile));
++        if (row.evaluate().isEmpty) continue;
++        for (final node in ['Node A', 'Node B', 'Node C']) {
++          if (find
++                  .descendant(of: row.first, matching: find.text(node))
++                  .evaluate()
++                  .isNotEmpty &&
++              !seen.contains(node)) {
++            seen.add(node);
++          }
++        }
++      }
++      expect(seen, [
++        'Node A',
++        'Node B',
++        'Node C',
++      ], reason: 'D-pad must reach each server row from the portal in order');
++      var gatewayReached = false;
++      for (var step = 0; step < 12 && !gatewayReached; step++) {
++        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
++        await tester.pump(const Duration(milliseconds: 100));
++        final focused = find.byElementPredicate((element) =>
++            identical(element, FocusManager.instance.primaryFocus?.context));
++        expect(find.ancestor(of: focused, matching: excluded), findsNothing);
++        gatewayReached = Focus.of(tester.element(gateway)).hasFocus;
++      }
++      expect(gatewayReached, isTrue,
++          reason: 'the gateway must remain reachable by D-pad from server rows');
++      await tester.sendKeyEvent(LogicalKeyboardKey.select);
++      await tester.pump();
++      final action =
++          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
++      expect(action.requests, [false]);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
++
+   testWidgets('simple mode shows no corner rows even while the portal runs', (tester) async {
+     setUp_(profiles: [_profile()], running: true, groups: [
+       _group('Panel Filter', ['Node A'], now: 'Node A'),
+diff --git a/test/views/dashboard/portal_direct_bus_test.dart b/test/views/dashboard/portal_direct_bus_test.dart
+index bbeb723796489e484f284156061f5e131bf005ce..0f5c2aea2ba688f60aaea165cf548b1a15ec4224 100644
+--- a/test/views/dashboard/portal_direct_bus_test.dart
++++ b/test/views/dashboard/portal_direct_bus_test.dart
+@@ -425,6 +425,79 @@ void main() {
+     }
+   });
+ 
++  testWidgets('the bus follows a scrolled header without waiting for traffic', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final now = DateTime.now();
++    final container = ProviderContainer(
++      overrides: [portalFilterClockProvider.overrideWithValue(() => now)],
++    );
++    addTearDown(container.dispose);
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(
++      TrackerInfo(
++        id: 'scroll-bus',
++        start: now,
++        metadata: const Metadata(),
++        chains: const ['DIRECT', 'Panel Filter'],
++        rule: 'MATCH',
++        rulePayload: '',
++      ),
++      now.subtract(const Duration(seconds: 1)),
++    );
++    sink.onTraffic({'scroll-bus': (upload: 4096, download: 2048)}, now);
++    final hubKey = GlobalKey();
++    final circuitKey = GlobalKey();
++    final scroll = ScrollController();
++    addTearDown(scroll.dispose);
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: Directionality(
++          textDirection: TextDirection.ltr,
++          child: PortalVisualFocusScope(
++            child: SizedBox(
++              width: 420,
++              height: 300,
++              child: PortalDirectBusOverlay(
++                hubKey: hubKey,
++                circuitKey: circuitKey,
++                subscriptionFilters: const ['Panel Filter'],
++                clock: () => now,
++                child: SingleChildScrollView(
++                  controller: scroll,
++                  child: Column(
++                    crossAxisAlignment: CrossAxisAlignment.start,
++                    children: [
++                      SizedBox(key: hubKey, width: 48, height: 48),
++                      const SizedBox(height: 8),
++                      SizedBox(key: circuitKey, width: 420, height: 254),
++                      const SizedBox(height: 400),
++                    ],
++                  ),
++                ),
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.pump();
++    await tester.pump();
++    PortalDirectBusGeometry geometry() => (tester
++        .widget<CustomPaint>(find.byWidgetPredicate(
++          (widget) => widget is CustomPaint && widget.painter is PortalDirectBusPainter,
++        ))
++        .painter! as PortalDirectBusPainter).geometry;
++    expect(geometry().hasDirectLane, isTrue);
++    final initialTop = geometry().circuitTop;
++    scroll.jumpTo(24);
++    await tester.pump();
++    await tester.pump();
++    expect(geometry().circuitTop, closeTo(initialTop - 24, 0.1));
++    expect(geometry().circuitTop,
++        closeTo(tester.getTopLeft(find.byKey(circuitKey)).dy, 0.1));
++  });
++
+   testWidgets('a hidden gate freezes the bus scene and ignores traffic until reopened', (
+     tester,
+   ) async {
+diff --git a/test/views/dashboard/portal_engine_history_test.dart b/test/views/dashboard/portal_engine_history_test.dart
+index db6ec4ead12cf9f35960078ee5ca5d0ac425b2c8..9f885e91e03ecc4434a36d6f579665e7ba40ab49 100644
+--- a/test/views/dashboard/portal_engine_history_test.dart
++++ b/test/views/dashboard/portal_engine_history_test.dart
+@@ -105,6 +105,36 @@ void main() {
+     expect(trail.historyOf('Эстония'), [180, 198, 214]);
+   });
+ 
++  test('a late watcher echo of a row RPC leaves the newer reading first', () {
++    // Both testDelayWithEngine and CoreManager.onDelay use the report sink.
++    coreReports(214, recordId: 'auto-1');
++    coreReports(198, recordId: 'row');
++    coreReports(180, recordId: 'auto-2');
++    coreReports(198, recordId: 'row');
++    expect(trail.historyOf('Эстония'), [180, 198, 214]);
++    expect(
++      container.read(portalDelayReportsProvider)['Эстония']!.delay.recordId,
++      'auto-2',
++    );
++  });
++
++  test('a row RPC can arrive before an earlier bolt in the same batch', () {
++    coreReports(214, recordId: '$testUrl@100');
++    coreReports(180, recordId: '$testUrl@300');
++    // The watcher now delivers the earlier bolt and the row's echo in order.
++    coreReports(198, recordId: '$testUrl@200');
++    coreReports(180, recordId: '$testUrl@300');
++    // A record older than all three retained readings cannot displace one.
++    coreReports(215, recordId: '$testUrl@90');
++    expect(trail.historyOf('Эстония'), [180, 198, 214]);
++    expect(
++      container.read(portalDelayReportsProvider)['Эстония']!.delay.recordId,
++      '$testUrl@300',
++    );
++    container.read(portalDelayReportsProvider.notifier).activate(null);
++    expect(trail.historyOf('Эстония'), [180, 198, 214]);
++  });
++
+   test('three slots, newest first, and the oldest falls off', () {
+     coreReports(214);
+     coreReports(198);
+diff --git a/test/views/dashboard/portal_filter_circuit_test.dart b/test/views/dashboard/portal_filter_circuit_test.dart
+index 0b8ffab36b7ed87495c65185c47c9214843ac8da..65d58042fab4278e8138e66f3e9d3c3e86409a13 100644
+--- a/test/views/dashboard/portal_filter_circuit_test.dart
++++ b/test/views/dashboard/portal_filter_circuit_test.dart
+@@ -513,6 +513,114 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
++  testWidgets('mouse crosses the card-panel gap and reaches six live connection rows', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
++    await tester.pumpWidget(host(container, SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: const ['Panel Work'],
++        child: const SizedBox(width: 168, height: 204),
++        detailsLoader: (_) async => details(
++          openConnections: 6,
++          connections: [
++            for (var i = 1; i <= 6; i++) PortalConnectionDetails(
++              uploadBytesPerSecond: i * 1024,
++              downloadBytesPerSecond: i * 2048,
++              active: true,
++              host: 'live-$i.example.org',
++            ),
++          ],
++        ),
++      ),
++    )));
++    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
++    await mouse.addPointer(location: Offset.zero);
++    addTearDown(mouse.removePointer);
++    await tester.pump();
++    final card = tester.getRect(find.ancestor(
++      of: find.text('Panel Work'), matching: find.byType(Container),
++    ).first);
++    await mouse.moveTo(card.center);
++    await tester.pump();
++    await tester.pump();
++    expect(find.text('live-6.example.org'), findsOneWidget);
++    final panel = tester.getRect(find.ancestor(
++      of: find.text('live-1.example.org'), matching: find.byType(Container),
++    ).first);
++    expect(panel.left - card.right, closeTo(6, 0.1));
++    for (final dx in [card.right - 1, card.right + 1, card.right + 3, panel.left + 2]) {
++      await mouse.moveTo(Offset(dx, card.center.dy));
++      await tester.pump();
++      expect(find.text('live-6.example.org'), findsOneWidget,
++          reason: 'panel must survive the pointer crossing at x=$dx');
++    }
++    await mouse.moveTo(tester.getCenter(find.text('live-6.example.org')));
++    await tester.pump();
++    expect(find.textContaining('↑'), findsNWidgets(6));
++    expect(find.textContaining('↓'), findsNWidgets(6));
++    await tester.tap(find.text('live-6.example.org'));
++    await tester.pump();
++    expect(find.text('live-6.example.org'), findsOneWidget);
++    await mouse.moveTo(const Offset(1, 1));
++    await tester.pump();
++    expect(find.text('live-6.example.org'), findsNothing);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('DIRECT card mouse reaches the panel across the right-side gap', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(connection('a', ['DIRECT', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
++    await tester.pumpWidget(host(container, SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: const ['Panel Work'],
++        child: const SizedBox(width: 168, height: 204),
++        detailsLoader: (_) async => details(),
++      ),
++    )));
++    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
++    await mouse.addPointer(location: Offset.zero);
++    addTearDown(mouse.removePointer);
++    await tester.pump();
++    final card = tester.getRect(find.ancestor(
++      of: find.text('Panel Work'), matching: find.byType(Container),
++    ).first);
++    await mouse.moveTo(card.center);
++    await tester.pump();
++    await tester.pump();
++    final panel = tester.getRect(find.ancestor(
++      of: find.text('example-1.org'), matching: find.byType(Container),
++    ).first);
++    expect(card.left - panel.right, closeTo(6, 0.1));
++    for (final dx in [card.left + 1, card.left - 1, card.left - 3, panel.right - 2]) {
++      await mouse.moveTo(Offset(dx, card.center.dy));
++      await tester.pump();
++      expect(find.text('example-5.org'), findsOneWidget,
++          reason: 'DIRECT panel must survive the pointer crossing at x=$dx');
++    }
++    await mouse.moveTo(tester.getCenter(find.text('example-5.org')));
++    await tester.pump();
++    expect(find.textContaining('↑'), findsNWidgets(5));
++    expect(find.textContaining('↓'), findsNWidgets(5));
++    await mouse.moveTo(const Offset(1, 1));
++    await tester.pump();
++    expect(find.text('example-5.org'), findsNothing);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('a missing detail source shows the honest no-connection-data state', (tester) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     final container = ProviderContainer();
+diff --git a/test/views/dashboard/portal_focus_pointer_test.dart b/test/views/dashboard/portal_focus_pointer_test.dart
+index e7502d4655ca85c9e8a3af73935a718293fc4cc2..58c1f482f6c5debcbbac48bbe9f26c3496dc4980 100644
+--- a/test/views/dashboard/portal_focus_pointer_test.dart
++++ b/test/views/dashboard/portal_focus_pointer_test.dart
+@@ -38,6 +38,19 @@ class _RecordingSetupAction extends SetupAction {
+   }
+ }
+ 
++class _RecordingProxiesAction extends ProxiesAction {
++  final picks = <(String, String)>[];
++
++  @override
++  Future<void> changeProxy({
++    required String groupName,
++    required String proxyName,
++    bool reportFailure = true,
++  }) async {
++    picks.add((groupName, proxyName));
++  }
++}
++
+ class _Ips extends OutboundIpProbe {
+   @override
+   void refresh(Iterable<String> targets) {}
+@@ -100,6 +113,7 @@ void main() {
+     WidgetTester tester, {
+     required Size size,
+     bool reduceMotion = false,
++    bool betaDirect = false,
+     DateTime Function()? clock,
+   }) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -122,6 +136,8 @@ void main() {
+           ),
+         ),
+         setupActionProvider.overrideWith(_RecordingSetupAction.new),
++        if (betaDirect)
++          proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
+         suspendProvider.overrideWithValue(false),
+         viewSizeProvider.overrideWithBuild((_, _) => size),
+         portalAvailabilityProvider.overrideWith(
+@@ -140,7 +156,7 @@ void main() {
+     container.listen(groupsProvider, (_, _) {});
+     container.read(groupsProvider.notifier).value = indexGroupMembers([
+       _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
+-      _group('Beta', ['Node B'], now: 'Node B'),
++      _group('Beta', ['Node B'], now: betaDirect ? 'DIRECT' : 'Node B'),
+     ]);
+     container.read(appSettingProvider.notifier).update(
+       (s) => s.copyWith(
+@@ -347,6 +363,38 @@ void main() {
+     },
+   );
+ 
++  testWidgets(
++    'repeating a selected DIRECT chip clears focus while enabling its route',
++    (tester) async {
++      for (final (size, kind) in [
++        (const Size(450, 900), PointerDeviceKind.touch),
++        (const Size(1280, 800), PointerDeviceKind.mouse),
++      ]) {
++        final container = await pumpHero(tester, size: size, betaDirect: true);
++        await tester.tapAt(tester.getCenter(chip('Beta')), kind: kind);
++        await tester.pump(const Duration(milliseconds: 400));
++        expect(container.read(portalFilterFocusProvider), 'Beta');
++        expect(container.read(portalGroupProvider), 'Beta');
++
++        await tester.tapAt(tester.getCenter(chip('Beta')), kind: kind);
++        await tester.pump(const Duration(milliseconds: 400));
++        expect(container.read(portalFilterFocusProvider), isNull,
++            reason: '$size $kind: a repeated tap clears visual focus');
++        expect(container.read(portalGroupProvider), 'Beta');
++        expect(container.read(portalPendingProvider)['Beta'], 'Node B');
++        expect(
++          (container.read(proxiesActionProvider.notifier)
++                  as _RecordingProxiesAction)
++              .picks,
++          contains(('Beta', 'Node B')),
++        );
++        await close(tester);
++        container.dispose();
++        await tester.pump(const Duration(milliseconds: 1));
++      }
++    },
++  );
++
+   testWidgets(
+     'outside taps dismiss the pinned detail panel without swallowing the action',
+     (tester) async {
+diff --git a/test/views/dashboard/portal_ui317_integration_test.dart b/test/views/dashboard/portal_ui317_integration_test.dart
+index 5f6d6130f2b0b1be5d4534cd193fd3391ab5c0b8..cffbe36e827daf473ee5c0d277aee70ab9cf0056 100644
+--- a/test/views/dashboard/portal_ui317_integration_test.dart
++++ b/test/views/dashboard/portal_ui317_integration_test.dart
+@@ -410,8 +410,8 @@ void main() {
+         (const Size(1280, 800), PointerDeviceKind.mouse),
+       ]) {
+         final container = await pumpHero(tester, size: size);
+-        // Default: the connected group's mark sits in the portal centre.
+-        expect(centerIcon(), findsOneWidget);
++        // Network mode never overlays a selected filter icon on the portal.
++        expect(centerIcon(), findsNothing);
+         expect(tester.takeException(), isNull);
+ 
+         // 1. Select a strip chip: visual focus lights Beta and the centre
+@@ -449,8 +449,8 @@ void main() {
+           reason: '$size $kind: the centre icon must stay absent after a card tap',
+         );
+ 
+-        // 3. Tap outside blank space: only the visual focus clears; routing
+-        // facts and the selected group stay put; the mark returns.
++        // 3. Tap outside blank space: only visual focus clears; routing
++        // facts and the selected group stay put; no mark returns.
+         final title = tester.getRect(find.text('portal-connect'));
+         await tester.tapAt(
+           Offset(title.right + 10, title.center.dy),
+@@ -468,8 +468,8 @@ void main() {
+         expect(container.read(portalBypassProvider), bypass);
+         expect(
+           centerIcon(),
+-          findsOneWidget,
+-          reason: '$size $kind: the connected mark returns once focus clears',
++          findsNothing,
++          reason: '$size $kind: clearing focus never restores a network filter icon',
+         );
+ 
+         // 4. Select Beta again and open its pinned detail panel by long press.
+@@ -516,7 +516,7 @@ void main() {
+         expect(container.read(portalSelectionProvider), routing);
+         expect(container.read(portalPendingProvider), pending);
+         expect(container.read(portalBypassProvider), bypass);
+-        expect(centerIcon(), findsOneWidget);
++        expect(centerIcon(), findsNothing);
+         expect(tester.takeException(), isNull);
+         await close(tester);
+         container.dispose();
+diff --git a/test/views/dashboard/xray_sweep_deadline_test.dart b/test/views/dashboard/xray_sweep_deadline_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..8eaaf3b40704d7fa35de8524e42c9e3ee75e9666
+--- /dev/null
++++ b/test/views/dashboard/xray_sweep_deadline_test.dart
+@@ -0,0 +1,256 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++import 'dart:math';
++
++import 'package:fl_clash/common/constant.dart' show packageName;
++import 'package:fl_clash/common/system.dart' show system;
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter/services.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../helpers/test_profiles.dart';
++
++void main() {
++  // The panel fixture selects two reserve members per visible server.
++  final panel = parseXraySubscription(
++    File('test/fixtures/xray_happ.json').readAsStringSync(),
++  ).single;
++  final servers = [
++    for (var i = 0; i < 27; i++)
++      XrayServerConfig(
++        name: 'Row$i',
++        protocol: panel.protocol,
++        config: panel.config,
++      ),
++  ];
++  const channel = MethodChannel('$packageName/portal');
++  late ProviderContainer container;
++  late List<String> sent;
++  late Map<String, int> replies;
++  late int durationMs;
++  late List<(String, int)> reported;
++  late bool failed;
++  Completer<void>? firstBatch;
++  Completer<void>? picking;
++
++  Future<XraySweepOutcome> startSweep(WidgetTester tester) =>
++      testDelayWithChild(
++        container.read,
++        servers,
++        wasRunning: true,
++        force: true,
++        createStopwatch: tester.binding.clock.stopwatch,
++      );
++
++  void mount(WidgetTester tester) {
++    firstBatch = null;
++    picking = null;
++    reported = [];
++    failed = false;
++    resetSweepQueuesForTesting();
++    system.setAndroidForTesting(true);
++    addTearDown(() => system.setAndroidForTesting(null));
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        xrayServersProvider.overrideWith((ref) async => servers),
++        xrayManualSweepProvider.overrideWithValue(
++          (_, {onRequest}) => startSweep(tester),
++        ),
++        xrayServerSelectionProvider.overrideWithValue((server) async {
++          await picking?.future;
++          container
++              .read(portalSelectionProvider.notifier)
++              .pickXray(server.name);
++        }),
++      ],
++    );
++    globalState.container = container;
++    addTearDown(container.dispose);
++    container.listen(currentProfileIdProvider, (_, _) {});
++    container.listen(appSettingProvider, (_, _) {});
++    container.read(currentProfileIdProvider.notifier).value = 1;
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    container
++        .read(appSettingProvider.notifier)
++        .update(
++          (s) => s.copyWith(portalPingXrayAlgorithm: PingAlgorithm.beautiful),
++        );
++    container
++        .read(portalChildRowsProvider.notifier)
++        .remember(profileId: '1', servers: servers);
++
++    sent = [];
++    replies = {};
++    durationMs = -1;
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
++      call,
++    ) async {
++      if (call.method == 'reportXrayTestFailed') failed = true;
++      if (call.method == 'reportXrayLatency') {
++        reported.add((call.arguments['leaf'], call.arguments['latency']));
++      }
++      if (call.method == 'measureStop') return {'ok': true};
++      if (call.method == 'testNote') durationMs = call.arguments['durationMs'];
++      if (call.method != 'measureStart') return null;
++      final tags = (jsonDecode(call.arguments['tags']) as List).cast<String>();
++      final timeout = call.arguments['timeoutMs'] as int;
++      final limit = call.arguments['limit'] as int;
++      final first = sent.isEmpty;
++      sent.addAll(tags);
++      if (first) await firstBatch?.future;
++      final answers = {
++        for (final tag in tags)
++          if (replies[tag] case final int ms when ms <= timeout) tag: ms,
++      };
++      // Each native worker takes the next tag as soon as it finishes.
++      // Silent members use all three Beautiful → Normal → native attempts.
++      final workers = List.filled(limit, 0);
++      for (final tag in tags) {
++        final next = workers.indexOf(workers.reduce(min));
++        workers[next] += answers[tag] ?? 3 * timeout;
++      }
++      await Future<void>.delayed(
++        Duration(milliseconds: workers.reduce(max) + 60),
++      );
++      return {
++        'ok': true,
++        'rows': jsonEncode({
++          'rows': [
++            for (final tag in tags) {'tag': tag, 'delay': answers[tag] ?? -2},
++          ],
++        }),
++      };
++    });
++  }
++
++  Future<XraySweepOutcome> sweep(WidgetTester tester) async {
++    final result = startSweep(tester);
++    await tester.pump();
++    await tester.pump(const Duration(minutes: 3));
++    return result;
++  }
++
++  testWidgets('one silent member per row still reaches all 27 rows in 120s', (
++    tester,
++  ) async {
++    mount(tester);
++    for (var i = 0; i < servers.length; i++) {
++      replies['node-$i-1'] = 200;
++    }
++    final result = await sweep(tester);
++    expect(
++      result.measured,
++      27,
++      reason: 'elapsed=${durationMs}ms, ${result.failure}',
++    );
++    expect(result.failure, isEmpty);
++    expect(durationMs, inInclusiveRange(1, 120000));
++    expect(
++      sent,
++      unorderedEquals([
++        for (var i = 0; i < servers.length; i++) ...['node-$i-0', 'node-$i-1'],
++      ]),
++    );
++    expect(container.read(tcpDelayProvider), {
++      for (final server in servers) server.name: [200],
++    });
++    expect(container.read(delayBusyProvider), isEmpty);
++  });
++
++  testWidgets(
++    'two slow worker rounds per batch still give the last row a chance',
++    (tester) async {
++      mount(tester);
++      replies['node-26-1'] = 178;
++      container.read(tcpDelayProvider.notifier).record('Row25', 42);
++      final result = await sweep(tester);
++      expect(
++        result.measured,
++        1,
++        reason: 'elapsed=${durationMs}ms, ${result.failure}',
++      );
++      expect(durationMs, inInclusiveRange(1, 120000));
++      expect(sent, hasLength(54));
++      final trails = container.read(tcpDelayProvider);
++      expect(trails, hasLength(27));
++      expect(trails['Row26'], [178]);
++      expect(trails['Row25'], [null, 42]);
++      expect(
++        container.read(tcpDelayProvider.notifier).isFresh('Row25'),
++        isTrue,
++      );
++      expect(container.read(delayBusyProvider), isEmpty);
++    },
++  );
++
++  testWidgets(
++    'a stalled batch cannot turn a later selected reply into Failed',
++    (tester) async {
++      mount(tester);
++      firstBatch = Completer<void>();
++      replies['node-0-0'] = 1;
++      replies['node-26-1'] = 178;
++      container.read(portalSelectionProvider.notifier).pickXray('Row26');
++      final bolt = container.read(xrayBestAfterPingProvider)();
++      await tester.pump();
++      await tester.pump(const Duration(seconds: 120));
++      expect(sent, hasLength(54));
++      expect(durationMs, inInclusiveRange(1, 120000));
++      await bolt;
++      expect(failed, isFalse);
++      expect(reported, [('Row26', 178)]);
++      expect(container.read(delayRunMessageProvider), isEmpty);
++      expect(container.read(tcpDelayProvider)['Row0'], [null]);
++      expect(container.read(tcpDelayProvider)['Row26'], [178]);
++      firstBatch!.complete();
++      await tester.pump(const Duration(seconds: 15));
++      expect(container.read(tcpDelayProvider)['Row0'], [null]);
++      expect(container.read(portalSelectionProvider).xray, 'Row26');
++    },
++  );
++
++  for (final cancel in [false, true]) {
++    testWidgets('deadline during AUTO restart respects cancellation=$cancel', (
++      tester,
++    ) async {
++      mount(tester);
++      picking = Completer<void>();
++      replies['node-0-0'] = 100;
++      container
++          .read(appSettingProvider.notifier)
++          .update((s) => s.copyWith(portalXrayAutoSelectEnabled: true));
++      final result = startSweep(tester);
++      await tester.pump();
++      await tester.pump(const Duration(seconds: 20));
++      expect(sent, hasLength(6));
++      final delay = container.read(tcpDelayProvider.notifier);
++      if (cancel) delay.cancelSweep();
++      await tester.pump(const Duration(seconds: 100));
++      final trails = container.read(tcpDelayProvider);
++      expect(trails['Row0'], [100]);
++      expect(trails, hasLength(cancel ? 3 : 27));
++      if (!cancel) {
++        expect(trails['Row26'], [null]);
++        expect(delay.isFresh('Row26'), isFalse, reason: 'never dispatched');
++        expect(container.read(delayBusyProvider), isEmpty);
++      }
++      picking!.complete();
++      await tester.pump(Duration.zero);
++      final outcome = await result;
++      expect(outcome.cancelled, cancel);
++      expect(outcome.failure, cancel ? 'cancelled' : 'deadline');
++      expect(outcome.measured, 1);
++      expect(container.read(delayBusyProvider), isEmpty);
++      expect(sent, hasLength(6));
++    });
++  }
++}

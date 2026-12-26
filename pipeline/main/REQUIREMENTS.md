@@ -255,3 +255,18 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set release driver `PATCH = 318` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003` and `VERSION` stays `0.8.01`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly.
 - Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
 - Status: pipeline-only commit on `fix/0.8.01-ui-integration` (registry commit, same pattern as `7d45df1d`); recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 318 = 2026127318`, suffix 318, greater than patch 317's `2026127317`. Driver tests and main replay passed. No platform build or packaging was run.
+
+
+## R-MAIN-037: Complete the dashboard, ping and Xray checklist fixes on the integrated tree
+
+- Source: owner order of 26 Dec 2026 to finish the whole 22-item 0.8.01 checklist and prepare the release; mixed-subscription import defects deferred by the owner to 0.8.10.
+- Requirement: filter focus toggles off on a repeated DIRECT/bypassed chip; the Network portal centre draws no group icon; TV D-pad Up from the mode control returns to the gateway; the Xray whole-list sweep shares one 120 s budget so each visible row yields a delay or an honest timeout; the Motorola three-slot ping history keeps its applied scope and identity and drops duplicate echoes.
+- Acceptance: RED/GREEN Dart tests for each fix, integrated dashboard+providers+xray gate green, analyzer clean, main replay with zero differing paths and reverse pass.
+- Status: product commit `6c577b75`, patch 100; gate 1618 passed / 2 skipped; analyzer and diff check clean; main replay passed. No build, installation or publication was run in this step.
+
+## R-MAIN-038: Advance the release driver to patch 319
+
+- Source: owner freeze order for the integrated 0.8.01 checklist candidate.
+- Requirement: set release driver `PATCH = 319` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly.
+- Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
+- Status: pipeline-only commit; recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 319 = 2026127319`, suffix 319, greater than patch 318's `2026127318`. Driver tests and main replay passed. No platform build or packaging was run.

@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "d94c87368dc22bf9dc536b6cb2861e1b2f979aa5",
+ "product_tree": "73e9cfb653dc09de735bcebb608df21d76cae62a",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2105,6 +2105,38 @@
    ],
    "sha256": "90c96ed8ea348d865d569c63d1518558fc49499af6e966224361edae12c57c68",
    "bytes": 367801
+  },
+  {
+   "id": "dashboard-xray-ping-checklist",
+   "file": "100-dashboard-xray-ping-checklist.patch",
+   "title": "Dashboard focus/card fixes, Xray sweep budget, Motorola ping history and TV gateway focus",
+   "requirement": "R-MAIN-037: complete the owner 0.8.01 checklist fixes on the integrated tree \u2014 filter focus toggles off, no group icon in the Network portal centre, TV D-pad skips cards and returns to the gateway, Xray whole-list sweep shares one 120 s budget so every visible row gets a value or honest timeout, Motorola three-slot ping history keeps its applied scope and identity.",
+   "paths": [
+    "android/app/src/main/kotlin/com/follow/clashx/models/State.kt",
+    "android/tests/app/ServiceStateMachineTest.kt",
+    "lib/core/xray_ping.dart",
+    "lib/providers/actions/setup.dart",
+    "lib/providers/state/portal_delay_reports.dart",
+    "lib/providers/state/system.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/widgets/profiles.dart",
+    "test/core/xray_ping_test.dart",
+    "test/manager/core_manager_test.dart",
+    "test/providers/custom_state_test.dart",
+    "test/views/dashboard/auto_ping_battery_warning_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_direct_bus_test.dart",
+    "test/views/dashboard/portal_engine_history_test.dart",
+    "test/views/dashboard/portal_filter_circuit_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_ui317_integration_test.dart",
+    "test/views/dashboard/xray_sweep_deadline_test.dart"
+   ],
+   "sha256": "fbb2bd48afc007185cc731e04bdaad8cb72c6057a9eee0f45bf0ad8a794a2f08",
+   "bytes": 87624
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

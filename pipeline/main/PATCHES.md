@@ -224,3 +224,16 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-036. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 317 → 318 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
 - Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 318 = 2026127318`, suffix 318, greater than patch 317's `2026127317` — monotonic.
 - Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports zero differing paths, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
+
+
+## 100-dashboard-xray-ping-checklist.patch
+
+- Requirement: R-MAIN-037. Product commit `6c577b75` (22 product paths); patch SHA-256 `fbb2bd48afc007185cc731e04bdaad8cb72c6057a9eee0f45bf0ad8a794a2f08`, 87624 bytes.
+- Change: filter focus toggles off on a repeated DIRECT/bypassed chip and stays a purely visual selection; Network mode no longer draws a group icon in the portal centre; TV D-pad Up from the mode control returns focus to the gateway; the Xray whole-list sweep shares one 120 s budget across batches, worker rounds and fallbacks so every visible row gets a measured delay or an honest timeout; the Motorola three-slot ping history keeps its applied scope/identity across saved state and suppresses duplicate echoes.
+- Verification: integrated dashboard+providers+xray gate 1618 passed / 2 skipped, `flutter analyze` clean, `git diff --check` clean; full main replay passed. No platform build or packaging was run; installed behavior was not tested.
+
+## Release driver patch 319 (pipeline-only)
+
+- Requirement: R-MAIN-038. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 318 -> 319 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
+- Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 319 = 2026127319`, suffix 319, greater than patch 318's `2026127318` - monotonic.
+- Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports zero differing paths, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
