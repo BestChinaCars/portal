@@ -37,7 +37,7 @@ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
         tutorialScreenCloser,
         tutorialScreenOpened;
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
-import 'package:fl_clash/widgets/widgets.dart' show CommonTargetIcon, CountryFlag;
+import 'package:fl_clash/widgets/widgets.dart' show CommonTargetIcon;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -264,49 +264,16 @@ void main() {
     child: Scaffold(body: HeroDashboard(space: true)),
   );
 
-  testWidgets('Space keeps settings accessible before adding a subscription', (
-    tester,
-  ) async {
-    setUp_();
-    await pump(tester, child: spaceDashboard, size: const Size(320, 640));
-    expect(find.byType(AddProfileForm), findsOneWidget);
-    expect(find.byGlyph(AppGlyphs.settings).hitTestable(), findsOneWidget);
-    expect(find.byType(PortalGatewayCore), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 1));
-  });
-
   testWidgets(
-    'Space caption toggles the portal and both status lines follow it',
+    'Space uses the same add-profile screen before adding a subscription',
     (tester) async {
-      setUp_(profiles: [_profile()]);
-      await pump(tester, child: spaceDashboard);
-      final plan = find.byType(PortalPlanCard);
-      expect(find.text('Open portal'), findsOneWidget);
-      expect(
-        find.descendant(of: plan, matching: find.text('Disconnected')),
-        findsNWidgets(2),
-      );
-      await tester.tap(find.text('Open portal'));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Close portal'), findsOneWidget);
-      expect(
-        find.descendant(of: plan, matching: find.text('Connected')),
-        findsNWidgets(2),
-      );
-      expect(
-        find.descendant(of: plan, matching: find.byGlyph(AppGlyphs.swap)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: plan, matching: find.byGlyph(AppGlyphs.key)),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Close portal'));
-      await tester.pump();
-      expect(find.text('Open portal'), findsOneWidget);
+      setUp_();
+      await pump(tester, child: spaceDashboard, size: const Size(320, 640));
+      expect(find.byType(AddProfileForm), findsOneWidget);
+      expect(find.byGlyph(AppGlyphs.settings), findsNothing);
+      expect(find.text(appName), findsOneWidget);
+      expect(find.byTooltip('Open portal'), findsNothing);
+      expect(find.byType(PortalGatewayCore), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
@@ -314,7 +281,38 @@ void main() {
   );
 
   testWidgets(
-    'Space phone header, gateway, Rules and flagged rows follow StartScreen',
+    'Space toggles through the gateway and keeps the timer and plan card',
+    (tester) async {
+      setUp_(profiles: [_profile()]);
+      await pump(tester, child: spaceDashboard);
+      final plan = find.byType(PortalPlanCard);
+      final gateway = find.byType(PortalGatewayCore);
+      final planRect = tester.getRect(plan);
+      for (final label in ['Open portal', 'Close portal']) {
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(find.text(label), findsNothing);
+        expect(tester.getRect(plan), planRect);
+        expect(
+          find.descendant(of: plan, matching: find.text('— / —')),
+          findsOneWidget,
+        );
+        final timer = tester.getRect(find.text('00:00:00'));
+        expect(timer.top, greaterThan(tester.getRect(gateway).bottom));
+        expect(timer.bottom, lessThan(planRect.top));
+        await tester.tap(gateway);
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(find.byTooltip('Open portal'), findsOneWidget);
+      expect(container.read(isStartProvider), isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'Space shows the subscription header, Classic actions, flag and selected П',
     (tester) async {
       setUp_(
         profiles: [
@@ -333,8 +331,13 @@ void main() {
           .update((s) => s.copyWith(mode: Mode.rule));
       await pump(tester, child: spaceDashboard, size: const Size(432, 910.5));
       await tester.pump(const Duration(milliseconds: 600));
-      final title = tester.getRect(find.text('portal-connect').first);
-      expect(title.center.dx, closeTo(216, 1));
+      final header = find.text('Trial').first;
+      final title = tester.getRect(header);
+      // The app around Space uses a light theme in this fixture.
+      expect(
+        tester.widget<Text>(header).style!.color,
+        Theme.of(tester.element(header)).colorScheme.onSurface,
+      );
       expect(
         tester.getCenter(find.byGlyph(AppGlyphs.appsList)).dx,
         lessThan(title.left),
@@ -345,28 +348,35 @@ void main() {
       );
       final portal = tester.getRect(find.byType(PortalGatewayCore));
       expect(portal.center.dx, closeTo(216, 1));
-      expect(portal.width, inInclusiveRange(190, 235));
+      expect(portal.size, const Size.square(168));
       expect(portal.top, greaterThan(title.bottom));
-      final caption = tester.getRect(find.text('Close portal'));
-      expect(caption.top, greaterThan(portal.bottom));
       final plan = tester.getRect(find.byType(PortalPlanCard));
-      expect(plan.top, greaterThan(caption.bottom));
-      final rules = tester.getRect(find.text('Rules'));
-      expect(rules.top, greaterThan(plan.bottom));
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-      final row = find.widgetWithText(ListTile, 'Germany');
-      expect(tester.getRect(row).top, greaterThan(rules.bottom));
+      expect(plan.top, greaterThan(portal.bottom));
+      final selector = tester.getRect(
+        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+      );
+      expect(selector.top, greaterThan(plan.bottom));
+      expect(find.text('Simple\nmode'), findsOneWidget);
+      expect(find.text('Portal\nnetwork'), findsOneWidget);
+      expect(find.byType(Switch), findsNothing);
+      final strip = tester.getRect(
+        find.byKey(tutorialKeys[TutorialTarget.chipStrip]!),
+      );
+      expect(strip.top, greaterThan(selector.bottom));
+      final row = find.widgetWithText(ListTile, '🇩🇪 Germany');
+      expect(tester.getRect(row).top, greaterThanOrEqualTo(strip.bottom));
       expect(
         find.descendant(of: row, matching: find.byGlyph(AppGlyphs.globe)),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
-        tester
-            .widget<CountryFlag>(
-              find.descendant(of: row, matching: find.byType(CountryFlag)),
-            )
-            .countryCode,
-        'DE',
+        find.descendant(
+          of: row,
+          matching: find.image(
+            const AssetImage('assets/images/portal_glyph.png'),
+          ),
+        ),
+        findsOneWidget,
       );
       expect(
         find.descendant(of: row, matching: find.text('SS')),
@@ -409,10 +419,12 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 600));
-      final row = find.widgetWithText(ListTile, 'Germany');
+      final row = find.widgetWithText(ListTile, '🇩🇪 Germany');
       expect(
         tester
-            .getSize(find.descendant(of: row, matching: find.text('Germany')))
+            .getSize(
+              find.descendant(of: row, matching: find.text('🇩🇪 Germany')),
+            )
             .width,
         greaterThan(64),
       );
@@ -461,16 +473,35 @@ void main() {
         );
         flow.onTraffic({name: (upload: 4096, download: 2048)}, now);
       }
-      await pump(tester, child: spaceDashboard, size: size);
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(tester.takeException(), isNull);
+      // Classic reserves the bottom-right slot for DIRECT and keeps
+      // excess ordinary filters accessible through the chip strip.
       final circuit = find.byType(PortalFilterCircuit);
-      for (final name in names) {
-        expect(
-          find.descendant(of: circuit, matching: find.text(name)),
-          findsOneWidget,
-        );
+      Future<List<String>> visibleNames(Widget? child) async {
+        await pump(tester, child: child, size: size);
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(tester.takeException(), isNull);
+        expect(_directLabel(), findsOneWidget);
+        expect(tester.getSize(circuit).height, PortalCircuitLayout.height);
+        final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+        for (final name in names) {
+          expect(
+            find.descendant(of: strip, matching: find.text(name)),
+            findsOneWidget,
+          );
+        }
+        return [
+          for (final name in names)
+            if (find
+                .descendant(of: circuit, matching: find.text(name))
+                .evaluate()
+                .isNotEmpty)
+              name,
+        ];
       }
+
+      final classic = await visibleNames(null);
+      expect(classic, containsAll([...names.take(5), ...names.skip(10)]));
+      expect(await visibleNames(spaceDashboard), classic);
       final row = find.widgetWithText(ListTile, 'Node A');
       await tester.ensureVisible(row);
       await tester.pump();
@@ -2018,9 +2049,12 @@ void main() {
       select(ThemeStyle.space);
       await tester.pump();
       await tester.pump();
-      expect(find.text('Rules'), findsOneWidget);
-      expect(find.text('Close portal'), findsOneWidget);
-      expect(tester.getSize(gateway).height, greaterThan(168));
+      expect(find.text('Rules'), findsNothing);
+      expect(find.byTooltip('Close portal'), findsOneWidget);
+      expect(find.text('Simple\nmode'), findsOneWidget);
+      expect(find.text('Portal\nnetwork'), findsOneWidget);
+      expect(tester.getSize(gateway), const Size.square(168));
+      expect(tester.widget<PortalGatewayCore>(gateway).spaceHeight, 168);
       expect(
         Theme.of(tester.element(gateway)).colorScheme.surface,
         const Color(0xff160337),

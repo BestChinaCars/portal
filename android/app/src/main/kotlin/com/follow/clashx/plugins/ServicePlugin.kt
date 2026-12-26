@@ -190,16 +190,19 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         @Volatile
         var mainThreadPoster: ((Runnable) -> Unit)? = null
 
-        fun notifyPingRequested(): Boolean {
+        fun notifyPingRequested(token: Long = 0L, onHandoff: () -> Unit = {}): Boolean {
             val channel = appChannel ?: return false
+            // Retire the old reading before dispatching to Flutter. An instant app
+            // result must never arrive before the deferred handoff and be cleared.
+            onHandoff()
             // The receiver's handlePingAction runs on a worker thread, and the channel must
             // reach the main thread before invoking — the same hop as the ping events below.
             val poster = mainThreadPoster
             if (poster != null) {
-                poster(Runnable { channel.invokeMethod("pingRequested", null) })
+                poster(Runnable { channel.invokeMethod("pingRequested", token) })
             } else {
                 Handler(Looper.getMainLooper()).post {
-                    channel.invokeMethod("pingRequested", null)
+                    channel.invokeMethod("pingRequested", token)
                 }
             }
             return true

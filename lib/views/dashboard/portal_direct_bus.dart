@@ -82,7 +82,7 @@ class PortalDirectBusGeometry {
 
   final bool space;
   PortalCircuitLayout get layout =>
-      PortalCircuitLayout(width: width, flows: flows, space: space);
+      PortalCircuitLayout(width: width, flows: flows);
   List<PortalCardSlot> get visibleSlots => [
     for (final slot in layout.slots)
       if (circuitTop + slot.rect.bottom > 0 &&

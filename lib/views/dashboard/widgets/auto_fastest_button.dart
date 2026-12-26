@@ -28,6 +28,7 @@ class AutoFastestButton extends StatefulWidget {
     this.onLongPress,
     this.onLongPressStart,
     this.semanticLabel,
+    this.inactiveColor,
     this.width = 56,
     this.height = 48,
   }) : assert(
@@ -43,6 +44,9 @@ class AutoFastestButton extends StatefulWidget {
 
   /// Whether automatic fastest-server selection is armed.
   final bool enabled;
+
+  /// Optional ink for surfaces where the default dimmed label loses contrast.
+  final Color? inactiveColor;
 
   /// The tap: toggle the automatic selection.
   final VoidCallback onTap;
@@ -116,7 +120,9 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
     _syncPulse(animate);
 
     const onColor = AutoFastestButton.onColor;
-    final offColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
+    final offColor =
+        widget.inactiveColor ??
+        colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
     final base = theme.textTheme.labelSmall;
 
     final label = Column(

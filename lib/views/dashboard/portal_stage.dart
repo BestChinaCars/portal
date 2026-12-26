@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Only descendants of the Space hero use its layout. Dialogs and other
+/// Only descendants of the Space hero use its dark palette. Dialogs and other
 /// routes keep the app's selected brightness and ordinary controls.
 class PortalSpaceScope extends InheritedWidget {
   const PortalSpaceScope({super.key, required super.child});
@@ -155,7 +155,8 @@ class PortalStagePainter extends CustomPainter {
       );
     }
     canvas.translate(cx, y);
-    canvas.scale(1, .40);
+    // Keep the bright part of the reflection above the elapsed time.
+    canvas.scale(1, .17);
     final glow = Rect.fromCircle(center: Offset.zero, radius: w * .67);
     final light = lit ? PortalPalette.cyan : PortalPalette.violet;
     paint.shader = RadialGradient(

@@ -6,6 +6,7 @@ import '../../helpers/scratch_temp.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/theme_manager.dart';
 import 'package:fl_clash/models/models.dart';
@@ -16,6 +17,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
@@ -24,7 +26,10 @@ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
 import 'package:fl_clash/views/dashboard/portal_stage.dart';
+import 'package:fl_clash/views/dashboard/widgets/auto_exclusion_tutorial.dart';
+import 'package:fl_clash/views/dashboard/widgets/auto_fastest_button.dart';
 import 'package:fl_clash/views/theme.dart';
+import 'package:fl_clash/views/tools.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,7 +92,7 @@ void main() {
   setUpAll(() async {
     // Use real glyphs in the review images. Ahem renders text as blocks.
     final font = Platform.environment['PORTAL_PROOF_FONT'];
-    final loader = FontLoader('Roboto')
+    final loader = FontLoader('ProofText')
       ..addFont(
         font == null
             ? rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf')
@@ -96,9 +101,13 @@ void main() {
               ).readAsBytes().then((data) => ByteData.sublistView(data)),
       );
     await loader.load();
-    final flags = FontLoader('Twemoji')
-      ..addFont(rootBundle.load('assets/fonts/Twemoji.Mozilla.ttf'));
-    await flags.load();
+    // Widget tests have no system emoji fallback. With ProofText selected,
+    // the app's Android fallback is Roboto. Supply the bundled flags there.
+    for (final family in ['Twemoji', 'Roboto']) {
+      final flags = FontLoader(family)
+        ..addFont(rootBundle.load('assets/fonts/Twemoji.Mozilla.ttf'));
+      await flags.load();
+    }
     final home = scratchTempDir('bus-proof');
     addTearDown(() => trashDir(home));
     await useAppPaths(home);
@@ -126,7 +135,7 @@ void main() {
   testWidgets('Space can be selected and left from Russian theme settings', (
     tester,
   ) async {
-    const size = Size(432, 910.5);
+    const size = Size(432, 910);
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -138,29 +147,42 @@ void main() {
           (_, _) => defaultThemeProps.copyWith(
             themeMode: ThemeMode.dark,
             style: ThemeStyle.enhanced,
+            fontFamily: 'ProofText',
           ),
         ),
       ],
     );
     addTearDown(container.dispose);
     globalState.container = container;
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: Consumer(
-          builder: (_, ref, _) => TestApp(
-            locale: const Locale('ru'),
-            themeMode: ThemeMode.dark,
-            darkTheme: watchAppTheme(ref, Brightness.dark),
-            child: const RepaintBoundary(
-              key: ValueKey('theme-proof'),
-              child: ThemeView(),
+    Future<void> settings(Widget screen) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: Consumer(
+            builder: (_, ref, _) => TestApp(
+              locale: const Locale('ru'),
+              themeMode: ThemeMode.dark,
+              darkTheme: watchAppTheme(ref, Brightness.dark),
+              child: RepaintBoundary(
+                key: const ValueKey('theme-proof'),
+                child: screen,
+              ),
             ),
           ),
         ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<ui.Image> capture(String name) => capturePng(
+      tester,
+      tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('theme-proof')),
       ),
+      2,
+      name,
     );
-    await tester.pumpAndSettle();
+    await settings(const ThemeView());
     final classic = container.read(themeSettingProvider);
     ColorScheme chrome() =>
         Theme.of(tester.element(find.text('Режим темы'))).colorScheme;
@@ -170,6 +192,7 @@ void main() {
       alignment: .42,
     );
     await tester.pumpAndSettle();
+    await capture('hero-settings-432');
     await tester.tap(find.text('Portal Space'));
     await tester.pumpAndSettle();
     expect(
@@ -179,19 +202,364 @@ void main() {
     expect(chrome().surface, const Color(0xff160337));
     expect(find.text('FLClashX'), findsOneWidget);
     expect(find.text('Portal Classic'), findsOneWidget);
-    await capturePng(
-      tester,
-      tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(const ValueKey('theme-proof')),
-      ),
-      2,
-      'space-settings-432',
-    );
+    await capture('space-settings-432');
     await tester.tap(find.text('Portal Classic'));
     await tester.pumpAndSettle();
     expect(container.read(themeSettingProvider), classic);
     expect(chrome(), originalColors);
+    await settings(const ToolsView());
+    final language = find.text('Язык').first;
+    final position = tester.getRect(language);
+    await capture('hero-tools-432');
+    container
+        .read(themeSettingProvider.notifier)
+        .update((props) => props.copyWith(style: ThemeStyle.space));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(language), position);
+    await capture('space-tools-432');
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  Future<ProviderContainer> pumpDashboard(
+    WidgetTester tester,
+    ThemeStyle style,
+    Mode mode,
+    Size size,
+    double ratio,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    const profile = Profile(
+      id: 1,
+      type: ProfileType.url,
+      url: 'https://sub.example.com/abc',
+      label: 'Northern Lights',
+      autoUpdateDuration: Duration.zero,
+      subscriptionInfo: SubscriptionInfo(
+        download: 12884901888,
+        total: 107374182400,
+        expire: 1893456000,
+      ),
+      providerHeaders: {
+        'flclashx-servicename': 'Aurora',
+        'profile-web-page-url': 'https://sub.example.com',
+        'support-url': 'https://help.example.com',
+      },
+    );
+    final now = DateTime.now();
+    final container = ProviderContainer(
+      overrides: [
+        portalFilterClockProvider.overrideWithValue(() => now),
+        if (mode == Mode.global)
+          xrayServersProvider.overrideWith(
+            (_) async => [
+              for (final proxy in _group('Media').all)
+                XrayServerConfig(
+                  name: proxy.name,
+                  protocol: proxy.type,
+                  port: 443,
+                  config: const {},
+                ),
+            ],
+          ),
+        initProvider.overrideWithBuild((_, _) => true),
+        panelLogoPathProvider.overrideWith((_, _) async => null),
+        profilesProvider.overrideWith(() => TestProfiles([profile])),
+        outboundIpProbeProvider.overrideWith(_Ips.new),
+        ipQualityProvider.overrideWith(
+          (_, ip) async => IpQuality(
+            ip: ip,
+            source: IpQualitySource.ipInfo,
+            type: IpType.residential,
+            organization: 'Example',
+            asn: 64500,
+          ),
+        ),
+        setupActionProvider.overrideWith(_RecordingSetupAction.new),
+        excludeSSIDsProvider.overrideWithValue(const ['Demo Wi-Fi']),
+        viewSizeProvider.overrideWithBuild((_, _) => size),
+        portalAvailabilityProvider.overrideWith(
+          (ref) => (
+            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
+          ),
+        ),
+      ],
+    );
+    globalState.container = container;
+    container
+        .read(themeSettingProvider.notifier)
+        .update(
+          (props) => props.copyWith(style: style, fontFamily: 'ProofText'),
+        );
+    container.listen(currentProfileIdProvider, (_, _) {});
+    container.read(currentProfileIdProvider.notifier).value = profile.id;
+    container.read(portalProfileSlotsProvider.notifier).restore((
+      networkProfileId: 1,
+      simpleProfileId: 1,
+      simpleProfileFormat: SimplePortalFormat.xray,
+      simpleProfileVariantId: null,
+    ));
+    container
+        .read(appSettingProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            portalPingRulesEnabled: false,
+            portalPingXrayEnabled: false,
+            portalSimpleIntroSeen: true,
+          ),
+        );
+    if (mode == Mode.global) {
+      container.read(portalSelectionProvider.notifier).pickXray('🇫🇮 Finland');
+    }
+    container.listen(groupsProvider, (_, _) {});
+    container.read(groupsProvider.notifier).value = indexGroupMembers([
+      _group('Media'),
+      _group('Chat'),
+    ]);
+    container.read(runTimeProvider.notifier).value = 754000;
+    container.read(totalTrafficProvider.notifier).value = const Traffic(
+      up: 4096,
+      down: 20480,
+    );
+    container
+        .read(requestsProvider.notifier)
+        .addRequest(
+          TrackerInfo(
+            id: 'portal-b',
+            start: now,
+            metadata: const Metadata(),
+            chains: const ['🇫🇮 Finland', 'Chat'],
+            rule: 'MATCH',
+            rulePayload: '',
+          ),
+        );
+    container
+        .read(trafficsProvider.notifier)
+        .addTraffic(const Traffic(up: 1024, down: 0));
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: mode));
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(
+      TrackerInfo(
+        id: 'direct-a',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['DIRECT', 'Media'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+      now.subtract(const Duration(seconds: 1)),
+    );
+    sink.onRequest(
+      TrackerInfo(
+        id: 'portal-b',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['🇫🇮 Finland', 'Chat'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+      now.subtract(const Duration(seconds: 1)),
+    );
+    sink.onTraffic({
+      'direct-a': (upload: 4096, download: 2048),
+      'portal-b': (upload: 1024, download: 0),
+    }, now);
+
+    tester.view.physicalSize = size * ratio;
+    tester.view.devicePixelRatio = ratio;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: RepaintBoundary(
+          key: const ValueKey('screen-proof'),
+          child: Consumer(
+            builder: (_, ref, _) => TestApp(
+              locale: const Locale('en'),
+              themeMode: ThemeMode.dark,
+              darkTheme: watchAppTheme(ref, Brightness.dark),
+              child: const Scaffold(
+                body: RepaintBoundary(
+                  key: ValueKey('portal-proof'),
+                  child: SizedBox.expand(
+                    child: PortalVisualFocusScope(child: DashboardView()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    return container;
+  }
+
+  for (final mode in [Mode.global, Mode.rule]) {
+    testWidgets(
+      'Space matches Classic controls, labels and positions at 432x910 in $mode',
+      (tester) async {
+        const size = Size(432, 910);
+        Future<List<Object>> snapshot(ThemeStyle style) async {
+          final container = await pumpDashboard(tester, style, mode, size, 2);
+          // Keep tree order, including full labels before ellipsis, action
+          // tooltips and glyphs. Compare the boxes of the actual controls too.
+          final items = <Object>[];
+          final dashboard = find.descendant(
+            of: find.byType(DashboardView),
+            matching: find.byWidgetPredicate((_) => true),
+          );
+          for (final element in dashboard.evaluate()) {
+            final widget = element.widget;
+            if (widget is Text) {
+              items.add(widget.data ?? widget.textSpan!.toPlainText());
+            } else if (widget is Tooltip) {
+              items.add((Tooltip, widget.message));
+            } else if (widget is GlyphIcon) {
+              items.add(widget.glyph);
+            } else if (widget is Image && widget.image is AssetImage) {
+              items.add((widget.image as AssetImage).assetName);
+            } else if (widget is PortalGatewayCore ||
+                widget is PortalPlanCard ||
+                widget is PortalModeSwitch ||
+                widget is SegmentedControl<bool> ||
+                widget is AutoFastestButton ||
+                widget is IconButton ||
+                widget is ChoiceChip ||
+                widget is ListTile) {
+              final box = element.findRenderObject()! as RenderBox;
+              items.add((
+                widget.runtimeType,
+                box.localToGlobal(Offset.zero) & box.size,
+              ));
+            }
+          }
+          expect(tester.takeException(), isNull);
+          if (mode == Mode.global) {
+            if (style == ThemeStyle.space) {
+              for (final label in ['Auto', 'Fastest']) {
+                final item = find.text(label);
+                final scheme = Theme.of(tester.element(item)).colorScheme;
+                final ink = tester.widget<Text>(item).style!.color!;
+                final bg = scheme.surfaceContainerHigh;
+                expect(
+                  (Color.alphaBlend(ink, bg).computeLuminance() + .05) /
+                      (bg.computeLuminance() + .05),
+                  greaterThanOrEqualTo(4.5),
+                  reason: label,
+                );
+              }
+            }
+            await capturePng(
+              tester,
+              tester.renderObject<RenderRepaintBoundary>(
+                find.byKey(const ValueKey('portal-proof')),
+              ),
+              2,
+              style == ThemeStyle.space
+                  ? 'space-simple-432'
+                  : 'hero-simple-432',
+            );
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
+          container.dispose();
+          await tester.pump(const Duration(milliseconds: 1));
+          return items;
+        }
+
+        final classic = await snapshot(ThemeStyle.enhanced);
+        expect(
+          classic,
+          containsAllInOrder([
+            'Aurora',
+            '00:12:34',
+            '12GB / 100GB',
+            'Simple\nmode',
+            'Portal\nnetwork',
+            if (mode == Mode.global) ...[
+              'Auto',
+              'Fastest',
+            ] else ...[
+              'Media',
+              'Chat',
+            ],
+            'assets/images/portal_glyph.png',
+            '🇫🇮 Finland',
+            'VLESS',
+          ]),
+        );
+        expect(await snapshot(ThemeStyle.space), classic);
+      },
+    );
+  }
+
+  testWidgets('Space AUTO spotlight paints a changed checkbox before OK', (
+    tester,
+  ) async {
+    const ratio = 2.0;
+    // The full-screen capture includes the root Overlay, above the dashboard.
+    final banner = WidgetsApp.debugAllowBannerOverride;
+    WidgetsApp.debugAllowBannerOverride = false;
+    addTearDown(() => WidgetsApp.debugAllowBannerOverride = banner);
+    final container = await pumpDashboard(
+      tester,
+      ThemeStyle.space,
+      Mode.global,
+      const Size(432, 910),
+      ratio,
+    );
+    addTearDown(container.dispose);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('screen-proof')),
+    );
+    const name = '🇩🇪 Germany';
+    final row = find.widgetWithText(ListTile, name);
+    final check = find.byKey(const ValueKey('portal-auto-checkbox-$name'));
+    final ok = find.byKey(autoExclusionTutorialOkKey);
+    await tester.longPress(find.byType(AutoFastestButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ok, findsOneWidget);
+    expect(tester.widget<Checkbox>(check).value, isTrue);
+    final center = tester.getCenter(check);
+    // Compare the painted fill inside the box. A stopped check animation
+    // can otherwise display a tick even with Checkbox.value already false.
+    Future<int> fill(String state) async {
+      final image = await capturePng(
+        tester,
+        boundary,
+        ratio,
+        'space-auto-$state-432',
+      );
+      final rgba = (await tester.runAsync(() => image.toByteData()))!;
+      final x = ((center.dx + 4) * ratio).round();
+      final y = ((center.dy + 4) * ratio).round();
+      return rgba.getUint32((y * image.width + x) * 4);
+    }
+
+    final checked = await fill('before');
+    await tester.tap(row);
+    await tester.pump();
+    expect(tester.widget<Checkbox>(check).value, isFalse);
+    expect(await fill('draft'), isNot(checked));
+    expect(container.read(appSettingProvider).portalAutoExcludedNodes, isEmpty);
+    await tester.tap(ok);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      container.read(appSettingProvider).portalAutoExcludedNodes['1'],
+      contains(name),
+    );
+    expect(ok, findsNothing);
+    await capturePng(tester, boundary, ratio, 'space-auto-saved-432');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   for (final style in [ThemeStyle.enhanced, ThemeStyle.space]) {
@@ -199,132 +567,20 @@ void main() {
     testWidgets(
       '$style ordinary wires reach the viewport edge and the DIRECT wire drops down then right',
       (tester) async {
-        tester.binding.handleAppLifecycleStateChanged(
-          AppLifecycleState.resumed,
-        );
-        addTearDown(() {
-          tester.binding.handleAppLifecycleStateChanged(
-            AppLifecycleState.resumed,
-          );
-        });
         for (final size in [
-          if (space) const Size(432, 910.5),
+          const Size(432, 910),
+          const Size(320, 720),
           const Size(450, 900),
           const Size(1280, 800),
         ]) {
-          const profile = Profile(
-            id: 1,
-            type: ProfileType.url,
-            url: 'https://sub.example.com/abc',
-            label: 'P1',
-            autoUpdateDuration: Duration.zero,
-            providerHeaders: {},
-          );
-          final now = DateTime.now();
-          final container = ProviderContainer(
-            overrides: [
-              portalFilterClockProvider.overrideWithValue(() => now),
-              initProvider.overrideWithBuild((_, _) => true),
-              panelLogoPathProvider.overrideWith((_, _) async => null),
-              profilesProvider.overrideWith(() => TestProfiles([profile])),
-              outboundIpProbeProvider.overrideWith(_Ips.new),
-              ipQualityProvider.overrideWith(
-                (_, ip) async => IpQuality(
-                  ip: ip,
-                  source: IpQualitySource.ipInfo,
-                  type: IpType.residential,
-                  organization: 'Example',
-                  asn: 64500,
-                ),
-              ),
-              setupActionProvider.overrideWith(_RecordingSetupAction.new),
-              excludeSSIDsProvider.overrideWithValue(const ['Demo Wi-Fi']),
-              viewSizeProvider.overrideWithBuild((_, _) => size),
-              portalAvailabilityProvider.overrideWith(
-                (ref) => (
-                  engine: (
-                    available: true,
-                    strikes: const FeedStrikes(),
-                    reason: '',
-                  ),
-                  xray: (
-                    available: true,
-                    strikes: const FeedStrikes(),
-                    reason: '',
-                  ),
-                ),
-              ),
-            ],
-          );
-          addTearDown(container.dispose);
-          globalState.container = container;
-          container
-              .read(themeSettingProvider.notifier)
-              .update((props) => props.copyWith(style: style));
-          container.listen(currentProfileIdProvider, (_, _) {});
-          container.read(currentProfileIdProvider.notifier).value = profile.id;
-          container.listen(groupsProvider, (_, _) {});
-          container.read(groupsProvider.notifier).value = indexGroupMembers([
-            _group('Media'),
-            _group('Chat'),
-          ]);
-          container.read(runTimeProvider.notifier).value = 1;
-          container
-              .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith(mode: Mode.rule));
-          final sink = container.read(portalFlowProvider.notifier);
-          sink.onRequest(
-            TrackerInfo(
-              id: 'direct-a',
-              start: now,
-              metadata: const Metadata(),
-              chains: const ['DIRECT', 'Media'],
-              rule: 'MATCH',
-              rulePayload: '',
-            ),
-            now.subtract(const Duration(seconds: 1)),
-          );
-          sink.onRequest(
-            TrackerInfo(
-              id: 'portal-b',
-              start: now,
-              metadata: const Metadata(),
-              chains: const ['🇫🇮 Finland', 'Chat'],
-              rule: 'MATCH',
-              rulePayload: '',
-            ),
-            now.subtract(const Duration(seconds: 1)),
-          );
-          sink.onTraffic({
-            'direct-a': (upload: 4096, download: 2048),
-            'portal-b': (upload: 1024, download: 0),
-          }, now);
-
           final ratio = size.width == 432 ? 2.0 : 1.0;
-          tester.view.physicalSize = size * ratio;
-          tester.view.devicePixelRatio = ratio;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: const TestApp(
-                locale: Locale('en'),
-                child: Scaffold(
-                  body: RepaintBoundary(
-                    key: ValueKey('portal-proof'),
-                    child: SizedBox.expand(
-                      child: PortalVisualFocusScope(child: DashboardView()),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          final container = await pumpDashboard(
+            tester,
+            style,
+            Mode.rule,
+            size,
+            ratio,
           );
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 250));
-          await tester.pump(const Duration(milliseconds: 500));
-
           final busPaint = find.byWidgetPredicate(
             (widget) =>
                 widget is CustomPaint &&
@@ -373,6 +629,17 @@ void main() {
 
           expect(geometry.space, space);
           if (space) {
+            for (final slot in geometry.visibleSlots) {
+              final card = slot.rect.translate(
+                geometry.circuitLeft,
+                geometry.circuitTop,
+              );
+              expect(
+                gate.overlaps(card),
+                isFalse,
+                reason: '${size.width}: ${slot.flow.name}',
+              );
+            }
             expect(find.text('VLESS'), findsNWidgets(6));
             final circuit = find.byType(PortalFilterCircuit);
             final footer = find.descendant(
@@ -507,7 +774,7 @@ void main() {
             );
           }
 
-          if (ratio == 2) {
+          if (space && ratio == 2) {
             Future<ByteData> frame() async => (await tester.runAsync(() async {
               final snapshot = await boundary.toImage(pixelRatio: ratio);
               try {
@@ -563,7 +830,7 @@ void main() {
               expect(changes(stroke.deflate(4)), 0);
             }
             // Capture outside the shared gate: even the static glow, floor
-            // and status panels must disappear when the window is hidden.
+            // and subscription card must disappear when the window is hidden.
             final window = container.read(portalWindowVisualProvider.notifier);
             window.setVisible(false);
             await tester.pump();
@@ -582,14 +849,21 @@ void main() {
             await tester.pump();
             await tester.pump();
             expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
-            expect(find.text('Suspended…'), findsNWidgets(2));
+            expect(find.byTooltip('Suspended…'), findsOneWidget);
+            expect(find.text('00:12:34'), findsOneWidget);
+            expect(
+              tester
+                  .widget<PortalGatewayCore>(find.byType(PortalGatewayCore))
+                  .suspended,
+              isTrue,
+            );
             expect(container.read(isStartProvider), isTrue);
             await capture('suspended');
             container.read(currentSSIDProvider.notifier).value = 'Home';
             await tester.pump();
             await tester.pump();
             expect(find.byGlyph(AppGlyphs.wifiOff), findsNothing);
-            expect(find.text('Connected'), findsNWidgets(2));
+            expect(find.byTooltip('Close portal'), findsOneWidget);
             expect(container.read(isStartProvider), isTrue);
 
             // Simulate the runtime going idle outside the dashboard. No fake
@@ -598,8 +872,9 @@ void main() {
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 600));
             await tester.pump();
-            expect(find.text('Open portal'), findsOneWidget);
-            expect(find.text('Disconnected'), findsNWidgets(2));
+            expect(find.byTooltip('Open portal'), findsOneWidget);
+            expect(find.text('00:00:00'), findsOneWidget);
+            expect(find.byType(PortalPlanCard), findsOneWidget);
             expect(busPaint, findsNothing);
             expect(tester.getRect(find.byType(PortalGatewayCore)), gate);
             await capture('off');

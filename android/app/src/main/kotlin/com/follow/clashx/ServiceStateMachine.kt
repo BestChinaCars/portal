@@ -64,6 +64,8 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     private var pendingPingIdentity: NativePingIdentity? = null
     private var pingResultInvalidated = false
+    private var pingToken = 0L
+    private var deferredPing = false
 
     @Volatile
     private var nativeListenerActive = false
@@ -314,6 +316,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         freshness.resetForRun()
         pendingPingIdentity = null
         pingInFlight.set(false)
+        deferredPing = false
         pingError = ""
         applySharedState()
     }
@@ -339,10 +342,23 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             return
         }
         val identity = pendingPingIdentity ?: freshness.pingIdentity()
-        pendingPingIdentity = null
-        pingInFlight.set(false)
         val targetLeaf = leaf?.trim().orEmpty()
         val currentLeaf = selectedLeafOf(sharedState)
+        if (deferred && ok && latency == null) {
+            // Handoff is not completion. Keep the spinner/fence until Flutter's
+            // sweep ends; only retire the previous reading while it measures.
+            if (freshness.isPingCompletionCurrent(identity, targetLeaf, currentLeaf)) {
+                deferredPing = true
+                pingError = ""
+                sharedState = freshness.clearPendingReading(sharedState)
+                host.persistNotificationState(latency = "")
+                applySharedState()
+            }
+            return
+        }
+        pendingPingIdentity = null
+        pingInFlight.set(false)
+        deferredPing = false
         if (!freshness.isPingCompletionCurrent(identity, targetLeaf, currentLeaf)) {
             applySharedState()
             return
@@ -351,22 +367,6 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         if (failed) {
             pingError = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
             sharedState = freshness.recordNativeFailure(sharedState)
-            host.persistNotificationState(latency = "")
-        } else if (deferred && latency == null) {
-            // The Test was handed to the app's own sweep (Xray with a live
-            // engine): the number on display is no longer this run's answer
-            // and must not keep looking fresh while the app's report is on its
-            // way — and with the app paused it may never arrive. Clearing the
-            // stale milliseconds is not a failure: no error line, no native
-            // failure record, and the app's real number lands through
-            // [reportXrayProgress] on the same channel.
-            //
-            // Only the explicit deferred flag clears: a Mihomo group Test can
-            // complete ok while carrying no numeric delay (the core re-picked
-            // and reported no value), and that is not the deferred shape —
-            // its displayed number must be left alone.
-            pingError = ""
-            sharedState = freshness.clearPendingReading(sharedState)
             host.persistNotificationState(latency = "")
         } else {
             pingError = ""
@@ -399,9 +399,34 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             return false
         }
         pingResultInvalidated = false
+        pingToken++
+        deferredPing = false
         pendingPingIdentity = freshness.pingIdentity()
         applySharedState()
         return true
+    }
+
+    @Synchronized
+    fun currentPingToken(): Long = pingToken
+
+    /** App sweep completion only retires the spinner, not its fresh reading or failure line. */
+    @Synchronized
+    fun finishDeferredPing(token: Long) {
+        if (token != pingToken || !deferredPing || !pingInFlight.get() || pendingPingIdentity == null) return
+        pendingPingIdentity = null
+        pingInFlight.set(false)
+        deferredPing = false
+        applySharedState()
+    }
+
+    /** Cancel a handed-off Test if its Flutter engine disappears without a terminal report. */
+    @Synchronized
+    fun cancelDeferredPing() {
+        if (!deferredPing) return
+        pendingPingIdentity = null
+        pingInFlight.set(false)
+        deferredPing = false
+        applySharedState()
     }
 
     /**

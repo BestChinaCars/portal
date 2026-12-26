@@ -189,6 +189,12 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(null)
             }
 
+            "reportXrayTestFinished" -> {
+                val token = (call.argument<Number>("token") ?: -1).toLong()
+                ServiceState.finishDeferredPing(token)
+                result.success(null)
+            }
+
             "manualPingAt" -> {
                 val owner = PortalOwner.of(call.argument<String>("owner"))
                 result.success(owner?.let { AutoPingManualClock.at(it.label) })

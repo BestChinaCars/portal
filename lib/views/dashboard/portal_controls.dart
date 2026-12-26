@@ -1772,12 +1772,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
       unawaited(_switchPortal(ref, toSimple: !network));
     }
 
-    final rules = context.appLocalizations.portalRules;
     final modeActions = <Widget>[
       // Each mode's action sits against the selector: the network's
       // Portals page, or automatic server selection for the child.
       if (network) ...[
-        if (!space) const SizedBox(width: _modeActionGap),
+        const SizedBox(width: _modeActionGap),
         IconButton(
           key: tutorialKeys[TutorialTarget.modeLabel],
           tooltip: context.appLocalizations.proxies,
@@ -1801,7 +1800,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
           icon: const GlyphIcon(AppGlyphs.globe, size: 20),
         ),
       ] else if (simple) ...[
-        if (!space) const SizedBox(width: _modeActionGap),
+        const SizedBox(width: _modeActionGap),
         SizedBox(
           key: _autoIntroKey,
           child: KeyedSubtree(
@@ -1809,6 +1808,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
             child: AutoFastestButton(
               key: const ValueKey('portal-xray-auto'),
               width: 48,
+              inactiveColor: space ? theme.colorScheme.onSurfaceVariant : null,
               primaryLabel: context.appLocalizations.portalAutoFastest
                   .split('\n')
                   .first,
@@ -1910,13 +1910,13 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
                     )
                   : GlyphIcon(
                       AppGlyphs.bolt,
-                      size: space ? 20 : 18,
+                      size: 18,
                       // Lit while the list keeps measuring itself. In the network mode
                       // the engine always times its nodes, so the bolt is always lit
                       // there: it opens the period menu, it is not an off switch.
                       color: (autoPing.enabled || mode != Mode.global)
                           ? (space
-                                ? theme.colorScheme.onSurface
+                                ? PortalPalette.cyan
                                 : const Color(0xFF00F5A0))
                           : theme.colorScheme.onSurfaceVariant.withValues(
                               alpha: space ? 1 : 0.4,
@@ -1945,110 +1945,52 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: space
-          ? CrossAxisAlignment.stretch
-          : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (space)
-          PortalPanel(
-            child: Row(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // One measurement for the whole bar: the selector follows its own
+            // labels, the globe follows the selector because it opens the mode's
+            // own page, and sorting and the bolt keep the right edge.
+            final selector = _measureModeSelector(
+              context,
+              labels: labels,
+              rowWidth: constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : double.infinity,
+              // The globe is counted in every mode so the label type does not
+              // change size when the mode that shows it is entered.
+              actions: 3 + (system.isTV ? 1 : 0),
+            );
+            return Row(
               children: [
-                const SizedBox(width: 6),
-                Semantics(
-                  label: rules,
+                // The mode is a choice between two named states, not a power switch: the
+                // access panel's segmented control says which one is on and lets the owner
+                // move straight to the other, while the reason a side is unavailable stays
+                // on the control that would have taken it.
+                SizedBox(
+                  width: selector.width,
                   child: Tooltip(
-                    message: shownReason,
-                    child: Switch(
+                    message: bothUnavailable
+                        ? shownReason
+                        : (simple ? engineReason : xrayReason),
+                    child: SegmentedControl<bool>(
                       key: tutorialKeys[TutorialTarget.modeSwitch],
-                      value: network,
+                      labelFontSize: selector.labelSize,
+                      segments: [(false, labels[0]), (true, labels[1])],
+                      value: mode == Mode.rule,
                       onChanged: switchRules,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: PortalPalette.violet,
-                      inactiveTrackColor:
-                          theme.colorScheme.surfaceContainerHighest,
-                      trackOutlineColor: const WidgetStatePropertyAll(
-                        Colors.transparent,
-                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: InkWell(
-                          canRequestFocus: false,
-                          excludeFromSemantics: true,
-                          onTap: () => switchRules(!network),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              rules,
-                              maxLines: 1,
-                              style: AppTextStyle.subheadline.of(context),
-                            ),
-                          ),
-                        ),
-                      ),
-                      ...modeActions,
-                    ],
-                  ),
-                ),
-                if (network && !system.isTV)
-                  const _PortalFilterButton()
-                else
-                  const _PortalSortButton(),
-                Container(width: 1, height: 18, color: PortalPalette.divider),
+                ...modeActions,
+                const Spacer(),
+                const _PortalSortButton(),
                 ...delayActions,
               ],
-            ),
-          )
-        else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // One measurement for the whole bar: the selector follows its own
-              // labels, the globe follows the selector because it opens the mode's
-              // own page, and sorting and the bolt keep the right edge.
-              final selector = _measureModeSelector(
-                context,
-                labels: labels,
-                rowWidth: constraints.hasBoundedWidth
-                    ? constraints.maxWidth
-                    : double.infinity,
-                // The globe is counted in every mode so the label type does not
-                // change size when the mode that shows it is entered.
-                actions: 3 + (system.isTV ? 1 : 0),
-              );
-              return Row(
-                children: [
-                  // The mode is a choice between two named states, not a power switch: the
-                  // access panel's segmented control says which one is on and lets the owner
-                  // move straight to the other, while the reason a side is unavailable stays
-                  // on the control that would have taken it.
-                  SizedBox(
-                    width: selector.width,
-                    child: Tooltip(
-                      message: bothUnavailable
-                          ? shownReason
-                          : (simple ? engineReason : xrayReason),
-                      child: SegmentedControl<bool>(
-                        key: tutorialKeys[TutorialTarget.modeSwitch],
-                        labelFontSize: selector.labelSize,
-                        segments: [(false, labels[0]), (true, labels[1])],
-                        value: mode == Mode.rule,
-                        onChanged: switchRules,
-                      ),
-                    ),
-                  ),
-                  ...modeActions,
-                  const Spacer(),
-                  const _PortalSortButton(),
-                  ...delayActions,
-                ],
-              );
-            },
-          ),
+            );
+          },
+        ),
         // One line, not a tooltip: a phone has to say why a control does not move without
         // being long-pressed first. Two lines at most, so a long reason cannot push the list
         // off the dashboard.
@@ -2073,7 +2015,6 @@ class _PortalSortButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sort = ref.watch(portalSortProvider);
-    final space = PortalSpaceScope.of(context);
     return IconButton(
       tooltip: context.appLocalizations.sortTooltip(
         sortLabelFor(context, sort),
@@ -2083,8 +2024,8 @@ class _PortalSortButton extends ConsumerWidget {
         ref.read(portalSortProvider.notifier).cycle();
       },
       icon: GlyphIcon(switch (sort) {
-        PortalSort.subscription => space ? AppGlyphs.sort : AppGlyphs.sliders,
-        PortalSort.ping => space ? AppGlyphs.clock : AppGlyphs.sort,
+        PortalSort.subscription => AppGlyphs.sliders,
+        PortalSort.ping => AppGlyphs.sort,
         PortalSort.alphabet => AppGlyphs.textShort,
       }, size: 18),
     );
@@ -2096,8 +2037,7 @@ class _PortalFilterButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final space = PortalSpaceScope.of(context);
-    final button = Material(
+    return Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: () {
@@ -2127,18 +2067,10 @@ class _PortalFilterButton extends ConsumerWidget {
         },
         child: Padding(
           key: tutorialKeys[TutorialTarget.filters],
-          padding: !space || system.isTV
-              ? const EdgeInsets.only(right: 6)
-              : const EdgeInsets.all(14),
+          padding: const EdgeInsets.only(right: 6),
           child: const GlyphIcon(AppGlyphs.sliders, size: 20),
         ),
       ),
-    );
-    if (!space) return button;
-    return Tooltip(
-      message: context.appLocalizations.filter,
-      triggerMode: TooltipTriggerMode.manual,
-      child: button,
     );
   }
 }
@@ -2445,7 +2377,6 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
               (ranks[a.name] ?? 1 << 30).compareTo(ranks[b.name] ?? 1 << 30),
         );
     }
-    final space = PortalSpaceScope.of(context);
     final rows = [
       for (final (index, proxy) in members.indexed)
         _ServerEnter(
@@ -2488,28 +2419,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
             xrayServers.isEmpty &&
             groups.isNotEmpty)
           const _FilterStripEnter(child: _GroupStrip()),
-        if (space && rows.isNotEmpty) ...[
-          if (widget.showFilterStrip && !simple && groups.isNotEmpty)
-            const SizedBox(height: 8),
-          PortalPanel(
-            child: Column(
-              children: [
-                for (final (index, row) in rows.indexed) ...[
-                  if (index > 0)
-                    const Divider(
-                      height: 1,
-                      thickness: .5,
-                      indent: 12,
-                      endIndent: 12,
-                      color: PortalPalette.divider,
-                    ),
-                  row,
-                ],
-              ],
-            ),
-          ),
-        ] else
-          ...rows,
+        ...rows,
       ],
     );
   }
@@ -4478,11 +4388,8 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-          // A remote must be able to reach the filter editor from a tile.
-          if (space && !system.isTV)
-            const _PortalSortButton()
-          else
-            const _PortalFilterButton(),
+        // A remote must be able to reach the filter editor from a tile.
+        const _PortalFilterButton(),
         if (!system.isTV)
           SizedBox(
             width: 18,
@@ -4670,17 +4577,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                   child: Opacity(
                                     opacity: bypassed ? 0.45 : 1,
                                     child: ChoiceChip(
-                                      side: space ? BorderSide.none : null,
                                       backgroundColor: space
                                           ? theme.colorScheme.surfaceContainer
                                           : null,
                                       selectedColor: space
                                           ? theme.colorScheme.secondaryContainer
-                                          : null,
-                                      shape: space
-                                          ? RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(7),
-                                            )
                                           : null,
                                       showCheckmark: false,
                                       // Three layouts, one row each: icon, icon+name, name.
@@ -4751,7 +4652,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                               ),
                                               if (bottom != null) ...[
                                                 const SizedBox(height: 1),
-                                                _serverLabel(bottom, theme, space),
+                                                _serverLabel(bottom, theme),
                                               ],
                                             ],
                                           );
@@ -4804,14 +4705,16 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     );
   }
 
-  Widget _serverLabel(String name, ThemeData theme, bool space) {
+  Widget _serverLabel(String name, ThemeData theme) {
     final style = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    // The Space chips use the same bundled flag font as the corner cards.
-    return space
-        ? EmojiText(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)
-        : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    return Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
   }
 }
 
@@ -4959,17 +4862,30 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final profileId = ref.watch(currentProfileIdProvider);
-    final editor = ref.watch(autoExclusionEditorProvider);
-    final editing = widget.xrayServer != null && editor?.profileId == profileId;
+    final server = widget.xrayServer;
+    final fullName = widget.proxy.name;
+    bool? draftExcluded;
+    if (server != null) {
+      // The spotlight keeps these rows interactive while its pause lease
+      // mutes TickerMode and ref.watch. Listen only for this row entering,
+      // leaving or changing in the draft. Traffic and pings stay paused.
+      final draft = autoExclusionEditorProvider.select(
+        (editor) => editor != null && editor.profileId == profileId
+            ? editor.excluded.contains(fullName)
+            : null,
+      );
+      ref.listen(draft, (_, _) => setState(() {}));
+      draftExcluded = ref.read(draft);
+    }
+    final editing = draftExcluded != null;
     final excluded =
-        widget.xrayServer != null &&
-        (editing
-            ? editor!.excluded.contains(widget.proxy.name)
-            : portalAutoServerExcluded(
-                ref.watch(appSettingProvider),
-                profileId,
-                widget.xrayServer!,
-              ));
+        draftExcluded ??
+        (server != null &&
+            portalAutoServerExcluded(
+              ref.watch(appSettingProvider),
+              profileId,
+              server,
+            ));
     final allGroups = ref.watch(groupsProvider);
     final byName = {for (final item in allGroups) item.name: item};
     String? resolve(String? name, [int depth = 0]) {
@@ -5017,17 +4933,6 @@ class _ServerRowState extends ConsumerState<_ServerRow>
         ? protocolChain
         : widget.proxy.type;
     final space = PortalSpaceScope.of(context);
-    // Strip only a flag that we can actually replace with the bundled
-    // artwork. Routing, exclusions and ping lookups keep the original name.
-    final fullName = widget.proxy.name;
-    final bareName = space ? fullName.withoutLeadingFlag : fullName;
-    final flag =
-        bareName != fullName &&
-            bareName.isNotEmpty &&
-            CountryFlag.has(fullName.flagCountryCode)
-        ? fullName.flagCountryCode
-        : null;
-    final displayName = flag == null ? fullName : bareName;
     void testSingleServer() {
       HapticFeedback.mediumImpact();
       // The tutorial counts the held row, not a network result that can arrive
@@ -5059,12 +4964,10 @@ class _ServerRowState extends ConsumerState<_ServerRow>
         // settles into the row's tint, so the eye can follow the switch.
         final sweep = widget.selected ? (1 - t) : 0.0;
         return Container(
-          margin: space ? null : const EdgeInsets.symmetric(vertical: 1),
+          margin: const EdgeInsets.symmetric(vertical: 1),
           decoration: BoxDecoration(
-            borderRadius: space ? null : BorderRadius.circular(10),
-            color: space
-                ? scheme.primary.withValues(alpha: .10 * t)
-                : scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
+            borderRadius: BorderRadius.circular(10),
+            color: scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
             gradient: sweep <= 0
                 ? null
                 : LinearGradient(
@@ -5087,18 +4990,19 @@ class _ServerRowState extends ConsumerState<_ServerRow>
         child: Builder(
           builder: (context) {
             final mark = editing
-                ? Checkbox(
-                    key: ValueKey('portal-auto-checkbox-${widget.proxy.name}'),
-                    value: !excluded,
-                    onChanged: (_) => ref
-                        .read(autoExclusionEditorProvider.notifier)
-                        .toggle(widget.proxy.name),
-                  )
-                : space
-                ? GlyphIcon(
-                    AppGlyphs.globe,
-                    size: 18,
-                    color: widget.selected ? scheme.primary : scheme.onSurface,
+                // A muted checkbox cannot animate to a new value. Mount it
+                // at the final check position on each draft change.
+                ? KeyedSubtree(
+                    key: ValueKey(excluded),
+                    child: Checkbox(
+                      key: ValueKey(
+                        'portal-auto-checkbox-${widget.proxy.name}',
+                      ),
+                      value: !excluded,
+                      onChanged: (_) => ref
+                          .read(autoExclusionEditorProvider.notifier)
+                          .toggle(fullName),
+                    ),
                   )
                 : widget.selected
                 ? DecoratedBox(
@@ -5137,11 +5041,8 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: space
-                          ? (excluded ? color : scheme.onSurfaceVariant)
-                          : color.withValues(alpha: 0.75),
-                      letterSpacing: space ? .35 : .4,
-                      fontWeight: space ? FontWeight.w500 : null,
+                      color: space ? color : color.withValues(alpha: 0.75),
+                      letterSpacing: .4,
                     ),
                   ),
                   const SizedBox(height: 1),
@@ -5210,7 +5111,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                         pieces.add(slot(values[0], 1));
                       } else if (fallbackDelay != null) {
                         pieces.add(slot(fallbackDelay, 1));
-                      } else if (!space) {
+                      } else {
                         pieces.add(
                           Text('—', style: theme.textTheme.labelMedium),
                         );
@@ -5230,31 +5131,8 @@ class _ServerRowState extends ConsumerState<_ServerRow>
             );
             final row = ListTile(
               dense: true,
-              selected: space && widget.selected,
-              minTileHeight: space ? 40 : null,
-              minLeadingWidth: space ? 18 : null,
-              horizontalTitleGap: space ? 12 : null,
-              minVerticalPadding: space ? 6 : null,
-              contentPadding: EdgeInsets.symmetric(horizontal: space ? 14 : 8),
-              leading: space
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        mark,
-                        if (flag != null) ...[
-                          const SizedBox(width: 18),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(1.5),
-                            child: SizedBox(
-                              width: 19,
-                              height: 14,
-                              child: CountryFlag(countryCode: flag),
-                            ),
-                          ),
-                        ],
-                      ],
-                    )
-                  : mark,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              leading: mark,
               // The title, then the panel's own note about the server — «только Gemini»,
               // «для ИИ» — under it, when the panel wrote one. A note is a fact about the node,
               // not part of its name: it is drawn small and muted, drops out when it would not
@@ -5262,8 +5140,8 @@ class _ServerRowState extends ConsumerState<_ServerRow>
               title: Builder(
                 builder: (context) {
                   final head = node == null || node == fullName
-                      ? displayName
-                      : '$displayName · $node';
+                      ? fullName
+                      : '$fullName · $node';
                   // The second line is the panel's comment and nothing else. The protocol is a
                   // different fact and sits with the measurement, where it is read together with
                   // the number: «какой протокол» and «сколько он отвечает» are one question.
@@ -5281,23 +5159,14 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                               loading: () => '',
                               error: (_, _) => '',
                             );
-                  final base = space
-                      ? AppTextStyle.subheadline
-                            .of(context)
-                            .copyWith(
-                              color: excluded ? color : scheme.onSurface,
-                              fontWeight: widget.selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            )
-                      : theme.textTheme.bodyLarge?.copyWith(
-                          color: excluded
-                              ? color
-                              : widget.selected
-                              ? scheme.onPrimaryContainer
-                              : null,
-                          fontWeight: widget.selected ? FontWeight.w600 : null,
-                        );
+                  final base = theme.textTheme.bodyLarge?.copyWith(
+                    color: excluded
+                        ? color
+                        : widget.selected
+                        ? scheme.onPrimaryContainer
+                        : null,
+                    fontWeight: widget.selected ? FontWeight.w600 : null,
+                  );
                   if (under.isEmpty) {
                     return Text(
                       head,
@@ -5336,14 +5205,16 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                   );
                 },
               ),
+              // Keep the same trailing column. At large text scales a long
+              // protocol can otherwise consume the entire ListTile width.
               trailing: space
                   ? FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: (MediaQuery.sizeOf(context).width * .29)
-                              .clamp(72.0, 170.0),
+                          maxWidth: (MediaQuery.sizeOf(context).width - 192)
+                              .clamp(72.0, double.infinity),
                         ),
                         child: metrics,
                       ),
@@ -5354,7 +5225,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                 if (editing) {
                   ref
                       .read(autoExclusionEditorProvider.notifier)
-                      .toggle(widget.proxy.name);
+                      .toggle(fullName);
                   return;
                 }
                 final server = widget.xrayServer;
@@ -5494,7 +5365,6 @@ class PortalPlanCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (PortalSpaceScope.of(context)) return const _SpaceStatusPanel();
     final theme = Theme.of(context);
     final profile = ref.watch(currentProfileProvider);
     final announcement = ref.watch(announcementProvider);
@@ -5604,177 +5474,6 @@ class PortalPlanCard extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SpaceStatusPanel extends ConsumerWidget {
-  const _SpaceStatusPanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final profile = ref.watch(currentProfileProvider);
-    final announcement = ref.watch(announcementProvider);
-    final l10n = context.appLocalizations;
-    final running = ref.watch(isStartProvider);
-    final suspended = running && ref.watch(suspendProvider);
-    final status = ref.watch(portalStatusProvider);
-    final service = suspended
-        ? l10n.suspended
-        : running
-        ? l10n.connected
-        : l10n.disconnected;
-    final tunnel = suspended
-        ? l10n.suspended
-        : status.phase == 'Starting'
-        ? l10n.connecting
-        : status.active && status.owner != null
-        ? l10n.connected
-        : l10n.disconnected;
-    final ink = theme.colorScheme.onSurface;
-    final secondary = theme.colorScheme.onSurfaceVariant;
-    final text = AppTextStyle.footnote.of(context);
-    final name =
-        profile?.headers.displayName ??
-        profile?.headers.serviceName ??
-        profile?.realLabel;
-    final facts = profile == null ? null : SubscriptionFacts.of(profile);
-    final hasFacts =
-        facts != null && (facts.traffic != '— / —' || facts.expiry != '—');
-    const line = Divider(
-      height: 1,
-      thickness: .5,
-      color: PortalPalette.divider,
-    );
-
-    return PortalPanel(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FittedBox(
-                      alignment: Alignment.centerLeft,
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        children: [
-                          Text(
-                            PortalPalette.brand,
-                            style: text.copyWith(color: ink),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10),
-                            child: GlyphIcon(
-                              AppGlyphs.swap,
-                              size: 17,
-                              color: PortalPalette.lavender,
-                            ),
-                          ),
-                          Text(service, style: text.copyWith(color: secondary)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (running)
-                    Consumer(
-                      builder: (context, ref, _) => Text(
-                        getTimeText(ref.watch(runTimeProvider)),
-                        style: AppTextStyle.caption1
-                            .of(context)
-                            .toTabular
-                            .copyWith(
-                              color: secondary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            line,
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
-              child: Row(
-                children: [
-                  const GlyphIcon(
-                    AppGlyphs.key,
-                    size: 16,
-                    color: PortalPalette.lavender,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(tunnel, style: text.copyWith(color: ink)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      name ?? '',
-                      maxLines: 1,
-                      textAlign: TextAlign.end,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(color: secondary),
-                    ),
-                  ),
-                  if (profile?.headers.webPageUrl != null)
-                    _PlanCardLink(
-                      icon: AppGlyphs.openExternal,
-                      tooltip: l10n.site,
-                      url: profile!.headers.webPageUrl!,
-                    ),
-                  if (profile?.headers.supportUrl != null)
-                    _PlanCardLink(
-                      icon: AppGlyphs.support,
-                      tooltip: l10n.support,
-                      url: profile!.headers.supportUrl!,
-                    ),
-                ],
-              ),
-            ),
-            if (hasFacts) ...[
-              line,
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 10,
-                  children: [
-                    Text(facts.traffic, style: text.copyWith(color: secondary)),
-                    if (facts.expiry != '—')
-                      Text(
-                        '${l10n.expiresUntil(facts.expiry)} ${facts.mark}',
-                        style: text.copyWith(color: secondary),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            if (announcement != null && announcement.isNotEmpty) ...[
-              line,
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  announcement,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.copyWith(color: secondary),
                 ),
               ),
             ],

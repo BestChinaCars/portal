@@ -173,20 +173,12 @@ class PortalCircuitLayout {
   PortalCircuitLayout({
     required this.width,
     required List<PortalFilterFlow> flows,
-    this.space = false,
     this.portalCenterY = portalCenterYDefault,
     this.radius = portalRadius,
   }) : flows = List.of(flows);
 
   /// Five rows per column leave the plan card close under the portal.
   static const height = 212.0;
-  static const _spacePitch = 50.0;
-  static const _spaceCardHeight = 44.0;
-  static const spaceHeight =
-      rowTop + (leftRows - 1) * _spacePitch + _spaceCardHeight + 3;
-  final bool space;
-  double get _pitch => space ? _spacePitch : rowPitch;
-  double get _cardHeight => space ? _spaceCardHeight : cardHeight;
 
   /// Where the gateway child's disc centre sits when aligned top-centre.
   static const portalCenterYDefault = 84.0;
@@ -218,40 +210,30 @@ class PortalCircuitLayout {
   final double portalCenterY;
   final double radius;
 
-  double get cardWidth => space
-      ? math.min(width * 0.27, (width * 0.20).clamp(76.0, 146.0))
-      : ((width - 196) / 2).clamp(72.0, 146.0);
+  static double _cardWidth(double width) =>
+      ((width - 196) / 2).clamp(72.0, 146.0);
+
+  // On narrow screens the rectangular jambs must clear the full height of
+  // both card columns. Only the artwork and its wire ends need to shrink.
+  static double doorwayWidth(double width) =>
+      (width - 2 * (_cardWidth(width) + 2 * cardGap)).clamp(
+        1.0,
+        2 * portalRadius,
+      );
+
+  double get cardWidth => _cardWidth(width);
   double get leftColumnLeft => cardGap;
   double get rightColumnLeft => width - cardWidth - cardGap;
-  Offset get portalCenter =>
-      Offset(width / 2, space ? spaceHeight / 2 : portalCenterY);
-
-  /// Both the button and its traces use these jambs. Reserve a clear lead on
-  /// each side even on a 320 dp phone with two columns of live cards.
-  Rect get gateway {
-    final span = math.min(224.0, math.max(1.0, width - 2 * (cardWidth + 10)));
-    return Rect.fromCenter(
-      center: portalCenter,
-      width: span,
-      height: math.min(spaceHeight - 4, span * 1.48),
-    );
-  }
+  Offset get portalCenter => Offset(width / 2, portalCenterY);
 
   /// The point under the Portal disc where a normal track disappears:
   /// [trackUnder] of the nominal radius toward the card, so the pulsing
   /// gateway covers the line even at its smallest scale.
   Offset portalHit(Offset from) {
-    if (space) {
-      final gate = gateway;
-      return Offset(
-        from.dx < portalCenter.dx ? gate.left + 4 : gate.right - 4,
-        from.dy.clamp(gate.top + 5, gate.bottom - 5),
-      );
-    }
     final direction = portalCenter - from;
     final distance = direction.distance;
     if (distance < 1) return portalCenter;
-    return portalCenter - direction / distance * (trackUnder * portalRadius);
+    return portalCenter - direction / distance * (trackUnder * radius);
   }
 
   /// Straight PCB segments: horizontal lead, optional 45-degree diagonal,
@@ -270,29 +252,6 @@ class PortalCircuitLayout {
     return [from, lead, knee, to];
   }
 
-  // Space grows under the gateway so ten ordinary exits can coexist with
-  // DIRECT. Its footer stays pinned below up to five visible service rows.
-  late final double _directHeight = _directCardHeight();
-  double _directCardHeight() {
-    final services = flows
-        .where((f) => f.isDirect && f.name != 'DIRECT')
-        .length;
-    return space
-        ? 28.0 + math.min(5, services) * 14
-        : math.min(height - rowTop - 3, cardHeight + services * 14.0);
-  }
-
-  late final double extent = _extent();
-  double _extent() {
-    if (!space) return height;
-    if (!flows.any((f) => f.isDirect && f.name == 'DIRECT')) return spaceHeight;
-    final ordinary = flows.where((f) => !f.isDirect).length;
-    return math.max(
-      spaceHeight,
-      rowTop + math.max(0, ordinary - leftRows) * _pitch + _directHeight + 3,
-    );
-  }
-
   /// Ordinary filters fill five left slots, then the right above DIRECT.
   /// Named DIRECT flows are lines inside the single bottom-right aggregate.
   List<PortalCardSlot> get slots {
@@ -309,7 +268,11 @@ class PortalCircuitLayout {
         normals.add(flow);
       }
     }
-    final directTop = extent - 3 - _directHeight;
+    final directHeight = math.min(
+      height - rowTop - 3,
+      cardHeight + services.length * 14.0,
+    );
+    final directTop = height - 3 - directHeight;
     var index = 0;
     for (
       var row = 0;
@@ -321,21 +284,21 @@ class PortalCircuitLayout {
           flow: normals[index],
           rect: Rect.fromLTWH(
             leftColumnLeft,
-            rowTop + row * _pitch,
+            rowTop + row * rowPitch,
             cardWidth,
-            _cardHeight,
+            cardHeight,
           ),
           direct: false,
         ),
       );
     }
     for (var row = 0; row < leftRows && index < normals.length; row++) {
-      final top = rowTop + row * _pitch;
-      if (direct != null && top + _cardHeight + cardGap > directTop) break;
+      final top = rowTop + row * rowPitch;
+      if (direct != null && top + cardHeight + cardGap > directTop) break;
       result.add(
         PortalCardSlot(
           flow: normals[index++],
-          rect: Rect.fromLTWH(rightColumnLeft, top, cardWidth, _cardHeight),
+          rect: Rect.fromLTWH(rightColumnLeft, top, cardWidth, cardHeight),
           direct: false,
         ),
       );
@@ -348,7 +311,7 @@ class PortalCircuitLayout {
             rightColumnLeft,
             directTop,
             cardWidth,
-            _directHeight,
+            directHeight,
           ),
           direct: true,
           services: services,
@@ -712,10 +675,13 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        final space = PortalSpaceScope.of(context);
         final layout = PortalCircuitLayout(
           width: width,
           flows: flows,
-          space: PortalSpaceScope.of(context),
+          radius: space
+              ? PortalCircuitLayout.doorwayWidth(width) / 2
+              : PortalCircuitLayout.portalRadius,
         );
         final slots = layout.slots;
         // A row that expired takes its open panel with it.
@@ -742,7 +708,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
         final panelOpen = openSlot != null && (_hoverRefs > 0 || _pinned);
         return SizedBox(
           key: _surfaceKey,
-          height: layout.extent,
+          height: PortalCircuitLayout.height,
           width: width,
           child: Stack(
             clipBehavior: Clip.none,
@@ -756,21 +722,16 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                     painter: _CircuitPainter(
                       slots: slots,
                       layout: layout,
+                      space: space,
                       colorByIndex: colorByIndex,
                       phase: _phase,
                     ),
                   ),
                 ),
               ),
-              if (layout.space)
-                Positioned.fromRect(
-                  rect: layout.gateway,
-                  child: Center(child: widget.child),
-                ),
               for (final slot in slots)
                 _card(slot, colorByIndex, appLocalizations, focus, layout),
-              if (!layout.space)
-                Align(alignment: Alignment.topCenter, child: widget.child),
+              Align(alignment: Alignment.topCenter, child: widget.child),
               if (panelOpen) _panel(openSlot, layout, appLocalizations),
             ],
           ),
@@ -787,14 +748,15 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     PortalCircuitLayout layout,
   ) {
     final flow = slot.flow;
-    final color = laneColor(colorByIndex[flow.name] ?? 0, space: layout.space);
+    final space = PortalSpaceScope.of(context);
+    final color = laneColor(colorByIndex[flow.name] ?? 0, space: space);
     // The chip and card share the filter name; rank and live speed can change
     // without changing which filter owns the visual focus.
     final highlighted = focus == flow.name;
-    final space = layout.space;
     final base = space ? PortalPalette.panel : const Color(0xFF101722);
     final muted = space ? PortalPalette.muted : const Color(0xFFADB4BD);
-    final rate = _rateText(flow, split: highlighted && !space);
+    final secondary = space ? muted : const Color(0xFF88929F);
+    final rate = _rateText(flow, split: highlighted);
     final exitsRight = slot.rect.center.dx < layout.portalCenter.dx;
     final lamps = portalCardLamps(flow);
     final lampPositions = portalCardLampPositions(
@@ -845,9 +807,9 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                   lampPositions: lampPositions,
                 ),
                 child: Container(
-                  padding: EdgeInsets.symmetric(
+                  padding: const EdgeInsets.symmetric(
                     horizontal: 6,
-                    vertical: space ? 2 : 3,
+                    vertical: 3,
                   ),
                   decoration: ShapeDecoration(
                     color: highlighted ? Color.lerp(base, color, 0.12) : base,
@@ -887,26 +849,14 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                                 ),
                           ),
                         ),
-                        if (space) ...[
-                          _counter(
-                            _countryLine(flow, appLocalizations),
-                            muted,
-                            align: Alignment.centerLeft,
-                            height: highlighted ? 8 : 11,
-                          ),
-                          _counter(
-                            rate,
-                            flow.active ? color : muted,
-                            height: highlighted ? 8 : 12,
-                          ),
-                          if (highlighted)
-                            _counter(
-                              _rateText(flow, split: true),
-                              color,
-                              height: 8,
-                            ),
-                        ] else
-                          _secondLine(flow, rate, color, appLocalizations),
+                        _secondLine(
+                          flow,
+                          rate,
+                          color,
+                          appLocalizations,
+                          base,
+                          secondary,
+                        ),
                       ] else ...[
                         if (slot.services.isNotEmpty)
                           Expanded(
@@ -980,9 +930,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                                         ).copyWith(
                                           color: flow.active
                                               ? color
-                                              : (space
-                                                    ? muted
-                                                    : const Color(0xFF88929F)),
+                                              : secondary,
                                         ),
                                   ),
                                 ),
@@ -1002,34 +950,6 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     );
   }
 
-  /// Give the route and the rate separate lines so even the narrow cards
-  /// retain their flag. Fitting the rate keeps its unit inside the bezel.
-  Widget _counter(
-    String label,
-    Color color, {
-    Alignment align = Alignment.centerRight,
-    required double height,
-  }) => SizedBox(
-    width: double.infinity,
-    height: height,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: FittedBox(
-        alignment: align,
-        fit: BoxFit.scaleDown,
-        child: EmojiText(
-          label,
-          maxLines: 1,
-          style: AppTextStyle.custom(
-            context,
-            size: 10,
-            leading: 11,
-          ).copyWith(color: color),
-        ),
-      ),
-    ),
-  );
-
   /// The second line: the route's flag and real country name on the left,
   /// the combined (or split, while focused) rate on the right, over an
   /// opaque speed plate that hides a long country name behind it without
@@ -1039,6 +959,8 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     String rate,
     Color color,
     AppLocalizations appLocalizations,
+    Color base,
+    Color secondary,
   ) {
     final country = _countryLine(flow, appLocalizations);
     return SizedBox(
@@ -1055,7 +977,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                 context,
                 size: 10,
                 leading: 13,
-              ).copyWith(color: const Color(0xFF88929F)),
+              ).copyWith(color: secondary),
             ),
           ),
           Align(
@@ -1065,16 +987,17 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
               decoration: BoxDecoration(
                 // Opaque: the card's own colour, so the country text runs
                 // behind it and the speed stays fully legible.
-                color: const Color(0xFF101722),
+                color: base,
                 borderRadius: BorderRadius.circular(3),
               ),
               child: Text(
                 rate,
                 maxLines: 1,
-                style: AppTextStyle.custom(context, size: 10, leading: 13)
-                    .copyWith(
-                      color: flow.active ? color : const Color(0xFF88929F),
-                    ),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 10,
+                  leading: 13,
+                ).copyWith(color: flow.active ? color : secondary),
               ),
             ),
           ),
@@ -1118,7 +1041,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     PortalCircuitLayout layout,
     AppLocalizations appLocalizations,
   ) {
-    final space = layout.space;
+    final space = PortalSpaceScope.of(context);
     final muted = space ? PortalPalette.muted : const Color(0xFFADB4BD);
     final secondary = space ? PortalPalette.muted : const Color(0xFF88929F);
     const panelWidth = 216.0;
@@ -1127,7 +1050,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     final left = onLeft ? anchor.right + 6 : anchor.left - panelWidth - 6;
     final top = slot.direct
         ? math.max(0.0, anchor.center.dy - 100)
-        : anchor.top.clamp(0.0, layout.extent - 210.0);
+        : anchor.top.clamp(0.0, PortalCircuitLayout.height - 210.0);
     final flow = slot.flow;
     final details = _details;
     final rate = flow.reserved
@@ -1396,12 +1319,14 @@ class _CircuitPainter extends CustomPainter {
   _CircuitPainter({
     required this.slots,
     required this.layout,
+    required this.space,
     required this.colorByIndex,
     required this.phase,
   }) : super(repaint: phase);
 
   final List<PortalCardSlot> slots;
   final PortalCircuitLayout layout;
+  final bool space;
   final Map<String, int> colorByIndex;
   final ValueNotifier<double> phase;
 
@@ -1417,10 +1342,7 @@ class _CircuitPainter extends CustomPainter {
         slot.rect.center.dx < portal.dx ? slot.rect.right : slot.rect.left,
         slot.rect.center.dy,
       );
-      final color = laneColor(
-        colorByIndex[flow.name] ?? 0,
-        space: layout.space,
-      );
+      final color = laneColor(colorByIndex[flow.name] ?? 0, space: space);
       // PCB style: a horizontal lead, an angled knee, then an orthogonal
       // segment into the pulsing disc. Packets follow the same polyline.
       final track = layout.portalTrack(from);
@@ -1441,7 +1363,7 @@ class _CircuitPainter extends CustomPainter {
         index: colorByIndex[flow.name] ?? 0,
         points: portalTrackPoints(track, flow),
       )) {
-        if (layout.space) {
+        if (space) {
           paintPortalPacket(canvas, p, color);
         } else {
           canvas.drawCircle(p, 2.4, Paint()..color = color);
@@ -1452,7 +1374,7 @@ class _CircuitPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CircuitPainter old) =>
-      old.slots != slots || old.layout != layout;
+      old.slots != slots || old.layout != layout || old.space != space;
 }
 
 /// Angular PCB track with slightly rounded corners (the design is rounded).

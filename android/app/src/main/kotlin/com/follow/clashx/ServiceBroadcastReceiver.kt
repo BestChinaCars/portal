@@ -73,7 +73,9 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
         var deferredToApp = false
         try {
             context?.let { Haptics.tap(it) }
-            if (owner == PortalOwner.Xray && ServicePlugin.notifyPingRequested()) {
+            if (owner == PortalOwner.Xray && ServicePlugin.notifyPingRequested(ServiceState.currentPingToken()) {
+                ServiceState.reportPingResult(ok = true, deferred = true)
+            }) {
                 deferredToApp = true
             } else {
                 outcome = PortalRuntimeCoordinator.ping()
@@ -89,18 +91,16 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
             if (!deferredToApp) {
                 notePingCompleted(owner?.label)
             }
-            // Cancellation, a haptic failure or a native timeout must never leave
-            // the notification spinning or prevent the next Test from starting. A run
-            // handed to the app is not a failure: the spinner clears here, the stale
-            // number is cleared without a failure line, and the measured number
-            // arrives through the app's own report.
-            ServiceState.reportPingResult(
-                ok = deferredToApp || outcome?.ok == true,
-                latency = outcome?.latency,
-                recordId = outcome?.recordId,
-                leaf = outcome?.settledLeaf,
-                deferred = deferredToApp,
-            )
+            // A native request settles here; a Flutter handoff was posted before
+            // dispatch and its terminal report clears the spinner after the sweep.
+            if (!deferredToApp) {
+                ServiceState.reportPingResult(
+                    ok = outcome?.ok == true,
+                    latency = outcome?.latency,
+                    recordId = outcome?.recordId,
+                    leaf = outcome?.settledLeaf,
+                )
+            }
         }
     }
 

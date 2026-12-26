@@ -12,6 +12,7 @@ import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+import 'package:fl_clash/views/dashboard/widgets/auto_exclusion_tutorial.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -151,6 +152,9 @@ Future<void> _pump(
   bool showServers = false,
   bool space = false,
 }) async {
+  if (showServers) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -168,13 +172,15 @@ Future<void> _pump(
               child: Padding(
                 padding: padding,
                 child: showServers
-                    ? const Column(
-                        children: [
-                          PortalModeSwitch(),
-                          Expanded(
-                            child: PortalServerList(showFilterStrip: false),
-                          ),
-                        ],
+                    ? const PortalVisualFocusScope(
+                        child: Column(
+                          children: [
+                            PortalModeSwitch(),
+                            Expanded(
+                              child: PortalServerList(showFilterStrip: false),
+                            ),
+                          ],
+                        ),
                       )
                     : space
                     ? const PortalSpaceScope(child: PortalModeSwitch())
@@ -410,6 +416,70 @@ void main() {
   });
 
   testWidgets(
+    'AUTO draft greys and restores a row while the dashboard is paused, then OK saves',
+    (tester) async {
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+        servers: _autoServers,
+      );
+      await _pump(tester, container, showServers: true);
+      await tester.pump(const Duration(milliseconds: 350));
+      const name = '🇳🇱 Amsterdam';
+      final row = find.widgetWithText(ListTile, name);
+      final check = find.byKey(const ValueKey('portal-auto-checkbox-$name'));
+      final ok = find.byKey(autoExclusionTutorialOkKey);
+      Color ink() => tester
+          .renderObject<RenderParagraph>(find.text(name))
+          .text
+          .style!
+          .color!;
+      final original = ink();
+      final grey = Theme.of(
+        tester.element(row),
+      ).colorScheme.onSurfaceVariant.withValues(alpha: .48);
+      expect(original, isNot(grey));
+
+      await tester.longPress(
+        find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(ok, findsOneWidget);
+      expect(TickerMode.valuesOf(tester.element(row)).enabled, isFalse);
+      for (final exclude in [true, false, true]) {
+        await tester.tap(row);
+        await tester.pump();
+        expect(
+          container.read(autoExclusionEditorProvider)!.excluded.contains(name),
+          exclude,
+        );
+        expect(ink(), exclude ? grey : original);
+        expect(tester.widget<Checkbox>(check).value, !exclude);
+        expect(
+          container.read(appSettingProvider).portalAutoExcludedNodes,
+          isEmpty,
+        );
+        expect(ok, findsOneWidget);
+        expect(PortalOverlayPause.instance.isPaused, isTrue);
+      }
+
+      await tester.tap(ok);
+      await tester.pump();
+      expect(ok, findsNothing);
+      expect(check, findsNothing);
+      expect(ink(), grey);
+      expect(
+        container.read(appSettingProvider).portalAutoExcludedNodes['1'],
+        contains(name),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
     'AUTO editor saves unchecked server without blocking manual row',
     (tester) async {
       final container = _container(
@@ -634,35 +704,38 @@ void main() {
     },
   );
 
-  testWidgets('Rules toggles both directions and reports the active mode', (
-    tester,
-  ) async {
-    final container = _container(
-      mode: Mode.rule,
-      engineAvailable: true,
-      xrayAvailable: true,
-    );
-    await _pump(tester, container, space: true);
-    final toggle = find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!);
-    for (final expected in [true, false]) {
-      expect(tester.widget<Switch>(toggle).value, expected);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(
-        container.read(patchClashConfigProvider).mode,
-        expected ? Mode.global : Mode.rule,
+  testWidgets(
+    'Space segments switch in both directions and report the active mode',
+    (tester) async {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
       );
-    }
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+      await _pump(tester, container, space: true);
+      final toggle = find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!);
+      for (final expected in [true, false]) {
+        expect(tester.widget<SegmentedControl<bool>>(toggle).value, expected);
+        await tester.tap(
+          find.text(expected ? 'Simple\nmode' : 'Portal\nnetwork'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          container.read(patchClashConfigProvider).mode,
+          expected ? Mode.global : Mode.rule,
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
-  for (final (locale, label) in const [
-    (Locale('en'), 'Rules'),
-    (Locale('ru'), 'Правила'),
+  for (final (locale, simple, network) in const [
+    (Locale('en'), 'Simple\nmode', 'Portal\nnetwork'),
+    (Locale('ru'), 'Простой\nрежим', 'Сеть\nпорталов'),
   ]) {
     for (final size in const [_motorola, _narrow, Size(1280, 800)]) {
       testWidgets(
-        'Rules and actions fit at 1x to 3x in $locale at ${size.width}',
+        'Space segments and actions fit at 1x to 3x in $locale at ${size.width}',
         (tester) async {
           final container = _container(
             mode: Mode.rule,
@@ -679,27 +752,30 @@ void main() {
               padding: _phoneInset,
               locale: locale,
             );
+            // Finish interpolating the previous segment label size.
+            await tester.pump(const Duration(milliseconds: 250));
             final toggle = tester.getRect(
               find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
             );
-            final caption = tester.getRect(find.text(label));
+            final globe = tester.getRect(
+              find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+            );
             final bolt = tester.getRect(
               find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
             );
-            final filter = tester.getRect(
-              find.byKey(tutorialKeys[TutorialTarget.filters]!),
-            );
             expect(toggle.left, greaterThanOrEqualTo(_phoneInset.left));
-            expect(toggle.right, lessThanOrEqualTo(caption.left));
-            expect(caption.right, lessThanOrEqualTo(filter.left));
-            expect(filter.right, lessThanOrEqualTo(bolt.left));
+            expect(toggle.right, lessThanOrEqualTo(globe.left));
+            expect(globe.right, lessThanOrEqualTo(bolt.left));
             expect(bolt.right, closeTo(size.width - _phoneInset.right, 2));
-            expect(
-              tester
-                  .renderObject<RenderParagraph>(find.text(label))
-                  .didExceedMaxLines,
-              isFalse,
-            );
+            expect(find.byType(Switch), findsNothing);
+            for (final label in [simple, network]) {
+              expect(
+                tester
+                    .renderObject<RenderParagraph>(find.text(label))
+                    .didExceedMaxLines,
+                isFalse,
+              );
+            }
             expect(tester.takeException(), isNull);
           }
           await tester.pumpWidget(const SizedBox.shrink());

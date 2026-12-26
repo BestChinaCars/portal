@@ -56,6 +56,7 @@ final portalHeroProbe = PortalHeroProbe();
 const heroMaxWidth = 520.0;
 
 const _gap = 12.0;
+const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
 
 /// Horizontal inset of the dashboard body. The header is exempt: its corner
 /// buttons sit flush at the screen's own edges.
@@ -279,7 +280,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     );
   }
 
-  Widget _buildHeader(BuildContext context, Mode mode, Profile? profile) {
+  Widget _buildHeader(BuildContext context, Mode mode, Profile profile) {
     final space = widget.space;
     final settings = IconButton(
       key: _settingsKey,
@@ -362,37 +363,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         ),
       ),
     );
-    if (space) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(
-          children: [
-            settings,
-            apps,
-            const Expanded(
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    PortalPalette.brand,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: .25,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            connections,
-            profiles,
-          ],
-        ),
-      );
-    }
-    final headers = profile?.headers;
+    final headers = profile.headers;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -401,11 +372,14 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             left: mode == Mode.global ? 112 : 96,
             right: mode == Mode.global ? 112 : 168,
           ),
-          child: EmojiText(
-            headers?.displayName ?? headers?.serviceName ?? PortalPalette.brand,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.title3.of(context, emphasized: true),
+          // Resolve the title colour inside the dashboard's own theme.
+          child: Builder(
+            builder: (context) => EmojiText(
+              headers.displayName ?? headers.serviceName ?? PortalPalette.brand,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.title3.of(context, emphasized: true),
+            ),
           ),
         ),
         Row(
@@ -440,29 +414,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     final profile = profiles.getProfile(selectedId) ?? profiles.firstOrNull;
     final padding = EdgeInsets.fromLTRB(
       _heroSide,
-      MediaQuery.paddingOf(context).top + (widget.space ? 14 : 8),
+      MediaQuery.paddingOf(context).top + 8,
       _heroSide,
       16 + context.bottomInset,
     );
-    final vertical = EdgeInsets.only(top: padding.top, bottom: padding.bottom);
     if (profile == null) {
-      if (widget.space) {
-        return SingleChildScrollView(
-          padding: vertical,
-          child: Column(
-            children: [
-              _buildHeader(context, mode, profile),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _heroSide),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: heroMaxWidth),
-                  child: const _EmptyHero(),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
       return Padding(
         padding: padding,
         child: Center(
@@ -489,19 +445,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       for (final group in portalGroups(subscriptionGroups)) group.name,
     ];
     final clock = ref.read(portalFilterClockProvider);
-    Widget gateway([Rect? gate]) {
+    Widget gateway(double gateWidth) {
       final connect = _ConnectButton(
         key: tutorialKeys[TutorialTarget.start],
         focusNode: _gatewayFocusNode,
-        spaceSize: gate?.size,
+        gateWidth: gateWidth,
       );
-      if (!networkOn) {
-        if (gate == null) return connect;
-        return SizedBox(
-          height: PortalCircuitLayout.spaceHeight,
-          child: Center(child: connect),
-        );
-      }
+      if (!networkOn) return connect;
       return PortalFilterCircuit(
         key: _circuitKey,
         subscriptionFilters: subscriptionNames,
@@ -538,10 +488,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       );
     }
 
-    final controls = Column(
+    Widget buildControls(double gateWidth) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.space) ...[gateway(), const SizedBox(height: 12)],
+        gateway(gateWidth),
+        const SizedBox(height: 12),
         PortalPlanCard(key: portalPlanCardKey),
         const SizedBox(height: _gap),
         if (system.isTV)
@@ -595,7 +546,6 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               .visible(subscriptionNames, clock());
           final layout = PortalCircuitLayout(
             width: circuitBox.size.width,
-            space: widget.space,
             flows: flows,
           );
           if (layout.slots.any((slot) => slot.rect.contains(local))) {
@@ -608,28 +558,47 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         builder: (context, constraints) {
           final width = constraints.maxWidth - padding.horizontal;
           final wide =
-              (!widget.space ||
-                  constraints.maxHeight - padding.vertical >= 680) &&
               getProfilesColumns(width, spacing: 16, minItemWidth: 320) > 1;
           final servers = PortalServerList(
             key: tutorialKeys[TutorialTarget.autoPingColumn],
             showFilterStrip: !wide,
           );
-          if (widget.space) {
-            return _spaceLayout(
-              context,
-              constraints: constraints,
-              width: width,
-              wide: wide,
-              running: running,
-              padding: vertical,
-              physics: physics,
-              gateway: gateway,
-              header: header,
-              controls: controls,
-              servers: servers,
-            );
-          }
+          final gateWidth = widget.space && networkOn
+              ? PortalCircuitLayout.doorwayWidth(width)
+              : _gatewaySide;
+          final controls = buildControls(gateWidth);
+          // The Space backdrop is paint only. Anchor it to the same 168 dp
+          // gateway slot in both layouts without reserving any extra room.
+          final panel = widget.space
+              ? Stack(
+                  fit: StackFit.passthrough,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      top: -8,
+                      left: -_heroSide,
+                      right: -_heroSide,
+                      height: 8 + _gatewaySide + PortalStagePainter.floorDepth,
+                      child: IgnorePointer(
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: PortalStagePainter(
+                              gate: Rect.fromLTWH(
+                                (constraints.maxWidth - gateWidth) / 2,
+                                8,
+                                gateWidth,
+                                _gatewaySide,
+                              ),
+                              lit: running,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    controls,
+                  ],
+                )
+              : controls;
           if (wide) {
             // The connection, plan, mode and horizontal filter tiles remain fixed.
             // Only server rows have a vertical scroll position.
@@ -653,7 +622,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 8),
-                          controls,
+                          panel,
                           const SizedBox(height: 4),
                           const PortalFilterStrip(),
                           Expanded(
@@ -688,7 +657,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 8),
-                      controls,
+                      panel,
                       const SizedBox(height: 4),
                       servers,
                     ],
@@ -698,139 +667,6 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _spaceLayout(
-    BuildContext context, {
-    required BoxConstraints constraints,
-    required double width,
-    required bool wide,
-    required bool running,
-    required EdgeInsets padding,
-    required ScrollPhysics physics,
-    required Widget Function(Rect) gateway,
-    required Widget header,
-    required Widget controls,
-    required Widget servers,
-  }) {
-    final gate = PortalCircuitLayout(
-      width: width,
-      space: true,
-      flows: const [],
-    ).gateway;
-    final headroom = wide ? 24.0 : 58.0;
-    const inset = EdgeInsets.symmetric(horizontal: _heroSide);
-    final stage = Stack(
-      children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          // Avoid a list-sized raster layer for large subscriptions.
-          height: headroom + gate.bottom + PortalStagePainter.floorDepth,
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: PortalStagePainter(
-                  gate: gate.shift(Offset(_heroSide, headroom)),
-                  lit: running,
-                ),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: inset,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: headroom),
-              gateway(gate),
-              SizedBox(height: wide ? 8 : 44),
-              Center(
-                child: InkWell(
-                  canRequestFocus: false,
-                  excludeFromSemantics: true,
-                  onTap: () => _togglePortal(ref),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    child: Text(
-                      running
-                          ? context.appLocalizations.closePortal
-                          : context.appLocalizations.openPortal,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              controls,
-              const SizedBox(height: 8),
-              if (wide) ...[
-                const PortalFilterStrip(),
-                const SizedBox(height: 8),
-              ],
-              if (!wide) servers,
-            ],
-          ),
-        ),
-      ],
-    );
-    // Keep the controls pinned in tall desktop windows. Short windows
-    // and phones scroll as a single page so no action is cut off.
-    if (wide) {
-      return Padding(
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // A full right stack plus a long announcement can be
-            // taller than the window. Keep two server rows reachable
-            // and let the controls scroll only if they exceed the cap.
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight - padding.vertical - 88,
-              ),
-              child: SingleChildScrollView(
-                primary: false,
-                physics: tourScrollLocked.value
-                    ? const NeverScrollableScrollPhysics()
-                    : const ClampingScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [header, stage],
-                ),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: inset,
-                controller: heroScroll,
-                physics: physics,
-                child: servers,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return SingleChildScrollView(
-      controller: heroScroll,
-      physics: physics,
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, stage],
       ),
     );
   }
@@ -849,38 +685,28 @@ class _EmptyHero extends StatelessWidget {
         // is the product's face, not a stretched logo strip.
         LayoutBuilder(
           builder: (context, constraints) {
-            if (PortalSpaceScope.of(context)) {
-              final width = constraints.maxWidth;
-              final side = (width * .52).clamp(120.0, 210.0);
-              final gate = Rect.fromLTWH(
-                (width - side) / 2,
-                36,
-                side,
-                side * 1.12,
-              );
-              return CustomPaint(
-                painter: PortalStagePainter(gate: gate, lit: false),
-                child: Padding(
-                  padding: EdgeInsets.only(top: gate.top, bottom: 12),
-                  child: Center(
-                    child: PortalGatewayCore(
-                      isStart: false,
-                      suspended: false,
-                      runTime: null,
-                      size: gate.width,
-                      spaceHeight: gate.height,
-                    ),
-                  ),
-                ),
-              );
-            }
             final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
-            return Center(
-              child: PortalGatewayCore(
-                isStart: false,
-                suspended: false,
-                runTime: null,
-                size: side,
+            final space = PortalSpaceScope.of(context);
+            return CustomPaint(
+              painter: space
+                  ? PortalStagePainter(
+                      gate: Rect.fromLTWH(
+                        (constraints.maxWidth - side) / 2,
+                        0,
+                        side,
+                        side,
+                      ),
+                      lit: false,
+                    )
+                  : null,
+              child: Center(
+                child: PortalGatewayCore(
+                  isStart: false,
+                  suspended: false,
+                  runTime: null,
+                  size: side,
+                  spaceHeight: space ? side : null,
+                ),
               ),
             );
           },
@@ -964,11 +790,14 @@ void _togglePortal(WidgetRef ref, {bool held = false}) {
 }
 
 class _ConnectButton extends ConsumerStatefulWidget {
-  const _ConnectButton({super.key, required this.focusNode, this.spaceSize});
-
-  final Size? spaceSize;
+  const _ConnectButton({
+    super.key,
+    required this.focusNode,
+    required this.gateWidth,
+  });
 
   final FocusNode focusNode;
+  final double gateWidth;
 
   @override
   ConsumerState<_ConnectButton> createState() => _ConnectButtonState();
@@ -1081,15 +910,15 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
         : isStart
         ? appLocalizations.closePortal
         : appLocalizations.openPortal;
-    final spaceSize = widget.spaceSize;
-    final shape = spaceSize == null
+    final space = PortalSpaceScope.of(context);
+    final shape = !space
         ? const CircleBorder()
         : const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(3)),
           );
     final gateway = PortalGatewayCore(
-      size: spaceSize?.width ?? 168,
-      spaceHeight: spaceSize?.height,
+      size: widget.gateWidth,
+      spaceHeight: space ? _gatewaySide : null,
       isStart: isStart,
       closedAtMs: portalClosedAtMs.value,
       openedAtMs: portalOpenedAtMs.value,
@@ -1119,34 +948,44 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
               focusNode: widget.focusNode,
               customBorder: shape,
               onTap: () => _togglePortal(ref),
-              child: spaceSize == null
-                  ? gateway
-                  : RepaintBoundary(child: gateway),
+              child: space
+                  ? SizedBox.square(
+                      dimension: _gatewaySide,
+                      child: Center(child: RepaintBoundary(child: gateway)),
+                    )
+                  : gateway,
             ),
           ),
         ),
       ),
     );
+    final timer = Text(
+      getTimeText(runTime),
+      style: AppTextStyle.headline
+          .of(context, emphasized: true)
+          .copyWith(
+            color: isStart ? Colors.white : const Color(0xFFADB4BD),
+            shadows: space ? PortalPalette.readoutShadows : null,
+          ),
+    );
     return FocusRing(
       shape: shape,
       standsOff: true,
-      child: spaceSize != null
-          ? button
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                button,
-                const SizedBox(height: 10),
-                Text(
-                  getTimeText(runTime),
-                  style: AppTextStyle.headline
-                      .of(context, emphasized: true)
-                      .copyWith(
-                        color: isStart ? Colors.white : const Color(0xFFADB4BD),
-                      ),
-                ),
-              ],
-            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          button,
+          const SizedBox(height: 10),
+          // Fit oversized type within the fixed circuit without moving
+          // the subscription card below it.
+          if (space)
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: timer),
+            )
+          else
+            timer,
+        ],
+      ),
     );
   }
 }

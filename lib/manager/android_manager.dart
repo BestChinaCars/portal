@@ -146,8 +146,8 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
 
   /// The shade's bolt selects Xray's best measured node or tests Mihomo's route.
   @override
-  void onPingRequested() {
-    unawaited(_runShadePing());
+  void onPingRequested([int token = 0]) {
+    unawaited(_runShadePing(token));
   }
 
   AutoPingCore? _autoPingCoreOf(String owner) => switch (owner) {
@@ -190,7 +190,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
         );
   }
 
-  Future<void> _runShadePing() async {
+  Future<void> _runShadePing(int token) async {
     final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
     if (simple) {
       final profileId = ref.read(currentProfileIdProvider);
@@ -212,8 +212,12 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
             !portalModeSwitching.value &&
             ref.read(patchClashConfigProvider).mode == Mode.global &&
             ref.read(currentProfileIdProvider) == profileId) {
-          unawaited(portalRuntime.reportXrayTestFailed());
+          await portalRuntime.reportXrayTestFailed();
         }
+      } finally {
+        // The provider reports the selected node's fresh reading (or failure)
+        // before this terminal signal. Never retire a newer Test after a switch.
+        await portalRuntime.reportXrayTestFinished(token);
       }
       return;
     }

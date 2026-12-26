@@ -73,6 +73,17 @@ class NotificationRefreshGateTest {
     }
 
     @Test
+    fun `simple portal route and latency use a content-only update`() {
+        val first = NotificationParams(server = "node-a", latency = "10 ms", showPing = true)
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(server = "node-b", latency = "20 ms")))
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(latency = "20 ms")))
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(pingInFlight = true)))
+        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(pingError = "failed")))
+        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(filter = "group")))
+        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(stats = "active")))
+    }
+
+    @Test
     fun `unlock reposts the latest even without a new measurement`() {
         val first = NotificationParams(latency = "10 ms")
         val gate = NotificationRefreshGate(first, interactive = false)

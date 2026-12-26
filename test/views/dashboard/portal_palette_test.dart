@@ -59,7 +59,7 @@ void main() {
       (ThemeView(), 'Theme mode'),
     ]) {
       testWidgets(
-        'shared Portal palette keeps $label readable in $brightness',
+        'Space keeps Classic label order and $label contrast in $brightness',
         (tester) async {
           const size = Size(1100, 1800);
           tester.view.physicalSize = size;
@@ -75,7 +75,7 @@ void main() {
           globalState.container = container;
           container
               .read(themeSettingProvider.notifier)
-              .update((props) => props.copyWith(style: ThemeStyle.space));
+              .update((props) => props.copyWith(style: ThemeStyle.enhanced));
           await tester.pumpWidget(
             UncontrolledProviderScope(
               container: container,
@@ -93,6 +93,25 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          final labels = find.descendant(
+            of: find.byWidget(screen),
+            matching: find.byType(Text),
+          );
+          List<(String, Offset)> rows() => labels.evaluate().map((element) {
+            final text = element.widget as Text;
+            final box = element.findRenderObject()! as RenderBox;
+            return (
+              text.data ?? text.textSpan!.toPlainText(),
+              box.localToGlobal(Offset.zero),
+            );
+          }).toList();
+          final classic = rows();
+          expect(classic.map((row) => row.$1), contains(label));
+          container
+              .read(themeSettingProvider.notifier)
+              .update((props) => props.copyWith(style: ThemeStyle.space));
+          await tester.pumpAndSettle();
+          expect(rows(), classic);
           final item = find.text(label).first;
           final theme = Theme.of(tester.element(item));
           final scheme = theme.colorScheme;
@@ -129,6 +148,10 @@ void main() {
           }
           expect(
             contrast(scheme.primary, scheme.onPrimary),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            contrast(scheme.primaryContainer, scheme.onPrimaryContainer),
             greaterThanOrEqualTo(4.5),
           );
           expect(tester.takeException(), isNull);

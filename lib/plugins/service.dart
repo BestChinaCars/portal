@@ -110,7 +110,7 @@ abstract mixin class ServiceListener {
   void onServiceStopRequested() {}
 
   /// The shade's ping button: run the same sweep the working screen's bolt runs.
-  void onPingRequested() {}
+  void onPingRequested([int token = 0]) {}
 
   /// A native shade ping started for [owner] (`Xray` or `Mihomo`).
   void onPingStarted(String owner) {}
@@ -181,7 +181,11 @@ class Service {
           _vpnDemandedBySystem = call.arguments == true;
           break;
         case 'pingRequested':
-          _dispatch('ping request', (listener) => listener.onPingRequested());
+          final token = (call.arguments as num?)?.toInt() ?? 0;
+          _dispatch(
+            'ping request',
+            (listener) => listener.onPingRequested(token),
+          );
           break;
         case 'pingStarted':
           _dispatch(

@@ -244,6 +244,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
       // layer, no hidden raster. The state and banked clock phase survive.
       return SizedBox.fromSize(size: dimensions);
     }
+    final shadows = doorway ? PortalPalette.readoutShadows : null;
     final Widget core;
     if (!widget.isStart) {
       // The requested off state: a red central power glyph inside the dark
@@ -261,39 +262,6 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
       core = doorway
           ? const SizedBox.shrink()
           : const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
-    } else if (doorway) {
-      Widget readout(String value, {bool bold = false}) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          value,
-          maxLines: 1,
-          style: AppTextStyle.caption1
-              .of(context)
-              .copyWith(
-                color: Colors.white,
-                fontWeight: bold ? FontWeight.w700 : null,
-                shadows: const [
-                  Shadow(blurRadius: 4, color: Color(0xff00143d)),
-                ],
-              ),
-        ),
-      );
-      core = Column(
-        children: [
-          if (widget.topText != null) readout(widget.topText!, bold: true),
-          Expanded(
-            child: Center(
-              child:
-                  widget.center ??
-                  (widget.topText == null
-                      ? readout(getTimeText(widget.runTime))
-                      : const SizedBox.shrink()),
-            ),
-          ),
-          if (widget.rateText != null)
-            readout('${widget.connections} · ${widget.rateText}'),
-        ],
-      );
     } else if (widget.center != null) {
       core = Column(
         mainAxisSize: MainAxisSize.min,
@@ -308,6 +276,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
                   .copyWith(
                     fontWeight: FontWeight.w700,
                     color: Colors.white.withValues(alpha: 0.96),
+                    shadows: shadows,
                   ),
             ),
             const SizedBox(height: 4),
@@ -319,7 +288,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
               '${widget.connections} · ${widget.rateText}',
               style: AppTextStyle.caption1
                   .of(context)
-                  .copyWith(color: Colors.white.withValues(alpha: 0.7)),
+                  .copyWith(
+                    color: doorway
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.7),
+                    shadows: shadows,
+                  ),
             ),
           ],
         ],
@@ -336,7 +310,10 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
                           .of(context, emphasized: true)
                           .copyWith(fontWeight: FontWeight.w700)
                     : AppTextStyle.title3.of(context))
-                .copyWith(color: Colors.white.withValues(alpha: 0.96)),
+                .copyWith(
+                  color: Colors.white.withValues(alpha: 0.96),
+                  shadows: shadows,
+                ),
       );
     }
     final opening = doorway
@@ -384,7 +361,9 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
                     padding: EdgeInsets.symmetric(
                       vertical: opening.height * .08,
                     ),
-                    child: Center(child: core),
+                    // The same session, mark and rate as Classic, scaled
+                    // together to stay inside the narrower opening.
+                    child: FittedBox(fit: BoxFit.scaleDown, child: core),
                   ),
                 ),
               ],

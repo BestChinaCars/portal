@@ -2,6 +2,18 @@ package com.follow.clashx.service.modules
 
 import com.follow.clashx.service.models.NotificationParams
 
+internal enum class NotificationUpdateKind { FULL, CONTENT }
+
+/** Only Simple-portal server, latency and Test-progress mutations reuse the custom views. */
+internal fun notificationUpdateKind(before: NotificationParams, after: NotificationParams): NotificationUpdateKind =
+    if (before.filter.isEmpty() && after.filter.isEmpty() &&
+        before != after && before.copy(
+            server = after.server,
+            latency = after.latency,
+            pingInFlight = after.pingInFlight,
+        ) == after
+    ) NotificationUpdateKind.CONTENT else NotificationUpdateKind.FULL
+
 /** Coalesces display-only latency changes without delaying service status or actions. */
 internal class NotificationRefreshGate(
     initial: NotificationParams,

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// StartScreen colours. Surface steps stay ordered for menus, sheets and the
+/// Portal Space colours. Surface steps stay ordered for menus, sheets and the
 /// raised surfaces used by settings. Bright accents always take dark ink.
 abstract final class PortalPalette {
   static const page = Color(0xFF160337);
@@ -12,6 +12,9 @@ abstract final class PortalPalette {
   static const lavender = Color(0xFFC299FF);
   static const divider = Color(0x4CBB85FF);
   static const brand = 'portal-connect';
+  static const readoutShadows = [
+    Shadow(blurRadius: 4, color: Color(0xff00143d)),
+  ];
 
   // Use darker ink for the same accents on light settings pages.
   static final light = ColorScheme.fromSeed(seedColor: violet).copyWith(
@@ -53,32 +56,4 @@ abstract final class PortalPalette {
         outline: const Color(0xffAB91CB),
         outlineVariant: const Color(0xff614385),
       );
-}
-
-/// Shared low-contrast surface for the status, mode and server list.
-class PortalPanel extends StatelessWidget {
-  const PortalPanel({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainer.withValues(alpha: 0.76),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              scheme.secondary.withValues(alpha: 0.05),
-              scheme.surface.withValues(alpha: 0.22),
-            ],
-          ),
-        ),
-        child: child,
-      ),
-    );
-  }
 }

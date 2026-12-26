@@ -156,19 +156,61 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a deferred Xray sweep reports completion only after settling', (
+    tester,
+  ) async {
+    final reports = <String>[];
+    final tokens = <Object?>[];
+    final sweep = Completer<void>();
+    const channel = MethodChannel('$packageName/portal');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'reportXrayTestFinished') {
+        tokens.add((call.arguments as Map)['token']);
+        reports.add(call.method);
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    shadePing = ({onRequest}) => sweep.future;
+    await pumpAndroidManager(tester);
+    final listener =
+        tester.state(find.byType(AndroidManager)) as ServiceListener;
+    listener.onPingRequested(7);
+    await tester.pump();
+    expect(reports, isEmpty);
+    sweep.complete();
+    await tester.pump();
+    expect(reports, ['reportXrayTestFinished']);
+    expect(tokens, [7]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   /// The shade's number must never keep looking fresh after a failed Test:
   /// an app-run sweep that fails reports the failure natively so the stale
   /// latency is cleared and the localized failure line shows.
   testWidgets('a failed app sweep reports the shade failure', (tester) async {
     final reports = <String>[];
     const channel = MethodChannel('$packageName/portal');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (call) async {
-        if (call.method == 'reportXrayTestFailed') reports.add(call.method);
-        return null;
-      },
-    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'reportXrayTestFailed' ||
+          call.method == 'reportXrayTestFinished') {
+        reports.add(call.method);
+      }
+      return null;
+    });
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         channel,
@@ -188,7 +230,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(reports, ['reportXrayTestFailed']);
+    expect(reports, ['reportXrayTestFailed', 'reportXrayTestFinished']);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     // The shared-state debounce timer must fire before the test ends.
@@ -201,13 +243,15 @@ void main() {
   testWidgets('a cancelled app sweep never reports a failure', (tester) async {
     final reports = <String>[];
     const channel = MethodChannel('$packageName/portal');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (call) async {
-        if (call.method == 'reportXrayTestFailed') reports.add(call.method);
-        return null;
-      },
-    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'reportXrayTestFailed' ||
+          call.method == 'reportXrayTestFinished') {
+        reports.add(call.method);
+      }
+      return null;
+    });
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         channel,
@@ -230,7 +274,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(reports, isEmpty);
+    expect(reports, ['reportXrayTestFinished']);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     // The mode change reschedules the shared-state debounce: let it fire.

@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private class RecordingMessenger(
@@ -82,6 +83,20 @@ class ServicePluginPingTest {
         ServicePlugin.appChannel = null
 
         assertFalse(ServicePlugin.notifyPingRequested())
+    }
+
+    @Test
+    fun `the deferred handoff clears stale latency before Flutter can answer`() {
+        var handoff = false
+        var posted: Runnable? = null
+        ServicePlugin.appChannel = MethodChannel(RecordingMessenger(), ServicePlugin.SERVICE_CHANNEL)
+        ServicePlugin.mainThreadPoster = { runnable ->
+            assertTrue("handoff must precede dispatch", handoff)
+            posted = runnable
+        }
+        assertTrue(ServicePlugin.notifyPingRequested(7L) { handoff = true })
+        assertTrue(handoff)
+        assertNotNull(posted)
     }
 
     @Test

@@ -353,11 +353,47 @@ class ServiceStateMachineTest {
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(host.storedSharedState)
 
+        assertTrue(machine.beginPing())
+        val token = machine.currentPingToken()
         machine.reportPingResult(ok = true, deferred = true)
 
         assertEquals("", host.notificationParams.last().latency)
         assertEquals("", host.notificationParams.last().pingError)
+        assertTrue(host.notificationParams.last().pingInFlight)
+        assertFalse(machine.beginPing())
+        machine.finishDeferredPing(token)
         assertFalse(host.notificationParams.last().pingInFlight)
+        assertTrue(machine.beginPing())
+    }
+
+    @Test
+    fun `an old app completion cannot clear a later shade test`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.beginPing())
+        val old = machine.currentPingToken()
+        machine.resetNativeFreshness()
+        assertTrue(machine.beginPing())
+        machine.finishDeferredPing(old)
+        assertTrue(host.notificationParams.last().pingInFlight)
+        machine.finishDeferredPing(machine.currentPingToken())
+        assertFalse(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `detaching Flutter cancels only a deferred Test without a false failure`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.beginPing()
+        machine.reportPingResult(ok = true, deferred = true)
+        machine.cancelDeferredPing()
+        assertFalse(host.notificationParams.last().pingInFlight)
+        assertEquals("", host.notificationParams.last().pingError)
+        assertTrue(machine.beginPing())
+        machine.cancelDeferredPing()
+        assertTrue(host.notificationParams.last().pingInFlight)
     }
 
     @Test
@@ -367,6 +403,8 @@ class ServiceStateMachineTest {
         machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
         machine.requestStart().await()
 
+        machine.beginPing()
+        val token = machine.currentPingToken()
         machine.reportPingResult(ok = true, deferred = true)
         assertEquals("", host.notificationParams.last().latency)
         PortalRuntimeState.publish(
@@ -382,6 +420,10 @@ class ServiceStateMachineTest {
 
         assertEquals("⚡ 77 ms", host.notificationParams.last().latency)
         assertEquals("", host.notificationParams.last().pingError)
+        assertTrue(host.notificationParams.last().pingInFlight)
+        machine.finishDeferredPing(token)
+        assertEquals("⚡ 77 ms", host.notificationParams.last().latency)
+        assertFalse(host.notificationParams.last().pingInFlight)
     }
 
     @Test

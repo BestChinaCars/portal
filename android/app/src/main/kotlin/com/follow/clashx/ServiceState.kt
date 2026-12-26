@@ -20,6 +20,7 @@ object ServiceState {
     fun detachFlutterEngine(engine: FlutterEngine) {
         if (AndroidServiceStateHost.detachFlutterEngine(engine)) {
             machine.dropFlutterStart()
+            machine.cancelDeferredPing()
         }
     }
 
@@ -75,6 +76,10 @@ object ServiceState {
 
     /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
     fun beginPing(): Boolean = machine.beginPing()
+
+    fun currentPingToken(): Long = machine.currentPingToken()
+
+    fun finishDeferredPing(token: Long) = machine.finishDeferredPing(token)
 
     /// A fresh Xray reading from the shared measurement session, written into
     /// the notification while a Test is in flight (progress, not completion).

@@ -1,6 +1,7 @@
 package com.follow.clashx.service.modules
 
 import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
+import android.app.NotificationManager
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Context
@@ -70,7 +71,7 @@ internal class NotificationModule(
                     )
                     RefreshEvent.Unlock -> gate.onUnlock(ServiceConfig.notificationParams.value)
                 }
-                if (display != null) update(display)
+                if (display != null) update(display, forceFull = event == RefreshEvent.Unlock)
             }
         }
     }
@@ -107,8 +108,37 @@ internal class NotificationModule(
     // Decodes the selected filter's own icon only when its source changes; a re-post of the
     // same source on the 1-second stats tick reuses the cached bitmap (R-075).
     private val iconCache = IconBitmapCache { src -> decodeRasterIcon(src) }
+    private var displayedParams: NotificationParams? = null
 
-    private fun update(params: NotificationParams) {
+    private fun update(params: NotificationParams, forceFull: Boolean = false) {
+        val previous = displayedParams
+        if (!forceFull && previous != null &&
+            notificationUpdateKind(previous, params) == NotificationUpdateKind.CONTENT
+        ) {
+            // Same layout IDs let SystemUI reapply only these RemoteViews actions.
+            // Keep the foreground service and its button/icon untouched. Android
+            // still requires notify() to deliver a changed notification object.
+            val expanded = RemoteViews(service.packageName, R.layout.notification_portal).apply {
+                setTextViewText(R.id.notif_server, params.server)
+                setViewVisibility(R.id.notif_server, if (params.server.isEmpty()) View.GONE else View.VISIBLE)
+                setTextViewText(R.id.notif_latency, if (params.pingError.isNotEmpty()) params.pingError else params.latency)
+                setViewVisibility(R.id.notif_latency, if (params.latency.isEmpty() && params.pingError.isEmpty()) View.GONE else View.VISIBLE)
+                setViewVisibility(R.id.notif_ping, if (params.showPing && !params.pingInFlight) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.notif_ping_progress, if (params.showPing && params.pingInFlight) View.VISIBLE else View.GONE)
+            }
+            val collapsed = RemoteViews(service.packageName, R.layout.notification_portal_compact).apply {
+                setTextViewText(R.id.notif_compact_server, params.server.ifEmpty { APP_NAME })
+                setViewVisibility(R.id.notif_compact_server, View.VISIBLE)
+            }
+            notificationBuilder
+                .setContentText(params.server)
+                .setCustomContentView(collapsed)
+                .setCustomBigContentView(expanded)
+            val manager = service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(GlobalState.NOTIFICATION_ID, notificationBuilder.build())
+            displayedParams = params
+            return
+        }
         // The collapsed card and the expanded shade draw the same two lines — FILTER, then
         // SERVER — each on its own row. The profile name is gone: on a phone at an accessibility
         // font scale it took the whole first line and the route overflowed its single row.
@@ -200,6 +230,7 @@ internal class NotificationModule(
                 build()
             },
         )
+        displayedParams = params
     }
 
     private fun RemoteViews.applyFilterIcon(iconId: Int, params: NotificationParams) {

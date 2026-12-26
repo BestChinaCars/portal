@@ -501,6 +501,24 @@ class PortalRuntime {
     }
   }
 
+  /// Signals the end of the app sweep after its selected-node report has landed.
+  /// The native side only clears the matching Test's spinner, preserving either
+  /// the fresh latency or the failure line from that sweep.
+  Future<void> reportXrayTestFinished(int token) async {
+    try {
+      await _channel.invokeMethod<void>('reportXrayTestFinished', {
+        'token': token,
+      });
+    } on MissingPluginException {
+      // No native notification on this platform.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal xray completion report failed: ${error.code}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   /// Records that a manual ping for [owner] finished at this moment.
   ///
   /// The native side keeps the completion stamp so a headless notification ping
