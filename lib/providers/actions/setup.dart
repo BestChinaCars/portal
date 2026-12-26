@@ -249,8 +249,7 @@ class SetupAction extends _$SetupAction {
           !status.busy &&
           _startTime != null &&
           !ref.read(suspendProvider)) {
-        // A park on an excluded SSID closes the native listener; the run
-        // stays alive so leaving the SSID resumes automatically.
+        // A parked tunnel reports Off, but the run is still requested.
         _setLocalRunning(false);
       }
     }
@@ -380,10 +379,9 @@ class SetupAction extends _$SetupAction {
       }
       return;
     }
-    if (status.phase == 'Off' || status.phase == 'Failed') {
-      if (_startTime != null && !ref.read(suspendProvider)) {
-        _setLocalRunning(false);
-      }
+    if ((status.phase == 'Off' || status.phase == 'Failed') &&
+        !ref.read(suspendProvider)) {
+      if (_startTime != null) _setLocalRunning(false);
     }
   }
 

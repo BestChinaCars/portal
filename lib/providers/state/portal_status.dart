@@ -26,7 +26,8 @@ class PortalStatusNotifier extends Notifier<PortalRuntimeStatus> {
       if (sawActive &&
           next.phase == 'Off' &&
           next.owner == null &&
-          ref.read(runTimeProvider) != null) {
+          ref.read(runTimeProvider) != null &&
+          !ref.read(suspendProvider)) {
         sawActive = false;
         ref.read(runTimeProvider.notifier).value = null;
       }
