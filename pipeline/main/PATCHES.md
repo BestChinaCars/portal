@@ -360,3 +360,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 330 (pipeline-only)
 
 - Requirement: R-MAIN-060. PATCH 329 -> 330; Android versionCode 2026127330.
+
+
+## 112-space-v3-shader.patch
+
+- Requirement: R-MAIN-061. Product commit `896e7862`; patch SHA-256 `479c623cb48b649eaf300521961cd7b314162d1e848ab0eff0118226e7103071`, 76040 bytes.
+- Change: Portal Space hero draws the v3 shader (shaders/portal_space.frag via FragmentProgram), power on 2.25 s / off 1.65 s, standby screen; Classic/FLClashX unchanged; layout stays Classic.
+- Verification: dashboard tests 652 passed; analyze clean; git diff --check clean.
+
+## Release driver patch 331 (pipeline-only)
+
+- Requirement: R-MAIN-062. PATCH 330 -> 331; Android versionCode 2026127331.

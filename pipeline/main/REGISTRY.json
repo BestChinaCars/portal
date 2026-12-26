@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "10ba2a85675c394e0a861168da3048516a5b0a28",
+ "product_tree": "01e8868f7c06ad0a0c32cc5cd2b753338c9e296e",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2386,6 +2386,26 @@
    ],
    "sha256": "cf33eefea50c7379bcf6e4f272a7a3fae41ea5d41c9d57b434db6fbbd53b0372",
    "bytes": 193334
+  },
+  {
+   "id": "space-v3-shader",
+   "file": "112-space-v3-shader.patch",
+   "title": "Portal Space: v3 portal shader (standby screen + power on/off transitions)",
+   "requirement": "R-MAIN-061: owner 27 Dec 03:28 chose the Portal-v3 animation (portal.frag, 2.25 s on / 1.65 s off, standby red glow) as the Portal Space look.",
+   "paths": [
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/portal_gateway.dart",
+    "lib/views/dashboard/portal_stage.dart",
+    "pubspec.yaml",
+    "shaders/portal_space.frag",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_gateway_ticker_test.dart",
+    "test/views/dashboard/portal_space_stage_test.dart",
+    "test/views/dashboard/portal_stars_escape_test.dart"
+   ],
+   "sha256": "479c623cb48b649eaf300521961cd7b314162d1e848ab0eff0118226e7103071",
+   "bytes": 76040
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

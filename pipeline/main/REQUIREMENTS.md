@@ -391,3 +391,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-060: Advance the release driver to patch 330
 
 - Status: pipeline-only; Android versionCode 2026127330.
+
+
+## R-MAIN-061: Portal Space v3 animation
+
+- Source: owner 27 Dec 03:28 (Portal-v3.zip).
+- Status: product commit `896e7862`, patch 112; dashboard 652 passed.
+
+## R-MAIN-062: Advance the release driver to patch 331
+
+- Status: pipeline-only; Android versionCode 2026127331.
