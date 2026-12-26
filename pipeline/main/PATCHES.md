@@ -293,3 +293,15 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-MAIN-048. `PATCH` advanced 323 -> 324; recomputed Android versionCode `2026127324`.
 - Verification: driver tests and main replay passed.
+
+
+## 106-suspend-resume-stars-scroll.patch
+
+- Requirement: R-MAIN-049. Product commit `6f89788e` (7 product paths); patch SHA-256 `dda7e72ffad353543e779e60201dabe62b7026a2116ac47a4103e6c5af432f2a`, 24772 bytes.
+- Change: followRecord/syncFromNative keep the run while `suspendProvider` is true (a park on an excluded SSID no longer ends the run, so leaving the SSID auto-resumes); at least 50% of the portal stars (56/112) escape the portal rim and fade at the end of their flight; a card tap requests the filter strip to reveal its chip (post-frame animated scroll, repeated taps included, TV inert).
+- Verification: providers+dashboard 1545 passed; analyzer clean; `git diff --check` clean; main replay passed.
+
+## Release driver patch 325 (pipeline-only)
+
+- Requirement: R-MAIN-050. `PATCH` advanced 324 -> 325; recomputed Android versionCode `2026127325`.
+- Verification: driver tests and main replay passed.

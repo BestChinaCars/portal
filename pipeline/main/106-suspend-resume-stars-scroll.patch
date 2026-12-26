@@ -1,0 +1,596 @@
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 6036a1c03144afb0a50dbce20d57633063c1bb01..03abd3710e0fdd0fb16a705a84dead8f8f0a54fa 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -245,7 +245,12 @@ class SetupAction extends _$SetupAction {
+       final status = record.value;
+       if (status.active && _startTime == null) {
+         unawaited(_adoptRunningPortal());
+-      } else if (!status.active && !status.busy && _startTime != null) {
++      } else if (!status.active &&
++          !status.busy &&
++          _startTime != null &&
++          !ref.read(suspendProvider)) {
++        // A park on an excluded SSID closes the native listener; the run
++        // stays alive so leaving the SSID resumes automatically.
+         _setLocalRunning(false);
+       }
+     }
+@@ -376,7 +381,9 @@ class SetupAction extends _$SetupAction {
+       return;
+     }
+     if (status.phase == 'Off' || status.phase == 'Failed') {
+-      if (_startTime != null) _setLocalRunning(false);
++      if (_startTime != null && !ref.read(suspendProvider)) {
++        _setLocalRunning(false);
++      }
+     }
+   }
+ 
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 843885e87aad3168b7113d7f833e98497127927a..c74b7987c64d7e9bb69aff13a34fcd6bf26df1ae 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -663,7 +663,7 @@ final portalDisplayProvider = NotifierProvider<PortalDisplayNotifier, int>(
+   PortalDisplayNotifier.new,
+ );
+ 
+-/// The strip's visual filter focus: the last chip the owner tapped.
++/// The strip's visual filter focus: the last chip or card the owner tapped.
+ ///
+ /// Purely visual — it frames the matching visible corner card even when its
+ /// traffic is idle, switches the card's rate to the split ↑/↓ form and takes
+@@ -684,6 +684,20 @@ final portalFilterFocusProvider =
+       PortalFilterFocusNotifier.new,
+     );
+ 
++/// Card taps request strip movement separately from visual focus so tapping
++/// the same focused card again can still reveal its chip after a manual drag.
++class PortalCardChipScrollNotifier extends Notifier<(String, int)?> {
++  @override
++  (String, int)? build() => null;
++
++  void request(String name) => state = (name, (state?.$2 ?? 0) + 1);
++}
++
++final portalCardChipScrollProvider =
++    NotifierProvider<PortalCardChipScrollNotifier, (String, int)?>(
++      PortalCardChipScrollNotifier.new,
++    );
++
+ /// Tap regions that belong to the filter-focus interaction: the strip, the
+ /// corner filter cards and the card detail panel.
+ ///
+@@ -4167,6 +4181,8 @@ class _GroupStrip extends ConsumerStatefulWidget {
+ 
+ class _GroupStripState extends ConsumerState<_GroupStrip> {
+   final _controller = ScrollController();
++  final _viewportKey = GlobalKey();
++  final _chipKeys = <String, GlobalKey>{};
+   var _canBack = false;
+   var _canForward = false;
+ 
+@@ -4229,8 +4245,41 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+     }
+   }
+ 
++  void _revealChip(String name) {
++    if (!mounted || !_controller.hasClients || system.isTV) return;
++    final chip = _chipKeys[name]?.currentContext?.findRenderObject();
++    final viewport = _viewportKey.currentContext?.findRenderObject();
++    if (chip is! RenderBox ||
++        viewport is! RenderBox ||
++        !chip.hasSize ||
++        !viewport.hasSize) {
++      return;
++    }
++    final center = chip.localToGlobal(
++      Offset(chip.size.width / 2, 0),
++      ancestor: viewport,
++    );
++    final position = _controller.position;
++    final offset = (position.pixels + center.dx - viewport.size.width / 2)
++        .clamp(position.minScrollExtent, position.maxScrollExtent);
++    if ((offset - position.pixels).abs() < 1) return;
++    _controller.animateTo(
++      offset,
++      duration: const Duration(milliseconds: 320),
++      curve: Curves.easeOutCubic,
++    );
++  }
++
+   @override
+   Widget build(BuildContext context) {
++    ref.listen(portalCardChipScrollProvider, (previous, next) {
++      if (next == null || system.isTV) return;
++      WidgetsBinding.instance.addPostFrameCallback((_) {
++        if (mounted && ref.read(portalCardChipScrollProvider) == next) {
++          _revealChip(next.$1);
++        }
++      });
++    });
+     final theme = Theme.of(context);
+     // The strip picks which split-tunnel filter the network mode's list is drawn under, and
+     // the filters come from the engine's own config. Without a usable engine format there are
+@@ -4268,6 +4317,8 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+       filters.hidden,
+       filters.order,
+     );
++    final visibleNames = {for (final group in groups) group.name};
++    _chipKeys.removeWhere((name, _) => !visibleNames.contains(name));
+     final display = ref.watch(portalDisplayProvider);
+     final active = ref.watch(portalGroupProvider) ?? groups.firstOrNull?.name;
+     final visualFocus = ref.watch(portalFilterFocusProvider);
+@@ -4330,6 +4381,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+           ),
+         Expanded(
+           child: GestureDetector(
++            key: _viewportKey,
+             onDoubleTap: system.isTV ? null : _cycleDisplay,
+             // Tapping the strip's own blank space clears only the visual
+             // filter focus; the group/server-list selection never moves.
+@@ -4475,6 +4527,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                                 ? tutorialKeys[TutorialTarget.chip]
+                                 : null,
+                             child: Padding(
++                              key: _chipKeys.putIfAbsent(item.name, GlobalKey.new),
+                               padding: const EdgeInsets.symmetric(
+                                 horizontal: 3,
+                               ),
+diff --git a/lib/views/dashboard/portal_filter_circuit.dart b/lib/views/dashboard/portal_filter_circuit.dart
+index beacc2fd312512baf1c4dec70aa5af6327521785..86a8d71ef2b250fd305aaa72ce7cefe33fed206a 100644
+--- a/lib/views/dashboard/portal_filter_circuit.dart
++++ b/lib/views/dashboard/portal_filter_circuit.dart
+@@ -765,6 +765,9 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+                         ref
+                             .read(portalFilterFocusProvider.notifier)
+                             .select(flow.name);
++                        ref
++                            .read(portalCardChipScrollProvider.notifier)
++                            .request(flow.name);
+                       }
+                       if (_detailName == (flow.name, flow.target)) {
+                         _closeDetails();
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index 786c84db7b4051df05001e1096b9f42904e40bb5..fe69ab9b6560abe3acc743adc81a3a30f08ca3bd 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -464,19 +464,29 @@ class _GatewayPainter extends CustomPainter {
+     final flow = turn * 0.5;
+ 
+     // Depth layering: some of the sky passes in front of a planet, some behind it.
+-    void paintStars(bool front) {
++    void paintStars(bool front, {bool outside = false}) {
+       for (final star in space.stars.where((s) => s.front == front)) {
++        if (outside && (!star.escapes || closing)) continue;
+         final phase = star.z + flow * star.speed;
+         final epoch = phase.floorToDouble();
+         final z = phase - epoch;
+         final angle =
+             star.angle + (_noise(star.seed + epoch * 17.31) - 0.5) * 0.9;
+-        final distance = skyR * 0.98 * z * z;
++        final distance = PortalSkyGeometry.starRadius(
++          skyRadius: skyR,
++          depth: z,
++          escapes: star.escapes && !closing,
++        );
+         final offset = Offset(
+           center.dx + math.cos(angle) * distance,
+           center.dy + math.sin(angle) * distance,
+         );
+-        final edge = math.min(1.0, (1.0 - z) / 0.08);
++        // Escaping stars keep their light through the rim; only fade near
++        // the end of their journey, already far out on the page.
++        final edge = math.min(
++          1.0,
++          (1.0 - z) / (star.escapes && !closing ? 0.035 : 0.08),
++        );
+         final twinkle = 0.55 + 0.45 * math.sin(turn * 4.5 + angle * 9);
+         final alpha = ((0.15 + 0.85 * z) * edge * twinkle).clamp(0.0, 1.0);
+ 
+@@ -487,7 +497,12 @@ class _GatewayPainter extends CustomPainter {
+         final beforePhase = star.z + (flow - 0.075) * star.speed;
+         final zBefore = beforePhase - beforePhase.floorToDouble();
+         if (beforePhase.floorToDouble() == epoch) {
+-          final trail = skyR * 0.98 * (z * z - zBefore * zBefore);
++          final previousDistance = PortalSkyGeometry.starRadius(
++            skyRadius: skyR,
++            depth: zBefore,
++            escapes: star.escapes && !closing,
++          );
++          final trail = distance - previousDistance;
+           if (trail > 0.6) {
+             final tail = Offset(
+               center.dx + math.cos(angle) * (distance - trail),
+@@ -599,6 +614,8 @@ class _GatewayPainter extends CustomPainter {
+       );
+     }
+ 
++    paintStars(true);
++
+     if (ignite < 1) {
+       // Opening: a shock ring runs out from the core and the sky brightens, so the
+       // moment of connection is visible instead of merely being "on".
+@@ -649,6 +666,21 @@ class _GatewayPainter extends CustomPainter {
+         ..strokeWidth = 1.4
+         ..color = portal.withValues(alpha: 0.55),
+     );
++
++    if (!closing) {
++      // Paint only the portion beyond the sky, keeping nebulae, planets,
++      // comets and the inner star depth order inside the original disc clip.
++      // The oversized outer rect includes the full 1.65-radius flight path.
++      final outside = Path()
++        ..fillType = PathFillType.evenOdd
++        ..addRect(Rect.fromCircle(center: center, radius: radius * 3))
++        ..addOval(skyRect);
++      canvas.save();
++      canvas.clipPath(outside);
++      paintStars(false, outside: true);
++      paintStars(true, outside: true);
++      canvas.restore();
++    }
+   }
+ 
+   void _paintHole(Canvas canvas, Offset center, double radius) {
+@@ -689,6 +721,7 @@ typedef _Star = ({
+   double size,
+   double seed,
+   bool front,
++  bool escapes,
+ });
+ typedef _Comet = ({
+   double x,
+@@ -747,6 +780,8 @@ class _SpaceField {
+           size: 0.4 + random.nextDouble() * 1.2,
+           seed: random.nextDouble() * 10000,
+           front: random.nextDouble() < 0.28,
++          // Exactly half escape for every newly generated constellation.
++          escapes: i.isEven,
+         ),
+     ];
+ 
+@@ -824,6 +859,14 @@ class _SpaceField {
+ ///  * [nebulaSpot] sways a nebula slowly around its base spot — gentle
+ ///    motion that never leaves the rim.
+ abstract final class PortalSkyGeometry {
++  /// Quadratic perspective used by both the head and its motion-blur tail.
++  /// Escaping stars cross the rim around depth 0.79 and keep flying outward.
++  static double starRadius({
++    required double skyRadius,
++    required double depth,
++    required bool escapes,
++  }) => skyRadius * (escapes ? 1.65 : 0.98) * depth * depth;
++
+   static const cometSectorCount = 8;
+   static const cometSectorStride = 3;
+   static const planetSectorCount = 8;
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index 03996b230f3a84d3e2ca9a67e12cd41fbc11adf3..a6d9a66720bb662f07adceb8510fe80e5dc0a252 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -1074,6 +1074,47 @@ void main() {
+       );
+     });
+ 
++    test('the native Off record of a park does not end the run; leaving resumes',
++        () async {
++      container.dispose();
++      action = TestSetupAction();
++      container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(TestProfiles.new),
++          setupActionProvider.overrideWith(() => action),
++          commonActionProvider.overrideWith(TestCommonAction.new),
++          excludeSSIDsProvider.overrideWithValue(const ['Office Wi-Fi']),
++          patchClashConfigProvider.overrideWithBuild(
++            (_, _) => const PatchClashConfig(mode: Mode.rule),
++          ),
++        ],
++      );
++      globalState.container = container;
++      container.read(initProvider.notifier).value = true;
++      final setup = container.read(setupActionProvider.notifier);
++      await setup.setRunning(true);
++      action.coreRunningCalls.clear();
++
++      container.read(currentSSIDProvider.notifier).value = 'Office Wi-Fi';
++      setup.syncSuspend();
++      await Future<void>.delayed(const Duration(milliseconds: 700));
++      expect(action.coreRunningCalls, [false]);
++
++      // The phone: the coordinator's suspend close publishes Off and the
++      // bridge delivers it to the record followRecord listens to.
++      portalRuntime.status.value = const PortalRuntimeStatus(
++        generation: 2,
++        phase: 'Off',
++      );
++      await Future<void>.delayed(const Duration(milliseconds: 100));
++      expect(container.read(isStartProvider), isTrue);
++
++      container.read(currentSSIDProvider.notifier).value = 'Home';
++      setup.syncSuspend();
++      await Future<void>.delayed(const Duration(milliseconds: 700));
++      expect(action.coreRunningCalls, [false, true]);
++    });
++
+     test('an SSID change leaves a stopped run alone', () async {
+       markInitialized();
+       container.read(setupActionProvider.notifier).syncSuspend();
+diff --git a/test/views/dashboard/portal_focus_pointer_test.dart b/test/views/dashboard/portal_focus_pointer_test.dart
+index 3f41fdb23fa5c9ebec45e8301d41dbe75d6b28b9..04a65318dd3767439126e939f429ac62c822c470 100644
+--- a/test/views/dashboard/portal_focus_pointer_test.dart
++++ b/test/views/dashboard/portal_focus_pointer_test.dart
+@@ -115,6 +115,7 @@ void main() {
+     bool reduceMotion = false,
+     bool betaDirect = false,
+     DateTime Function()? clock,
++    List<String>? filterNames,
+   }) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     addTearDown(() {
+@@ -154,10 +155,17 @@ void main() {
+     container.listen(currentProfileIdProvider, (_, _) {});
+     container.read(currentProfileIdProvider.notifier).value = 1;
+     container.listen(groupsProvider, (_, _) {});
+-    container.read(groupsProvider.notifier).value = indexGroupMembers([
+-      _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
+-      _group('Beta', ['Node B'], now: betaDirect ? 'DIRECT' : 'Node B'),
+-    ]);
++    container.read(groupsProvider.notifier).value = indexGroupMembers(
++      filterNames == null
++          ? [
++              _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
++              _group('Beta', ['Node B'], now: betaDirect ? 'DIRECT' : 'Node B'),
++            ]
++          : [
++              for (final (index, name) in filterNames.indexed)
++                _group(name, ['Node $index'], now: 'Node $index'),
++            ],
++    );
+     container.read(appSettingProvider.notifier).update(
+       (s) => s.copyWith(
+         portalPingRulesEnabled: false,
+@@ -170,22 +178,34 @@ void main() {
+         .update((state) => state.copyWith(mode: Mode.rule));
+     final now = clock?.call() ?? DateTime.now();
+     final sink = container.read(portalFlowProvider.notifier);
+-    sink.onRequest(
+-      _connection('a', ['Node A', 'Auto']),
+-      now.subtract(const Duration(seconds: 1)),
+-    );
+-    sink.onRequest(
+-      _connection(
+-        'b',
+-        ['Node B', 'Beta'],
+-        metadata: const Metadata(host: 'panel-host.example'),
+-      ),
+-      now.subtract(const Duration(seconds: 1)),
+-    );
+-    sink.onTraffic({
+-      'a': (upload: 4096, download: 0),
+-      'b': (upload: 0, download: 2048),
+-    }, now);
++    if (filterNames == null) {
++      sink.onRequest(
++        _connection('a', ['Node A', 'Auto']),
++        now.subtract(const Duration(seconds: 1)),
++      );
++      sink.onRequest(
++        _connection(
++          'b',
++          ['Node B', 'Beta'],
++          metadata: const Metadata(host: 'panel-host.example'),
++        ),
++        now.subtract(const Duration(seconds: 1)),
++      );
++      sink.onTraffic({
++        'a': (upload: 4096, download: 0),
++        'b': (upload: 0, download: 2048),
++      }, now);
++    } else {
++      for (final (index, name) in filterNames.indexed) {
++        sink.onRequest(
++          _connection('$index', ['Node $index', name]),
++          now.subtract(const Duration(seconds: 1)),
++        );
++        sink.onTraffic({
++          '$index': (upload: 1024 * (index + 1), download: 0),
++        }, now);
++      }
++    }
+     tester.view.physicalSize = size;
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.resetPhysicalSize);
+@@ -238,6 +258,99 @@ void main() {
+     await tester.pump(const Duration(seconds: 10));
+   }
+ 
++  testWidgets('a card brings its off-screen chip into the filter strip', (
++    tester,
++  ) async {
++    final names = [for (var index = 0; index < 10; index++) 'Filter $index'];
++    final container = await pumpHero(
++      tester,
++      size: const Size(450, 900),
++      filterNames: names,
++    );
++    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++    final controller = tester.widget<SingleChildScrollView>(strip).controller!;
++    final viewport = tester.getRect(strip);
++    expect(controller.position.maxScrollExtent, greaterThan(0));
++    expect(tester.getRect(chip('Filter 9')).left, greaterThan(viewport.right));
++    final selection = container.read(portalSelectionProvider);
++    final pending = container.read(portalPendingProvider);
++    final bypass = container.read(portalBypassProvider);
++    final group = container.read(portalGroupProvider);
++
++    Future<void> tapCard(String name) async {
++      await tester.tapAt(
++        tester.getCenter(card(name)),
++        kind: PointerDeviceKind.touch,
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 400));
++      await tester.pump(const Duration(milliseconds: 400));
++      expect(container.read(portalFilterFocusProvider), name);
++      final rect = tester.getRect(chip(name));
++      expect(rect.left, greaterThanOrEqualTo(viewport.left - 1));
++      expect(rect.right, lessThanOrEqualTo(viewport.right + 1));
++      expect(container.read(portalSelectionProvider), selection);
++      expect(container.read(portalPendingProvider), pending);
++      expect(container.read(portalBypassProvider), bypass);
++      expect(container.read(portalGroupProvider), group);
++    }
++
++    await tapCard('Filter 9');
++    expect(controller.offset, greaterThan(0));
++    // Partially clipped chips must be fully brought back, not left at the edge.
++    final partialOffset = controller.offset +
++        tester.getRect(chip('Filter 4')).left - viewport.left + 40;
++    controller.jumpTo(partialOffset);
++    await tester.pump();
++    expect(tester.getRect(chip('Filter 4')).left, lessThan(viewport.left));
++    expect(tester.getRect(chip('Filter 4')).right, greaterThan(viewport.left));
++    await tapCard('Filter 4');
++    final centeredChip = find.ancestor(
++      of: chip('Filter 4'),
++      matching: find.byType(ChoiceChip),
++    ).first;
++    expect(tester.getRect(centeredChip).center.dx,
++        closeTo(viewport.center.dx, 2));
++    await tapCard('Filter 1');
++    expect(controller.offset, lessThan(350));
++    // Selecting the same card again must work after a manual strip scroll.
++    await tapCard('Filter 9');
++    controller.jumpTo(0);
++    await tester.pump();
++    expect(tester.getRect(chip('Filter 9')).left, greaterThan(viewport.right));
++    await tapCard('Filter 9');
++    // Direct chip taps continue to select the chip without a card request.
++    await tester.tapAt(tester.getCenter(chip('Filter 8')));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalFilterFocusProvider), 'Filter 8');
++    expect(tester.takeException(), isNull);
++    await close(tester);
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('TV card taps never request a strip scroll', (tester) async {
++    system.setTVForTesting(true);
++    addTearDown(() => system.setTVForTesting(false));
++    final names = [for (var index = 0; index < 10; index++) 'Filter $index'];
++    final container = await pumpHero(
++      tester,
++      size: const Size(450, 900),
++      filterNames: names,
++    );
++    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++    expect(tester.widget<Wrap>(strip), isA<Wrap>());
++    expect(container.read(portalCardChipScrollProvider), isNull);
++    await tester.tapAt(tester.getCenter(card('Filter 9')));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalFilterFocusProvider), isNull);
++    expect(container.read(portalCardChipScrollProvider), isNull);
++    expect(tester.takeException(), isNull);
++    await close(tester);
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
+   testWidgets(
+     'blank taps clear only the visual focus on narrow touch and wide desktop',
+     (tester) async {
+diff --git a/test/views/dashboard/portal_stars_escape_test.dart b/test/views/dashboard/portal_stars_escape_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..011ac31c0755fed36be56bf8d6aa0c97af9051f4
+--- /dev/null
++++ b/test/views/dashboard/portal_stars_escape_test.dart
+@@ -0,0 +1,86 @@
++import 'dart:math' as math;
++import 'dart:ui' as ui;
++
++import 'package:fl_clash/views/dashboard/portal_gateway.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  testWidgets('at least half the stars, including front stars, leave the rim', (
++    tester,
++  ) async {
++    await tester.pumpWidget(
++      const Directionality(
++        textDirection: TextDirection.ltr,
++        child: PortalGatewayCore(isStart: true, suspended: false, runTime: 0),
++      ),
++    );
++    final paint = tester
++        .widgetList<CustomPaint>(find.byType(CustomPaint))
++        .firstWhere(
++          (widget) =>
++              widget.painter.runtimeType.toString() == '_GatewayPainter',
++        );
++    final dynamic painter = paint.painter;
++    final stars = painter.space.stars as List<dynamic>;
++    final escaping = stars.where((star) => star.escapes == true).toList();
++    expect(escaping.length * 2, greaterThanOrEqualTo(stars.length));
++    expect(escaping.any((star) => star.front == true), isTrue);
++    expect(escaping.any((star) => star.front == false), isTrue);
++    expect(
++      stars.where((star) => star.escapes == false).length,
++      stars.length - escaping.length,
++    );
++    expect(
++      PortalSkyGeometry.starRadius(skyRadius: 83, depth: 0.99, escapes: false),
++      lessThan(83),
++      reason: 'the remaining stars keep their clipped inner trajectory',
++    );
++
++    // At depth 0.9 the head must already be past the 83-pixel sky radius,
++    // not merely have an unclipped stroke that fades at the boundary.
++    for (final star in escaping) {
++      final distance = PortalSkyGeometry.starRadius(
++        skyRadius: 83,
++        depth: 0.9,
++        escapes: star.escapes as bool,
++      );
++      expect(distance, greaterThan(83));
++    }
++
++    // Record the actual painter into a transparent canvas with room beyond
++    // its 168-pixel layout box. Nothing else should paint outside the disc.
++    final starPixels = (await tester.runAsync(() async {
++      final recorder = ui.PictureRecorder();
++      final canvas = Canvas(recorder)..translate(76, 76);
++      painter.paint(canvas, const Size(168, 168));
++      final image = await recorder.endRecording().toImage(320, 320);
++      final bytes = (await image.toByteData(
++        format: ui.ImageByteFormat.rawRgba,
++      ))!;
++      var count = 0;
++      for (var y = 16; y < 304; y++) {
++        for (var x = 16; x < 304; x++) {
++          final distance = math.sqrt(
++            math.pow(x - 160, 2) + math.pow(y - 160, 2),
++          );
++          if (distance < 94 || distance > 138) continue;
++          final index = (y * 320 + x) * 4;
++          if (bytes.getUint8(index + 3) > 20 &&
++              bytes.getUint8(index) > 180 &&
++              bytes.getUint8(index + 1) > 180 &&
++              bytes.getUint8(index + 2) > 180) {
++            count++;
++          }
++        }
++      }
++      image.dispose();
++      return count;
++    }))!;
++    expect(
++      starPixels,
++      greaterThan(0),
++      reason: 'stars must paint beyond the rim',
++    );
++  });
++}

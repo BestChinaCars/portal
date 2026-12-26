@@ -328,3 +328,14 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-048: Advance the release driver to patch 324
 
 - Status: pipeline-only; recomputed Android versionCode 2026127324.
+
+
+## R-MAIN-049: Park keeps the run; escaping stars; chip reveal on card tap
+
+- Source: owner 27 Dec 01:24-01:29.
+- Requirement: excluded-SSID park keeps isStart (auto-resume on leaving); >=50% stars leave the portal frame; card tap scrolls the filter strip to the chip.
+- Status: product commit `6f89788e`, patch 106; providers+dashboard 1545 passed.
+
+## R-MAIN-050: Advance the release driver to patch 325
+
+- Status: pipeline-only; recomputed Android versionCode 2026127325.
