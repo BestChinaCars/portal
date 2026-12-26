@@ -106,14 +106,19 @@ Group _group(
   all: [for (final proxy in proxies) Proxy(name: proxy, type: 'ss')],
 );
 
-/// The noninteractive DIRECT readout is the bus anchor, not part of the
-/// connections button's semantics or gesture target.
-Finder _directReadout() => find.ancestor(
-  of: find.text('Direct'),
-  matching: find.byWidgetPredicate(
-    (widget) => widget is SizedBox && widget.width == 52 && widget.height == 48,
-  ),
+/// The DIRECT aggregate card inside the circuit: the only DIRECT readout left
+/// on the dashboard. It is a corner card, not part of the header buttons'
+/// semantics or gesture targets.
+Finder _directLabel() => find.descendant(
+  of: find.byType(PortalFilterCircuit),
+  matching: find.text('Direct'),
 );
+
+/// The DIRECT aggregate card's own box.
+Finder _directCard() => find.ancestor(
+  of: find.text('Direct'),
+  matching: find.byType(Container),
+).first;
 
 Finder _connectionsButton() => find.ancestor(
   of: find.byGlyph(AppGlyphs.connections),
@@ -265,13 +270,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('network header shows zero DIRECT traffic before a flow starts', (tester) async {
+  testWidgets('the dashboard shows no DIRECT readout before the portal starts', (tester) async {
     setUp_(profiles: [_profile()]);
     container.read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester);
-    expect(find.descendant(of: _directReadout(), matching: find.text('0.0 KB/s')),
-        findsOneWidget);
+    // Not running: the corner rows and their DIRECT aggregate card are absent;
+    // the connections icon stands alone in the header.
+    expect(find.byType(PortalFilterCircuit), findsNothing);
+    expect(find.text('Direct'), findsNothing);
     expect(_connectionsButton(), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
@@ -295,9 +302,9 @@ void main() {
     await pump(tester);
     final circuit = find.byType(PortalFilterCircuit);
     expect(circuit, findsOneWidget);
-    // No separate DIRECT card: the «Прямо» hub label lives in the header.
+    // The DIRECT aggregate card lives inside the circuit now, not in the header.
     expect(find.descendant(of: circuit, matching: find.text('DIRECT')), findsNothing);
-    expect(find.text('Direct'), findsOneWidget);
+    expect(find.descendant(of: circuit, matching: find.text('Direct')), findsOneWidget);
     expect(find.descendant(of: circuit, matching: find.text('Panel Filter')), findsOneWidget);
     expect(find.descendant(of: circuit, matching: find.text('Other Filter')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -305,8 +312,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('plan card follows the five-row circuit without a sixth reserved slot', (tester) async {
+    setUp_(profiles: [_profile()], running: true);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    final circuit = tester.getRect(find.byType(PortalFilterCircuit));
+    final plan = tester.getRect(find.byType(PortalPlanCard));
+    expect(plan.top - circuit.top, PortalCircuitLayout.height + 12);
+    // The gateway's 168-px square starts at the circuit's top; the plan
+    // is close under it instead of reserving an unseen sixth row.
+    expect(plan.top - (circuit.top + 168), lessThanOrEqualTo(60));
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets(
-    'connections icon stays a separate button beside the DIRECT readout',
+    'connections icon stays a separate header button beside the DIRECT card',
     (tester) async {
       setUp_(
         profiles: [_profile()],
@@ -346,17 +369,14 @@ void main() {
         findsNothing,
       );
       expect(tester.getSemantics(button).label, isNot(contains('Direct')));
-      expect(find.descendant(of: _directReadout(), matching: find.text('Direct')), findsOneWidget);
+      // The DIRECT readout is the circuit's bottom-right aggregate card: the
+      // aggregate rate plus the one service row feeding it.
+      expect(_directLabel(), findsOneWidget);
+      final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+      final directRect = tester.getRect(_directCard());
+      expect(directRect.center.dx, greaterThan(circuitRect.center.dx));
+      expect(directRect.center.dy, greaterThan(circuitRect.center.dy));
       expect(find.text('6.0 KB/s'), findsNWidgets(2));
-      final readoutRect = tester.getRect(_directReadout());
-      expect(tester.getRect(find.text('portal-connect')).right,
-          lessThanOrEqualTo(readoutRect.left));
-      expect(readoutRect.top, lessThan(tester.getRect(button).top),
-          reason: 'Direct + live rate sit slightly above the button row');
-      expect(
-        tester.getRect(find.descendant(of: _directReadout(), matching: find.text('Direct'))).right,
-        lessThanOrEqualTo(tester.getRect(button).left),
-      );
       final busPaint = find.byWidgetPredicate(
         (widget) =>
             widget is CustomPaint && widget.painter is PortalDirectBusPainter,
@@ -365,21 +385,23 @@ void main() {
       final geometry =
           (tester.widget<CustomPaint>(busPaint).painter! as PortalDirectBusPainter)
               .geometry;
-      final overlayRect = tester.getRect(find.byType(PortalDirectBusOverlay));
-      expect(geometry.connectionsRect,
-          tester.getRect(button).shift(-overlayRect.topLeft));
-      // The side-bus wire enters the Subscriptions button vertically: its
-      // last leg shares the rail's x and ends on the button's bottom edge.
+      // The DIRECT wire drops down from the card, then runs right to the
+      // viewport edge; no wire enters any header button anymore.
       final lane = geometry.rightLanes.single;
-      expect(lane.path.last.dy, geometry.subscriptionsRect.bottom);
-      expect(lane.path.last.dx, lane.railX);
-      expect(
-        lane.railX,
-        inInclusiveRange(
-          geometry.subscriptionsRect.left,
-          geometry.subscriptionsRect.right,
-        ),
-      );
+      expect(lane.slot.direct, isTrue);
+      expect(lane.path, hasLength(3));
+      expect(lane.path[1].dy, greaterThan(lane.path.first.dy));
+      expect(lane.path[2].dx, closeTo(geometry.overlayWidth, 0.1));
+      for (final point in lane.path) {
+        for (final hub in [
+          geometry.settingsRect,
+          geometry.appsRect,
+          geometry.connectionsRect,
+          geometry.subscriptionsRect,
+        ]) {
+          expect(hub.contains(point), isFalse);
+        }
+      }
 
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
@@ -387,7 +409,7 @@ void main() {
     },
   );
 
-  testWidgets('the header hub shows the DIRECT aggregate rate and still opens connections', (tester) async {
+  testWidgets('the bottom-right DIRECT card shows the aggregate rate and connections still opens', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [
       _group('Panel Filter', ['Node A'], now: 'Node A'),
     ]);
@@ -401,11 +423,14 @@ void main() {
     ), now.subtract(const Duration(seconds: 1)));
     flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
     await pump(tester);
-    // The hub occupies the old connections button: label plus aggregate.
-    // The rate appears twice: on the hub and on the named direct card that
-    // feeds it.
-    expect(find.descendant(of: _directReadout(), matching: find.text('Direct')), findsOneWidget);
+    // The bottom-right DIRECT card shows the aggregate; the rate appears
+    // twice: on the aggregate and on the service row feeding it.
+    expect(_directLabel(), findsOneWidget);
     expect(find.text('6.0 KB/s'), findsNWidgets(2));
+    final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+    final directRect = tester.getRect(_directCard());
+    expect(directRect.center.dx, greaterThan(circuitRect.center.dx));
+    expect(directRect.center.dy, greaterThan(circuitRect.center.dy));
     // A tap still opens the connections destination: the pushed page on a
     // phone, the root page switch on a desktop.
     await tester.tap(_connectionsButton());
@@ -431,7 +456,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the hub rate expires to zero after the direct flow goes idle', (tester) async {
+  testWidgets('the DIRECT card rate expires to zero after the direct flow goes idle', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -449,12 +474,12 @@ void main() {
     ), now.subtract(const Duration(seconds: 1)));
     flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
     await pump(tester);
-    // Live: the hub and the named direct card both show the aggregate rate.
+    // Live: the aggregate card and the service row both show the rate.
     expect(find.text('6.0 KB/s'), findsNWidgets(2));
 
     // The wire goes silent. After the live window expires, the existing
-    // one-second circuit refresh must bring the hub to an honest zero —
-    // no new traffic event, no new timer.
+    // one-second circuit refresh must bring the DIRECT card to an honest
+    // zero — no new traffic event, no new timer.
     now = now.add(const Duration(seconds: 4));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('0.0 KB/s'), findsNWidgets(2));
@@ -465,7 +490,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('a hidden wide dashboard skips hub/connect/bus work on traffic and reopens with latest rates', (tester) async {
+  testWidgets('a hidden wide dashboard skips header and bus work on traffic and reopens with latest rates', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -521,7 +546,8 @@ void main() {
       // Let the dashboard's one-shot entry animations settle so the frame
       // count below measures only the gated motion clocks.
       await tester.pump(const Duration(milliseconds: 600));
-      // Full wide hero: dedicated strip, hub and connect live with real data.
+      // Full wide hero: dedicated strip, DIRECT card and connect live with
+      // real data.
       expect(find.byType(PortalFilterStrip), findsOneWidget);
       expect(find.text('6.0 KB/s'), findsNWidgets(2));
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
@@ -564,8 +590,6 @@ void main() {
       container.read(portalRowsRefreshProvider.notifier).bump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
-      expect(portalHeroProbe.hubBuilds, 0,
-          reason: 'hidden traffic must not rebuild the DIRECT hub');
       expect(portalHeroProbe.connectBuilds, 0,
           reason: 'hidden traffic must not rebuild the connect button');
       expect(portalDirectBusProbe.builds, 0,
@@ -577,11 +601,11 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
       expect(
         find.descendant(
-          of: _directReadout(),
+          of: find.byType(PortalFilterCircuit),
           matching: find.text('6.0 KB/s'),
         ),
-        findsOneWidget,
-        reason: 'the hub keeps its frozen last-active rate while hidden',
+        findsNWidgets(2),
+        reason: 'the DIRECT card keeps its frozen last-active rate while hidden',
       );
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
       expect(find.text('1 · 6 KB/s'), findsOneWidget);
@@ -593,7 +617,6 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(portalHeroProbe.hubBuilds, greaterThan(0));
       expect(portalHeroProbe.connectBuilds, greaterThan(0));
       expect(portalDirectBusProbe.builds, greaterThan(0));
       expect(find.text('12.0 KB/s'), findsNWidgets(2));
@@ -624,8 +647,6 @@ void main() {
           .addTraffic(const Traffic(up: 30720, down: 15360));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
-      expect(portalHeroProbe.hubBuilds, 0,
-          reason: 'minimized traffic must not rebuild the DIRECT hub');
       expect(portalHeroProbe.connectBuilds, 0,
           reason: 'minimized traffic must not rebuild the connect button');
       expect(portalDirectBusProbe.paints, 0,
@@ -714,10 +735,10 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
       expect(
         find.descendant(
-          of: _directReadout(),
+          of: find.byType(PortalFilterCircuit),
           matching: find.text('6.0 KB/s'),
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
       expect(find.text('1 · 6 KB/s'), findsOneWidget);
@@ -774,10 +795,10 @@ void main() {
       await tester.pump();
       expect(
         find.descendant(
-          of: _directReadout(),
+          of: find.byType(PortalFilterCircuit),
           matching: find.text('12.0 KB/s'),
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(
         find.descendant(of: _connectionsButton(), matching: find.text('2')),
@@ -934,14 +955,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the hub label follows the app locale', (tester) async {
+  testWidgets('the DIRECT card label follows the app locale', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [
       _group('Panel Filter', ['Node A'], now: 'Node A'),
     ]);
     container.read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester, locale: 'ru');
-    expect(find.text('Прямо'), findsOneWidget);
+    // The bottom-right aggregate card carries the localized label.
+    expect(
+      find.descendant(of: find.byType(PortalFilterCircuit), matching: find.text('Прямо')),
+      findsOneWidget,
+    );
     expect(find.text('Direct'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -949,7 +974,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the hub keeps the double-tap badge trick', (tester) async {
+  testWidgets('the connections button keeps the double-tap badge trick', (tester) async {
     setUp_(
       profiles: [_profile()],
       running: true,
@@ -973,7 +998,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the DIRECT readout has no button surface or tap action', (
+  testWidgets('the DIRECT card has no button surface', (
     tester,
   ) async {
     setUp_(
@@ -987,8 +1012,11 @@ void main() {
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester);
-    expect(_directReadout(), findsOneWidget);
-    expect(find.descendant(of: _directReadout(), matching: find.byType(InkWell)), findsNothing);
+    // The DIRECT readout is a corner card: no ink well or icon button inside
+    // it, and the connections icon remains the only header button.
+    expect(_directLabel(), findsOneWidget);
+    expect(find.descendant(of: _directCard(), matching: find.byType(InkWell)), findsNothing);
+    expect(find.descendant(of: _directCard(), matching: find.byType(IconButton)), findsNothing);
     expect(_connectionsButton(), findsOneWidget);
     expect(tester.widget<IconButton>(_connectionsButton()).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
@@ -997,7 +1025,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the DIRECT readout and connections button have separate semantics', (
+  testWidgets('the DIRECT card and connections button have separate semantics', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -1015,7 +1043,6 @@ void main() {
     final data = tester.getSemantics(find.text('Direct')).getSemanticsData();
     expect(data.flagsCollection.isButton, isFalse);
     expect(data.label, contains('Direct'));
-    expect(data.hasAction(SemanticsAction.tap), isFalse);
     final button = tester.getSemantics(_connectionsButton()).getSemanticsData();
     expect(button.flagsCollection.isButton, isTrue);
     expect(tester.widget<IconButton>(_connectionsButton()).tooltip, 'Connections');
@@ -1129,7 +1156,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('reduced motion keeps live hub data and filter focus working with no ticks', (tester) async {
+  testWidgets('reduced motion keeps live DIRECT card data and filter focus working with no ticks', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -1262,7 +1289,7 @@ void main() {
   });
 
   testWidgets(
-    'on TV the DIRECT readout stays passive and the connections icon is pressable',
+    'on TV the header stays free of the DIRECT readout and the connections icon is pressable',
     (tester) async {
       system.setTVForTesting(true);
       addTearDown(() => system.setTVForTesting(false));
@@ -1276,10 +1303,10 @@ void main() {
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith(mode: Mode.rule));
       await pump(tester);
-      // The label has no focus target; the original connections icon is
-      // available to the TV remote as well as touch.
-      expect(_directReadout(), findsOneWidget);
-      expect(find.descendant(of: _directReadout(), matching: find.byType(InkWell)), findsNothing);
+      // The DIRECT readout lives in the circuit's aggregate card now; before
+      // the portal runs nothing shows it, and the header keeps only the
+      // connections icon, available to the TV remote as well as touch.
+      expect(find.text('Direct'), findsNothing);
       expect(tester.widget<IconButton>(_connectionsButton()).onPressed, isNotNull);
       final connectionsInk = tester.widget<InkWell>(
         find.descendant(of: _connectionsButton(), matching: find.byType(InkWell)).first,
@@ -1393,7 +1420,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.descendant(of: _directReadout(), matching: find.text('Direct')), findsOneWidget);
+      expect(find.descendant(of: find.byType(PortalFilterCircuit), matching: find.text('Direct')), findsOneWidget);
       final circuit = find.byType(PortalFilterCircuit);
       expect(
         find.descendant(of: circuit, matching: find.text('Alpha')),
@@ -1415,8 +1442,12 @@ void main() {
           findsOneWidget,
         );
       }
-      expect(_directReadout(), findsOneWidget);
-      expect(find.descendant(of: _directReadout(), matching: find.byType(InkWell)), findsNothing);
+      // The DIRECT card carries no ink wells on TV; the connections icon
+      // stays a real button.
+      expect(
+        find.descendant(of: _directCard(), matching: find.byType(InkWell)),
+        findsNothing,
+      );
       expect(tester.widget<IconButton>(_connectionsButton()).onPressed, isNotNull);
       final gateway = find.byType(PortalGatewayCore);
       Focus.of(tester.element(gateway)).requestFocus();
@@ -1440,7 +1471,7 @@ void main() {
             ),
           ),
           findsNothing,
-          reason: 'TV focus entered a corner card or the DIRECT hub',
+          reason: 'TV focus entered a corner card or the DIRECT card',
         );
         final row = find.ancestor(of: focused, matching: find.byType(ListTile));
         if (row.evaluate().isEmpty) continue;

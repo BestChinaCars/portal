@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
@@ -29,7 +27,7 @@ class PortalDirectBusProbe {
 @visibleForTesting
 final portalDirectBusProbe = PortalDirectBusProbe();
 
-/// One individually routed trace from a visible card to its corner hub.
+/// One card-to-screen-edge trace. Wires are visual only.
 class PortalSideBusLane {
   const PortalSideBusLane({
     required this.slot,
@@ -39,12 +37,12 @@ class PortalSideBusLane {
     required this.path,
   });
   final PortalCardSlot slot;
+  // Retained as measured anchors for consumers; neither button is a wire target.
   final Rect hubRect;
   final double railX;
   final Offset cardCenter;
 
-  /// Card edge -> side rail -> straight vertical run into the hub bottom
-  /// edge. The wire enters the corner button vertically, at its own [railX].
+  /// Ordinary: card side to screen edge. DIRECT: bottom, down, then right.
   final List<Offset> path;
 }
 
@@ -65,8 +63,6 @@ class PortalDirectBusGeometry {
     required List<PortalFilterFlow> flows,
   }) : flows = List.of(flows);
 
-  static const edgeInset = 2.0;
-  static const wirePitch = 3.0;
   final double overlayWidth;
   final double overlayHeight;
   final double width;
@@ -84,56 +80,35 @@ class PortalDirectBusGeometry {
   List<PortalCardSlot> get visibleSlots => [
     for (final slot in layout.slots)
       if (circuitTop + slot.rect.bottom > 0 &&
-          circuitTop + slot.rect.top < overlayHeight &&
-          circuitTop + slot.rect.center.dy >
-              (slot.direct ? subscriptionsRect.bottom : settingsRect.bottom) +
-                  2)
+          circuitTop + slot.rect.top < overlayHeight)
         slot,
   ];
 
-  List<PortalSideBusLane> _lanes(bool right) {
-    final slots = [
-      for (final slot in visibleSlots)
-        if (slot.rect.center.dx > width / 2 == right) slot,
-    ]..sort((a, b) => a.rect.center.dy.compareTo(b.rect.center.dy));
-    final hub = right ? subscriptionsRect : settingsRect;
-    return [
-      for (var i = 0; i < slots.length; i++)
-        _lane(slots[i], hub, right, i, slots.length),
-    ];
-  }
+  List<PortalSideBusLane> _lanes(bool right) => [
+    for (final slot in visibleSlots)
+      if ((slot.rect.center.dx > width / 2) == right) _lane(slot, right),
+  ];
 
-  PortalSideBusLane _lane(
-    PortalCardSlot slot,
-    Rect hub,
-    bool right,
-    int index,
-    int count,
-  ) {
-    // Every wire lives inside the hub's own width, so its vertical run
-    // enters the corner button's bottom edge straight up at the same x.
-    final span = math.max(1.0, hub.width - 2 * edgeInset);
-    final pitch = count > 1
-        ? math.min(wirePitch, span / (count - 1))
-        : wirePitch;
-    final railX = right
-        ? hub.right - edgeInset - pitch * (count - index - 1)
-        : hub.left + edgeInset + pitch * (count - index - 1);
-    final card = Offset(
-      circuitLeft + (right ? slot.rect.right : slot.rect.left),
-      circuitTop + slot.rect.center.dy,
-    );
-    // No extra knee: the side rail rises vertically into the button bottom.
+  PortalSideBusLane _lane(PortalCardSlot slot, bool right) {
+    final card = slot.direct
+        ? Offset(
+            circuitLeft + slot.rect.center.dx,
+            circuitTop + slot.rect.bottom,
+          )
+        : Offset(
+            circuitLeft + (right ? slot.rect.right : slot.rect.left),
+            circuitTop + slot.rect.center.dy,
+          );
+    final edge = right ? overlayWidth : 0.0;
+    final path = slot.direct
+        ? [card, Offset(card.dx, card.dy + 8), Offset(edge, card.dy + 8)]
+        : [card, Offset(edge, card.dy)];
     return PortalSideBusLane(
       slot: slot,
-      hubRect: hub,
-      railX: railX,
+      hubRect: right ? subscriptionsRect : settingsRect,
+      railX: edge,
       cardCenter: card,
-      path: [
-        card,
-        Offset(railX, card.dy),
-        Offset(railX, hub.bottom),
-      ],
+      path: path,
     );
   }
 
@@ -141,14 +116,8 @@ class PortalDirectBusGeometry {
   List<PortalSideBusLane> get rightLanes => _lanes(true);
   bool get hasCards => leftLanes.isNotEmpty || rightLanes.isNotEmpty;
 
-  List<Offset> get settingsToApps => [
-    settingsRect.centerRight,
-    appsRect.centerLeft,
-  ];
-  List<Offset> get subscriptionsToConnections => [
-    subscriptionsRect.centerLeft,
-    connectionsRect.centerRight,
-  ];
+  List<Offset> get settingsToApps => const [];
+  List<Offset> get subscriptionsToConnections => const [];
 }
 
 /// A canvas path through a polyline. All bends are angular, never rounded.
@@ -162,8 +131,12 @@ Path polylinePath(List<Offset> points) {
   return path;
 }
 
-/// Packets on a side-bus lane travel from the corner button into the card:
-/// the lane path is written card-first, so the sampler gets it reversed.
+/// Card-first paths carry downloads to the wall; uploads reverse to Portal.
+List<Offset> busTrackPoints(List<Offset> path, PortalFilterFlow flow) =>
+    flow.downloadBytesPerSecond > flow.uploadBytesPerSecond
+    ? path
+    : path.reversed.toList();
+
 List<Offset> busPackets({
   required double phase,
   required int bytesPerSecond,
@@ -173,7 +146,7 @@ List<Offset> busPackets({
   phase: phase,
   bytesPerSecond: bytesPerSecond,
   index: index,
-  points: lane.path.reversed.toList(),
+  points: busTrackPoints(lane.path, lane.slot.flow),
 );
 
 /// Noninteractive overlay for both side buses. It shares the dashboard's
@@ -418,7 +391,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
           .read(portalFlowProvider.notifier)
           .visible(widget.subscriptionFilters, widget.clock());
       _sceneFlows = flows;
-      final moving = flows.any((flow) => flow.name != 'DIRECT' && flow.active);
+      final moving = flows.any((flow) => flow.active);
       if (moving != _packetsActive) {
         _packetsActive = moving;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -555,8 +528,8 @@ class _DirectBusFrame {
   );
 }
 
-/// Draws independent card traces and their two header chains. The parent
-/// [IgnorePointer] keeps all existing card and button gestures intact.
+/// Draws independent card-to-screen-edge traces. The parent [IgnorePointer]
+/// keeps all existing card and button gestures intact.
 class PortalDirectBusPainter extends CustomPainter {
   PortalDirectBusPainter({
     required this.geometry,
@@ -592,7 +565,6 @@ class PortalDirectBusPainter extends CustomPainter {
         stroke(color, flow.active ? 0.85 : 0.48, 1.4),
       );
       if (!flow.reserved && flow.active) {
-        // The owner's direction: from the corner button into the card.
         for (final packet in busPackets(
           phase: phase.value,
           bytesPerSecond: flow.bytesPerSecond,
@@ -602,13 +574,6 @@ class PortalDirectBusPainter extends CustomPainter {
           canvas.drawCircle(packet, 2, Paint()..color = color);
         }
       }
-    }
-    final ink = stroke(laneColor(0), 0.65, 1.5);
-    if (geometry.leftLanes.isNotEmpty) {
-      canvas.drawPath(polylinePath(geometry.settingsToApps), ink);
-    }
-    if (geometry.rightLanes.isNotEmpty) {
-      canvas.drawPath(polylinePath(geometry.subscriptionsToConnections), ink);
     }
   }
 

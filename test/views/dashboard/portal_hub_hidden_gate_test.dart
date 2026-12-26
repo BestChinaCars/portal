@@ -75,7 +75,7 @@ void main() {
   });
 
   testWidgets(
-    'the DIRECT hub ignores traffic while the shared visual gate is hidden',
+    'the DIRECT card ignores traffic while the shared visual gate is hidden',
     (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       addTearDown(() {
@@ -166,25 +166,23 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      final hub = find.ancestor(
+      final card = find.ancestor(
         of: find.text('Direct'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is SizedBox && widget.width == 52 && widget.height == 48,
-        ),
-      );
-      expect(find.descendant(of: hub, matching: find.text('Direct')), findsOneWidget);
+        matching: find.byType(Container),
+      ).first;
+      expect(find.descendant(of: card, matching: find.text('Direct')), findsOneWidget);
       expect(
-        find.descendant(of: hub, matching: find.text('6.0 KB/s')),
-        findsOneWidget,
+        find.descendant(of: card, matching: find.text('6.0 KB/s')),
+        findsNWidgets(2),
       );
 
       // Minimize the window: the shared gate closes (TickerMode off).
       container.read(portalWindowVisualProvider.notifier).setVisible(false);
       await tester.pump();
       await tester.pump();
-      final hubBefore = tester.element(hub).widget;
+      final cardBefore = tester.element(card).widget;
 
-      // Traffic keeps arriving while hidden. The hub must not rebuild from
+      // Traffic keeps arriving while hidden. The card must not rebuild from
       // the hidden wake-up and must keep its last painted rate.
       final stateBefore = container.read(portalFlowProvider);
       now = now.add(const Duration(seconds: 1));
@@ -200,28 +198,28 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
       expect(
-        identical(tester.element(hub).widget, hubBefore),
+        identical(tester.element(card).widget, cardBefore),
         isTrue,
-        reason: 'hidden traffic must not rebuild the DIRECT hub button',
+        reason: 'hidden traffic must not rebuild the DIRECT card',
       );
       expect(
-        find.descendant(of: hub, matching: find.text('6.0 KB/s')),
-        findsOneWidget,
-        reason: 'the hidden hub keeps its last painted rate',
+        find.descendant(of: card, matching: find.text('6.0 KB/s')),
+        findsNWidgets(2),
+        reason: 'the hidden card keeps its last painted rate',
       );
 
-      // Restoring the window rehydrates the hub from the ledger, including
+      // Restoring the window rehydrates the card from the ledger, including
       // the traffic that arrived while hidden.
       container.read(portalWindowVisualProvider.notifier).setVisible(true);
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(
-        find.descendant(of: hub, matching: find.text('12.0 KB/s')),
-        findsOneWidget,
+        find.descendant(of: card, matching: find.text('12.0 KB/s')),
+        findsNWidgets(2),
         reason: 'a restored window reads the latest DIRECT rate',
       );
-      final visibleBefore = tester.element(hub).widget;
+      final visibleBefore = tester.element(card).widget;
       now = now.add(const Duration(seconds: 1));
       sink.onTraffic({
         'real': (upload: 4096 + 8192 + 10240, download: 2048 + 4096),
@@ -229,9 +227,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
       expect(
-        identical(tester.element(hub).widget, visibleBefore),
+        identical(tester.element(card).widget, visibleBefore),
         isFalse,
-        reason: 'visible traffic still rebuilds the hub',
+        reason: 'visible traffic still rebuilds the card',
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

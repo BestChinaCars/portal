@@ -26,9 +26,10 @@ import '../../helpers/app_paths.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
-/// Pixel proof on the real hero layout: each independent side trace runs
-/// beside the viewport, meets its card at side-centre and enters its own
-/// corner button from below. PNGs land in build/ui-proof/.
+/// Pixel proof on the real hero layout: the ordinary card's wire runs
+/// horizontally from its side centre to the viewport edge, the DIRECT
+/// aggregate card's wire drops down then runs right to the viewport edge,
+/// and nothing rises toward the header row. PNGs land in build/ui-proof/.
 class _RecordingSetupAction extends SetupAction {
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) {
@@ -71,7 +72,7 @@ void main() {
     await useAppPaths(home);
   });
 
-  testWidgets('individual side wires are visible on the real layout', (
+  testWidgets('ordinary wires reach the viewport edge and the DIRECT wire drops down then right', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -186,6 +187,9 @@ void main() {
           (tester.widget<CustomPaint>(busPaint).painter!
                   as PortalDirectBusPainter)
               .geometry;
+      // One ordinary card (Chat) on the left and the DIRECT aggregate card
+      // on the right: named DIRECT services are rows inside the aggregate
+      // and own no wires.
       expect(geometry.leftLanes, hasLength(1));
       expect(geometry.rightLanes, hasLength(1));
       final heroElement = tester.element(find.byType(HeroDashboard));
@@ -229,39 +233,53 @@ void main() {
         return false;
       }
 
-      // The corner buttons sit flush with the screen's own edges.
-      expect(geometry.settingsRect.left, 0);
-      expect(geometry.subscriptionsRect.right, closeTo(size.width, 0.01));
+      // The ordinary Chat wire: one horizontal run from the card's left side
+      // centre to the viewport's own left edge.
+      final ordinary = geometry.leftLanes.single;
+      expect(ordinary.slot.direct, isFalse);
+      expect(ordinary.path, hasLength(2));
+      expect(ordinary.path.first, ordinary.cardCenter);
+      expect(ordinary.path.last.dy, ordinary.cardCenter.dy);
+      expect(ordinary.path.last.dx, 0);
+      expect(
+        laneInkNear(1, ordinary.cardCenter.dy),
+        isTrue,
+        reason: 'width ${size.width}: ordinary wire must reach the left edge',
+      );
+      expect(
+        laneInkNear(ordinary.cardCenter.dx, ordinary.cardCenter.dy),
+        isTrue,
+        reason: 'width ${size.width}: ordinary wire meets its card side-centre',
+      );
 
+      // The DIRECT aggregate wire: down from the card's bottom edge, then
+      // right to the viewport's right edge.
+      final direct = geometry.rightLanes.single;
+      expect(direct.slot.direct, isTrue);
+      expect(direct.path, hasLength(3));
+      expect(direct.path[1].dx, direct.path.first.dx);
+      expect(direct.path[1].dy, greaterThan(direct.path.first.dy));
+      expect(direct.path[2].dy, direct.path[1].dy);
+      expect(direct.path[2].dx, closeTo(size.width, 0.01));
+      expect(
+        laneInkNear(direct.path[1].dx, direct.path[1].dy),
+        isTrue,
+        reason: 'width ${size.width}: DIRECT knee must be inked',
+      );
+      expect(
+        laneInkNear(size.width - 1, direct.path[2].dy),
+        isTrue,
+        reason: 'width ${size.width}: DIRECT wire must reach the right edge',
+      );
+
+      // No header chains and no upward sprouts: every drawn bus point stays
+      // at or below the circuit's top edge.
       for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
-        expect(lane.path.first, lane.cardCenter);
-        expect(lane.path.last.dy, lane.hubRect.bottom);
-        final centreY = lane.cardCenter.dy;
         expect(
-          laneInkNear(lane.railX, centreY - 5),
+          lane.path.every((p) => p.dy >= geometry.circuitTop),
           isTrue,
-          reason: 'width ${size.width}: vertical edge trace at ${lane.railX}',
+          reason: 'width ${size.width}: ${lane.slot.flow.name} rose upward',
         );
-        expect(
-          laneInkNear(lane.railX, centreY),
-          isTrue,
-          reason: 'width ${size.width}: knee meets its own card',
-        );
-        expect(
-          lane.path.last.dx,
-          lane.railX,
-          reason: 'width ${size.width}: trace enters the button vertically',
-        );
-        expect(
-          laneInkNear(lane.railX, lane.hubRect.bottom + 1),
-          isTrue,
-          reason: 'width ${size.width}: trace enters corner button below',
-        );
-      }
-      // The owner removed the upward sprouts from Apps and Connections:
-      // every drawn bus point stays at or below its corner button.
-      for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
-        expect(lane.path.every((p) => p.dy >= lane.hubRect.bottom), isTrue);
       }
 
       await tester.pumpWidget(const SizedBox.shrink());

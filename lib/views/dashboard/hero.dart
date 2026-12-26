@@ -79,8 +79,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     with PortalVisualGateAware<HeroDashboard> {
   late final OutboundIpProbe _probe;
 
-  /// Measured button edges anchor the two independent side buses.
-  final _hubKey = GlobalKey();
+  /// Header buttons remain independent of the screen-edge wires.
   final _settingsKey = GlobalKey();
   final _appsKey = GlobalKey();
   final _connectionsKey = GlobalKey();
@@ -230,15 +229,15 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // The walk belongs to the network mode: a first run that began in the simple portal starts
     // it the moment the owner switches to the network, instead of having been turned away once
     // and never offered again.
-    ref.listen(
-      patchClashConfigProvider.select((config) => config.mode),
-      (_, _) {
-        if (!portalGateOpen) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _maybeShowTutorial();
-        });
-      },
-    );
+    ref.listen(patchClashConfigProvider.select((config) => config.mode), (
+      _,
+      _,
+    ) {
+      if (!portalGateOpen) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeShowTutorial();
+      });
+    });
     // A subscription whose engine file reads as corrupt (a half-written download, or a panel
     // that answered an error page) is not shown a dead switch: it is updated once, and if the
     // update fails the profile is removed — which drops the owner on the add-subscription screen.
@@ -282,14 +281,17 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // The DIRECT hub rate and the bus overlay need the same subscription
     // names the circuit consumes; they are computed once, before the header.
     final networkOn =
-        ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule &&
+        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+            Mode.rule &&
         ref.watch(isStartProvider);
-    final engineGroups = networkOn ? ref.watch(groupsProvider) : const <Group>[];
+    final engineGroups = networkOn
+        ? ref.watch(groupsProvider)
+        : const <Group>[];
     final subscriptionGroups = engineGroups.isNotEmpty
         ? engineGroups
         : (networkOn
-            ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
-            : const <Group>[]);
+              ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
+              : const <Group>[]);
     final subscriptionNames = [
       for (final group in portalGroups(subscriptionGroups)) group.name,
     ];
@@ -369,26 +371,19 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               ),
             ),
             const Spacer(),
-            // The connections list is the engine's answer, and in the simple
-            // portal no engine runs: the page could only ever be empty. The
-            // button exists exactly where its data exists — in the network.
-            // The connections icon keeps its original button and destination.
-            // DIRECT's live rate sits beside the Connections outlet knee;
-            // the side bus itself enters the Subscriptions button from below.
+            // Connections remains a separate button; DIRECT's aggregate is
+            // now the one bottom-right card inside the circuit.
             if (mode != Mode.global)
               _DirectHubButton(
-                readoutKey: _hubKey,
                 connectionsKey: _connectionsKey,
-                subscriptionFilters: subscriptionNames,
                 onPressed: () => openRootDestination(
                   context,
                   ref,
                   PageLabel.connections,
                   (_) => const ConnectionFeedsView(),
                 ),
-                onDoubleTap: () => ref
-                    .read(portalConnectionsBadgeProvider.notifier)
-                    .toggle(),
+                onDoubleTap: () =>
+                    ref.read(portalConnectionsBadgeProvider.notifier).toggle(),
               ),
             GestureDetector(
               onDoubleTap: () =>
@@ -446,15 +441,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                   return PortalFilterDetails(
                     name: tooltip.name,
                     uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
-                    downloadBytesPerSecond:
-                        tooltip.downloadBytesPerSecond,
+                    downloadBytesPerSecond: tooltip.downloadBytesPerSecond,
                     openConnections: tooltip.openConnections,
                     fromSnapshot: tooltip.fromSnapshot,
                     connections: [
                       for (final connection in tooltip.connections)
                         PortalConnectionDetails(
-                          uploadBytesPerSecond:
-                              connection.uploadBytesPerSecond,
+                          uploadBytesPerSecond: connection.uploadBytesPerSecond,
                           downloadBytesPerSecond:
                               connection.downloadBytesPerSecond,
                           active: connection.active,
@@ -501,124 +494,122 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // One shared gate for the whole dashboard motion: the gateway, the
     // circuit and the header bus overlay follow the exact same condition,
     // mounted by the page shell above DashboardView.
-    // The overlay spans the full visible body: independent edge traces
-    // enter Settings/Subscriptions from below; their header chains leave
-    // Apps/Connections toward the top of the interface.
+    // The overlay spans the body; each card connects to the nearest screen
+    // border, never to the header controls.
     return PortalDirectBusOverlay(
-        settingsKey: _settingsKey,
-        appsKey: _appsKey,
-        connectionsKey: _connectionsKey,
-        subscriptionsKey: _subscriptionsKey,
-        circuitKey: _circuitKey,
-        subscriptionFilters: subscriptionNames,
-        // Tapping anywhere blank clears only the visual filter focus; the
-        // underlying group/server-list selection never moves. A tap that
-        // lands on a corner card is not blank space and keeps the focus, so
-        // the selected filter's icon never reappears in the portal centre.
-        onBlankTapUp: (details) {
-          final circuitBox =
-              _circuitKey.currentContext?.findRenderObject() as RenderBox?;
-          if (circuitBox != null && circuitBox.attached && circuitBox.hasSize) {
-            final local = circuitBox.globalToLocal(details.globalPosition);
-            final flows = ref
-                .read(portalFlowProvider.notifier)
-                .visible(
-                  subscriptionNames,
-                  ref.read(portalFilterClockProvider)(),
-                );
-            final layout = PortalCircuitLayout(
-              width: circuitBox.size.width,
-              flows: flows,
-            );
-            if (layout.slots.any((slot) => slot.rect.contains(local))) {
-              return;
-            }
-          }
-          ref.read(portalFilterFocusProvider.notifier).clear();
-        },
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide =
-                getProfilesColumns(
-                  constraints.maxWidth - padding.horizontal,
-                  spacing: 16,
-                  minItemWidth: 320,
-                ) >
-                1;
-            final servers = PortalServerList(
-              key: tutorialKeys[TutorialTarget.autoPingColumn],
-              showFilterStrip: !wide,
-            );
-            if (wide) {
-              // The connection, plan, mode and horizontal filter tiles remain fixed.
-              // Only server rows have a vertical scroll position. The header is
-              // full-bleed: the Settings and Subscriptions buttons sit in the
-              // screen's own corners, so the side-bus wires below can enter
-              // them vertically at their own x.
-              return Padding(
-                padding: EdgeInsets.only(top: padding.top),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    header,
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          _heroSide,
-                          0,
-                          _heroSide,
-                          padding.bottom,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SizedBox(height: 8),
-                            controls,
-                            const SizedBox(height: 4),
-                            const PortalFilterStrip(),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                controller: heroScroll,
-                                physics: physics,
-                                child: servers,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+      settingsKey: _settingsKey,
+      appsKey: _appsKey,
+      connectionsKey: _connectionsKey,
+      subscriptionsKey: _subscriptionsKey,
+      circuitKey: _circuitKey,
+      subscriptionFilters: subscriptionNames,
+      // Tapping anywhere blank clears only the visual filter focus; the
+      // underlying group/server-list selection never moves. A tap that
+      // lands on a corner card is not blank space and keeps the focus, so
+      // the selected filter's icon never reappears in the portal centre.
+      onBlankTapUp: (details) {
+        final circuitBox =
+            _circuitKey.currentContext?.findRenderObject() as RenderBox?;
+        if (circuitBox != null && circuitBox.attached && circuitBox.hasSize) {
+          final local = circuitBox.globalToLocal(details.globalPosition);
+          final flows = ref
+              .read(portalFlowProvider.notifier)
+              .visible(
+                subscriptionNames,
+                ref.read(portalFilterClockProvider)(),
               );
-            }
-            // The narrow layout still scrolls as one page, but it must fill the window
-            // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
-            // Header again stays full-bleed for the corner buttons.
-            return SingleChildScrollView(
-              controller: heroScroll,
-              physics: physics,
-              padding: EdgeInsets.only(top: padding.top, bottom: _gap),
+          final layout = PortalCircuitLayout(
+            width: circuitBox.size.width,
+            flows: flows,
+          );
+          if (layout.slots.any((slot) => slot.rect.contains(local))) {
+            return;
+          }
+        }
+        ref.read(portalFilterFocusProvider.notifier).clear();
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide =
+              getProfilesColumns(
+                constraints.maxWidth - padding.horizontal,
+                spacing: 16,
+                minItemWidth: 320,
+              ) >
+              1;
+          final servers = PortalServerList(
+            key: tutorialKeys[TutorialTarget.autoPingColumn],
+            showFilterStrip: !wide,
+          );
+          if (wide) {
+            // The connection, plan, mode and horizontal filter tiles remain fixed.
+            // Only server rows have a vertical scroll position. The header is
+            // The header remains full-bleed; the card wires terminate at
+            // the screen border below it.
+            return Padding(
+              padding: EdgeInsets.only(top: padding.top),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   header,
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: _heroSide),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
-                        controls,
-                        const SizedBox(height: 4),
-                        servers,
-                      ],
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        _heroSide,
+                        0,
+                        _heroSide,
+                        padding.bottom,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
+                          controls,
+                          const SizedBox(height: 4),
+                          const PortalFilterStrip(),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              controller: heroScroll,
+                              physics: physics,
+                              child: servers,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             );
-          },
-        ),
+          }
+          // The narrow layout still scrolls as one page, but it must fill the window
+          // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
+          // Header again stays full-bleed for the corner buttons.
+          return SingleChildScrollView(
+            controller: heroScroll,
+            physics: physics,
+            padding: EdgeInsets.only(top: padding.top, bottom: _gap),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _heroSide),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 8),
+                      controls,
+                      const SizedBox(height: 4),
+                      servers,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -791,7 +782,9 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     _isStart = isStart;
     _suspended = isStart && suspend;
     _runTime = watch ? ref.watch(runTimeProvider) : ref.read(runTimeProvider);
-    _live = watch ? ref.watch(portalLiveProvider) : ref.read(portalLiveProvider);
+    _live = watch
+        ? ref.watch(portalLiveProvider)
+        : ref.read(portalLiveProvider);
     _sessionTraffic = watch
         ? ref.watch(totalTrafficProvider)
         : ref.read(totalTrafficProvider);
@@ -829,7 +822,8 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     // counters: they reset with every stop and every new session, and the
     // existing one-second runtime ticker refreshes them — no new timer.
     final sessionTraffic = _sessionTraffic;
-    final sessionText = '↓ ${sessionTraffic.down.traffic.show}'
+    final sessionText =
+        '↓ ${sessionTraffic.down.traffic.show}'
         ' · ↑ ${sessionTraffic.up.traffic.show}';
     final label = suspended
         ? appLocalizations.suspended
@@ -903,8 +897,11 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
           const SizedBox(height: 10),
           Text(
             getTimeText(runTime),
-            style: AppTextStyle.headline.of(context, emphasized: true)
-                .copyWith(color: isStart ? Colors.white : const Color(0xFFADB4BD)),
+            style: AppTextStyle.headline
+                .of(context, emphasized: true)
+                .copyWith(
+                  color: isStart ? Colors.white : const Color(0xFFADB4BD),
+                ),
           ),
         ],
       ),
@@ -917,16 +914,12 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
 /// the icon opens connections and keeps its double-tap badge shortcut.
 class _DirectHubButton extends ConsumerStatefulWidget {
   const _DirectHubButton({
-    required this.readoutKey,
     required this.connectionsKey,
-    required this.subscriptionFilters,
     required this.onPressed,
     required this.onDoubleTap,
   });
 
-  final GlobalKey readoutKey;
   final GlobalKey connectionsKey;
-  final List<String> subscriptionFilters;
   final VoidCallback onPressed;
   final VoidCallback onDoubleTap;
 
@@ -936,49 +929,18 @@ class _DirectHubButton extends ConsumerStatefulWidget {
 
 class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
   bool _hasSnapshot = false;
-  String _rate = '0.0 KB/s';
-  bool _directActive = false;
   bool _badgeVisible = false;
   int _requestCount = 0;
 
-  /// Captures the hub rate and badge once per gate state. While the gate is
-  /// open the flow and refresh providers are watched; while it is closed the
-  /// cached snapshot is reused, so hidden traffic cannot rebuild the hub. A
-  /// widget mounted already hidden takes one read-only snapshot so its first
-  /// paint matches the current data.
+  /// Badge state freezes with the dashboard's visual gate.
   void _captureSnapshot({required bool watch}) {
-    final List<PortalFilterFlow> flows;
     if (watch) {
-      ref.watch(portalFlowProvider);
-      // The circuit's one-second gate-driven refresh and the shared clock:
-      // the hub expires stale DIRECT rates on the same cadence, with no
-      // timer of its own.
-      ref.watch(portalRowsRefreshProvider);
-      final clock = ref.watch(portalFilterClockProvider);
-      flows = ref
-          .read(portalFlowProvider.notifier)
-          .visible(widget.subscriptionFilters, clock());
       _badgeVisible = ref.watch(portalConnectionsBadgeProvider);
       _requestCount = ref.watch(requestsProvider).list.length;
     } else {
-      final clock = ref.read(portalFilterClockProvider);
-      flows = ref
-          .read(portalFlowProvider.notifier)
-          .visible(widget.subscriptionFilters, clock());
       _badgeVisible = ref.read(portalConnectionsBadgeProvider);
       _requestCount = ref.read(requestsProvider).list.length;
     }
-    PortalFilterFlow? direct;
-    for (final flow in flows) {
-      if (flow.name == 'DIRECT' && flow.isDirect) {
-        direct = flow;
-        break;
-      }
-    }
-    _rate = direct == null || direct.reserved
-        ? '0.0 KB/s'
-        : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
-    _directActive = direct != null && direct.active;
     _hasSnapshot = true;
   }
 
@@ -996,66 +958,20 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
       _captureSnapshot(watch: false);
     }
     final appLocalizations = context.appLocalizations;
-    final rate = _rate;
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Transform.translate(
-          offset: const Offset(0, -8),
-          child: SizedBox(
-            key: widget.readoutKey,
-            width: 52,
-            height: 48,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    appLocalizations.portalDirectHub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.custom(
-                      context,
-                      size: 10,
-                      leading: 13,
-                      weight: FontWeight.w600,
-                    ).copyWith(color: theme.colorScheme.onSurface),
-                  ),
-                  Text(
-                    rate,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.custom(context, size: 8, leading: 11)
-                        .copyWith(
-                          color: _directActive
-                              ? (theme.brightness == Brightness.dark
-                                    ? laneColor(0)
-                                    : const Color(0xFF007A52))
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    return GestureDetector(
+      onDoubleTap: widget.onDoubleTap,
+      child: IconButton(
+        key: widget.connectionsKey,
+        tooltip: appLocalizations.connections,
+        onPressed: widget.onPressed,
+        icon: Badge(
+          backgroundColor: const Color(0xFF00F5A0),
+          textColor: const Color(0xFF07110C),
+          isLabelVisible: _badgeVisible,
+          label: Text('$_requestCount'),
+          child: const GlyphIcon(AppGlyphs.connections, size: 22),
         ),
-        GestureDetector(
-          onDoubleTap: widget.onDoubleTap,
-          child: IconButton(
-            key: widget.connectionsKey,
-            tooltip: appLocalizations.connections,
-            onPressed: widget.onPressed,
-            icon: Badge(
-              backgroundColor: const Color(0xFF00F5A0),
-              textColor: const Color(0xFF07110C),
-              isLabelVisible: _badgeVisible,
-              label: Text('$_requestCount'),
-              child: const GlyphIcon(AppGlyphs.connections, size: 22),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

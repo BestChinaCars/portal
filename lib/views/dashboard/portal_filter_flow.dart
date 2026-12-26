@@ -191,15 +191,13 @@ class PortalFilterFlowLedger {
     return (moved: moved, missing: missing);
   }
 
-  /// DIRECT's aggregate feeds the hub display and is not a card: it carries
+  /// DIRECT's aggregate feeds the single bottom-right card and carries
   /// every byte whose chain really exits DIRECT, whether anonymous or
-  /// attributed to a named subscription group. Up to ten named rows follow,
-  /// ranked by speed, then recency, then profile order. A named row's
-  /// [PortalFilterFlow.target] comes from its flows' actual exit: chains
-  /// exiting DIRECT keep their group name on a direct card (upper-right,
-  /// plugged into the hub) and their bytes also stay inside the hub
-  /// aggregate; every other chain is a portal row. One name whose traffic
-  /// splits across both exits becomes two honest rows, one per target.
+  /// attributed to a named subscription group. Named DIRECT services become
+  /// lines in that card; ordinary rows retain their ten-name data cap. A
+  /// named row's [PortalFilterFlow.target] comes from its actual exit: DIRECT
+  /// bytes stay inside the aggregate while ordinary bytes enter the Portal.
+  /// One name whose traffic splits across both exits has one row per target.
   /// Rows hold for [history] after their last movement; beyond [live] they
   /// keep their slot at zero speed until they expire. Every row carries
   /// split rates, its routing target, the agreed route country (neutral
@@ -235,7 +233,7 @@ class PortalFilterFlowLedger {
         continue;
       }
       final directExit = _isDirectExit(chains);
-      // Every real DIRECT exit joins the hub aggregate, named or not.
+      // Every real DIRECT exit joins the aggregate, named or not.
       if (directExit) add(direct, directCodes, flow, moved);
       final name = chains.reversed.where(names.contains).firstOrNull;
       if (name == null) continue;
@@ -304,6 +302,10 @@ class PortalFilterFlowLedger {
         if (index != 0) return index;
         return a.$2.index.compareTo(b.$2.index);
       });
+    final portalKeys = ranked
+        .where((key) => key.$2 == PortalFilterTarget.portal)
+        .take(10)
+        .toSet();
     return [
       row(
         'DIRECT',
@@ -312,13 +314,15 @@ class PortalFilterFlowLedger {
         codeSet: directCodes,
         reserved: direct.lastMoved == null,
       ),
-      for (final (name, target) in ranked.take(10))
-        row(
-          name,
-          target,
-          sum: byKey[(name, target)],
-          codeSet: codes[(name, target)],
-        ),
+      for (final (name, target) in ranked)
+        if (target == PortalFilterTarget.direct ||
+            portalKeys.contains((name, target)))
+          row(
+            name,
+            target,
+            sum: byKey[(name, target)],
+            codeSet: codes[(name, target)],
+          ),
     ];
   }
 
@@ -345,15 +349,16 @@ class PortalFilterFlowLedger {
     _prune(now);
     final names = subscriptionFilters.toSet()
       ..removeWhere(isBuiltinOutboundName);
-    final isDirect =
-        name == 'DIRECT' ? true : target == PortalFilterTarget.direct;
+    final isDirect = name == 'DIRECT'
+        ? true
+        : target == PortalFilterTarget.direct;
     if (!isDirect && !names.contains(name)) return null;
 
     bool matches(List<String>? chains) {
       if (chains == null) return false;
       final directExit = _isDirectExit(chains);
       // The DIRECT name matches every real DIRECT exit, named or not: its
-      // aggregate is exactly what the hub displays.
+      // aggregate is exactly what the DIRECT card displays.
       if (name == 'DIRECT') return directExit;
       // Same resolution the rows use: the outermost subscription group wins,
       // and the actual exit decides which of the name's cards owns the flow.
