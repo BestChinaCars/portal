@@ -246,6 +246,10 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
         size: 38,
         color: Color(0xFFFF687A),
       );
+    } else if (widget.suspended) {
+      // An excluded Wi-Fi network suspends the tunnel: the Wi-Fi off glyph
+      // must sit over the portal instead of the route mark.
+      core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
     } else if (widget.center != null) {
       core = Column(
         mainAxisSize: MainAxisSize.min,
@@ -273,8 +277,6 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
           ],
         ],
       );
-    } else if (widget.suspended) {
-      core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
     } else {
       core = Text(
         widget.topText ?? getTimeText(widget.runTime),

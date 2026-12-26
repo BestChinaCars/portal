@@ -10,6 +10,8 @@ import 'package:flutter/material.dart'
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import '../../helpers/glyph_finders.dart';
 
 /// The gateway runs its endless clock only while the shared visual gate is
 /// open: foreground/resumed app, a window visual provider reporting a
@@ -900,4 +902,35 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+    'a suspended portal shows the Wi-Fi off glyph instead of the route mark',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final container = _newContainer();
+      try {
+        await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(
+              child: PortalGatewayCore(
+                isStart: true,
+                suspended: true,
+                runTime: 0,
+                center: SizedBox.square(dimension: 24),
+                connections: 0,
+                intensity: 0,
+              ),
+            ),
+          ),
+        ));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
+      } finally {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 }
