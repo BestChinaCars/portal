@@ -67,6 +67,7 @@ void main() {
       expect(defaultDns.enhancedMode, DnsMode.redirHost);
       expect(valueOf('FakeIPFilterMode'), 'C.FilterBlackList');
       expect(defaultDns.fakeIpFilterMode, FakeIpFilterMode.blacklist);
+      expect(defaultDns.fakeIpDisableMapping, isFalse);
       expect(stringOf('FakeIPRange'), defaultDns.fakeIpRange);
       expect(stringOf('GeoIPCode'), isNotEmpty);
       expect(stringsOf('FakeIPFilter'), defaultDns.fakeIpFilter);
@@ -104,6 +105,30 @@ void main() {
       expect(json.keys.toList(), ['listen', 'nameserver']);
       expect(json['nameserver'], ['1.1.1.1']);
       expect(json['listen'], ':53');
+    });
+
+    test('round-trips the fake-IP mapping toggle through JSON and YAML', () {
+      const dns = Dns(fakeIpDisableMapping: true);
+      const key = DnsOverrideKey.fakeIpDisableMapping;
+      expect(const Dns().fakeIpDisableMapping, isFalse);
+      expect(dns.overrideJson({key}), {'fake-ip-disable-mapping': true});
+      expect(
+        Dns.fromJson(
+          jsonDecode(jsonEncode(dns.toJson())) as Map<String, Object?>,
+        ),
+        dns,
+      );
+      final enabled = const Dns().applyOverrideYaml(
+        'fake-ip-disable-mapping: true',
+      );
+      expect(enabled.dns, dns);
+      expect(enabled.keys, {key});
+      final disabled = dns.applyOverrideYaml('fake-ip-disable-mapping: false');
+      expect(disabled.dns, const Dns());
+      expect(disabled.keys, {key});
+      expect(const Dns().overrideJson({key}), {
+        'fake-ip-disable-mapping': false,
+      });
     });
 
     test('nests fallback filter keys and splits policy servers', () {
