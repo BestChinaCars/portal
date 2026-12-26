@@ -1,0 +1,116 @@
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 03abd3710e0fdd0fb16a705a84dead8f8f0a54fa..2398823236a5041d290136660d2f599ade7cd1bb 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -249,8 +249,7 @@ class SetupAction extends _$SetupAction {
+           !status.busy &&
+           _startTime != null &&
+           !ref.read(suspendProvider)) {
+-        // A park on an excluded SSID closes the native listener; the run
+-        // stays alive so leaving the SSID resumes automatically.
++        // A parked tunnel reports Off, but the run is still requested.
+         _setLocalRunning(false);
+       }
+     }
+@@ -380,10 +379,9 @@ class SetupAction extends _$SetupAction {
+       }
+       return;
+     }
+-    if (status.phase == 'Off' || status.phase == 'Failed') {
+-      if (_startTime != null && !ref.read(suspendProvider)) {
+-        _setLocalRunning(false);
+-      }
++    if ((status.phase == 'Off' || status.phase == 'Failed') &&
++        !ref.read(suspendProvider)) {
++      if (_startTime != null) _setLocalRunning(false);
+     }
+   }
+ 
+diff --git a/lib/providers/state/portal_status.dart b/lib/providers/state/portal_status.dart
+index 2b5298bb93230ac7be88ac2376d1529b8ed755e0..45b27b70f67ca2866eaa97b9adbc3279543eb247 100644
+--- a/lib/providers/state/portal_status.dart
++++ b/lib/providers/state/portal_status.dart
+@@ -26,7 +26,8 @@ class PortalStatusNotifier extends Notifier<PortalRuntimeStatus> {
+       if (sawActive &&
+           next.phase == 'Off' &&
+           next.owner == null &&
+-          ref.read(runTimeProvider) != null) {
++          ref.read(runTimeProvider) != null &&
++          !ref.read(suspendProvider)) {
+         sawActive = false;
+         ref.read(runTimeProvider.notifier).value = null;
+       }
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index a6d9a66720bb662f07adceb8510fe80e5dc0a252..9958bcc9c871be79a5e593bc3d655b1e11f43a9c 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -1063,6 +1063,21 @@ void main() {
+       expect(container.read(isStartProvider), isTrue);
+       expect(container.read(runningVpnOptionsProvider), isNull);
+ 
++      // Native close publishes Off even when it was only parking the tunnel.
++      final record = portalRuntime.status;
++      final previousStatus = record.value;
++      addTearDown(() => record.value = previousStatus);
++      container.read(portalStatusProvider);
++      record.value = const PortalRuntimeStatus(
++        generation: 1,
++        phase: 'Active',
++        owner: PortalOwner.mihomo,
++      );
++      record.value = const PortalRuntimeStatus(generation: 2, phase: 'Off');
++      expect(container.read(isStartProvider), isTrue);
++      await setup.syncFromNative();
++      expect(container.read(isStartProvider), isTrue);
++
+       container.read(currentSSIDProvider.notifier).value = 'Home';
+       setup.syncSuspend();
+       await Future<void>.delayed(const Duration(milliseconds: 700));
+@@ -1074,47 +1089,6 @@ void main() {
+       );
+     });
+ 
+-    test('the native Off record of a park does not end the run; leaving resumes',
+-        () async {
+-      container.dispose();
+-      action = TestSetupAction();
+-      container = ProviderContainer(
+-        overrides: [
+-          profilesProvider.overrideWith(TestProfiles.new),
+-          setupActionProvider.overrideWith(() => action),
+-          commonActionProvider.overrideWith(TestCommonAction.new),
+-          excludeSSIDsProvider.overrideWithValue(const ['Office Wi-Fi']),
+-          patchClashConfigProvider.overrideWithBuild(
+-            (_, _) => const PatchClashConfig(mode: Mode.rule),
+-          ),
+-        ],
+-      );
+-      globalState.container = container;
+-      container.read(initProvider.notifier).value = true;
+-      final setup = container.read(setupActionProvider.notifier);
+-      await setup.setRunning(true);
+-      action.coreRunningCalls.clear();
+-
+-      container.read(currentSSIDProvider.notifier).value = 'Office Wi-Fi';
+-      setup.syncSuspend();
+-      await Future<void>.delayed(const Duration(milliseconds: 700));
+-      expect(action.coreRunningCalls, [false]);
+-
+-      // The phone: the coordinator's suspend close publishes Off and the
+-      // bridge delivers it to the record followRecord listens to.
+-      portalRuntime.status.value = const PortalRuntimeStatus(
+-        generation: 2,
+-        phase: 'Off',
+-      );
+-      await Future<void>.delayed(const Duration(milliseconds: 100));
+-      expect(container.read(isStartProvider), isTrue);
+-
+-      container.read(currentSSIDProvider.notifier).value = 'Home';
+-      setup.syncSuspend();
+-      await Future<void>.delayed(const Duration(milliseconds: 700));
+-      expect(action.coreRunningCalls, [false, true]);
+-    });
+-
+     test('an SSID change leaves a stopped run alone', () async {
+       markInitialized();
+       container.read(setupActionProvider.notifier).syncSuspend();

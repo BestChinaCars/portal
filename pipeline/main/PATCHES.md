@@ -305,3 +305,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-MAIN-050. `PATCH` advanced 324 -> 325; recomputed Android versionCode `2026127325`.
 - Verification: driver tests and main replay passed.
+
+
+## 107-parked-run-clock.patch
+
+- Requirement: R-MAIN-051. Product commit `9b0182c1` (3 product paths); patch SHA-256 `c77101f78ac36754b9ceeed18842c3fa7a4717543e0c46d8d2ce26304d8cbbe6`, 5005 bytes.
+- Change: PortalStatusNotifier.onChange keeps runTimeProvider while suspendProvider is true (a parked tunnel's Off record no longer clears isStart); followRecord/syncFromNative guards kept; the suspend test now delivers Active -> Off to both listeners and syncFromNative.
+- Verification: setup_action_test 112 passed; main replay passed.
+
+## Release driver patch 326 (pipeline-only)
+
+- Requirement: R-MAIN-052. PATCH 325 -> 326; Android versionCode 2026127326.

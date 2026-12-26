@@ -339,3 +339,14 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-050: Advance the release driver to patch 325
 
 - Status: pipeline-only; recomputed Android versionCode 2026127325.
+
+
+## R-MAIN-051: Parked run clock — the Off record of an excluded-SSID park must not clear isStart
+
+- Source: owner 27 Dec 01:00 (home Wi-Fi suspend regression), logcat-verified.
+- Requirement: PortalStatusNotifier listener must not clear runTimeProvider while suspendProvider is true; followRecord and syncFromNative keep the requested run; leaving the SSID resumes automatically.
+- Status: product commit 9b0182c1, patch 107; setup_action_test 112 passed.
+
+## R-MAIN-052: Advance the release driver to patch 326
+
+- Status: pipeline-only; Android versionCode 2026127326.

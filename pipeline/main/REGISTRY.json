@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "74863520d79dc78dda1366bb9048e4c68bec09a3",
+ "product_tree": "a51e4be75dfb91412018a43ec1681255e9b6b884",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2252,6 +2252,19 @@
    ],
    "sha256": "dda7e72ffad353543e779e60201dabe62b7026a2116ac47a4103e6c5af432f2a",
    "bytes": 24772
+  },
+  {
+   "id": "parked-run-clock",
+   "file": "107-parked-run-clock.patch",
+   "title": "A parked tunnel native Off no longer clears the run clock",
+   "requirement": "R-MAIN-051: the independent PortalStatusNotifier listener must not clear runTimeProvider (isStart) on the Off record produced by the excluded-SSID park, so leaving the SSID resumes; the existing suspend test drives Active->Off through both listeners and syncFromNative.",
+   "paths": [
+    "lib/providers/actions/setup.dart",
+    "lib/providers/state/portal_status.dart",
+    "test/providers/setup_action_test.dart"
+   ],
+   "sha256": "c77101f78ac36754b9ceeed18842c3fa7a4717543e0c46d8d2ce26304d8cbbe6",
+   "bytes": 5005
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
