@@ -349,3 +349,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 329 (pipeline-only)
 
 - Requirement: R-MAIN-058. PATCH 328 -> 329; Android versionCode 2026127329.
+
+
+## 111-space-restyle-auto-editor-shade-xray-traffic.patch
+
+- Requirement: R-MAIN-059. Product commits bcde0d54 + 66c283b1 (33 product paths); patch SHA-256 `5ec4406ff6ec233d49330d73278d9965dc0c9c23073f5f819b7afd8bb60268c8`, 196006 bytes.
+- Change: Portal Space builds the Portal Classic dashboard (neon skin only); AUTO exclusion rows update live under the overlay pause; Xray shade Test keeps its spinner, haptic shared, notification updates in place; Xray TUN traffic counters via JNI + native shade sampler + Dart provider routing by active owner.
+- Verification: providers+dashboard+manager+plugins gate passed; analyze clean; git diff --check clean.
+
+## Release driver patch 330 (pipeline-only)
+
+- Requirement: R-MAIN-060. PATCH 329 -> 330; Android versionCode 2026127330.

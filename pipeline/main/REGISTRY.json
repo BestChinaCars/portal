@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "e489d2177e682e0be5050f2c8cc5daaf46168ab3",
+ "product_tree": "10ba2a85675c394e0a861168da3048516a5b0a28",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2345,6 +2345,49 @@
    ],
    "sha256": "498fc211dd8670fbcb3243d4ead103438928329710ab1f3dc4c4f4bb353ed267",
    "bytes": 60482
+  },
+  {
+   "id": "space-restyle-auto-editor-shade-xray-traffic",
+   "file": "111-space-restyle-auto-editor-shade-xray-traffic.patch",
+   "title": "Portal Space keeps the Classic layout (style only), AUTO exclusion rows update live, Xray shade Test keeps its spinner and updates in place, Xray traffic accounting",
+   "requirement": "R-MAIN-059: owner 27 Dec 03:06-03:18 \u2014 Space = Classic layout with style only; AUTO exclusion editor live feedback; Xray shade Test feedback + in-place notification update; Xray-mode traffic counter.",
+   "paths": [
+    "android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
+    "android/common/src/main/java/com/follow/clashx/common/XrayTun.kt",
+    "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
+    "android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt",
+    "android/tests/app/ServicePluginPingTest.kt",
+    "android/tests/app/ServiceStateMachineTest.kt",
+    "android/tests/service/NotificationRefreshGateTest.kt",
+    "lib/manager/android_manager.dart",
+    "lib/plugins/portal_runtime.dart",
+    "lib/plugins/service.dart",
+    "lib/providers/actions/common.dart",
+    "lib/ui/portal_palette.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/portal_gateway.dart",
+    "lib/views/dashboard/portal_stage.dart",
+    "lib/views/dashboard/widgets/auto_fastest_button.dart",
+    "pipeline/0.7.84/native/xray-android/lib/jni_bridge.c",
+    "pipeline/0.7.84/native/xray-android/lib/main.go",
+    "test/manager/android_manager_test.dart",
+    "test/providers/common_action_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_mode_control_test.dart",
+    "test/views/dashboard/portal_palette_test.dart"
+   ],
+   "sha256": "5ec4406ff6ec233d49330d73278d9965dc0c9c23073f5f819b7afd8bb60268c8",
+   "bytes": 196006
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

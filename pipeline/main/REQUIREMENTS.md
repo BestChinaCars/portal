@@ -381,3 +381,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-058: Advance the release driver to patch 329
 
 - Status: pipeline-only; Android versionCode 2026127329.
+
+
+## R-MAIN-059: Space restyle, AUTO editor live feedback, Xray shade Test and traffic
+
+- Source: owner reports 27 Dec 03:06-03:18.
+- Status: product commits bcde0d54 + 66c283b1, patch 111.
+
+## R-MAIN-060: Advance the release driver to patch 330
+
+- Status: pipeline-only; Android versionCode 2026127330.
