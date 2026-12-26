@@ -117,6 +117,7 @@ flutter:
   shaders:
     - shaders/liquid_glass.frag
     - shaders/liquid_glass_flat.frag
+    - shaders/portal_space.frag
   fonts:
     - family: JetBrainsMono
       fonts:

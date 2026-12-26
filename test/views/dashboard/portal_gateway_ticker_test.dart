@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart' as m show Icon, Icons;
@@ -97,6 +98,7 @@ double _gatewayTurn(WidgetTester tester) {
   );
   for (final paint in paints) {
     final painter = paint.painter;
+    if (painter is PortalStagePainter) return painter.time;
     if (painter != null &&
         painter.runtimeType.toString() == '_GatewayPainter') {
       return (painter as dynamic).turn as double;
@@ -341,14 +343,12 @@ void main() {
               suspended: false,
               runTime: 0,
               connections: 0,
-              intensity: 0,
             ),
           ),
         ),
       ));
       await tester.pump(const Duration(milliseconds: 16));
-      // Traffic intensity paints, it never gates: a visible connected portal
-      // stays alive while its wire is quiet.
+      // A visible connected portal stays alive while its wire is quiet.
       expect(tester.binding.transientCallbackCount, greaterThan(0));
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -963,7 +963,6 @@ void main() {
                 runTime: 0,
                 center: SizedBox.square(dimension: 24),
                 connections: 0,
-                intensity: 0,
               ),
             ),
           ),

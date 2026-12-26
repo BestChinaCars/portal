@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -1333,6 +1334,19 @@ class _CircuitPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final portal = layout.portalCenter;
+    if (space) {
+      // The Space stage sits behind the cards. Keep the final segment and
+      // packets under the chassis, just as the Classic disc covers them.
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromCenter(
+          center: portal,
+          width: layout.radius * 2,
+          height: PortalCircuitLayout.portalRadius * 2,
+        ),
+        clipOp: ClipOp.difference,
+      );
+    }
     for (final slot in slots) {
       if (slot.direct) {
         continue; // DIRECT uses the right edge wire, not the disc.
@@ -1370,6 +1384,7 @@ class _CircuitPainter extends CustomPainter {
         }
       }
     }
+    if (space) canvas.restore();
   }
 
   @override

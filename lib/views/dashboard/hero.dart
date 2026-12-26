@@ -432,6 +432,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     final header = _buildHeader(context, mode, profile);
     final running =
         (widget.space || mode == Mode.rule) && ref.watch(isStartProvider);
+    final suspended = widget.space && running && ref.watch(suspendProvider);
     final networkOn = mode == Mode.rule && running;
     final engineGroups = networkOn
         ? ref.watch(groupsProvider)
@@ -567,36 +568,12 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               ? PortalCircuitLayout.doorwayWidth(width)
               : _gatewaySide;
           final controls = buildControls(gateWidth);
-          // The Space backdrop is paint only. Anchor it to the same 168 dp
-          // gateway slot in both layouts without reserving any extra room.
           final panel = widget.space
-              ? Stack(
-                  fit: StackFit.passthrough,
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      top: -8,
-                      left: -_heroSide,
-                      right: -_heroSide,
-                      height: 8 + _gatewaySide + PortalStagePainter.floorDepth,
-                      child: IgnorePointer(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            painter: PortalStagePainter(
-                              gate: Rect.fromLTWH(
-                                (constraints.maxWidth - gateWidth) / 2,
-                                8,
-                                gateWidth,
-                                _gatewaySide,
-                              ),
-                              lit: running,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    controls,
-                  ],
+              ? PortalStage(
+                  gateSize: Size(gateWidth, _gatewaySide),
+                  powered: running,
+                  suspended: suspended,
+                  child: controls,
                 )
               : controls;
           if (wide) {
@@ -687,26 +664,13 @@ class _EmptyHero extends StatelessWidget {
           builder: (context, constraints) {
             final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
             final space = PortalSpaceScope.of(context);
-            return CustomPaint(
-              painter: space
-                  ? PortalStagePainter(
-                      gate: Rect.fromLTWH(
-                        (constraints.maxWidth - side) / 2,
-                        0,
-                        side,
-                        side,
-                      ),
-                      lit: false,
-                    )
-                  : null,
-              child: Center(
-                child: PortalGatewayCore(
-                  isStart: false,
-                  suspended: false,
-                  runTime: null,
-                  size: side,
-                  spaceHeight: space ? side : null,
-                ),
+            return Center(
+              child: PortalGatewayCore(
+                isStart: false,
+                suspended: false,
+                runTime: null,
+                size: side,
+                spaceHeight: space ? side : null,
               ),
             );
           },
@@ -891,13 +855,8 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     final isStart = _isStart;
     final suspended = _suspended;
     final runTime = _runTime;
-    // Live traffic sets how busy the portal looks: 2 MB/s and above is a full flow.
     final live = _live;
     final rate = (live.up + live.down).toDouble();
-    // The sky keeps its baseline intensity while the connection is idle.
-    final intensity = live.connections == 0
-        ? 0.0
-        : (rate / (2 * 1024 * 1024)).clamp(0.08, 1.0);
     // The session's transferred bytes, straight from the core's own total
     // counters: they reset with every stop and every new session, and the
     // existing one-second runtime ticker refreshes them — no new timer.
@@ -926,7 +885,6 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
       runTime: runTime,
       topText: sessionText,
       center: _mark,
-      intensity: intensity,
       connections: live.connections,
       rateText: live.connections == 0
           ? null

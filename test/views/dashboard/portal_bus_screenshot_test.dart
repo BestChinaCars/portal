@@ -401,6 +401,90 @@ void main() {
     return container;
   }
 
+  PortalStagePainter spaceStage(WidgetTester tester) {
+    final stage = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is PortalStagePainter,
+    );
+    return tester.widget<CustomPaint>(stage).painter! as PortalStagePainter;
+  }
+
+  testWidgets('Space v3 follows the real run, including tap reversals', (
+    tester,
+  ) async {
+    final container = await pumpDashboard(
+      tester,
+      ThemeStyle.space,
+      Mode.rule,
+      const Size(432, 910),
+      2,
+    );
+    double power() => spaceStage(tester).power;
+    final gateway = find.byType(PortalGatewayCore);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('portal-proof')),
+    );
+    Future<void> tap() async {
+      await tester.tap(gateway);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    expect(power(), 1, reason: 'initially connected, no startup replay');
+    expect(
+      spaceStage(tester).shader,
+      isNotNull,
+      reason: 'the proofs must use the runtime shader',
+    );
+    await tap();
+    expect(container.read(isStartProvider), isFalse);
+    expect(find.byType(PortalFilterCircuit), findsNothing);
+    expect(power(), 1);
+    await tester.pump(const Duration(milliseconds: 825));
+    expect(power(), closeTo(.5, .001));
+    await capturePng(tester, boundary, 2, 'space-v3-closing-432');
+    await tester.pump(const Duration(milliseconds: 825));
+    expect(power(), 0);
+    expect(find.byGlyph(AppGlyphs.power), findsOneWidget);
+    await capturePng(tester, boundary, 2, 'space-v3-off-432');
+    await tap();
+    expect(container.read(isStartProvider), isTrue);
+    expect(find.byType(PortalFilterCircuit), findsOneWidget);
+    expect(power(), 0);
+    await tester.pump(const Duration(milliseconds: 1125));
+    expect(power(), closeTo(.5, .001));
+    // A data refresh must not restart the transition.
+    container.read(runTimeProvider.notifier).value = 1000;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 540));
+    expect(power(), closeTo(.74, .001));
+    await capturePng(tester, boundary, 2, 'space-v3-sweep-432');
+    await tester.pump(const Duration(milliseconds: 585));
+    expect(power(), 1);
+    await capturePng(tester, boundary, 2, 'space-v3-on-432');
+
+    // Scene.change uses the remaining distance, with a 12% minimum.
+    await tap();
+    await tester.pump(const Duration(milliseconds: 660));
+    expect(power(), closeTo(.6, .001));
+    await tap();
+    expect(power(), closeTo(.6, .001));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(power(), closeTo(.8, .001));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(power(), 1);
+    await tap();
+    await tester.pump(const Duration(milliseconds: 99));
+    expect(power(), closeTo(.94, .001));
+    await tap();
+    await tester.pump(const Duration(milliseconds: 135));
+    expect(power(), closeTo(.97, .001));
+    await tester.pump(const Duration(milliseconds: 135));
+    expect(power(), 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   for (final mode in [Mode.global, Mode.rule]) {
     testWidgets(
       'Space matches Classic controls, labels and positions at 432x910 in $mode',
@@ -786,8 +870,8 @@ void main() {
               }
             }))!;
 
-            // The sky must actually advance while the three white strokes
-            // remain solid. Work on regions to allow for random flybys.
+            // Both the field and outside motes move. The white housing
+            // stays solid in front of the side wires.
             await tester.pump(const Duration(milliseconds: 350));
             final later = await frame();
             int changes(Rect area) {
@@ -817,6 +901,18 @@ void main() {
 
             final opening = PortalGlyph(gate).opening;
             expect(changes(opening.deflate(18)), greaterThan(40));
+            expect(
+              changes(
+                Rect.fromLTRB(
+                  gate.right + 4,
+                  gate.top,
+                  gate.right + 58,
+                  gate.bottom - 20,
+                ),
+              ),
+              greaterThan(40),
+              reason: 'motes must escape the right rail',
+            );
             for (final stroke in [
               Rect.fromLTRB(gate.left, gate.top, gate.right, opening.top),
               Rect.fromLTRB(gate.left, opening.top, opening.left, gate.bottom),
@@ -870,7 +966,9 @@ void main() {
             // traffic should remain on the screen once the portal is off.
             container.read(runTimeProvider.notifier).value = null;
             await tester.pump();
-            await tester.pump(const Duration(milliseconds: 600));
+            await tester.pump(const Duration(milliseconds: 825));
+            expect(spaceStage(tester).power, closeTo(.5, .001));
+            await tester.pump(const Duration(milliseconds: 825));
             await tester.pump();
             expect(find.byTooltip('Open portal'), findsOneWidget);
             expect(find.text('00:00:00'), findsOneWidget);
