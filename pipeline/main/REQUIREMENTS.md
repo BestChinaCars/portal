@@ -225,3 +225,18 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set release driver `PATCH = 316` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003` and `VERSION` stays `0.8.01`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly, and if the driver rejects the version with patch 316, report its exact error without normalizing user values.
 - Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
 - Status: pipeline-only commit on `fix/0.8.01-ping-integration` (registry commit, same pattern as `d1dc0935`); recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 316 = 2026127316`, suffix 316, greater than patch 315's `2026127315`. Driver tests and main replay passed. No platform build or packaging was run.
+
+
+## R-MAIN-033: The DIRECT hub rate and serial bus overlay follow the circuit's one-second ticker
+
+- Source: owner-approved 0.8.01 dashboard UI candidate integrated into the 0.8.01 UI+ping freeze. Independent UI review flagged P1: the hub rate and bus packets rebuilt only on flow events, so the DIRECT hub speed went stale and the packets kept animating after movement stopped. The integrated fix drives both from the circuit's existing one-second runtime ticker.
+- Requirement: show the live DIRECT aggregate rate on the hub button and run the serial bus overlay on the circuit's existing one-second runtime ticker so both stop with the movement; label route cards with honest country names from the flag the chain carries; keep the strip tap a visual-only filter focus and show the session fact at the top of the lit portal.
+- Acceptance: RED/GREEN Dart tests for the ticker-driven hub rate and packet stop, the bus geometry, the country labels and the filter focus; targeted analyzer and main replay.
+- Status: product commit `99eaf80d`, patch 98; dashboard suites 554/554 and xray progressive 8/8 passed in the lane; twelve paths byte-identical to the source UI lane and `portal_controls.dart` keeps the registered freshness block from patch 97; main replay passed. The independent reviewer's P1 findings are fixed in this tree; installed behavior was not re-tested and the reviewer has not yet re-audited this candidate.
+
+## R-MAIN-034: Advance the release driver to patch 317
+
+- Source: owner freeze order for the integrated 0.8.01 UI+ping candidate: the UI patch rides the same `0.8.01` version, and every release build needs a fresh monotonic Android versionCode.
+- Requirement: set release driver `PATCH = 317` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003` and `VERSION` stays `0.8.01`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly.
+- Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
+- Status: pipeline-only commit on `fix/0.8.01-ui-integration` (registry commit, same pattern as `300c126b`); recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 317 = 2026127317`, suffix 317, greater than patch 316's `2026127316`. Driver tests and main replay passed. No platform build or packaging was run.

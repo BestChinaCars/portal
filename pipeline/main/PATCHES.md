@@ -198,3 +198,16 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-032. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 315 → 316 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
 - Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 316 = 2026127316`, suffix 316, greater than patch 315's `2026127315` — monotonic.
 - Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `628b3973e25d60810d647c8ebe921c475138bedf`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
+
+
+## 98-dashboard-direct-bus.patch
+
+- Requirement: R-MAIN-033. Product commit `99eaf80d` (13 product paths); patch SHA-256 `9151ada69530bdf297e8b2a52446a8d47301733e61d7d154904accd00f3abdea`, 149259 bytes.
+- Change: the dashboard header now hosts the «Прямо» hub — the connections button carries the DIRECT label and live aggregate rate, the serial bus overlay enters its bottom edge and the outgoing channel leaves its left side. The bus geometry and packet ticker share the circuit's existing one-second runtime ticker, so the hub rate and packets stop with the movement (the review's P1: no stale hub speed, no perpetual packets after movement stops). Route cards gain two-letter country labels from the flag emoji the chain actually carries, in the app's language with an honest code for unknown codes and a neutral dot for a null code. The strip tap records a purely visual filter focus (highlight, split ↑/↓ rate, group icon out of the portal centre) and never moves the route or server-list selection; tapping blank space clears only that focus. The lit portal shows the session fact (transferred bytes) at the top above the centre mark, falling back to the elapsed time it always drew.
+- Verification: dashboard suites 554/554 and xray progressive 8/8 passed in the integrated lane; `dart analyze` and `git diff --check` clean; twelve of the thirteen paths are byte-identical to the source UI lane, and `portal_controls.dart` keeps the registered freshness block from patch 97 plus the new filter-focus lines. Full main replay passed. No platform build or packaging was run; installed behavior was not re-tested.
+
+## Release driver patch 317 (pipeline-only)
+
+- Requirement: R-MAIN-034. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 316 → 317 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
+- Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 317 = 2026127317`, suffix 317, greater than patch 316's `2026127316` — monotonic.
+- Verification: `python3 pipeline/release/test_build_release.py` passed 43 tests; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `46fdcf44f19543390ad70b572f41fc5d5d334fe2`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.

@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "628b3973e25d60810d647c8ebe921c475138bedf",
+  "product_tree": "46fdcf44f19543390ad70b572f41fc5d5d334fe2",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -2036,6 +2036,29 @@
       ],
       "sha256": "d0ca9257206b64837be76f2035d02378777b2e6d892073585a753196b2421043",
       "bytes": 6069
+    },
+    {
+      "id": "dashboard-direct-bus",
+      "file": "98-dashboard-direct-bus.patch",
+      "title": "The DIRECT hub rate and serial bus overlay follow the circuit's one-second ticker",
+      "requirement": "R-MAIN-033: show the live DIRECT aggregate rate on the hub button and run the serial bus overlay on the circuit's existing one-second runtime ticker so both stop with the movement; label route cards with honest country names from the flag the chain carries; keep the strip tap a visual-only filter focus and show the session fact at the top of the lit portal.",
+      "paths": [
+        "lib/views/dashboard/hero.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "lib/views/dashboard/portal_direct_bus.dart",
+        "lib/views/dashboard/portal_filter_circuit.dart",
+        "lib/views/dashboard/portal_gateway.dart",
+        "lib/views/dashboard/portal_route_country.dart",
+        "test/views/dashboard/hero_test.dart",
+        "test/views/dashboard/portal_bus_screenshot_test.dart",
+        "test/views/dashboard/portal_direct_bus_test.dart",
+        "test/views/dashboard/portal_filter_circuit_layout_test.dart",
+        "test/views/dashboard/portal_filter_circuit_test.dart",
+        "test/views/dashboard/portal_filter_flow_test.dart",
+        "test/views/dashboard/portal_route_country_test.dart"
+      ],
+      "sha256": "9151ada69530bdf297e8b2a52446a8d47301733e61d7d154904accd00f3abdea",
+      "bytes": 149259
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

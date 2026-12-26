@@ -1,0 +1,3546 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index ab2d8227..54f6cde8 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -20,6 +20,7 @@ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/connection/connection_feeds.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'portal_controls.dart';
++import 'portal_direct_bus.dart';
+ import 'portal_filter_circuit.dart';
+ import 'portal_filter_flow.dart';
+ import 'portal_gateway.dart';
+@@ -53,6 +54,12 @@ class HeroDashboard extends ConsumerStatefulWidget {
+ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+   late final OutboundIpProbe _probe;
+ 
++  /// Anchors the header bus overlay measures: the «Прямо» hub button, the
++  /// corner-row circuit and the header title.
++  final _hubKey = GlobalKey();
++  final _circuitKey = GlobalKey();
++  final _titleKey = GlobalKey();
++
+   /// Guards against the tour being pushed twice when the profile list and the first frame
+   /// both qualify in the same launch.
+   bool _tourRequested = false;
+@@ -220,6 +227,20 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+         ),
+       );
+     }
++    // The DIRECT hub rate and the bus overlay need the same subscription
++    // names the circuit consumes; they are computed once, before the header.
++    final networkOn =
++        ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule &&
++        ref.watch(isStartProvider);
++    final engineGroups = networkOn ? ref.watch(groupsProvider) : const <Group>[];
++    final subscriptionGroups = engineGroups.isNotEmpty
++        ? engineGroups
++        : (networkOn
++            ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
++            : const <Group>[]);
++    final subscriptionNames = [
++      for (final group in portalGroups(subscriptionGroups)) group.name,
++    ];
+     final headers = profile.headers;
+     final header = Stack(
+       alignment: Alignment.center,
+@@ -238,6 +259,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+               // person looks for them.
+               return EmojiText(
+                 headers.displayName ?? headers.serviceName ?? 'portal-connect',
++                key: _titleKey,
+                 maxLines: 1,
+                 overflow: TextOverflow.ellipsis,
+                 style: AppTextStyle.title3.of(context, emphasized: true),
+@@ -293,31 +315,22 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+             // The connections list is the engine's answer, and in the simple
+             // portal no engine runs: the page could only ever be empty. The
+             // button exists exactly where its data exists — in the network.
+-            if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) !=
+-                Mode.global)
+-              GestureDetector(
+-                onDoubleTap: () =>
+-                    ref.read(portalConnectionsBadgeProvider.notifier).toggle(),
+-                child: IconButton(
+-                  tooltip: context.appLocalizations.connections,
+-                  // The connections page is not in the phone navigation any
+-                  // more, so switching the page index did nothing: push it.
+-                  onPressed: () => openRootDestination(
+-                    context,
+-                    ref,
+-                    PageLabel.connections,
+-                    (_) => const ConnectionFeedsView(),
+-                  ),
+-                  icon: Badge(
+-                    // Fixed colours: the hero is dark in both themes, so a
+-                    // theme-derived label turned black-on-black on white.
+-                    backgroundColor: const Color(0xFF00F5A0),
+-                    textColor: const Color(0xFF07110C),
+-                    isLabelVisible: ref.watch(portalConnectionsBadgeProvider),
+-                    label: Text('${ref.watch(requestsProvider).list.length}'),
+-                    child: const GlyphIcon(AppGlyphs.connections, size: 22),
+-                  ),
++            // It doubles as the «Прямо» hub: the label and the DIRECT
++            // aggregate rate live on it, the serial bus enters its bottom
++            // edge, and the outgoing channel leaves its left side.
++            if (mode != Mode.global)
++              _DirectHubButton(
++                key: _hubKey,
++                subscriptionFilters: subscriptionNames,
++                onPressed: () => openRootDestination(
++                  context,
++                  ref,
++                  PageLabel.connections,
++                  (_) => const ConnectionFeedsView(),
+                 ),
++                onDoubleTap: () => ref
++                    .read(portalConnectionsBadgeProvider.notifier)
++                    .toggle(),
+               ),
+             GestureDetector(
+               onDoubleTap: () =>
+@@ -343,129 +356,137 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+         ),
+       ],
+     );
+-    final networkOn =
+-        ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule &&
+-        ref.watch(isStartProvider);
+-    final engineGroups = networkOn ? ref.watch(groupsProvider) : const <Group>[];
+-    final subscriptionGroups = engineGroups.isNotEmpty
+-        ? engineGroups
+-        : (networkOn
+-            ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
+-            : const <Group>[]);
+-    final subscriptionNames = [
+-      for (final group in portalGroups(subscriptionGroups)) group.name,
+-    ];
+-    // One shared gate for the whole dashboard motion: the gateway and the
+-    // Corner Rows circuit receive the exact same foreground/window/route/
+-    // ticker/reduced-motion condition and share one native window listener.
+-    final controls = PortalVisualFocusScope(
+-      child: Column(
+-        crossAxisAlignment: CrossAxisAlignment.stretch,
+-        children: [
+-          networkOn
+-              ? PortalFilterCircuit(
+-                  subscriptionFilters: subscriptionNames,
+-                  // The one on-demand seam: each card resolves its own
+-                  // detail facts through the filter ledger's tooltip
+-                  // contract. Connection hosts inside are display-only
+-                  // private URLs and must never be logged anywhere.
+-                  detailsLoader: (flow) async {
+-                    final tooltip = await ref
+-                        .read(portalFlowProvider.notifier)
+-                        .tooltipFor(
+-                          flow.name,
+-                          subscriptionNames,
+-                          target: flow.target,
+-                        );
+-                    if (tooltip == null) return null;
+-                    return PortalFilterDetails(
+-                      name: tooltip.name,
+-                      uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
+-                      downloadBytesPerSecond:
+-                          tooltip.downloadBytesPerSecond,
+-                      openConnections: tooltip.openConnections,
+-                      fromSnapshot: tooltip.fromSnapshot,
+-                      connections: [
+-                        for (final connection in tooltip.connections)
+-                          PortalConnectionDetails(
+-                            uploadBytesPerSecond:
+-                                connection.uploadBytesPerSecond,
+-                            downloadBytesPerSecond:
+-                                connection.downloadBytesPerSecond,
+-                            active: connection.active,
+-                            host: connection.host,
+-                          ),
+-                      ],
+-                    );
+-                  },
+-                  child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+-                )
+-              : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+-          const SizedBox(height: 12),
+-          PortalPlanCard(key: portalPlanCardKey),
+-          const SizedBox(height: _gap),
+-          const PortalModeSwitch(),
+-        ],
+-      ),
++    // One shared gate for the whole dashboard motion: the gateway, the
++    // Corner Rows circuit and the header bus overlay receive the exact same
++    // foreground/window/route/ticker/reduced-motion condition and share one
++    // native window listener. The scope sits above the overlay so the bus
++    // painter can subscribe to the same gate.
++    final controls = Column(
++      crossAxisAlignment: CrossAxisAlignment.stretch,
++      children: [
++        networkOn
++            ? PortalFilterCircuit(
++                key: _circuitKey,
++                subscriptionFilters: subscriptionNames,
++                // One clock for every corner-row consumer: the circuit, the
++                // header hub and the bus overlay all age against it.
++                clock: () => ref.read(portalFilterClockProvider)(),
++                // The one on-demand seam: each card resolves its own
++                // detail facts through the filter ledger's tooltip
++                // contract. Connection hosts inside are display-only
++                // private URLs and must never be logged anywhere.
++                detailsLoader: (flow) async {
++                  final tooltip = await ref
++                      .read(portalFlowProvider.notifier)
++                      .tooltipFor(
++                        flow.name,
++                        subscriptionNames,
++                        target: flow.target,
++                      );
++                  if (tooltip == null) return null;
++                  return PortalFilterDetails(
++                    name: tooltip.name,
++                    uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
++                    downloadBytesPerSecond:
++                        tooltip.downloadBytesPerSecond,
++                    openConnections: tooltip.openConnections,
++                    fromSnapshot: tooltip.fromSnapshot,
++                    connections: [
++                      for (final connection in tooltip.connections)
++                        PortalConnectionDetails(
++                          uploadBytesPerSecond:
++                              connection.uploadBytesPerSecond,
++                          downloadBytesPerSecond:
++                              connection.downloadBytesPerSecond,
++                          active: connection.active,
++                          host: connection.host,
++                        ),
++                    ],
++                  );
++                },
++                child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
++              )
++            : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
++        const SizedBox(height: 12),
++        PortalPlanCard(key: portalPlanCardKey),
++        const SizedBox(height: _gap),
++        const PortalModeSwitch(),
++      ],
+     );
+     final physics = tourScrollLocked.value
+         ? const NeverScrollableScrollPhysics()
+         : const AlwaysScrollableScrollPhysics();
+-    return LayoutBuilder(
+-      builder: (context, constraints) {
+-        final wide =
+-            getProfilesColumns(
+-              constraints.maxWidth - padding.horizontal,
+-              spacing: 16,
+-              minItemWidth: 320,
+-            ) >
+-            1;
+-        final servers = PortalServerList(
+-          key: tutorialKeys[TutorialTarget.autoPingColumn],
+-          showFilterStrip: !wide,
+-        );
+-        if (wide) {
+-          // The connection, plan, mode and horizontal filter tiles remain fixed.
+-          // Only server rows have a vertical scroll position.
+-          return Padding(
+-            padding: padding,
+-            child: Column(
+-              crossAxisAlignment: CrossAxisAlignment.stretch,
+-              children: [
+-                header,
+-                const SizedBox(height: 8),
+-                controls,
+-                const SizedBox(height: 4),
+-                const PortalFilterStrip(),
+-                Expanded(
+-                  child: SingleChildScrollView(
+-                    controller: heroScroll,
+-                    physics: physics,
+-                    child: servers,
+-                  ),
++    // One shared gate for the whole dashboard motion: the gateway, the
++    // circuit and the header bus overlay follow the exact same condition.
++    // The overlay spans the full visible body, so the bus enters the hub's
++    // bottom edge and the outgoing cable exits at the interface top.
++    return PortalVisualFocusScope(
++      child: PortalDirectBusOverlay(
++        hubKey: _hubKey,
++        circuitKey: _circuitKey,
++        titleKey: _titleKey,
++        subscriptionFilters: subscriptionNames,
++        // Tapping anywhere blank clears only the visual filter focus; the
++        // underlying group/server-list selection never moves.
++        onBlankTap: () =>
++            ref.read(portalFilterFocusProvider.notifier).clear(),
++        child: LayoutBuilder(
++          builder: (context, constraints) {
++            final wide =
++                getProfilesColumns(
++                  constraints.maxWidth - padding.horizontal,
++                  spacing: 16,
++                  minItemWidth: 320,
++                ) >
++                1;
++            final servers = PortalServerList(
++              key: tutorialKeys[TutorialTarget.autoPingColumn],
++              showFilterStrip: !wide,
++            );
++            if (wide) {
++              // The connection, plan, mode and horizontal filter tiles remain fixed.
++              // Only server rows have a vertical scroll position.
++              return Padding(
++                padding: padding,
++                child: Column(
++                  crossAxisAlignment: CrossAxisAlignment.stretch,
++                  children: [
++                    header,
++                    const SizedBox(height: 8),
++                    controls,
++                    const SizedBox(height: 4),
++                    const PortalFilterStrip(),
++                    Expanded(
++                      child: SingleChildScrollView(
++                        controller: heroScroll,
++                        physics: physics,
++                        child: servers,
++                      ),
++                    ),
++                  ],
+                 ),
+-              ],
+-            ),
+-          );
+-        }
+-        // The narrow layout still scrolls as one page, but it must fill the window
+-        // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
+-        return SingleChildScrollView(
+-          controller: heroScroll,
+-          physics: physics,
+-          padding: padding.copyWith(bottom: _gap),
+-          child: Column(
+-            crossAxisAlignment: CrossAxisAlignment.stretch,
+-            children: [
+-              header,
+-              const SizedBox(height: 8),
+-              controls,
+-              const SizedBox(height: 4),
+-              servers,
+-            ],
+-          ),
+-        );
+-      },
++              );
++            }
++            // The narrow layout still scrolls as one page, but it must fill the window
++            // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
++            return SingleChildScrollView(
++              controller: heroScroll,
++              physics: physics,
++              padding: padding.copyWith(bottom: _gap),
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.stretch,
++                children: [
++                  header,
++                  const SizedBox(height: 8),
++                  controls,
++                  const SizedBox(height: 4),
++                  servers,
++                ],
++              ),
++            );
++          },
++        ),
++      ),
+     );
+   }
+ }
+@@ -574,8 +595,11 @@ class _ConnectButton extends ConsumerWidget {
+   }
+ 
+   /// The mark of whatever is carrying traffic right now: the group's own icon when
+-  /// the panel ships one, its monogram otherwise.
++  /// the panel ships one, its monogram otherwise. While the strip's visual focus
++  /// selects a filter, the centre yields to the session counter instead — the
++  /// off art (power glyph) and the connected art stay untouched.
+   Widget? _connectedMark(WidgetRef ref) {
++    if (ref.watch(portalFilterFocusProvider) != null) return null;
+     final groups = ref.watch(groupsProvider);
+     if (groups.isEmpty) return null;
+     final current = ref.watch(
+@@ -612,6 +636,12 @@ class _ConnectButton extends ConsumerWidget {
+     final intensity = live.connections == 0
+         ? 0.0
+         : (rate / (2 * 1024 * 1024)).clamp(0.08, 1.0);
++    // The session's transferred bytes, straight from the core's own total
++    // counters: they reset with every stop and every new session, and the
++    // existing one-second runtime ticker refreshes them — no new timer.
++    final sessionTraffic = ref.watch(totalTrafficProvider);
++    final sessionText = '↓ ${sessionTraffic.down.traffic.show}'
++        ' · ↑ ${sessionTraffic.up.traffic.show}';
+     final label = suspended
+         ? appLocalizations.suspended
+         : isStart
+@@ -665,6 +695,7 @@ class _ConnectButton extends ConsumerWidget {
+                       openedAtMs: portalOpenedAtMs.value,
+                       suspended: suspended,
+                       runTime: runTime,
++                      topText: sessionText,
+                       center: _connectedMark(ref),
+                       intensity: intensity,
+                       connections: live.connections,
+@@ -690,3 +721,105 @@ class _ConnectButton extends ConsumerWidget {
+     );
+   }
+ }
++
++/// The compact «Прямо» hub occupying the header's connections button: the
++/// hub label over the DIRECT aggregate rate. A tap still opens the
++/// connections page and the double-tap badge trick stays; on TV the hub is
++/// display-only and excluded from the D-pad traversal, so the portal button
++/// keeps the focus path.
++class _DirectHubButton extends ConsumerWidget {
++  const _DirectHubButton({
++    super.key,
++    required this.subscriptionFilters,
++    required this.onPressed,
++    required this.onDoubleTap,
++  });
++
++  final List<String> subscriptionFilters;
++  final VoidCallback onPressed;
++  final VoidCallback onDoubleTap;
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final appLocalizations = context.appLocalizations;
++    ref.watch(portalFlowProvider);
++    // The circuit's one-second gate-driven refresh and the shared clock:
++    // the hub expires stale DIRECT rates on the same cadence, with no
++    // timer of its own.
++    ref.watch(portalRowsRefreshProvider);
++    final clock = ref.watch(portalFilterClockProvider);
++    final flows = ref
++        .read(portalFlowProvider.notifier)
++        .visible(subscriptionFilters, clock());
++    PortalFilterFlow? direct;
++    for (final flow in flows) {
++      if (flow.name == 'DIRECT' && flow.isDirect) {
++        direct = flow;
++        break;
++      }
++    }
++    final rate = direct == null || direct.reserved
++        ? '—'
++        : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
++    return ExcludeFocus(
++      excluding: system.isTV,
++      child: GestureDetector(
++        onDoubleTap: system.isTV ? null : onDoubleTap,
++        child: Tooltip(
++          message: appLocalizations.connections,
++          child: Material(
++            type: MaterialType.transparency,
++            child: InkWell(
++              customBorder: RoundedRectangleBorder(
++                borderRadius: AppRadius.all(8),
++              ),
++              onTap: system.isTV ? null : onPressed,
++              child: SizedBox(
++                width: 48,
++                height: 48,
++                child: Badge(
++                  backgroundColor: const Color(0xFF00F5A0),
++                  textColor: const Color(0xFF07110C),
++                  isLabelVisible: ref.watch(portalConnectionsBadgeProvider),
++                  label: Text('${ref.watch(requestsProvider).list.length}'),
++                  child: Center(
++                    child: Column(
++                      mainAxisSize: MainAxisSize.min,
++                      children: [
++                        Text(
++                          appLocalizations.portalDirectHub,
++                          maxLines: 1,
++                          overflow: TextOverflow.ellipsis,
++                          style: AppTextStyle.custom(
++                            context,
++                            size: 10,
++                            leading: 13,
++                            weight: FontWeight.w600,
++                          ).copyWith(color: Colors.white),
++                        ),
++                        Text(
++                          rate,
++                          maxLines: 1,
++                          overflow: TextOverflow.ellipsis,
++                          style: AppTextStyle.custom(
++                            context,
++                            size: 8,
++                            leading: 11,
++                          ).copyWith(
++                            color: direct != null && direct.active
++                                ? laneColor(0)
++                                : const Color(0xFF88929F),
++                          ),
++                        ),
++                      ],
++                    ),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index cc9f70cc..df192fbb 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -660,6 +660,27 @@ final portalDisplayProvider = NotifierProvider<PortalDisplayNotifier, int>(
+   PortalDisplayNotifier.new,
+ );
+ 
++/// The strip's visual filter focus: the last chip the owner tapped.
++///
++/// Purely visual — it highlights the matching visible corner card (only
++/// while that card has real movement), switches the card's rate to the
++/// split ↑/↓ form and takes the group icon out of the portal centre. It
++/// never moves the route or the server-list selection: that stays
++/// [portalGroupProvider]'s job. Tapping blank space clears only this.
++class PortalFilterFocusNotifier extends Notifier<String?> {
++  @override
++  String? build() => null;
++
++  void select(String name) => state = name;
++
++  void clear() => state = null;
++}
++
++final portalFilterFocusProvider =
++    NotifierProvider<PortalFilterFocusNotifier, String?>(
++      PortalFilterFocusNotifier.new,
++    );
++
+ /// What is actually crossing the wire right now: how many connections are open, and how
+ /// fast the wire moves, taken from the engine's own answers. Nothing here is inferred or
+ /// animated for show.
+@@ -4154,6 +4175,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+         Expanded(
+           child: GestureDetector(
+             onDoubleTap: system.isTV ? null : _cycleDisplay,
++            // Tapping the strip's own blank space clears only the visual
++            // filter focus; the group/server-list selection never moves.
++            onTap: system.isTV
++                ? null
++                : () => ref.read(portalFilterFocusProvider.notifier).clear(),
+             child: NotificationListener<ScrollNotification>(
+               onNotification: (notification) {
+                 if (notification is ScrollStartNotification) {
+@@ -4237,6 +4263,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                               ref
+                                   .read(portalGroupProvider.notifier)
+                                   .pick(item.name);
++                              ref
++                                  .read(portalFilterFocusProvider.notifier)
++                                  .select(item.name);
+                               tutorialTilePicked.value = (
+                                 name: item.name,
+                                 on: !bypassed,
+@@ -4251,6 +4280,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                               ref
+                                   .read(portalGroupProvider.notifier)
+                                   .pick(item.name);
++                              ref
++                                  .read(portalFilterFocusProvider.notifier)
++                                  .select(item.name);
+                               return;
+                             }
+                             // A tap enables and never disables, on touch and on a desktop
+@@ -4258,6 +4290,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                             // on a server is a no-op: the repeated tap does not move it and
+                             // the tour must not hear a state change that did not happen.
+                             if (!bypassed) return;
++                            ref
++                                .read(portalFilterFocusProvider.notifier)
++                                .select(item.name);
+                             activate();
+                           }
+ 
+diff --git a/lib/views/dashboard/portal_direct_bus.dart b/lib/views/dashboard/portal_direct_bus.dart
+new file mode 100644
+index 00000000..5c7925b5
+--- /dev/null
++++ b/lib/views/dashboard/portal_direct_bus.dart
+@@ -0,0 +1,541 @@
++import 'dart:math' as math;
++
++import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
++import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
++import 'package:flutter/foundation.dart' show ValueListenable;
++import 'package:flutter/scheduler.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++
++export 'portal_filter_circuit.dart' show pathPackets, cubicPolyline;
++
++/// Immutable geometry for the DIRECT serial bus and the hub's outgoing
++/// channel, in the overlay's own coordinate space (the whole visible hero
++/// body: y == 0 is the top edge of the interface).
++///
++/// The layout the owner chose: the named DIRECT cards plug into one common
++/// rail that runs down their right side; the rail's single branch enters the
++/// header hub button at the exact centre of its bottom edge; a separate
++/// outgoing channel leaves the button's left side, runs left, elbows once
++/// (90 degrees) and rises straight up until it exits the top edge of the
++/// visible interface. Nothing here ever touches the portal disc.
++class PortalDirectBusGeometry {
++  PortalDirectBusGeometry({
++    required this.width,
++    required this.hubRect,
++    required this.circuitLeft,
++    required this.circuitTop,
++    required List<PortalFilterFlow> flows,
++    this.titleRight,
++    this.circuitBottom,
++  }) : flows = List.of(flows);
++
++  /// The nominal horizontal run of the outgoing channel.
++  static const outletNominalRun = 12.0;
++
++  /// Minimum gap kept between the outgoing rise and the measured title text.
++  static const outletTitleClearance = 8.0;
++
++  /// How far below the hub's bottom edge the branch level sits.
++  static const branchDrop = 4.0;
++
++  /// Gap between the circuit's right edge and the bus rail.
++  static const busClearance = 2.0;
++
++  /// The circuit's width (the cards' local x space).
++  final double width;
++
++  /// The hub button's rect, overlay coordinates.
++  final Rect hubRect;
++
++  /// The circuit widget's top-left, overlay coordinates.
++  final double circuitLeft;
++  final double circuitTop;
++
++  /// The same flows the circuit receives.
++  final List<PortalFilterFlow> flows;
++
++  /// Measured right edge of the header title's text, overlay coordinates.
++  /// Null when the title cannot be measured.
++  final double? titleRight;
++
++  /// Lowest allowed bus y (the circuit's bottom edge), overlay coordinates.
++  final double? circuitBottom;
++
++  PortalCircuitLayout get layout =>
++      PortalCircuitLayout(width: width, flows: flows);
++
++  List<PortalCardSlot> get directSlots =>
++      [for (final slot in layout.slots) if (slot.direct) slot];
++
++  /// True when at least one named DIRECT card is on screen: the painter has
++  /// a lane to draw.
++  bool get hasDirectLane => directSlots.isNotEmpty;
++
++  /// The rail's x, overlay coordinates: right of the direct column.
++  double get busX => circuitLeft + width - busClearance;
++
++  /// The branch level: just under the hub, above the circuit and the disc.
++  double get yBranch => hubRect.bottom + branchDrop;
++
++  /// Inlet: the hub's exact bottom-centre, down to the branch level.
++  Offset get inletFrom => Offset(hubRect.center.dx, hubRect.bottom);
++  Offset get inletTo => Offset(hubRect.center.dx, yBranch);
++
++  /// Branch: the rail's single tap into the hub, horizontal.
++  Offset get branchFrom => Offset(busX, yBranch);
++  Offset get branchTo => inletTo;
++
++  /// The rail: from the branch level down to the lowest direct card.
++  Offset get busFrom => branchFrom;
++  Offset get busTo => Offset(busX, busBottomY);
++
++  double get busBottomY {
++    var bottom = yBranch;
++    for (final slot in directSlots) {
++      final y = circuitTop + slot.rect.center.dy;
++      if (y < yBranch) continue;
++      if (y > bottom) bottom = y;
++    }
++    final floor = circuitBottom ?? double.infinity;
++    return math.min(bottom, floor);
++  }
++
++  /// Each card's stub: from its right edge straight into the rail. Cards
++  /// scrolled above the branch level disconnect instead of crossing the
++  /// header.
++  List<(Offset, Offset)> get stubs => [
++    for (final slot in directSlots)
++      if (circuitTop + slot.rect.center.dy >= yBranch)
++        (
++          Offset(
++            circuitLeft + slot.rect.right,
++            circuitTop + slot.rect.center.dy,
++          ),
++          Offset(busX, circuitTop + slot.rect.center.dy),
++        ),
++  ];
++
++  /// The outgoing channel: left side of the hub, horizontal run, one elbow,
++  /// then straight up to the visible interface's top edge.
++  double get outletRun {
++    final title = titleRight;
++    if (title == null) return outletNominalRun;
++    final clearance = hubRect.left - title - outletTitleClearance;
++    if (clearance >= outletNominalRun) return outletNominalRun;
++    if (clearance > 2) return clearance;
++    // The title fills its band: no leftward run can clear the glyphs.
++    return outletNominalRun;
++  }
++
++  Offset get outletFrom => Offset(hubRect.left, hubRect.center.dy);
++  Offset get outletElbow => Offset(hubRect.left - outletRun, hubRect.center.dy);
++  Offset get outletTop => Offset(hubRect.left - outletRun, 0);
++
++  Offset get portalCenter => Offset(
++    circuitLeft + width / 2,
++    circuitTop + PortalCircuitLayout.portalCenterYDefault,
++  );
++  double get portalRadius => PortalCircuitLayout.portalRadius;
++}
++
++/// A header-level painter for the DIRECT serial bus and the hub's outgoing
++/// channel, mounted over the whole visible hero body.
++///
++/// The Stack the overlay builds puts the painter above the page (so the bus
++/// and cable are visible over the portal and the cards) inside an
++/// [IgnorePointer], so nothing it draws can ever intercept a tap. The bus
++/// enters the header hub button at the exact centre of its bottom edge; the
++/// outgoing channel leaves the button's left side, elbows once and exits
++/// through the top edge of the visible interface. Nothing crosses the
++/// portal disc or the title.
++///
++/// Geometry is measured from the live render boxes of the hub, the circuit
++/// and the title on every build plus a post-frame pass, so it follows
++/// resizes and scrolls. The packet ticker follows the same
++/// [PortalVisualFocusScope] gate as the gateway and the circuit, and only
++/// runs while a DIRECT card reports real movement. The overlay creates no
++/// periodic timer.
++class PortalDirectBusOverlay extends ConsumerStatefulWidget {
++  const PortalDirectBusOverlay({
++    super.key,
++    required this.child,
++    required this.hubKey,
++    required this.circuitKey,
++    required this.subscriptionFilters,
++    this.titleKey,
++    this.onBlankTap,
++    this.clock = DateTime.now,
++  });
++
++  final Widget child;
++
++  /// The header hub button whose bottom edge the bus enters.
++  final GlobalKey hubKey;
++
++  /// The circuit whose direct cards plug into the bus.
++  final GlobalKey circuitKey;
++
++  /// The header title, measured so the outgoing rise never crosses it.
++  final GlobalKey? titleKey;
++
++  /// Clears the strip's visual filter focus when the owner taps anywhere
++  /// blank on the page; sits below every control, so interactive widgets
++  /// always win the gesture.
++  final VoidCallback? onBlankTap;
++
++  /// The same filter names the circuit receives.
++  final List<String> subscriptionFilters;
++
++  /// Test seam: the wall clock the rows age against.
++  final DateTime Function() clock;
++
++  @override
++  ConsumerState<PortalDirectBusOverlay> createState() =>
++      _PortalDirectBusOverlayState();
++}
++
++class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
++    with SingleTickerProviderStateMixin {
++  final _phase = ValueNotifier<double>(0);
++  Ticker? _ticker;
++  bool _packetsActive = false;
++  ValueListenable<bool>? _focusListenable;
++  _DirectBusFrame? _frame;
++  PortalDirectBusGeometry? _geometry;
++
++  @override
++  void initState() {
++    super.initState();
++    _ticker = createTicker((elapsed) {
++      _phase.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
++    });
++  }
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    // The same shared gate as the gateway and the circuit: the scope's
++    // listenable starts/stops the packet ticker, so the overlay never runs
++    // while the dashboard is hidden, blurred or covered.
++    PortalVisualFocusScope.isActiveOf(context);
++    final listenable = PortalVisualFocusScope.activeListenableOf(context);
++    if (!identical(listenable, _focusListenable)) {
++      _focusListenable?.removeListener(_syncTicker);
++      _focusListenable = listenable;
++      _focusListenable?.addListener(_syncTicker);
++    }
++    _syncTicker();
++  }
++
++  void _syncTicker() {
++    final active = _focusListenable?.value ?? false;
++    if (active && _packetsActive) {
++      if (_ticker?.isActive == false) _ticker?.start();
++    } else {
++      _ticker?.stop();
++    }
++  }
++
++  @override
++  void dispose() {
++    _focusListenable?.removeListener(_syncTicker);
++    _ticker?.dispose();
++    _phase.dispose();
++    super.dispose();
++  }
++
++  void _scheduleMeasure() {
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (!mounted) return;
++      final next = _measure();
++      if (next == _frame) return;
++      setState(() {
++        _frame = next;
++        _geometry = next == null
++            ? null
++            : PortalDirectBusGeometry(
++                width: next.width,
++                hubRect: next.hubRect,
++                circuitLeft: next.circuitLeft,
++                circuitTop: next.circuitTop,
++                circuitBottom: next.circuitBottom,
++                flows: next.flows,
++                titleRight: next.titleRight,
++              );
++      });
++    });
++  }
++
++  _DirectBusFrame? _measure() {
++    final overlayBox = context.findRenderObject() as RenderBox?;
++    final hubBox = widget.hubKey.currentContext?.findRenderObject() as RenderBox?;
++    final circuitBox =
++        widget.circuitKey.currentContext?.findRenderObject() as RenderBox?;
++    final titleBox =
++        widget.titleKey?.currentContext?.findRenderObject() as RenderBox?;
++    if (overlayBox == null ||
++        hubBox == null ||
++        circuitBox == null ||
++        !hubBox.attached ||
++        !circuitBox.attached) {
++      return null;
++    }
++    Offset local(RenderBox box, Offset point) =>
++        overlayBox.globalToLocal(box.localToGlobal(point));
++    final hubTopLeft = local(hubBox, Offset.zero);
++    final circuitTopLeft = local(circuitBox, Offset.zero);
++    final titleRight = titleBox == null || !titleBox.attached
++        ? null
++        : local(titleBox, titleBox.size.bottomRight(Offset.zero)).dx;
++    final flows = ref
++        .read(portalFlowProvider.notifier)
++        .visible(widget.subscriptionFilters, widget.clock());
++    return _DirectBusFrame(
++      width: circuitBox.size.width,
++      hubRect: hubTopLeft & hubBox.size,
++      circuitLeft: circuitTopLeft.dx,
++      circuitTop: circuitTopLeft.dy,
++      circuitBottom: circuitTopLeft.dy + circuitBox.size.height,
++      titleRight: titleRight,
++      flows: flows,
++    );
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    ref.watch(portalFlowProvider);
++    // The circuit's one-second gate-driven refresh: the overlay follows it,
++    // so stale DIRECT rates expire here on the same cadence and the packet
++    // ticker stops when the flow goes idle — without a timer of its own.
++    ref.watch(portalRowsRefreshProvider);
++    final flows = ref
++        .read(portalFlowProvider.notifier)
++        .visible(widget.subscriptionFilters, widget.clock());
++    final moving = flows.any((flow) => flow.isDirect && flow.active);
++    if (moving != _packetsActive) {
++      _packetsActive = moving;
++      WidgetsBinding.instance.addPostFrameCallback((_) {
++        if (mounted) _syncTicker();
++      });
++    }
++    _scheduleMeasure();
++    final geometry = _geometry;
++    // Blank taps clear the visual focus: the translucent detector wraps the
++    // content, so every interactive widget deeper in the tree (buttons,
++    // chips, cards, the strip's own gestures) wins the gesture arena first;
++    // only taps nothing else claims reach it.
++    final child = widget.onBlankTap == null
++        ? widget.child
++        : GestureDetector(
++            behavior: HitTestBehavior.translucent,
++            onTap: widget.onBlankTap,
++            child: widget.child,
++          );
++    return Stack(
++      children: [
++        child,
++        if (geometry != null && geometry.hasDirectLane)
++          Positioned.fill(
++            child: IgnorePointer(
++              child: CustomPaint(
++                painter: PortalDirectBusPainter(
++                  geometry: geometry,
++                  flows: flows,
++                  phase: _phase,
++                ),
++              ),
++            ),
++          ),
++      ],
++    );
++  }
++}
++
++/// The measured frame behind one [PortalDirectBusGeometry]; value-equal so
++/// a rebuilt identical layout does not repaint the overlay state.
++class _DirectBusFrame {
++  const _DirectBusFrame({
++    required this.width,
++    required this.hubRect,
++    required this.circuitLeft,
++    required this.circuitTop,
++    required this.circuitBottom,
++    required this.titleRight,
++    required this.flows,
++  });
++
++  final double width;
++  final Rect hubRect;
++  final double circuitLeft;
++  final double circuitTop;
++  final double circuitBottom;
++  final double? titleRight;
++  final List<PortalFilterFlow> flows;
++
++  static bool _sameFlows(List<PortalFilterFlow> a, List<PortalFilterFlow> b) {
++    if (identical(a, b)) return true;
++    if (a.length != b.length) return false;
++    for (var i = 0; i < a.length; i++) {
++      final x = a[i];
++      final y = b[i];
++      if (x.name != y.name ||
++          x.bytesPerSecond != y.bytesPerSecond ||
++          x.uploadBytesPerSecond != y.uploadBytesPerSecond ||
++          x.downloadBytesPerSecond != y.downloadBytesPerSecond ||
++          x.active != y.active ||
++          x.reserved != y.reserved ||
++          x.target != y.target ||
++          x.countryCode != y.countryCode) {
++        return false;
++      }
++    }
++    return true;
++  }
++
++  @override
++  bool operator ==(Object other) =>
++      other is _DirectBusFrame &&
++      other.width == width &&
++      other.hubRect == hubRect &&
++      other.circuitLeft == circuitLeft &&
++      other.circuitTop == circuitTop &&
++      other.circuitBottom == circuitBottom &&
++      other.titleRight == titleRight &&
++      _sameFlows(other.flows, flows);
++
++  @override
++  int get hashCode => Object.hash(
++    width,
++    hubRect,
++    circuitLeft,
++    circuitTop,
++    circuitBottom,
++    titleRight,
++    flows.length,
++  );
++}
++
++/// Paints the DIRECT lane: card stubs into the rail, the rail up into the
++/// hub's bottom-centre, and the outgoing channel that leaves the hub's left
++/// side and exits through the interface top.
++class PortalDirectBusPainter extends CustomPainter {
++  PortalDirectBusPainter({
++    required this.geometry,
++    required this.flows,
++    required this.phase,
++  }) : super(repaint: phase);
++
++  final PortalDirectBusGeometry geometry;
++  final List<PortalFilterFlow> flows;
++  final ValueListenable<double> phase;
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    if (!geometry.hasDirectLane) return;
++    final colorByIndex = {
++      for (final (index, flow) in flows.indexed) flow.name: index,
++    };
++    final directColor = laneColor(colorByIndex['DIRECT'] ?? 0);
++    PortalFilterFlow? direct;
++    for (final flow in flows) {
++      if (flow.name == 'DIRECT' && flow.isDirect) {
++        direct = flow;
++        break;
++      }
++    }
++    final reserved = direct == null || direct.reserved;
++    final active = !reserved && direct.bytesPerSecond > 0;
++    final railColor = reserved
++        ? const Color(0xFF58616D)
++        : directColor;
++
++    Paint stroke(Color color, double alpha, double width) => Paint()
++      ..color = color.withValues(alpha: alpha)
++      ..style = PaintingStyle.stroke
++      ..strokeWidth = width
++      ..strokeCap = StrokeCap.round
++      ..strokeJoin = StrokeJoin.round;
++
++    // Each card's stub: its own lane colour, straight into the rail.
++    final stubs = geometry.stubs;
++    final slots = geometry.directSlots;
++    for (var i = 0; i < stubs.length && i < slots.length; i++) {
++      final (from, to) = stubs[i];
++      final flow = slots[i].flow;
++      final color = laneColor(colorByIndex[flow.name] ?? 0);
++      final stubColor = flow.reserved
++          ? const Color(0xFF58616D)
++          : color;
++      canvas.drawLine(
++        from,
++        to,
++        stroke(stubColor, flow.active ? 0.85 : 0.45, 3.2),
++      );
++      if (flow.reserved || !flow.active) continue;
++      for (final p in pathPackets(
++        phase: phase.value,
++        bytesPerSecond: flow.bytesPerSecond,
++        index: colorByIndex[flow.name] ?? 0,
++        points: [from, to],
++      )) {
++        canvas.drawCircle(p, 3.2, Paint()..color = color);
++      }
++    }
++
++    // The rail chain: bottom-centre inlet, branch, then the rail down the
++    // right side of the direct column. Packets travel the whole chain from
++    // the lowest card up into the hub.
++    final chain = [
++      geometry.inletFrom,
++      geometry.inletTo,
++      geometry.branchFrom,
++      geometry.branchTo,
++      geometry.busFrom,
++      geometry.busTo,
++    ];
++    final chainPath = [
++      geometry.busTo,
++      geometry.busFrom,
++      geometry.branchTo,
++      geometry.inletFrom,
++    ];
++    for (var i = 0; i < chain.length - 1; i++) {
++      canvas.drawLine(
++        chain[i],
++        chain[i + 1],
++        stroke(railColor, active ? 0.85 : 0.45, 2.6),
++      );
++    }
++    if (!reserved && direct.bytesPerSecond > 0) {
++      for (final p in pathPackets(
++        phase: phase.value,
++        bytesPerSecond: direct.bytesPerSecond,
++        index: colorByIndex['DIRECT'] ?? 0,
++        points: chainPath,
++      )) {
++        canvas.drawCircle(p, 3.0, Paint()..color = directColor);
++      }
++    }
++
++    // The outgoing channel: out of the hub's left side, one elbow, straight
++    // up through the interface top.
++    final outlet = [
++      geometry.outletFrom,
++      geometry.outletElbow,
++      geometry.outletTop,
++    ];
++    for (var i = 0; i < outlet.length - 1; i++) {
++      canvas.drawLine(
++        outlet[i],
++        outlet[i + 1],
++        stroke(railColor, reserved ? 0.4 : 0.6, 2.2),
++      );
++    }
++  }
++
++  @override
++  bool shouldRepaint(PortalDirectBusPainter old) =>
++      old.geometry != geometry || old.flows != flows;
++}
+diff --git a/lib/views/dashboard/portal_filter_circuit.dart b/lib/views/dashboard/portal_filter_circuit.dart
+index dcfe2e92..8cb6d0d1 100644
+--- a/lib/views/dashboard/portal_filter_circuit.dart
++++ b/lib/views/dashboard/portal_filter_circuit.dart
+@@ -5,8 +5,8 @@ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
++import 'package:fl_clash/views/dashboard/portal_route_country.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+-import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/ui/ui.dart';
+ import 'package:flutter/foundation.dart' show ValueListenable;
+ import 'package:flutter/scheduler.dart';
+@@ -14,13 +14,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// The selected Corner Rows layout: subscription filters whose chains exit
+-/// through the Portal connect into the Portal disc, while every chain whose
+-/// real exit is DIRECT plugs into a small noninteractive network switch
+-/// labelled «Прямо» next to the Portal's upper right. A named group whose
+-/// traffic exits DIRECT keeps its own card next to that switch; its bytes
+-/// are also summed inside the switch's display. The switch's own outgoing
+-/// cable leaves the circuit upward instead of joining the Portal, so DIRECT
+-/// bytes are never drawn into the Portal picture.
++/// through the Portal connect into the Portal disc along PCB-style tracks
++/// that leave the card horizontally, bend smoothly and arrive under the
++/// pulsing disc; every chain whose real exit is DIRECT plugs into the
++/// «Прямо» hub in the header through the serial bus the header overlay
++/// paints (portal_direct_bus.dart), so DIRECT bytes are never drawn into
++/// the Portal picture.
+ ///
+ /// Corner Rows consumes the same [PortalVisualFocusScope] as the gateway:
+ /// foreground/resumed app, focused visible desktop window, active uncovered
+@@ -44,9 +43,9 @@ class PortalFilterCircuit extends ConsumerStatefulWidget {
+   /// Test seam: the wall clock the rows age against.
+   final DateTime Function() clock;
+ 
+-  /// On-demand detail data for one filter card. Null (the default until the
+-  /// filter-data lane merges) means no connection facts exist yet: the panel
+-  /// shows the honest no-data state instead of inventing any.
++  /// On-demand detail data for one filter card. Null means no connection
++  /// facts exist yet: the panel shows the honest no-data state instead of
++  /// inventing any.
+   final Future<PortalFilterDetails?> Function(PortalFilterFlow flow)?
+       detailsLoader;
+ 
+@@ -65,7 +64,7 @@ class PortalCardSlot {
+   final PortalFilterFlow flow;
+   final Rect rect;
+ 
+-  /// True when the card's track plugs into the «Прямо» switch instead of the
++  /// True when the card's stub plugs into the «Прямо» bus instead of the
+   /// Portal disc.
+   final bool direct;
+ }
+@@ -137,20 +136,16 @@ class PortalCircuitLayout {
+   /// nominal radius: below [minPulse], so the line never peeks out.
+   static const trackUnder = 0.94;
+ 
++  /// Horizontal PCB lead before a portal track bends, and how far the final
++  /// control point extends past the entry so the curve arrives radially.
++  static const pcbRun = 16.0;
++  static const pcbLead = 14.0;
++
+   static const rowTop = 5.0;
+   static const rowPitch = 42.0;
+   static const cardHeight = 36.0;
+   static const cardGap = 4.0;
+ 
+-  /// The «Прямо» switch box.
+-  static const hubWidth = 64.0;
+-  static const hubHeight = 34.0;
+-  static const hubTop = 8.0;
+-  static const hubGap = 6.0;
+-
+-  /// How far the switch's outgoing cable runs above the widget top.
+-  static const cableExit = 16.0;
+-
+   /// Normal filters on the left column; the right column holds the direct
+   /// cluster on row 0 and ordinary overflow below it.
+   static const leftRows = 6;
+@@ -165,22 +160,6 @@ class PortalCircuitLayout {
+   double get rightColumnLeft => width - cardWidth - cardGap;
+   Offset get portalCenter => Offset(width / 2, portalCenterY);
+ 
+-  /// The switch rides just outside the Portal disc when there is room; on a
+-  /// narrow circuit it hugs the disc's upper-right rim, clear of both card
+-  /// columns, and its up-leading cable still reads as its own exit.
+-  Rect get hubRect {
+-    final outside = portalCenter.dx + radius + hubGap;
+-    final left = math.min(outside, rightColumnLeft - hubWidth - hubGap);
+-    return Rect.fromLTWH(left, hubTop, hubWidth, hubHeight);
+-  }
+-
+-  Offset get hubCableFrom => Offset(hubRect.center.dx, hubTop);
+-  Offset get hubCableTo => Offset(hubRect.center.dx, -cableExit);
+-
+-  /// The point where a card's track plugs into the switch: the middle of its
+-  /// right side.
+-  Offset hubHit() => Offset(hubRect.right, hubRect.center.dy);
+-
+   /// The point under the Portal disc where a normal track disappears:
+   /// [trackUnder] of the nominal radius toward the card, so the pulsing
+   /// gateway covers the line even at its smallest scale.
+@@ -191,11 +170,31 @@ class PortalCircuitLayout {
+     return portalCenter - direction / distance * (trackUnder * portalRadius);
+   }
+ 
+-  /// The DIRECT aggregate row (`name == 'DIRECT'`) feeds the hub display and
++  /// The PCB-style track for one portal-bound card, as four cubic control
++  /// points: the card edge, the end of a horizontal lead, a point beyond
++  /// the entry on the radial line, and the entry itself. The track leaves
++  /// the card horizontally, bends smoothly and arrives with a radial final
++  /// tangent, so the minimum-pulse disc always covers its tip.
++  List<Offset> portalTrack(Offset from) {
++    final to = portalHit(from);
++    final delta = to - from;
++    if (delta.distance < 1) return [from, to];
++    final out = delta.dx >= 0 ? 1.0 : -1.0;
++    final run = math.min(pcbRun, delta.dx.abs() * 0.45);
++    final p1 = from + Offset(out * run, 0);
++    // The lead point sits beyond the entry, away from the centre, so the
++    // curve arrives at the tip moving toward the centre: the last stretch
++    // runs along the radial line and stays under the pulsing disc.
++    final outward = to - portalCenter;
++    final p2 = to + outward / outward.distance * pcbLead;
++    return [from, p1, p2, to];
++  }
++
++  /// The DIRECT aggregate row (`name == 'DIRECT'`) feeds the header hub and
+   /// never becomes a card. Named rows whose [PortalFilterFlow.target] is
+-  /// direct keep their own card in the upper-right cluster, plugged into the
+-  /// hub; ordinary portal rows fill the left column first and overflow into
+-  /// the lower-right rows below the direct cluster. At most ten named cards.
++  /// direct keep their own card in the upper-right cluster; ordinary portal
++  /// rows fill the left column first and overflow into the lower-right rows
++  /// below the direct cluster. At most ten named cards.
+   List<PortalCardSlot> get slots {
+     final result = <PortalCardSlot>[];
+     final directs = <PortalFilterFlow>[];
+@@ -238,7 +237,8 @@ class PortalCircuitLayout {
+       );
+     }
+     // Ordinary overflow must start below the direct cluster (never above
+-    // row 1) so a portal track cannot cross the hub box on narrow circuits.
++    // row 1) so a portal track cannot cross the direct bus on narrow
++    // circuits.
+     final overflowStart = directRows < 1 ? 1 : directRows;
+     var index = 0;
+     for (var row = 0; row < leftRows && index < normals.length; row++, index++) {
+@@ -263,7 +263,6 @@ class PortalCircuitLayout {
+   }
+ }
+ 
+-
+ /// The two sample points a live lane draws at [phase] seconds, moving from
+ /// [from] toward [to]. Empty when the rate is not positive: packets never
+ /// move on a stale track.
+@@ -290,6 +289,83 @@ List<Offset> packetOffsets({
+   ];
+ }
+ 
++/// Two packet positions along a polyline path, uniform in path length,
++/// advancing with [phase] exactly like the straight-lane sampler. Empty
++/// when the rate is not positive: packets never move on a stale path.
++List<Offset> pathPackets({
++  required double phase,
++  required int bytesPerSecond,
++  required int index,
++  required List<Offset> points,
++}) {
++  if (bytesPerSecond <= 0 || points.length < 2) return const [];
++  final lengths = <double>[0];
++  var total = 0.0;
++  for (var i = 1; i < points.length; i++) {
++    total += (points[i] - points[i - 1]).distance;
++    lengths.add(total);
++  }
++  if (total < 1) return const [];
++  final speed = 0.6 + bytesPerSecond.clamp(0, 65536) / 65536;
++  Offset at(double t) {
++    final d = (t % 1) * total;
++    var i = 0;
++    while (i < lengths.length - 2 && lengths[i + 1] < d) {
++      i++;
++    }
++    final segment = lengths[i + 1] - lengths[i];
++    final fraction = segment <= 0 ? 0.0 : (d - lengths[i]) / segment;
++    return Offset.lerp(points[i], points[i + 1], fraction)!;
++  }
++
++  return [
++    at(phase * speed + index * 0.13),
++    at(phase * speed + index * 0.13 + 0.5),
++  ];
++}
++
++/// Flattens a cubic Bezier (four control points) into a polyline of
++/// [steps] + 1 points for path sampling.
++List<Offset> cubicPolyline(List<Offset> controls, {int steps = 12}) {
++  if (controls.length != 4) return List.of(controls);
++  final p0 = controls[0];
++  final p1 = controls[1];
++  final p2 = controls[2];
++  final p3 = controls[3];
++  return [
++    for (var i = 0; i <= steps; i++) _cubicAt(p0, p1, p2, p3, i / steps),
++  ];
++}
++
++Offset _cubicAt(Offset p0, Offset p1, Offset p2, Offset p3, double t) {
++  final u = 1 - t;
++  return Offset(
++    u * u * u * p0.dx + 3 * u * u * t * p1.dx + 3 * u * t * t * p2.dx + t * t * t * p3.dx,
++    u * u * u * p0.dy + 3 * u * u * t * p1.dy + 3 * u * t * t * p2.dy + t * t * t * p3.dy,
++  );
++}
++
++/// The wall clock the corner rows age against; overridable in tests so the
++/// hub, the circuit and the bus overlay share one controllable clock.
++final portalFilterClockProvider = Provider<DateTime Function()>(
++  (ref) => DateTime.now,
++);
++
++/// The one-second view refresh: the circuit's existing gate-driven timer
++/// bumps this on every tick, so the header hub and the bus overlay expire
++/// stale rates and stop their packet tickers on the same cadence without
++/// a periodic timer of their own.
++class PortalRowsRefreshNotifier extends Notifier<int> {
++  @override
++  int build() => 0;
++
++  void bump() => state++;
++}
++
++final portalRowsRefreshProvider = NotifierProvider<PortalRowsRefreshNotifier, int>(
++  PortalRowsRefreshNotifier.new,
++);
++
+ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+     with SingleTickerProviderStateMixin {
+   final _phase = ValueNotifier<double>(0);
+@@ -341,16 +417,25 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+     final active = _focusListenable?.value ?? false;
+     if (active && _refresh == null) {
+       // The one-second view update expires old rows and clears stale speeds.
+-      // No timer runs while the scope gate is closed.
++      // No timer runs while the scope gate is closed. The same tick bumps
++      // the shared refresh so the header hub and the bus overlay expire on
++      // this one cadence instead of running timers of their own.
+       _refresh = Timer.periodic(const Duration(seconds: 1), (_) {
+         if (!mounted) return;
+         if (!(_focusListenable?.value ?? false)) return;
++        ref.read(portalRowsRefreshProvider.notifier).bump();
+         setState(() {});
+       });
+       // Reopen on the current clock at once: a row that expired while the
+       // gate was closed must leave on the first frame, not one timer tick
+-      // later.
+-      if (refreshNow) setState(() {});
++      // later. The shared bump is deferred past the build: this seam also
++      // runs from didChangeDependencies.
++      if (refreshNow) {
++        WidgetsBinding.instance.addPostFrameCallback((_) {
++          if (mounted) ref.read(portalRowsRefreshProvider.notifier).bump();
++        });
++        setState(() {});
++      }
+       // A focused dashboard is also the moment to re-baseline connections the
+       // core announced while the event feed was inactive; seeding never
+       // invents movement and the notifier throttles the snapshot itself.
+@@ -442,7 +527,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+   Widget build(BuildContext context) {
+     ref.watch(portalFlowProvider);
+     final appLocalizations = context.appLocalizations;
+-    final display = ref.watch(portalDisplayProvider);
++    final focus = ref.watch(portalFilterFocusProvider);
+     final flows = ref.read(portalFlowProvider.notifier)
+         .visible(widget.subscriptionFilters, widget.clock());
+     final moving = flows.any((flow) => flow.active);
+@@ -497,23 +582,8 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+             ),
+           ),
+           for (final slot in slots)
+-            _card(slot, colorByIndex, display, appLocalizations),
++            _card(slot, colorByIndex, appLocalizations, focus),
+           Align(alignment: Alignment.topCenter, child: widget.child),
+-          // The direct lane and the switch's outgoing cable paint above the
+-          // gateway so the switch never reads as plugged into the Portal.
+-          Positioned.fill(
+-            child: IgnorePointer(
+-              child: CustomPaint(
+-                painter: _DirectPainter(
+-                  slots: slots,
+-                  layout: layout,
+-                  colorByIndex: colorByIndex,
+-                  phase: _phase,
+-                ),
+-              ),
+-            ),
+-          ),
+-          _hub(layout, colorByIndex, appLocalizations),
+           if (panelOpen)
+             _panel(openSlot, layout, appLocalizations),
+         ]),
+@@ -524,70 +594,71 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+   Widget _card(
+     PortalCardSlot slot,
+     Map<String, int> colorByIndex,
+-    int display,
+     AppLocalizations appLocalizations,
++    String? focus,
+   ) {
+     final flow = slot.flow;
+-    final color = _laneColor(colorByIndex[flow.name] ?? 0);
+-    final rate = flow.reserved
+-        ? '—'
+-        : '${(flow.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
++    final color = laneColor(colorByIndex[flow.name] ?? 0);
++    final focused = focus == flow.name;
++    final highlighted = focused && flow.active;
++    final rate = _rateText(flow, appLocalizations, split: focused);
+     return Positioned(
+       left: slot.rect.left,
+       top: slot.rect.top,
+       width: slot.rect.width,
+       height: slot.rect.height,
+-      child: MouseRegion(
+-        onEnter: (_) => _hoverEnter(flow),
+-        onExit: (_) => _hoverExit(),
+-        child: GestureDetector(
+-          behavior: HitTestBehavior.opaque,
+-          onDoubleTap: () =>
+-              ref.read(portalDisplayProvider.notifier).cycle(),
+-          onLongPress: () => _togglePinned(flow),
+-          child: Container(
+-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+-            decoration: ShapeDecoration(
+-              color: const Color(0xFF101722),
+-              shape: RoundedSuperellipseBorder(
+-                borderRadius: AppRadius.all(7),
+-                side: BorderSide(
+-                  color: flow.reserved
+-                      ? const Color(0xFF58616D)
+-                      : color.withValues(alpha: 0.65),
++      child: ExcludeFocus(
++        excluding: system.isTV,
++        child: MouseRegion(
++          onEnter: system.isTV ? null : (_) => _hoverEnter(flow),
++          onExit: system.isTV ? null : (_) => _hoverExit(),
++          child: GestureDetector(
++            behavior: HitTestBehavior.opaque,
++            // The corner cards own no display cycling: that hidden trick
++            // belongs to the strip's own chips (portalDisplayProvider).
++            onLongPress: system.isTV ? null : () => _togglePinned(flow),
++            child: Container(
++              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
++              decoration: ShapeDecoration(
++                color: highlighted
++                    ? Color.lerp(const Color(0xFF101722), color, 0.12)
++                    : const Color(0xFF101722),
++                shape: RoundedSuperellipseBorder(
++                  borderRadius: AppRadius.all(7),
++                  side: BorderSide(
++                    color: flow.reserved
++                        ? const Color(0xFF58616D)
++                        : highlighted
++                        ? color
++                        : color.withValues(alpha: 0.65),
++                    // Constant width: a thicker highlighted border would
++                    // inset the shape's content and squeeze the lines.
++                    width: 1.0,
++                  ),
+                 ),
+               ),
+-            ),
+-            child: Column(
+-              crossAxisAlignment: CrossAxisAlignment.start,
+-              mainAxisSize: MainAxisSize.min,
+-              children: [
+-                _firstLine(flow, color, display),
+-                Row(children: [
+-                  Text(
+-                    // The agreed route country flag; a neutral dot when the
+-                    // flows disagree or no chain carried a flag.
+-                    _routeMark(flow.countryCode),
+-                    maxLines: 1,
+-                    style: AppTextStyle.custom(context, size: 10, leading: 13)
+-                        .copyWith(color: const Color(0xFF88929F)),
+-                  ),
+-                  Expanded(
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                mainAxisSize: MainAxisSize.min,
++                children: [
++                  SizedBox(
++                    height: 14,
+                     child: Text(
+-                      rate,
++                      flow.name,
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+-                      textAlign: TextAlign.right,
+-                      style: AppTextStyle.custom(context, size: 10, leading: 13)
++                      style: AppTextStyle.caption2
++                          .of(context, emphasized: true)
+                           .copyWith(
+-                        color: flow.active
+-                            ? color
+-                            : const Color(0xFF88929F),
++                        color: flow.reserved
++                            ? const Color(0xFFADB4BD)
++                            : Colors.white,
+                       ),
+                     ),
+                   ),
+-                ]),
+-              ],
++                  _secondLine(flow, rate, color, appLocalizations),
++                ],
++              ),
+             ),
+           ),
+         ),
+@@ -595,115 +666,80 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+     );
+   }
+ 
+-  /// The first line follows the persisted three-mode display: 0 icon,
+-  /// 1 icon + name, 2 name.
+-  Widget _firstLine(PortalFilterFlow flow, Color color, int display) {
+-    final name = Text(
+-      flow.name,
+-      maxLines: 1,
+-      overflow: TextOverflow.ellipsis,
+-      style: AppTextStyle.caption2.of(context, emphasized: true)
+-          .copyWith(color: flow.reserved ? const Color(0xFFADB4BD) : Colors.white),
+-    );
+-    final icon = IconTheme(
+-      data: IconThemeData(color: flow.reserved ? const Color(0xFFADB4BD) : color),
+-      child: const GlyphIcon(AppGlyphs.filter, size: 14),
+-    );
+-    Widget line;
+-    switch (display) {
+-      case 0:
+-        line = Row(children: [icon]);
+-      case 1:
+-        line = Row(children: [icon, const SizedBox(width: 4), Expanded(child: name)]);
+-      default:
+-        line = name;
+-    }
+-    return SizedBox(height: 14, child: line);
+-  }
+-
+-  Widget _hub(
+-    PortalCircuitLayout layout,
+-    Map<String, int> colorByIndex,
++  /// The second line: the route's flag and real country name on the left,
++  /// the combined (or split, while focused) rate on the right, over an
++  /// opaque speed plate that hides a long country name behind it without
++  /// ever clipping the speed itself.
++  Widget _secondLine(
++    PortalFilterFlow flow,
++    String rate,
++    Color color,
+     AppLocalizations appLocalizations,
+   ) {
+-    // The DIRECT aggregate row feeds the hub; it is a display, not a card.
+-    PortalFilterFlow? direct;
+-    for (final flow in layout.flows) {
+-      if (flow.name == 'DIRECT' && flow.isDirect) {
+-        direct = flow;
+-        break;
+-      }
+-    }
+-    final reserved = direct == null || direct.reserved;
+-    final color = _laneColor(direct == null ? 0 : (colorByIndex[direct.name] ?? 0));
+-    final cableColor = reserved ? const Color(0xFF58616D) : color;
+-    final rate = reserved
+-        ? '—'
+-        : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+-    return Positioned(
+-      left: layout.hubRect.left,
+-      top: -PortalCircuitLayout.cableExit,
+-      width: PortalCircuitLayout.hubWidth,
+-      height: PortalCircuitLayout.cableExit + PortalCircuitLayout.hubHeight,
+-      child: IgnorePointer(
+-        child: Column(
+-          mainAxisSize: MainAxisSize.min,
+-          children: [
+-            SizedBox(
+-              width: PortalCircuitLayout.hubWidth,
+-              height: PortalCircuitLayout.cableExit,
+-              child: CustomPaint(painter: _HubCablePainter(color: cableColor)),
++    final country = _countryLine(flow);
++    return SizedBox(
++      height: 13,
++      child: Stack(
++        children: [
++          Align(
++            alignment: Alignment.centerLeft,
++            child: Text(
++              country,
++              maxLines: 1,
++              overflow: TextOverflow.ellipsis,
++              style: AppTextStyle.custom(context, size: 10, leading: 13)
++                  .copyWith(color: const Color(0xFF88929F)),
+             ),
+-            Container(
+-              width: PortalCircuitLayout.hubWidth,
+-              height: PortalCircuitLayout.hubHeight,
+-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+-              decoration: ShapeDecoration(
++          ),
++          Align(
++            alignment: Alignment.centerRight,
++            child: Container(
++              padding: const EdgeInsets.symmetric(horizontal: 3),
++              decoration: BoxDecoration(
++                // Opaque: the card's own colour, so the country text runs
++                // behind it and the speed stays fully legible.
+                 color: const Color(0xFF101722),
+-                shape: RoundedSuperellipseBorder(
+-                  borderRadius: AppRadius.all(6),
+-                  side: BorderSide(
+-                    color: reserved
+-                        ? const Color(0xFF58616D)
+-                        : color.withValues(alpha: 0.65),
+-                  ),
+-                ),
++                borderRadius: BorderRadius.circular(3),
+               ),
+-              child: Column(
+-                mainAxisAlignment: MainAxisAlignment.center,
+-                mainAxisSize: MainAxisSize.min,
+-                children: [
+-                  Text(
+-                    appLocalizations.portalDirectHub,
+-                    maxLines: 1,
+-                    overflow: TextOverflow.ellipsis,
+-                    style: AppTextStyle.custom(
+-                      context,
+-                      size: 10,
+-                      leading: 13,
+-                      weight: FontWeight.w600,
+-                    ).copyWith(color: Colors.white),
+-                  ),
+-                  Text(
+-                    rate,
+-                    maxLines: 1,
+-                    overflow: TextOverflow.ellipsis,
+-                    style: AppTextStyle.custom(context, size: 9, leading: 12)
+-                        .copyWith(
+-                      color: direct != null && direct.active
+-                          ? color
+-                          : const Color(0xFF88929F),
+-                    ),
+-                  ),
+-                ],
++              child: Text(
++                rate,
++                maxLines: 1,
++                style: AppTextStyle.custom(context, size: 10, leading: 13)
++                    .copyWith(
++                  color: flow.active ? color : const Color(0xFF88929F),
++                ),
+               ),
+             ),
+-          ],
+-        ),
++          ),
++        ],
+       ),
+     );
+   }
+ 
++  String _countryLine(PortalFilterFlow flow) {
++    final mark = _routeMark(flow.countryCode);
++    final russian = Localizations.localeOf(context).languageCode == 'ru';
++    final label = routeCountryLabel(flow.countryCode, russian: russian);
++    if (label.isEmpty) return mark;
++    return '$mark $label';
++  }
++
++  /// The combined rate, or the honest split the owner asked for while the
++  /// card is selected by the strip's visual focus.
++  String _rateText(
++    PortalFilterFlow flow,
++    AppLocalizations appLocalizations, {
++    required bool split,
++  }) {
++    if (flow.reserved) return '—';
++    if (split) {
++      String kb(int bytes) => (bytes / 1024).toStringAsFixed(1);
++      return '↑ ${kb(flow.uploadBytesPerSecond)}'
++          ' · ↓ ${kb(flow.downloadBytesPerSecond)} KB/s';
++    }
++    return '${(flow.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
++  }
++
+   Widget _panel(
+     PortalCardSlot slot,
+     PortalCircuitLayout layout,
+@@ -841,7 +877,8 @@ String _routeMark(String? countryCode) {
+   return String.fromCharCodes([base + first, base + second]);
+ }
+ 
+-Color _laneColor(int index) => const [
++/// The lane palette, shared by the circuit and the header bus overlay.
++Color laneColor(int index) => const [
+   Color(0xFF00F5A0), Color(0xFFFF687A), Color(0xFFFFAA58),
+   Color(0xFFFFD166), Color(0xFF47E4E2), Color(0xFF9CD96D),
+   Color(0xFFFF8973), Color(0xFF55D6B0),
+@@ -864,30 +901,38 @@ class _CircuitPainter extends CustomPainter {
+   void paint(Canvas canvas, Size size) {
+     final portal = layout.portalCenter;
+     for (final slot in slots) {
+-      if (slot.direct) continue; // The direct lane paints above the gateway.
++      if (slot.direct) continue; // The direct lane paints in the header bus.
+       final flow = slot.flow;
+       final from = Offset(
+         slot.rect.center.dx < portal.dx ? slot.rect.right : slot.rect.left,
+         slot.rect.center.dy,
+       );
+-      final to = layout.portalHit(from);
+-      final color = _laneColor(colorByIndex[flow.name] ?? 0);
+-      canvas.drawLine(
+-        from,
+-        to,
++      final color = laneColor(colorByIndex[flow.name] ?? 0);
++      // PCB style: horizontal lead, one smooth bend, radial arrival under
++      // the pulsing disc. Packets travel the exact same curve.
++      final track = layout.portalTrack(from);
++      final path = Path()
++        ..moveTo(track[0].dx, track[0].dy)
++        ..cubicTo(
++          track[1].dx, track[1].dy,
++          track[2].dx, track[2].dy,
++          track[3].dx, track[3].dy,
++        );
++      canvas.drawPath(
++        path,
+         Paint()
+           ..color = color.withValues(alpha: flow.active ? 0.75 : 0.28)
+           ..style = PaintingStyle.stroke
+           ..strokeWidth = 1.8
+-          ..strokeCap = StrokeCap.round,
++          ..strokeCap = StrokeCap.round
++          ..strokeJoin = StrokeJoin.round,
+       );
+       if (!flow.active) continue;
+-      for (final p in packetOffsets(
++      for (final p in pathPackets(
+         phase: phase.value,
+         bytesPerSecond: flow.bytesPerSecond,
+         index: colorByIndex[flow.name] ?? 0,
+-        from: from,
+-        to: to,
++        points: cubicPolyline(track),
+       )) {
+         canvas.drawCircle(p, 2.4, Paint()..color = color);
+       }
+@@ -898,87 +943,3 @@ class _CircuitPainter extends CustomPainter {
+   bool shouldRepaint(_CircuitPainter old) =>
+       old.slots != slots || old.layout != layout;
+ }
+-
+-/// The direct switch lane: the DIRECT card plugs into the «Прямо» box instead
+-/// of the Portal, so it draws above the gateway and can never read as a
+-/// Portal connection.
+-class _DirectPainter extends CustomPainter {
+-  _DirectPainter({
+-    required this.slots,
+-    required this.layout,
+-    required this.colorByIndex,
+-    required this.phase,
+-  }) : super(repaint: phase);
+-
+-  final List<PortalCardSlot> slots;
+-  final PortalCircuitLayout layout;
+-  final Map<String, int> colorByIndex;
+-  final ValueNotifier<double> phase;
+-
+-  @override
+-  void paint(Canvas canvas, Size size) {
+-    // Every named direct card plugs into the hub; the hub aggregate itself
+-    // is not a card and paints no lane.
+-    for (final direct in slots.where((slot) => slot.direct)) {
+-      final flow = direct.flow;
+-      final color = _laneColor(colorByIndex[flow.name] ?? 0);
+-      final from = Offset(direct.rect.left, direct.rect.center.dy);
+-      final to = layout.hubHit();
+-      final trackColor = flow.reserved
+-          ? const Color(0xFF58616D).withValues(alpha: 0.55)
+-          : color.withValues(alpha: flow.active ? 0.85 : 0.45);
+-      canvas.drawLine(
+-        from,
+-        to,
+-        Paint()
+-          ..color = trackColor
+-          ..style = PaintingStyle.stroke
+-          ..strokeWidth = 3.2
+-          ..strokeCap = StrokeCap.round,
+-      );
+-      if (flow.reserved || !flow.active) continue;
+-      for (final p in packetOffsets(
+-        phase: phase.value,
+-        bytesPerSecond: flow.bytesPerSecond,
+-        index: colorByIndex[flow.name] ?? 0,
+-        from: from,
+-        to: to,
+-      )) {
+-        canvas.drawCircle(p, 3.2, Paint()..color = color);
+-      }
+-    }
+-  }
+-
+-  @override
+-  bool shouldRepaint(_DirectPainter old) =>
+-      old.slots != slots || old.layout != layout;
+-}
+-
+-/// The switch's outgoing cable: it heads straight up and leaves the circuit
+-/// through the widget's top edge, fading like a wire running behind the
+-/// interface.
+-class _HubCablePainter extends CustomPainter {
+-  const _HubCablePainter({required this.color});
+-
+-  final Color color;
+-
+-  @override
+-  void paint(Canvas canvas, Size size) {
+-    final x = size.width / 2;
+-    for (var step = 0; step < 3; step++) {
+-      final bottom = size.height * (3 - step) / 3;
+-      final top = size.height * (2 - step) / 3;
+-      canvas.drawLine(
+-        Offset(x, bottom),
+-        Offset(x, top),
+-        Paint()
+-          ..color = color.withValues(alpha: 0.55 - step * 0.16)
+-          ..strokeWidth = 2.2
+-          ..strokeCap = StrokeCap.round,
+-      );
+-    }
+-  }
+-
+-  @override
+-  bool shouldRepaint(_HubCablePainter old) => old.color != color;
+-}
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index 1138081d..517f1b48 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -38,6 +38,7 @@ class PortalGatewayCore extends StatefulWidget {
+     this.intensity = 0,
+     this.connections = 0,
+     this.rateText,
++    this.topText,
+     this.closedAtMs,
+     this.openedAtMs,
+     this.nowMs = _systemNowMs,
+@@ -59,6 +60,11 @@ class PortalGatewayCore extends StatefulWidget {
+   final int connections;
+   final String? rateText;
+ 
++  /// The session fact shown at the top of a lit portal without a centre
++  /// mark (the transferred bytes). When null the gateway falls back to the
++  /// elapsed time it always drew.
++  final String? topText;
++
+   /// Wall-clock moment the portal was switched off. The closing animation is computed
+   /// from it, so it survives the widget being rebuilt (or recreated) mid-animation.
+   final int? closedAtMs;
+@@ -207,6 +213,17 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+       core = Column(
+         mainAxisSize: MainAxisSize.min,
+         children: [
++          // The session fact stays visible at the top even while the
++          // connected group's own art sits in the centre.
++          if (widget.topText != null) ...[
++            Text(
++              widget.topText!,
++              style: AppTextStyle.caption1
++                  .of(context)
++                  .copyWith(color: Colors.white.withValues(alpha: 0.92)),
++            ),
++            const SizedBox(height: 4),
++          ],
+           widget.center!,
+           if (widget.rateText != null) ...[
+             const SizedBox(height: 4),
+@@ -223,11 +240,13 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+       core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
+     } else {
+       core = Text(
+-        getTimeText(widget.runTime),
+-        // The timer sits on the dark sky, not on the page: on a light theme the
+-        // theme's own text colour would be black on black.
+-        style: AppTextStyle.title3
+-            .of(context)
++        widget.topText ?? getTimeText(widget.runTime),
++        // The text sits on the dark sky, not on the page: on a light theme the
++        // theme's own text colour would be black on black. The session line is
++        // a compact caption so long byte totals stay inside the disc.
++        style: (widget.topText != null
++                ? AppTextStyle.caption1.of(context)
++                : AppTextStyle.title3.of(context))
+             .copyWith(color: Colors.white.withValues(alpha: 0.92)),
+       );
+     }
+diff --git a/lib/views/dashboard/portal_route_country.dart b/lib/views/dashboard/portal_route_country.dart
+new file mode 100644
+index 00000000..fb21c657
+--- /dev/null
++++ b/lib/views/dashboard/portal_route_country.dart
+@@ -0,0 +1,52 @@
++/// Display labels for a route's two-letter country code.
++///
++/// The code itself always comes from a flag emoji the chain actually
++/// carries — never a guess. A known code gets its real name in the app's
++/// language (Russian or English); an unknown code shows the honest code; a
++/// null code is a neutral route and returns an empty label, so the card
++/// draws only its neutral dot.
++library;
++
++const routeCountryNamesEn = <String, String>{
++  'AE': 'United Arab Emirates', 'AR': 'Argentina', 'AT': 'Austria',
++  'AU': 'Australia', 'BE': 'Belgium', 'BR': 'Brazil', 'CA': 'Canada',
++  'CH': 'Switzerland', 'CL': 'Chile', 'CN': 'China', 'CO': 'Colombia',
++  'CZ': 'Czechia', 'DE': 'Germany', 'DK': 'Denmark', 'EG': 'Egypt',
++  'ES': 'Spain', 'FI': 'Finland', 'FR': 'France', 'GB': 'United Kingdom',
++  'HK': 'Hong Kong', 'ID': 'Indonesia', 'IE': 'Ireland', 'IL': 'Israel',
++  'IN': 'India', 'IT': 'Italy', 'JP': 'Japan', 'KE': 'Kenya',
++  'KR': 'South Korea', 'KZ': 'Kazakhstan', 'LU': 'Luxembourg',
++  'MX': 'Mexico', 'MY': 'Malaysia', 'NG': 'Nigeria', 'NL': 'Netherlands',
++  'NO': 'Norway', 'NZ': 'New Zealand', 'PE': 'Peru', 'PH': 'Philippines',
++  'PL': 'Poland', 'PT': 'Portugal', 'RU': 'Russia', 'SA': 'Saudi Arabia',
++  'SE': 'Sweden', 'SG': 'Singapore', 'TH': 'Thailand', 'TR': 'Turkey',
++  'TW': 'Taiwan', 'UA': 'Ukraine', 'US': 'United States', 'VN': 'Vietnam',
++  'ZA': 'South Africa',
++};
++
++const routeCountryNamesRu = <String, String>{
++  'AE': 'ОАЭ', 'AR': 'Аргентина', 'AT': 'Австрия', 'AU': 'Австралия',
++  'BE': 'Бельгия', 'BR': 'Бразилия', 'CA': 'Канада', 'CH': 'Швейцария',
++  'CL': 'Чили', 'CN': 'Китай', 'CO': 'Колумбия', 'CZ': 'Чехия',
++  'DE': 'Германия', 'DK': 'Дания', 'EG': 'Египет', 'ES': 'Испания',
++  'FI': 'Финляндия', 'FR': 'Франция', 'GB': 'Великобритания',
++  'HK': 'Гонконг', 'ID': 'Индонезия', 'IE': 'Ирландия', 'IL': 'Израиль',
++  'IN': 'Индия', 'IT': 'Италия', 'JP': 'Япония', 'KE': 'Кения',
++  'KR': 'Южная Корея', 'KZ': 'Казахстан', 'LU': 'Люксембург',
++  'MX': 'Мексика', 'MY': 'Малайзия', 'NG': 'Нигерия',
++  'NL': 'Нидерланды', 'NO': 'Норвегия', 'NZ': 'Новая Зеландия',
++  'PE': 'Перу', 'PH': 'Филиппины', 'PL': 'Польша', 'PT': 'Португалия',
++  'RU': 'Россия', 'SA': 'Саудовская Аравия', 'SE': 'Швеция',
++  'SG': 'Сингапур', 'TH': 'Таиланд', 'TR': 'Турция', 'TW': 'Тайвань',
++  'UA': 'Украина', 'US': 'США', 'VN': 'Вьетнам', 'ZA': 'ЮАР',
++};
++
++/// The route country's display name for a two-letter code: the real name
++/// when the map knows it, the honest code when it does not, and an empty
++/// string for a neutral (unknown) route. Never invents a country.
++String routeCountryLabel(String? countryCode, {required bool russian}) {
++  final code = countryCode?.trim().toUpperCase();
++  if (code == null || code.length < 2) return '';
++  final name = (russian ? routeCountryNamesRu : routeCountryNamesEn)[code];
++  return name ?? code;
++}
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 3a7b7779..d9c80303 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -20,6 +20,7 @@ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/profiles/add.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+@@ -33,6 +34,7 @@ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+         tutorialScreenCloser,
+         tutorialScreenOpened;
+ import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
++import 'package:fl_clash/widgets/widgets.dart' show CommonTargetIcon;
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -109,6 +111,7 @@ void main() {
+     List<Group> groups = const [],
+     bool running = false,
+     String? logoPath,
++    DateTime Function()? clock,
+   }) {
+     container = ProviderContainer(
+       overrides: [
+@@ -146,6 +149,7 @@ void main() {
+             ),
+           ),
+         ),
++        portalFilterClockProvider.overrideWithValue(clock ?? DateTime.now),
+       ],
+     );
+     globalState.container = container;
+@@ -168,7 +172,11 @@ void main() {
+     }
+   }
+ 
+-  Future<void> pump(WidgetTester tester, {Widget? child}) async {
++  Future<void> pump(
++    WidgetTester tester, {
++    Widget? child,
++    String locale = 'en',
++  }) async {
+     tester.view.physicalSize = const Size(450, 900);
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.resetPhysicalSize);
+@@ -177,7 +185,7 @@ void main() {
+       UncontrolledProviderScope(
+         container: container,
+         child: TestApp(
+-          locale: const Locale('en'),
++          locale: Locale(locale),
+           child: child ?? const Scaffold(body: HeroDashboard()),
+         ),
+       ),
+@@ -231,9 +239,9 @@ void main() {
+     await pump(tester);
+     final circuit = find.byType(PortalFilterCircuit);
+     expect(circuit, findsOneWidget);
+-    // No separate DIRECT card: the hub is the direct switch's display.
++    // No separate DIRECT card: the «Прямо» hub label lives in the header.
+     expect(find.descendant(of: circuit, matching: find.text('DIRECT')), findsNothing);
+-    expect(find.descendant(of: circuit, matching: find.text('Direct')), findsOneWidget);
++    expect(find.text('Direct'), findsOneWidget);
+     expect(find.descendant(of: circuit, matching: find.text('Panel Filter')), findsOneWidget);
+     expect(find.descendant(of: circuit, matching: find.text('Other Filter')), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+@@ -241,6 +249,366 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets('the header hub shows the DIRECT aggregate rate and still opens connections', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Panel Filter', ['Node A'], now: 'Node A'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    final now = DateTime.now();
++    final flow = container.read(portalFlowProvider.notifier);
++    flow.onRequest(TrackerInfo(
++      id: 'real', start: now, metadata: const Metadata(),
++      chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
++    ), now.subtract(const Duration(seconds: 1)));
++    flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
++    await pump(tester);
++    // The hub occupies the old connections button: label plus aggregate.
++    // The rate appears twice: on the hub and on the named direct card that
++    // feeds it.
++    expect(find.text('Direct'), findsOneWidget);
++    expect(find.text('6.0 KB/s'), findsNWidgets(2));
++    // A tap still opens the connections destination: the pushed page on a
++    // phone, the root page switch on a desktop.
++    await tester.tap(find.text('Direct'));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 400));
++    // The double-tap deadline delays the tap by 300 ms, so the push lands at
++    // the end of the advance and the entrance builds on the next frames.
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 400));
++    final opened = find.byType(ConnectionFeedsView).evaluate().isNotEmpty ||
++        container.read(currentPageLabelProvider) == PageLabel.connections;
++    expect(opened, isTrue);
++    // Close the opened destination so its poll timers do not outlive the test.
++    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
++    if (navigator.canPop()) {
++      navigator.pop();
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 400));
++    }
++    await tester.pump(const Duration(seconds: 10));
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('the hub rate expires to zero after the direct flow goes idle', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    addTearDown(() {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    });
++    var now = DateTime.now();
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Panel Filter', ['Node A'], now: 'Node A'),
++    ], clock: () => now);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    final flow = container.read(portalFlowProvider.notifier);
++    flow.onRequest(TrackerInfo(
++      id: 'real', start: now, metadata: const Metadata(),
++      chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
++    ), now.subtract(const Duration(seconds: 1)));
++    flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
++    await pump(tester);
++    // Live: the hub and the named direct card both show the aggregate rate.
++    expect(find.text('6.0 KB/s'), findsNWidgets(2));
++
++    // The wire goes silent. After the live window expires, the existing
++    // one-second circuit refresh must bring the hub to an honest zero —
++    // no new traffic event, no new timer.
++    now = now.add(const Duration(seconds: 4));
++    await tester.pump(const Duration(seconds: 1));
++    expect(find.text('0.0 KB/s'), findsNWidgets(2));
++    expect(find.text('6.0 KB/s'), findsNothing);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('the bus packet ticker stops when the direct flow goes idle', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    addTearDown(() {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    });
++    var now = DateTime.now();
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Panel Filter', ['Node A'], now: 'Node A'),
++    ]);
++    final flow = container.read(portalFlowProvider.notifier);
++    flow.onRequest(TrackerInfo(
++      id: 'real', start: now, metadata: const Metadata(),
++      chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
++    ), now.subtract(const Duration(seconds: 1)));
++    flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
++    final hubKey = GlobalKey();
++    final circuitKey = GlobalKey();
++    try {
++      await pump(tester, child: PortalVisualFocusScope(
++        child: PortalDirectBusOverlay(
++          hubKey: hubKey,
++          circuitKey: circuitKey,
++          subscriptionFilters: const ['Panel Filter'],
++          clock: () => now,
++          child: Column(
++            children: [
++              SizedBox(key: hubKey, width: 48, height: 48),
++              const SizedBox(height: 8),
++              PortalFilterCircuit(
++                key: circuitKey,
++                subscriptionFilters: const ['Panel Filter'],
++                clock: () => now,
++                child: const SizedBox(width: 168, height: 204),
++              ),
++            ],
++          ),
++        ),
++      ));
++      await tester.pump();
++      // Live: both motion consumers run their packet tickers.
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++
++      // Silent wire: the shared refresh must stop the bus packets together
++      // with the circuit's own lanes, with no new traffic event.
++      now = now.add(const Duration(seconds: 4));
++      await tester.pump(const Duration(seconds: 1));
++      await tester.pump();
++      expect(tester.binding.transientCallbackCount, 0);
++      expect(tester.takeException(), isNull);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump(const Duration(milliseconds: 1));
++    }
++  });
++
++  testWidgets('the session bytes stay visible above the group mark', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      const Group(
++        type: GroupType.Selector,
++        name: 'Auto',
++        hidden: false,
++        now: 'Node 0',
++        icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
++        all: [Proxy(name: 'Node 0', type: 'ss')],
++      ),
++    ]);
++    container.read(totalTrafficProvider.notifier).value =
++        const Traffic(up: 1258291, down: 300000);
++    await pump(tester);
++    // The session counter stays at the top of the lit portal, and the
++    // group's own art stays in the centre.
++    expect(find.text('↓ 293KB · ↑ 1.2MB'), findsOneWidget);
++    expect(
++      find.descendant(
++        of: find.byType(PortalGatewayCore),
++        matching: find.byType(CommonTargetIcon),
++      ),
++      findsOneWidget,
++    );
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('tapping any blank space clears the visual focus only', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', ['Node 0'], now: 'Node 0'),
++      _group('Beta', ['Node 1'], now: 'Node 1'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await pump(tester);
++    container.read(portalGroupProvider.notifier).pick('Auto');
++    container.read(portalFilterFocusProvider.notifier).select('Auto');
++    await tester.pump();
++    expect(container.read(portalFilterFocusProvider), 'Auto');
++    // Blank space far from the strip: just right of the header title.
++    final title = tester.getRect(find.text('portal-connect'));
++    await tester.tapAt(Offset(title.right + 10, title.center.dy));
++    await tester.pump();
++    // Visual focus cleared; the group selection never moved.
++    expect(container.read(portalFilterFocusProvider), isNull);
++    expect(container.read(portalGroupProvider), 'Auto');
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('the hub label follows the app locale', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Panel Filter', ['Node A'], now: 'Node A'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await pump(tester, locale: 'ru');
++    expect(find.text('Прямо'), findsOneWidget);
++    expect(find.text('Direct'), findsNothing);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('the hub keeps the double-tap badge trick', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Panel Filter', ['Node A'], now: 'Node A'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await pump(tester);
++    expect(container.read(portalConnectionsBadgeProvider), isFalse);
++    await tester.tap(find.text('Direct'));
++    await tester.pump(const Duration(milliseconds: 60));
++    await tester.tap(find.text('Direct'));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalConnectionsBadgeProvider), isTrue);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('the lit portal shows the session transferred bytes on top, elapsed below', (tester) async {
++    setUp_(profiles: [_profile()], running: true);
++    container.read(totalTrafficProvider.notifier).value =
++        const Traffic(up: 1258291, down: 300000);
++    await pump(tester);
++    // Top: the session's download+upload from the core's own counters.
++    expect(find.text('↓ 293KB · ↑ 1.2MB'), findsOneWidget);
++    // Bottom: the elapsed time stays.
++    expect(find.textContaining(RegExp(r'^00:')), findsWidgets);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('the strip focus takes the group mark out of the portal centre', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      const Group(
++        type: GroupType.Selector,
++        name: 'Auto',
++        hidden: false,
++        now: 'Node 0',
++        icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
++        all: [Proxy(name: 'Node 0', type: 'ss')],
++      ),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await pump(tester);
++    expect(
++      find.descendant(
++        of: find.byType(PortalGatewayCore),
++        matching: find.byType(CommonTargetIcon),
++      ),
++      findsOneWidget,
++    );
++    container.read(portalFilterFocusProvider.notifier).select('Auto');
++    await tester.pump();
++    // Selected: the mark leaves; the portal still shows its connected art.
++    expect(
++      find.descendant(
++        of: find.byType(PortalGatewayCore),
++        matching: find.byType(CommonTargetIcon),
++      ),
++      findsNothing,
++    );
++    expect(find.byType(PortalGatewayCore), findsOneWidget);
++    container.read(portalFilterFocusProvider.notifier).clear();
++    await tester.pump();
++    expect(
++      find.descendant(
++        of: find.byType(PortalGatewayCore),
++        matching: find.byType(CommonTargetIcon),
++      ),
++      findsOneWidget,
++    );
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('tapping the strip blank space clears the visual focus only', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', ['Node 0'], now: 'Node 0'),
++      _group('Beta', ['Node 1'], now: 'Node 1'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await pump(tester);
++    tester.view.physicalSize = const Size(1280, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
++    await tester.pump();
++    container.read(portalGroupProvider.notifier).pick('Auto');
++    container.read(portalFilterFocusProvider.notifier).select('Auto');
++    await tester.pump();
++    expect(container.read(portalFilterFocusProvider), 'Auto');
++    // Tap the strip's own blank area, right of the chips.
++    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++    final rect = tester.getRect(strip);
++    await tester.tapAt(Offset(rect.right - 8, rect.center.dy));
++    await tester.pump(const Duration(milliseconds: 400));
++    // Visual focus cleared; the group selection never moved.
++    expect(container.read(portalFilterFocusProvider), isNull);
++    expect(container.read(portalGroupProvider), 'Auto');
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('on TV the hub stays out of focus traversal and the portal stays reachable', (tester) async {
++    system.setTVForTesting(true);
++    addTearDown(() => system.setTVForTesting(false));
++    setUp_(profiles: [_profile()], groups: [
++      _group('Auto', ['Node 0'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await pump(tester);
++    // The hub button is excluded from D-pad traversal on TV.
++    expect(
++      find.ancestor(
++        of: find.text('Direct'),
++        matching: find.byWidgetPredicate(
++          (widget) => widget is ExcludeFocus && widget.excluding,
++        ),
++      ),
++      findsWidgets,
++    );
++    // The portal connect button is still reachable and interactive: no
++    // exclusion above it, and a press still starts the portal.
++    final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
++    expect(connect, findsOneWidget);
++    expect(
++      find.ancestor(
++        of: connect,
++        matching: find.byWidgetPredicate(
++          (widget) => widget is ExcludeFocus && widget.excluding,
++        ),
++      ),
++      findsNothing,
++    );
++    // D-pad traversal: the portal button stays in the focus graph (its ink
++    // well can request focus and nothing above it excludes it) and Select
++    // still starts the portal.
++    final ink = find.descendant(of: connect, matching: find.byType(InkWell)).first;
++    final inkWell = tester.widget<InkWell>(ink);
++    expect(inkWell.canRequestFocus, isTrue,
++        reason: 'the portal button must stay in the D-pad traversal graph');
++    expect(inkWell.onTap, isNotNull);
++    await tester.tap(connect);
++    await tester.pump();
++    final action =
++        container.read(setupActionProvider.notifier) as _RecordingSetupAction;
++    expect(action.requests, [true]);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
+   testWidgets('simple mode shows no corner rows even while the portal runs', (tester) async {
+     setUp_(profiles: [_profile()], running: true, groups: [
+       _group('Panel Filter', ['Node A'], now: 'Node A'),
+diff --git a/test/views/dashboard/portal_bus_screenshot_test.dart b/test/views/dashboard/portal_bus_screenshot_test.dart
+new file mode 100644
+index 00000000..f14a830b
+--- /dev/null
++++ b/test/views/dashboard/portal_bus_screenshot_test.dart
+@@ -0,0 +1,275 @@
++import 'dart:io';
++import 'dart:ui' as ui;
++
++import '../../helpers/scratch_temp.dart';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/ip_quality.dart';
++import 'package:fl_clash/providers/outbound_ip.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/providers/routed_probe.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
++import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/app_paths.dart';
++import '../../helpers/test_app.dart';
++import '../../helpers/test_profiles.dart';
++
++/// Pixel proof on the real hero layout: the DIRECT serial bus enters the hub
++/// button's exact bottom-centre, the outgoing channel exits its left side,
++/// elbows and runs out through the top edge of the visible interface, and
++/// the bus rail hugs the right side of the direct column. Every assertion
++/// reads the actual rendered pixels; PNGs land in build/ui-proof/.
++class _RecordingSetupAction extends SetupAction {
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) {
++    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
++    return Future.value(true);
++  }
++}
++
++class _Ips extends OutboundIpProbe {
++  @override
++  void refresh(Iterable<String> targets) {}
++
++  @override
++  RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({
++    routedOutbound: ProbeEntry(
++      phase: ProbePhase.fresh,
++      value: IpInfo(ip: '203.0.113.9', countryCode: 'GB'),
++    ),
++  });
++
++  @override
++  void watch(String target) {}
++
++  @override
++  void unwatch(String target) {}
++}
++
++Group _group(String name) => Group(
++  type: GroupType.Selector,
++  name: name,
++  hidden: false,
++  now: 'Node $name',
++  all: [Proxy(name: 'Node $name', type: 'ss')],
++);
++
++void main() {
++  setUpAll(() async {
++    final home = scratchTempDir('bus-proof');
++    addTearDown(() => trashDir(home));
++    await useAppPaths(home);
++  });
++
++  testWidgets('the DIRECT bus is visible pixel-perfect on the real layout', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    addTearDown(() {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    });
++    for (final size in const [Size(450, 900), Size(1280, 800)]) {
++      const profile = Profile(
++        id: 1,
++        type: ProfileType.url,
++        url: 'https://sub.example.com/abc',
++        label: 'P1',
++        autoUpdateDuration: Duration.zero,
++        providerHeaders: {},
++      );
++      final container = ProviderContainer(overrides: [
++        initProvider.overrideWithBuild((_, _) => true),
++        panelLogoPathProvider.overrideWith((_, _) async => null),
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        outboundIpProbeProvider.overrideWith(_Ips.new),
++        ipQualityProvider.overrideWith(
++          (_, ip) async => IpQuality(
++            ip: ip,
++            source: IpQualitySource.ipInfo,
++            type: IpType.residential,
++            organization: 'Example',
++            asn: 64500,
++          ),
++        ),
++        setupActionProvider.overrideWith(_RecordingSetupAction.new),
++        suspendProvider.overrideWithValue(false),
++        viewSizeProvider.overrideWithBuild((_, _) => size),
++        portalAvailabilityProvider.overrideWith(
++          (ref) => (
++            engine: (
++              available: true,
++              strikes: const FeedStrikes(),
++              reason: '',
++            ),
++            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++          ),
++        ),
++      ]);
++      addTearDown(container.dispose);
++      globalState.container = container;
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      container.listen(groupsProvider, (_, _) {});
++      container.read(groupsProvider.notifier).value = indexGroupMembers([
++        _group('Panel Filter'),
++        _group('Chat'),
++      ]);
++      container.read(runTimeProvider.notifier).value = 1;
++      container.read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      final now = DateTime.now();
++      final sink = container.read(portalFlowProvider.notifier);
++      sink.onRequest(
++        TrackerInfo(
++          id: 'direct-a',
++          start: now,
++          metadata: const Metadata(),
++          chains: const ['DIRECT', 'Panel Filter'],
++          rule: 'MATCH',
++          rulePayload: '',
++        ),
++        now.subtract(const Duration(seconds: 1)),
++      );
++      sink.onRequest(
++        TrackerInfo(
++          id: 'portal-b',
++          start: now,
++          metadata: const Metadata(),
++          chains: const ['Node Chat', 'Chat'],
++          rule: 'MATCH',
++          rulePayload: '',
++        ),
++        now.subtract(const Duration(seconds: 1)),
++      );
++      sink.onTraffic({
++        'direct-a': (upload: 4096, download: 2048),
++        'portal-b': (upload: 1024, download: 0),
++      }, now);
++
++      tester.view.physicalSize = size;
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.resetPhysicalSize);
++      addTearDown(tester.view.resetDevicePixelRatio);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Scaffold(body: HeroDashboard()),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 50));
++
++      // Measured anchors, in logical pixels.
++      final hub = tester.getRect(
++        find.ancestor(
++          of: find.text('Direct'),
++          matching: find.byType(InkWell),
++        ).first,
++      );
++      final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
++      final heroElement = tester.element(find.byType(HeroDashboard));
++
++      final image = (await tester.runAsync(() async {
++        final captured = await captureImage(heroElement);
++        final bytes = await captured.toByteData(format: ui.ImageByteFormat.png);
++        final dir = Directory('build/ui-proof');
++        dir.createSync(recursive: true);
++        File(
++          '${dir.path}/hero-bus-${size.width.round()}.png',
++        ).writeAsBytesSync(bytes!.buffer.asUint8List());
++        return captured;
++      }))!;
++      addTearDown(image.dispose);
++      final raw = (await tester.runAsync(
++        () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
++      ))!;
++      final scale = image.width / size.width;
++      int r(int x, int y) => raw.getUint8(((y * image.width + x) * 4));
++      int g(int x, int y) => raw.getUint8(((y * image.width + x) * 4 + 1));
++
++      // The DIRECT lane green (0xFF00F5A0) has a near-zero red channel, so
++      // the cable reads as a red drop against any theme, light or dark.
++      bool cableAt(double x, double y) {
++        final xp = (x * scale).round();
++        final yp = (y * scale).round();
++        final rv = r(xp, yp);
++        final gv = g(xp, yp);
++        return rv < 160 && gv > rv + 40;
++      }
++
++      bool anyCable(Iterable<(double, double)> points) =>
++          points.any((point) => cableAt(point.$1, point.$2));
++
++      // The inlet enters the exact bottom-centre of the hub button and runs
++      // down from it.
++      final inletPoints = <(double, double)>[
++        for (var dy = 1; dy <= 6; dy++) (hub.center.dx, hub.bottom + dy),
++      ];
++      expect(anyCable(inletPoints), isTrue,
++          reason: 'width ${size.width}: bus must enter the hub bottom-centre');
++
++      // The outgoing channel exits the hub's LEFT side (horizontal run just
++      // left of the button), elbows and rises through the top edge of the
++      // visible interface (y == 0).
++      final runPoints = <(double, double)>[
++        for (var dx = 3; dx <= 10; dx++) (hub.left - dx, hub.center.dy),
++      ];
++      final risePoints = <(double, double)>[
++        for (var dx = 4; dx <= 14; dx += 2)
++          for (var dy = 2.0; dy <= hub.center.dy - 8; dy += 6)
++            (hub.left - dx, dy),
++      ];
++      final topPoints = <(double, double)>[
++        for (var dx = 4; dx <= 14; dx++) (hub.left - dx, 0),
++        for (var dx = 4; dx <= 14; dx++) (hub.left - dx, 1),
++      ];
++      expect(anyCable(runPoints), isTrue,
++          reason: 'width ${size.width}: channel must leave the left side');
++      expect(anyCable(risePoints), isTrue,
++          reason: 'width ${size.width}: channel must rise vertically');
++      expect(anyCable(topPoints), isTrue,
++          reason: 'width ${size.width}: channel must exit the interface top');
++
++      // The bus rail hugs the right side of the direct column, clear of the
++      // portal disc, with each card's stub plugging in.
++      final railX = circuitRect.right - 2;
++      // The rail runs from just below the hub (circuit top - 4) down to the
++      // lowest direct card's stub, inside the circuit's top rows.
++      final railPoints = <(double, double)>[
++        for (var dy = -4.0; dy <= 24; dy += 4) (railX, circuitRect.top + dy),
++        (railX - 3, circuitRect.top + 23),
++      ];
++      expect(anyCable(railPoints), isTrue,
++          reason: 'width ${size.width}: the rail must run down the right side');
++
++      // The lane never crosses the portal disc's interior: the disc's right
++      // rim band must not carry the cable's dark-red signature.
++      final discCenter = Offset(
++        circuitRect.center.dx,
++        circuitRect.top + PortalCircuitLayout.portalCenterYDefault,
++      );
++      final rimX = discCenter.dx + PortalCircuitLayout.portalRadius - 8;
++      final rimPoints = <(double, double)>[
++        for (var dy = -12; dy <= 12; dy += 4) (rimX, discCenter.dy + dy),
++      ];
++      expect(anyCable(rimPoints), isFalse,
++          reason: 'width ${size.width}: no bus pixel may touch the disc');
++
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump(const Duration(milliseconds: 1));
++    }
++  });
++}
+diff --git a/test/views/dashboard/portal_direct_bus_test.dart b/test/views/dashboard/portal_direct_bus_test.dart
+new file mode 100644
+index 00000000..23762a6a
+--- /dev/null
++++ b/test/views/dashboard/portal_direct_bus_test.dart
+@@ -0,0 +1,255 @@
++import 'package:flutter/widgets.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
++import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
++import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
++
++PortalFilterFlow row(
++  String name, {
++  int bps = 0,
++  bool active = false,
++  bool reserved = false,
++  PortalFilterTarget target = PortalFilterTarget.portal,
++}) => PortalFilterFlow(
++  name: name,
++  bytesPerSecond: bps,
++  uploadBytesPerSecond: bps,
++  downloadBytesPerSecond: 0,
++  active: active,
++  reserved: reserved,
++  target: target,
++  openConnections: 0,
++);
++
++/// The hero body geometry mirrors production: a 16 px page margin, an 8 px
++/// top inset, a 48 px header row and an 8 px gap above the circuit.
++PortalDirectBusGeometry geometryAt(
++  double bodyWidth, {
++  double circuitLeft = 16,
++  double circuitTop = 64,
++  required List<PortalFilterFlow> flows,
++  double? titleRight,
++  double? circuitBottom,
++}) {
++  final width = bodyWidth - circuitLeft * 2;
++  final hubLeft = bodyWidth - 16 - 48 - 48;
++  return PortalDirectBusGeometry(
++    width: width,
++    circuitLeft: circuitLeft,
++    circuitTop: circuitTop,
++    circuitBottom: circuitBottom ?? circuitTop + PortalCircuitLayout.height,
++    flows: flows,
++    titleRight: titleRight,
++    hubRect: Rect.fromLTWH(hubLeft, 8, 48, 48),
++  );
++}
++
++List<PortalFilterFlow> directFlows({int directs = 2, int portals = 2}) => [
++  row('DIRECT', bps: 6144, active: true, target: PortalFilterTarget.direct),
++  for (var i = 1; i <= directs; i++)
++    row('Direct$i', bps: 1024 * i, active: true, target: PortalFilterTarget.direct),
++  for (var i = 1; i <= portals; i++) row('Portal$i', bps: 512, active: true),
++];
++
++/// Signed distance from [point] to the portal disc: negative inside.
++double discDistance(PortalDirectBusGeometry geometry, Offset point) =>
++    (point - geometry.portalCenter).distance - geometry.portalRadius;
++
++void expectSegmentsClearOfPortal(
++  PortalDirectBusGeometry geometry,
++  Iterable<(Offset, Offset)> segments,
++) {
++  for (final (from, to) in segments) {
++    // Endpoints plus a dense mid sampling along the segment.
++    for (var t = 0.0; t <= 1.0; t += 0.01) {
++      final point = Offset.lerp(from, to, t)!;
++      expect(
++        discDistance(geometry, point),
++        greaterThanOrEqualTo(-0.5),
++        reason: 'segment $from -> $to crosses the portal disc at $point',
++      );
++    }
++  }
++}
++
++void main() {
++  test('the serial bus enters the hub button at the exact bottom-centre', () {
++    for (final bodyWidth in [320.0, 420.0, 1200.0]) {
++      final geometry = geometryAt(bodyWidth, flows: directFlows());
++      final inlet = geometry.inletFrom;
++      // Exact: the centre of the bottom edge, in overlay coordinates.
++      expect(inlet.dx, closeTo(geometry.hubRect.center.dx, 0.001),
++          reason: 'width $bodyWidth');
++      expect(inlet.dy, closeTo(geometry.hubRect.bottom, 0.001),
++          reason: 'width $bodyWidth');
++      // The inlet runs straight down from the bottom edge, never sideways.
++      expect(geometry.inletTo.dx, closeTo(geometry.hubRect.center.dx, 0.001),
++          reason: 'width $bodyWidth');
++      expect(geometry.inletTo.dy, greaterThan(geometry.hubRect.bottom),
++          reason: 'width $bodyWidth');
++    }
++  });
++
++  test('the outgoing channel exits the left side, elbows 90 degrees and ends at the interface top', () {
++    for (final bodyWidth in [320.0, 420.0, 1200.0]) {
++      final geometry = geometryAt(bodyWidth, flows: directFlows());
++      // Exit: the hub's left side, at its vertical centre.
++      expect(geometry.outletFrom.dx, closeTo(geometry.hubRect.left, 0.001),
++          reason: 'width $bodyWidth');
++      expect(geometry.outletFrom.dy, closeTo(geometry.hubRect.center.dy, 0.001),
++          reason: 'width $bodyWidth');
++      // Horizontal run to the elbow.
++      expect(geometry.outletElbow.dy, closeTo(geometry.outletFrom.dy, 0.001),
++          reason: 'width $bodyWidth');
++      expect(geometry.outletElbow.dx, lessThan(geometry.outletFrom.dx),
++          reason: 'width $bodyWidth: the channel travels LEFT');
++      // One 90 degree elbow: the rise is strictly vertical...
++      expect(geometry.outletTop.dx, closeTo(geometry.outletElbow.dx, 0.001),
++          reason: 'width $bodyWidth');
++      // ...and terminates exactly at the top edge of the visible interface.
++      expect(geometry.outletTop.dy, 0, reason: 'width $bodyWidth');
++      expect(geometry.outletElbow.dy, greaterThanOrEqualTo(0),
++          reason: 'width $bodyWidth');
++    }
++  });
++
++  test('the outlet run keeps the rise clear of the measured title text', () {
++    final geometry = geometryAt(420, flows: directFlows());
++    final hubLeft = geometry.hubRect.left;
++    // Room to spare: the nominal run leaves the title untouched.
++    final roomy = geometryAt(420, flows: directFlows(), titleRight: hubLeft - 60);
++    expect(roomy.outletRun, 12);
++    expect(roomy.outletTop.dx, greaterThan(hubLeft - 60));
++    // Tight: the run shrinks so the rise lands just right of the title.
++    final tight = geometryAt(420, flows: directFlows(), titleRight: hubLeft - 14);
++    expect(tight.outletRun, closeTo(6, 0.001));
++    expect(tight.outletTop.dx, closeTo(hubLeft - 14 + 8, 0.001));
++    expect(tight.outletTop.dx, lessThan(hubLeft));
++    // Degenerate: the title fills its band; the nominal run is kept.
++    final full = geometryAt(420, flows: directFlows(), titleRight: hubLeft - 4);
++    expect(full.outletRun, 12);
++  });
++
++  test('the bus rail stays clear of the portal disc at narrow and wide widths', () {
++    for (final bodyWidth in [320.0, 420.0, 1200.0]) {
++      final geometry = geometryAt(bodyWidth, flows: directFlows());
++      // The rail hugs the right side, always right of the disc's right rim.
++      expect(
++        geometry.busX,
++        greaterThan(geometry.portalCenter.dx + geometry.portalRadius),
++        reason: 'width $bodyWidth',
++      );
++      // Branch level sits above the disc's top rim.
++      expect(
++        geometry.yBranch,
++        lessThan(geometry.portalCenter.dy - geometry.portalRadius),
++        reason: 'width $bodyWidth',
++      );
++      // Every direct-lane segment stays outside the portal picture.
++      expectSegmentsClearOfPortal(geometry, [
++        (geometry.inletFrom, geometry.inletTo),
++        (geometry.branchFrom, geometry.branchTo),
++        (geometry.busFrom, geometry.busTo),
++        (geometry.outletFrom, geometry.outletElbow),
++        (geometry.outletElbow, geometry.outletTop),
++        ...geometry.stubs,
++      ]);
++    }
++  });
++
++  test('each named DIRECT card plugs into the rail with a horizontal stub', () {
++    for (final bodyWidth in [320.0, 420.0, 1200.0]) {
++      final geometry = geometryAt(bodyWidth, flows: directFlows());
++      final slots = geometry.directSlots;
++      expect(slots, hasLength(2), reason: 'width $bodyWidth');
++      expect(geometry.stubs, hasLength(2), reason: 'width $bodyWidth');
++      for (var i = 0; i < slots.length; i++) {
++        final slot = slots[i];
++        final (from, to) = geometry.stubs[i];
++        // From the card's right edge, straight into the rail.
++        expect(from.dx, closeTo(geometry.circuitLeft + slot.rect.right, 0.001),
++            reason: 'width $bodyWidth');
++        expect(from.dy, closeTo(geometry.circuitTop + slot.rect.center.dy, 0.001),
++            reason: 'width $bodyWidth');
++        expect(to.dx, closeTo(geometry.busX, 0.001), reason: 'width $bodyWidth');
++        expect(to.dy, closeTo(from.dy, 0.001), reason: 'width $bodyWidth');
++      }
++    }
++  });
++
++  test('the bus spans from the branch level down to the lowest direct card', () {
++    final geometry = geometryAt(420, flows: directFlows());
++    expect(geometry.busFrom.dy, closeTo(geometry.yBranch, 0.001));
++    expect(geometry.busFrom.dx, closeTo(geometry.busX, 0.001));
++    final lowest = geometry.directSlots
++        .map((slot) => geometry.circuitTop + slot.rect.center.dy)
++        .reduce((a, b) => a > b ? a : b);
++    expect(geometry.busTo.dy, closeTo(lowest, 0.001));
++    expect(geometry.busTo.dx, closeTo(geometry.busX, 0.001));
++    // The branch joins the rail at the same spot the bus starts.
++    expect(geometry.branchTo, geometry.inletTo);
++    expect(geometry.branchFrom, geometry.busFrom);
++  });
++
++  test('cards scrolled above the branch level disconnect instead of crossing the header', () {
++    // A deep scroll puts the circuit (and its cards) above the branch level.
++    final geometry = geometryAt(420, flows: directFlows(), circuitTop: -30);
++    expect(geometry.directSlots, hasLength(2));
++    expect(geometry.stubs, isEmpty);
++    expect(geometry.busTo.dy, closeTo(geometry.yBranch, 0.001));
++    expectSegmentsClearOfPortal(geometry, [
++      (geometry.inletFrom, geometry.inletTo),
++      (geometry.branchFrom, geometry.branchTo),
++      (geometry.busFrom, geometry.busTo),
++    ]);
++  });
++
++  test('no direct cards means no bus for the painter', () {
++    final geometry = geometryAt(420, flows: [
++      row('DIRECT', reserved: true, target: PortalFilterTarget.direct),
++      row('Portal1', bps: 512, active: true),
++    ]);
++    expect(geometry.directSlots, isEmpty);
++    expect(geometry.hasDirectLane, isFalse);
++    final live = geometryAt(420, flows: directFlows());
++    expect(live.hasDirectLane, isTrue);
++  });
++
++  test('pathPackets only exists for positive rates and stays on the path', () {
++    const points = [Offset(0, 0), Offset(50, 0), Offset(50, 50)];
++    expect(
++      pathPackets(phase: 0, bytesPerSecond: 0, index: 0, points: points),
++      isEmpty,
++    );
++    final first = pathPackets(phase: 0, bytesPerSecond: 4096, index: 0, points: points);
++    final later = pathPackets(phase: 0.25, bytesPerSecond: 4096, index: 0, points: points);
++    expect(first, hasLength(2));
++    expect(later, hasLength(2));
++    for (final offset in [...first, ...later]) {
++      // Every sample lies on the polyline: x is 0..50 with y 0 or 50 on the
++      // vertical leg, or exactly on the corner.
++      final onHorizontal = offset.dy == 0 && offset.dx >= 0 && offset.dx <= 50;
++      final onVertical = offset.dx == 50 && offset.dy >= 0 && offset.dy <= 50;
++      expect(onHorizontal || onVertical, isTrue);
++    }
++    expect(first[0], isNot(later[0]));
++  });
++
++  test('the cubic portal track flattens into points on the curve', () {
++    const controls = [
++      Offset(76, 233),
++      Offset(92, 233),
++      Offset(208.7, 92.8),
++      Offset(218.3, 82.6),
++    ];
++    final polyline = cubicPolyline(controls);
++    expect(polyline.first, controls.first);
++    expect(polyline.last, controls.last);
++    // Every flattened point lies within the curve's bounding hull.
++    for (final point in polyline) {
++      expect(point.dx, inInclusiveRange(76, 218.3));
++      expect(point.dy, inInclusiveRange(82.6, 233));
++    }
++  });
++}
+diff --git a/test/views/dashboard/portal_filter_circuit_layout_test.dart b/test/views/dashboard/portal_filter_circuit_layout_test.dart
+index 4f98f17c..b4d685cb 100644
+--- a/test/views/dashboard/portal_filter_circuit_layout_test.dart
++++ b/test/views/dashboard/portal_filter_circuit_layout_test.dart
+@@ -137,41 +137,47 @@ void main() {
+     }
+   });
+ 
+-  test('hub sits next to the upper-right of the portal and never covers a card', () {
++  test('portal tracks leave the card horizontally and arrive radially under the minimum pulse', () {
+     for (final width in [320.0, 420.0, 1200.0]) {
+       final layout = PortalCircuitLayout(width: width, flows: flowsWith(10));
+-      final hub = layout.hubRect;
+       final portal = layout.portalCenter;
+-      // Upper-right: above the portal's centre line and to its right.
+-      expect(hub.center.dy, lessThan(portal.dy), reason: 'width $width');
+-      expect(hub.center.dx, greaterThan(portal.dx), reason: 'width $width');
+-      // Fully on-screen.
+-      expect(hub.left, greaterThanOrEqualTo(0), reason: 'width $width');
+-      expect(hub.top, greaterThanOrEqualTo(0), reason: 'width $width');
+-      expect(hub.right, lessThanOrEqualTo(width), reason: 'width $width');
+-      expect(
+-        hub.bottom,
+-        lessThanOrEqualTo(PortalCircuitLayout.height),
+-        reason: 'width $width',
+-      );
+-      // The switch never covers a filter card.
+-      for (final slot in layout.slots) {
+-        expect(hub.overlaps(slot.rect), isFalse,
+-            reason: 'width $width: hub vs ${slot.flow.name}');
++      const hiddenRadius =
++          PortalCircuitLayout.minPulse * PortalCircuitLayout.portalRadius;
++      for (final slot in layout.slots.where((slot) => !slot.direct)) {
++        final from = Offset(
++          slot.rect.center.dx < portal.dx
++              ? slot.rect.right
++              : slot.rect.left,
++          slot.rect.center.dy,
++        );
++        final track = layout.portalTrack(from);
++        expect(track, hasLength(4), reason: 'width $width');
++        // PCB style: the track leaves the card edge horizontally first.
++        expect(track[1].dy, closeTo(from.dy, 0.001), reason: 'width $width');
++        if (from.dx < portal.dx) {
++          expect(track[1].dx, greaterThan(from.dx), reason: 'width $width');
++        } else {
++          expect(track[1].dx, lessThan(from.dx), reason: 'width $width');
++        }
++        // The tip is the covered entry point under the pulsing disc.
++        final entry = track[3];
++        expect(entry, layout.portalHit(from), reason: 'width $width');
++        expect(
++          (entry - portal).distance,
++          lessThanOrEqualTo(hiddenRadius),
++          reason: 'width $width: ${slot.flow.name}',
++        );
++        // The final approach points at the portal centre: the last stretch
++        // stays under the disc while it pulses.
++        final approach = track[3] - track[2];
++        final radial = portal - track[3];
++        expect(
++          approach.dx * radial.dx + approach.dy * radial.dy,
++          greaterThan(0),
++          reason: 'width $width: approach must follow the radial',
++        );
+       }
+     }
+-    // With room on a wide circuit the switch leaves the portal disc.
+-    final wide = PortalCircuitLayout(width: 1200, flows: flowsWith(10));
+-    expect(
+-      wide.hubRect.left,
+-      greaterThan(wide.portalCenter.dx + PortalCircuitLayout.portalRadius),
+-    );
+-    // On a narrow circuit it hugs the disc's upper-right rim instead.
+-    final narrow = PortalCircuitLayout(width: 320, flows: flowsWith(10));
+-    expect(
+-      narrow.hubRect.right,
+-      lessThanOrEqualTo(narrow.rightColumnLeft - PortalCircuitLayout.hubGap),
+-    );
+   });
+ 
+   test('normal track endpoints stay hidden at the minimum pulse scale', () {
+@@ -197,7 +203,7 @@ void main() {
+     }
+   });
+ 
+-  test('direct track endpoint is the hub, never the portal', () {
++  test('a named direct card keeps the upper-right slot away from the portal disc', () {
+     for (final width in [320.0, 420.0, 1200.0]) {
+       final layout = PortalCircuitLayout(
+         width: width,
+@@ -207,26 +213,14 @@ void main() {
+         ],
+       );
+       final direct = layout.slots.single;
+-      final hit = layout.hubHit();
+-      final hub = layout.hubRect;
+-      // The direct lane plugs into the switch's right side.
+-      expect(hit.dx, closeTo(hub.right, 0.001), reason: 'width $width');
+-      expect(hit.dy, closeTo(hub.center.dy, 0.001), reason: 'width $width');
+-      // Not into the portal: the hub never doubles as the portal's target.
++      expect(direct.direct, isTrue);
++      // The direct card sits in the right column, never on the portal lane.
++      expect(direct.rect.left, layout.rightColumnLeft, reason: 'width $width');
+       expect(
+-        (hit - layout.portalCenter).distance,
++        (direct.rect.center - layout.portalCenter).distance,
+         greaterThan(PortalCircuitLayout.portalRadius),
+         reason: 'width $width',
+       );
+-      expect(direct.direct, isTrue);
+     }
+   });
+-
+-  test('hub outgoing cable exits above the widget bounds', () {
+-    final layout = PortalCircuitLayout(width: 420, flows: flowsWith(10));
+-    expect(layout.hubCableFrom.dy, PortalCircuitLayout.hubTop);
+-    expect(layout.hubCableTo.dy, lessThan(0));
+-    expect(layout.hubCableTo.dy, -PortalCircuitLayout.cableExit);
+-    expect(layout.hubCableTo.dx, closeTo(layout.hubRect.center.dx, 0.001));
+-  });
+ }
+diff --git a/test/views/dashboard/portal_filter_circuit_test.dart b/test/views/dashboard/portal_filter_circuit_test.dart
+index cf0b16d4..ef98eab3 100644
+--- a/test/views/dashboard/portal_filter_circuit_test.dart
++++ b/test/views/dashboard/portal_filter_circuit_test.dart
+@@ -1,5 +1,6 @@
+ import 'dart:async';
+ 
++import 'package:fl_clash/common/system.dart' show system;
+ import 'package:fl_clash/core/controller.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+@@ -104,18 +105,14 @@ void main() {
+       ),
+     )));
+     expect(find.text('DIRECT'), findsNothing);
+-    expect(find.text('Direct'), findsOneWidget);
+     expect(find.text('Panel Work'), findsOneWidget);
+     expect(find.text('Video'), findsNothing);
+     expect(find.textContaining('KB/s'), findsOneWidget);
+     final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+-    final hub = tester.getRect(find.text('Direct'));
+     final work = tester.getRect(find.text('Panel Work'));
+-    // The direct switch hub is upper-right; normal filters sit on the left.
+-    expect(hub.center.dx, greaterThan(circuitRect.center.dx));
++    // Normal filters sit on the left; the «Прямо» display lives in the
++    // header hub, not inside the circuit.
+     expect(work.center.dx, lessThan(circuitRect.center.dx));
+-    expect(hub.top, lessThanOrEqualTo(work.top));
+-    expect(hub.top, lessThanOrEqualTo(work.bottom));
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+@@ -147,12 +144,11 @@ void main() {
+     now = now.add(const Duration(seconds: 2));
+     await tester.pump(const Duration(seconds: 1));
+     expect(find.text('Panel Work'), findsNothing);
+-    expect(find.text('Direct'), findsOneWidget);
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+-  testWidgets('narrow screens keep every slot on screen with the hub upper-right', (tester) async {
++  testWidgets('narrow screens keep every slot on screen', (tester) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     tester.view.physicalSize = const Size(320, 700);
+     tester.view.devicePixelRatio = 1.0;
+@@ -174,17 +170,11 @@ void main() {
+         child: const SizedBox(width: 168, height: 204),
+       ),
+     )));
+-    expect(find.text('Direct'), findsOneWidget);
+-    expect(find.text('DIRECT'), findsNothing);
+     final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+-    final hub = tester.getRect(find.text('Direct'));
+-    expect(hub.left, greaterThan(circuitRect.center.dx));
+     for (final name in names) {
+       final rect = tester.getRect(find.text(name));
+       expect(rect.left, greaterThanOrEqualTo(circuitRect.left));
+       expect(rect.right, lessThanOrEqualTo(circuitRect.right));
+-      // The hub is the upper-right corner: it is never below a filter card.
+-      expect(hub.top, lessThanOrEqualTo(rect.top));
+     }
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+@@ -229,55 +219,7 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+-  testWidgets('the hub carries the direct switch label and aggregate rate', (tester) async {
+-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+-    final container = ProviderContainer();
+-    addTearDown(container.dispose);
+-    final now = DateTime.now();
+-    final sink = container.read(portalFlowProvider.notifier);
+-    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+-    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+-    await tester.pumpWidget(host(container, const SizedBox(
+-      width: 420,
+-      child: PortalFilterCircuit(
+-        subscriptionFilters: ['Panel Work'],
+-        child: SizedBox(width: 168, height: 204),
+-      ),
+-    )));
+-    // Localized switch label; no separate DIRECT card exists any more.
+-    expect(find.text('Direct'), findsOneWidget);
+-    expect(find.text('DIRECT'), findsNothing);
+-    // No traffic through DIRECT yet: honest dash, no invented rate.
+-    expect(find.text('—'), findsOneWidget);
+-    final hub = tester.getRect(find.text('Direct'));
+-    final circuit = tester.getRect(find.byType(PortalFilterCircuit));
+-    expect(hub.center.dx, greaterThan(circuit.center.dx));
+-    expect(hub.top, lessThan(circuit.center.dy));
+-    expect(tester.takeException(), isNull);
+-    await tester.pumpWidget(const SizedBox.shrink());
+-  });
+-
+-  testWidgets('the hub label follows the app locale', (tester) async {
+-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+-    final container = ProviderContainer();
+-    addTearDown(container.dispose);
+-    await tester.pumpWidget(host(
+-      container,
+-      const SizedBox(
+-        width: 420,
+-        child: PortalFilterCircuit(
+-          subscriptionFilters: ['Panel Work'],
+-          child: SizedBox(width: 168, height: 204),
+-        ),
+-      ),
+-      locale: 'ru',
+-    ));
+-    expect(find.text('Прямо'), findsOneWidget);
+-    expect(tester.takeException(), isNull);
+-    await tester.pumpWidget(const SizedBox.shrink());
+-  });
+-
+-  testWidgets('a named filter whose chain exits DIRECT keeps its own upper-right card and feeds the hub', (tester) async {
++  testWidgets('a named filter whose chain exits DIRECT keeps its own upper-right card', (tester) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     final container = ProviderContainer();
+     addTearDown(container.dispose);
+@@ -299,13 +241,11 @@ void main() {
+     final chat = tester.getRect(find.text('Chat'));
+     expect(work.center.dx, greaterThan(circuitRect.center.dx));
+     expect(chat.center.dx, lessThan(circuitRect.center.dx));
+-    // The card shows its own rate and the hub the same aggregate (4.0 KB/s
+-    // twice: card + hub); the portal card keeps its own 2.0 KB/s.
+-    expect(find.text('4.0 KB/s'), findsNWidgets(2));
++    // The card shows its own rate; the hub aggregate lives in the header now.
++    expect(find.text('4.0 KB/s'), findsOneWidget);
+     expect(find.text('2.0 KB/s'), findsOneWidget);
+     // No separate DIRECT card exists: the hub is the direct display.
+     expect(find.text('DIRECT'), findsNothing);
+-    expect(find.text('Direct'), findsOneWidget);
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+@@ -378,7 +318,7 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+-  testWidgets('a rapid double tap cycles the persisted display mode', (tester) async {
++  testWidgets('corner cards stay name-only and ignore the strip display cycling', (tester) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     final container = ProviderContainer();
+     addTearDown(container.dispose);
+@@ -393,43 +333,24 @@ void main() {
+         child: SizedBox(width: 168, height: 204),
+       ),
+     )));
+-    // Default mode 1: icon + name on the card.
+-    expect(container.read(portalDisplayProvider), 1);
+-    expect(find.byType(GlyphIcon), findsOneWidget);
++    // The corner card is always name only: no filter glyph, whatever the
++    // strip's own display mode says.
++    expect(find.text('Panel Work'), findsOneWidget);
++    expect(find.byType(GlyphIcon), findsNothing);
++    container.read(portalDisplayProvider.notifier).cycle();
++    await tester.pump();
++    expect(find.byType(GlyphIcon), findsNothing);
++    expect(find.text('Panel Work'), findsOneWidget);
++    // A double tap on the card must not cycle the persisted display: that
++    // hidden trick belongs to the strip's chips alone.
+     await tester.tap(find.text('Panel Work'));
+     await tester.pump(const Duration(milliseconds: 60));
+     await tester.tap(find.text('Panel Work'));
+     await tester.pump(const Duration(milliseconds: 400));
+-    // Mode 2: name only; the choice is persisted in the settings.
++    // Still mode 2 from the strip-side cycle above: the card tap changed
++    // nothing.
+     expect(container.read(portalDisplayProvider), 2);
+     expect(container.read(appSettingProvider).portalDisplay, 2);
+-    expect(find.byType(GlyphIcon), findsNothing);
+-    expect(find.text('Panel Work'), findsOneWidget);
+-    expect(tester.takeException(), isNull);
+-    await tester.pumpWidget(const SizedBox.shrink());
+-  });
+-
+-  testWidgets('two separated single taps do not change the display mode', (tester) async {
+-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+-    final container = ProviderContainer();
+-    addTearDown(container.dispose);
+-    final now = DateTime.now();
+-    final sink = container.read(portalFlowProvider.notifier);
+-    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+-    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+-    await tester.pumpWidget(host(container, const SizedBox(
+-      width: 420,
+-      child: PortalFilterCircuit(
+-        subscriptionFilters: ['Panel Work'],
+-        child: SizedBox(width: 168, height: 204),
+-      ),
+-    )));
+-    await tester.tap(find.text('Panel Work'));
+-    await tester.pump(const Duration(milliseconds: 800));
+-    await tester.tap(find.text('Panel Work'));
+-    await tester.pump(const Duration(milliseconds: 800));
+-    expect(container.read(portalDisplayProvider), 1);
+-    expect(find.byType(GlyphIcon), findsOneWidget);
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+@@ -619,13 +540,184 @@ void main() {
+     final cardBox = tester.getRect(
+       find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first,
+     );
+-    // The speed sits at the card's right edge; the neutral route mark leads.
+-    expect(rate.right, closeTo(cardBox.right - 8, 1));
++    // The speed plate sits at the card's right edge, inside its padding, and
++    // is never clipped; the neutral route mark leads.
++    expect(rate.right, closeTo(cardBox.right - 9, 1));
++    expect(rate.right, lessThanOrEqualTo(cardBox.right));
+     expect(find.text('·'), findsOneWidget);
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
++  testWidgets('the strip focus shows split rates and highlights only real movement', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    var now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 1024)}, now);
++    await tester.pumpWidget(host(container, SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: ['Panel Work'],
++        clock: () => now,
++        child: const SizedBox(width: 168, height: 204),
++      ),
++    )));
++    Container card() => tester.widget<Container>(
++      find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first,
++    );
++    Color border() {
++      final decoration = card().decoration as ShapeDecoration;
++      return (decoration.shape as RoundedSuperellipseBorder).side.color;
++    }
++
++    // Unfocused: the combined rate, a dimmed border.
++    expect(find.text('5.0 KB/s'), findsOneWidget);
++    expect(border(), laneColor(1).withValues(alpha: 0.65));
++
++    // Focused while the wire moves: split up/down rates and a full-colour
++    // highlight.
++    container.read(portalFilterFocusProvider.notifier).select('Panel Work');
++    await tester.pump();
++    expect(find.text('↑ 4.0 · ↓ 1.0 KB/s'), findsOneWidget);
++    expect(find.text('5.0 KB/s'), findsNothing);
++    expect(border(), laneColor(1));
++
++    // Three seconds later the row is stale: split rates stay honest at zero,
++    // but the highlight leaves — no movement, no highlight.
++    now = now.add(const Duration(seconds: 3));
++    await tester.pump(const Duration(seconds: 1));
++    expect(find.text('↑ 0.0 · ↓ 0.0 KB/s'), findsOneWidget);
++    expect(border(), laneColor(1).withValues(alpha: 0.65));
++
++    // A focus without a matching visible card changes nothing.
++    container.read(portalFilterFocusProvider.notifier).select('Missing');
++    await tester.pump();
++    expect(find.textContaining('↑'), findsNothing);
++
++    // Clearing the focus returns the combined rate.
++    container.read(portalFilterFocusProvider.notifier).clear();
++    await tester.pump();
++    expect(find.text('0.0 KB/s'), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('the second line leads with the flag and the real route country name', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(connection('a', ['🇭🇰 Hong Kong', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
++    await tester.pumpWidget(host(container, const SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: ['Panel Work'],
++        child: SizedBox(width: 168, height: 204),
++      ),
++    )));
++    expect(find.text('🇭🇰 Hong Kong'), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('an unknown route country shows the honest code, never an invented name', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    // Cuba is a real flag but not in the label map: the code itself shows.
++    sink.onRequest(connection('a', ['🇨🇺 Havana', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
++    await tester.pumpWidget(host(container, const SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: ['Panel Work'],
++        child: SizedBox(width: 168, height: 204),
++      ),
++    )));
++    expect(find.text('🇨🇺 CU'), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('a long country label runs behind the opaque speed plate', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(connection('a', ['🇦🇪 Dubai', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
++    await tester.pumpWidget(host(container, const SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: ['Panel Work'],
++        child: SizedBox(width: 168, height: 204),
++      ),
++    )));
++    final card = find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first;
++    final stack = tester.widget<Stack>(
++      find.descendant(of: card, matching: find.byType(Stack)).first,
++    );
++    // The country text leads (first child); the opaque plate is painted last,
++    // over it, so a long name hides behind it while the speed stays on top.
++    expect(stack.children, hasLength(2));
++    expect((stack.children.last as Align).alignment, Alignment.centerRight);
++    final plate = tester.widget<Container>(
++      find.descendant(of: find.byWidget(stack.children.last), matching: find.byType(Container)).first,
++    );
++    expect(plate.padding, isNotNull);
++    // The speed itself is fully inside the card: never clipped.
++    final rate = tester.getRect(find.text('4.0 KB/s'));
++    final cardBox = tester.getRect(card);
++    expect(rate.left, greaterThanOrEqualTo(cardBox.left));
++    expect(rate.right, lessThanOrEqualTo(cardBox.right));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('on TV the corner cards are not focusable and stay inert', (tester) async {
++    system.setTVForTesting(true);
++    addTearDown(() => system.setTVForTesting(false));
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final now = DateTime.now();
++    final sink = container.read(portalFlowProvider.notifier);
++    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
++    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
++    await tester.pumpWidget(host(container, const SizedBox(
++      width: 420,
++      child: PortalFilterCircuit(
++        subscriptionFilters: ['Panel Work'],
++        child: SizedBox(width: 168, height: 204),
++      ),
++    )));
++    // A long press opens no detail panel on TV.
++    await tester.longPress(find.text('Panel Work'));
++    await tester.pump();
++    await tester.pump();
++    expect(find.text('No connection data yet'), findsNothing);
++    // The cards are excluded from D-pad focus traversal.
++    expect(
++      find.ancestor(
++        of: find.text('Panel Work'),
++        matching: find.byWidgetPredicate(
++          (widget) => widget is ExcludeFocus && widget.excluding,
++        ),
++      ),
++      findsWidgets,
++    );
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   test('packet samples only exist for positive rates and advance along the lane', () {
+     const from = Offset(10, 100);
+     const to = Offset(110, 100);
+@@ -805,7 +897,6 @@ void main() {
+       // The 1024-byte burst lands at the same instant it was requested: a
+       // sub-250 ms interval establishes activity at zero displayed speed.
+       expect(find.text('0.0 KB/s'), findsOneWidget);
+-      expect(find.text('Direct'), findsOneWidget);
+     } finally {
+       await tester.pumpWidget(const SizedBox.shrink());
+       container.dispose();
+diff --git a/test/views/dashboard/portal_filter_flow_test.dart b/test/views/dashboard/portal_filter_flow_test.dart
+index 74448cd8..102a3a8f 100644
+--- a/test/views/dashboard/portal_filter_flow_test.dart
++++ b/test/views/dashboard/portal_filter_flow_test.dart
+@@ -58,6 +58,25 @@ void main() {
+     expect(rows.last.active, isTrue);
+   });
+ 
++  test('one event with both directions yields a combined rate, never double', () {
++    final ledger = PortalFilterFlowLedger();
++    ledger.onRequest(connection('a', ['node', 'Work']), start);
++    ledger.onTraffic({'a': (upload: 4096, download: 2048)}, after(1));
++    final row = ledger
++        .visible(['Work'], after(1))
++        .singleWhere((row) => row.name == 'Work');
++    // The combined rate is the honest sum of the split rates. A regression
++    // that summed the split rates on top of the per-direction bytes would
++    // double-count; this pins the exact contract.
++    expect(row.uploadBytesPerSecond, 4096);
++    expect(row.downloadBytesPerSecond, 2048);
++    expect(
++      row.bytesPerSecond,
++      row.uploadBytesPerSecond + row.downloadBytesPerSecond,
++    );
++    expect(row.bytesPerSecond, 6144);
++  });
++
+   test(
+     'five-minute activity window expires without new bytes; no fake motion',
+     () {
+diff --git a/test/views/dashboard/portal_route_country_test.dart b/test/views/dashboard/portal_route_country_test.dart
+new file mode 100644
+index 00000000..67c871b4
+--- /dev/null
++++ b/test/views/dashboard/portal_route_country_test.dart
+@@ -0,0 +1,24 @@
++import 'package:flutter_test/flutter_test.dart';
++
++import 'package:fl_clash/views/dashboard/portal_route_country.dart';
++
++void main() {
++  test('a known code gets its real name in English and Russian', () {
++    expect(routeCountryLabel('HK', russian: false), 'Hong Kong');
++    expect(routeCountryLabel('hk', russian: false), 'Hong Kong');
++    expect(routeCountryLabel('HK', russian: true), 'Гонконг');
++    expect(routeCountryLabel('DE', russian: true), 'Германия');
++    expect(routeCountryLabel('US', russian: false), 'United States');
++  });
++
++  test('an unknown code shows the honest code, never an invented country', () {
++    expect(routeCountryLabel('CU', russian: false), 'CU');
++    expect(routeCountryLabel('CU', russian: true), 'CU');
++  });
++
++  test('a neutral route has no country label at all', () {
++    expect(routeCountryLabel(null, russian: false), '');
++    expect(routeCountryLabel('', russian: true), '');
++    expect(routeCountryLabel('x', russian: false), '');
++  });
++}
