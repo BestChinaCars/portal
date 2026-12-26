@@ -1,0 +1,58 @@
+diff --git a/lib/models/clash_config.dart b/lib/models/clash_config.dart
+index 696bb45f873d94801bedb438f640724a0d4df056..594f2a4bdda74869eaf21e4aeb92bcc6b849cf23 100644
+--- a/lib/models/clash_config.dart
++++ b/lib/models/clash_config.dart
+@@ -1240,8 +1240,8 @@ abstract class Dns with _$Dns {
+     String fakeIpRange,
+     @Default('') @JsonKey(name: 'fake-ip-range6') String fakeIpRange6,
+     @Default([
+-      'dns.msftnsci.com',
+-      'www.msftnsci.com',
++      'dns.msftncsi.com',
++      'www.msftncsi.com',
+       'www.msftconnecttest.com',
+     ])
+     @JsonKey(name: 'fake-ip-filter')
+diff --git a/lib/models/generated/clash_config.freezed.dart b/lib/models/generated/clash_config.freezed.dart
+index fe7f57f05b2f1f8b43bb12d8cf5211452bf921eb..b715f444be58055798f301889eae14b33e9e2d20 100644
+--- a/lib/models/generated/clash_config.freezed.dart
++++ b/lib/models/generated/clash_config.freezed.dart
+@@ -4612,7 +4612,7 @@ return $default(_that.enable,_that.listen,_that.listenRoutingMark,_that.preferH3
+ @JsonSerializable()
+ 
+ class _Dns implements Dns {
+-  const _Dns({this.enable = false, this.listen = '', @JsonKey(name: 'listen-routing-mark') this.listenRoutingMark = 0, @JsonKey(name: 'prefer-h3') this.preferH3 = false, @JsonKey(name: 'use-hosts') this.useHosts = true, @JsonKey(name: 'use-system-hosts') this.useSystemHosts = true, @JsonKey(name: 'respect-rules') this.respectRules = false, this.ipv6 = false, @JsonKey(name: 'ipv6-timeout') this.ipv6Timeout = 100, @JsonKey(name: 'cache-algorithm') this.cacheAlgorithm = DnsCacheAlgorithm.lru, @JsonKey(name: 'cache-max-size') this.cacheMaxSize = 4096, @JsonKey(name: 'default-nameserver')  List<String> defaultNameserver = const ['8.8.8.8', '1.1.1.1'], @JsonKey(name: 'enhanced-mode') this.enhancedMode = DnsMode.redirHost, @JsonKey(name: 'fake-ip-range') this.fakeIpRange = '198.18.0.1/16', @JsonKey(name: 'fake-ip-range6') this.fakeIpRange6 = '', @JsonKey(name: 'fake-ip-filter')  List<String> fakeIpFilter = const ['dns.msftnsci.com', 'www.msftnsci.com', 'www.msftconnecttest.com'], @JsonKey(name: 'fake-ip-filter-mode') this.fakeIpFilterMode = FakeIpFilterMode.blacklist, @JsonKey(name: 'fake-ip-ttl') this.fakeIpTtl = 1, @JsonKey(name: 'nameserver-policy')  Map<String, String> nameserverPolicy = const {},  List<String> nameserver = const ['https://dns.google/dns-query', 'https://cloudflare-dns.com/dns-query'],  List<String> fallback = const [], @JsonKey(name: 'fallback-lazy-query') this.fallbackLazyQuery = false, @JsonKey(name: 'proxy-server-nameserver')  List<String> proxyServerNameserver = const [], @JsonKey(name: 'proxy-server-nameserver-policy')  Map<String, String> proxyServerNameserverPolicy = const {}, @JsonKey(name: 'direct-nameserver')  List<String> directNameserver = const [], @JsonKey(name: 'direct-nameserver-follow-policy') this.directNameserverFollowPolicy = false, @JsonKey(name: 'fallback-filter') this.fallbackFilter = const FallbackFilter()}): _defaultNameserver = defaultNameserver,_fakeIpFilter = fakeIpFilter,_nameserverPolicy = nameserverPolicy,_nameserver = nameserver,_fallback = fallback,_proxyServerNameserver = proxyServerNameserver,_proxyServerNameserverPolicy = proxyServerNameserverPolicy,_directNameserver = directNameserver;
++  const _Dns({this.enable = false, this.listen = '', @JsonKey(name: 'listen-routing-mark') this.listenRoutingMark = 0, @JsonKey(name: 'prefer-h3') this.preferH3 = false, @JsonKey(name: 'use-hosts') this.useHosts = true, @JsonKey(name: 'use-system-hosts') this.useSystemHosts = true, @JsonKey(name: 'respect-rules') this.respectRules = false, this.ipv6 = false, @JsonKey(name: 'ipv6-timeout') this.ipv6Timeout = 100, @JsonKey(name: 'cache-algorithm') this.cacheAlgorithm = DnsCacheAlgorithm.lru, @JsonKey(name: 'cache-max-size') this.cacheMaxSize = 4096, @JsonKey(name: 'default-nameserver')  List<String> defaultNameserver = const ['8.8.8.8', '1.1.1.1'], @JsonKey(name: 'enhanced-mode') this.enhancedMode = DnsMode.redirHost, @JsonKey(name: 'fake-ip-range') this.fakeIpRange = '198.18.0.1/16', @JsonKey(name: 'fake-ip-range6') this.fakeIpRange6 = '', @JsonKey(name: 'fake-ip-filter')  List<String> fakeIpFilter = const ['dns.msftncsi.com', 'www.msftncsi.com', 'www.msftconnecttest.com'], @JsonKey(name: 'fake-ip-filter-mode') this.fakeIpFilterMode = FakeIpFilterMode.blacklist, @JsonKey(name: 'fake-ip-ttl') this.fakeIpTtl = 1, @JsonKey(name: 'nameserver-policy')  Map<String, String> nameserverPolicy = const {},  List<String> nameserver = const ['https://dns.google/dns-query', 'https://cloudflare-dns.com/dns-query'],  List<String> fallback = const [], @JsonKey(name: 'fallback-lazy-query') this.fallbackLazyQuery = false, @JsonKey(name: 'proxy-server-nameserver')  List<String> proxyServerNameserver = const [], @JsonKey(name: 'proxy-server-nameserver-policy')  Map<String, String> proxyServerNameserverPolicy = const {}, @JsonKey(name: 'direct-nameserver')  List<String> directNameserver = const [], @JsonKey(name: 'direct-nameserver-follow-policy') this.directNameserverFollowPolicy = false, @JsonKey(name: 'fallback-filter') this.fallbackFilter = const FallbackFilter()}): _defaultNameserver = defaultNameserver,_fakeIpFilter = fakeIpFilter,_nameserverPolicy = nameserverPolicy,_nameserver = nameserver,_fallback = fallback,_proxyServerNameserver = proxyServerNameserver,_proxyServerNameserverPolicy = proxyServerNameserverPolicy,_directNameserver = directNameserver;
+   factory _Dns.fromJson(Map<String, dynamic> json) => _$DnsFromJson(json);
+ 
+ @override@JsonKey() final  bool enable;
+diff --git a/lib/models/generated/clash_config.g.dart b/lib/models/generated/clash_config.g.dart
+index 5b9079fda7cb25bf6c9a9ed5160ef5001804e70c..0586e29c0a9724ded23979f3a50fd10e1f4f47e9 100644
+--- a/lib/models/generated/clash_config.g.dart
++++ b/lib/models/generated/clash_config.g.dart
+@@ -380,7 +380,7 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
+       (json['fake-ip-filter'] as List<dynamic>?)
+           ?.map((e) => e as String)
+           .toList() ??
+-      const ['dns.msftnsci.com', 'www.msftnsci.com', 'www.msftconnecttest.com'],
++      const ['dns.msftncsi.com', 'www.msftncsi.com', 'www.msftconnecttest.com'],
+   fakeIpFilterMode:
+       $enumDecodeNullable(
+         _$FakeIpFilterModeEnumMap,
+diff --git a/lib/views/about.dart b/lib/views/about.dart
+index 6646468be2fa38a6568bd18e81f5d6a85294459f..287479375ddbc64958a83d7774dc79923f460219 100644
+--- a/lib/views/about.dart
++++ b/lib/views/about.dart
+@@ -194,6 +194,12 @@ class AboutView extends ConsumerWidget {
+                 url: 'https://github.com/$_upstreamRepository',
+                 label: 'github.com/$_upstreamRepository',
+               ),
++              _buildLinkItem(
++                glyph: AppGlyphs.code,
++                title: context.appLocalizations.aboutPortal,
++                url: 'https://github.com/$repository',
++                label: 'github.com/$repository',
++              ),
+             ],
+           ),
+           generateSection(

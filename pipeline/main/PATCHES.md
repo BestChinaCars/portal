@@ -327,3 +327,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 327 (pipeline-only)
 
 - Requirement: R-MAIN-054. PATCH 326 -> 327; Android versionCode 2026127327.
+
+
+## 109-dns-defaults-about-link.patch
+
+- Requirement: R-MAIN-055. Product commit `7bb395df` (4 product paths); patch SHA-256 `1dd5425aa1e913d90a2a610d42cdfa788420aedc6b84ee3ddc92f634c8545013`, 6979 bytes.
+- Change: Dns fake-ip-filter defaults 'dns.msftncsi.com', 'www.msftncsi.com' in model and generated code (matches prizrak-core v1.19.35); About -> Built on adds the Portal repository link (github.com/saved-j/portal).
+- Verification: about_test passed, dns_override_test defaults test passed; replay passed.
+
+## Release driver patch 328 (pipeline-only)
+
+- Requirement: R-MAIN-056. PATCH 327 -> 328; Android versionCode 2026127328.

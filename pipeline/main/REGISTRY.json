@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "80a2ff70071d0739e71e550224482120547aa824",
+ "product_tree": "333da62600a6d857ab6baf4c76c362485bd9f841",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2314,6 +2314,20 @@
    ],
    "sha256": "2a5772cfabeb094e89cede39c52d6f638b9d1905db529763981ecbf9c44f9cc2",
    "bytes": 285553
+  },
+  {
+   "id": "dns-defaults-about-link",
+   "file": "109-dns-defaults-about-link.patch",
+   "title": "DNS fake-ip-filter defaults match the core spelling; About links the Portal repository again",
+   "requirement": "R-MAIN-055: owner 27 Dec 02:36 \u2014 model defaults fixed (msftncsi) and the About page shows the github.com/saved-j/portal link again.",
+   "paths": [
+    "lib/models/clash_config.dart",
+    "lib/models/generated/clash_config.freezed.dart",
+    "lib/models/generated/clash_config.g.dart",
+    "lib/views/about.dart"
+   ],
+   "sha256": "1dd5425aa1e913d90a2a610d42cdfa788420aedc6b84ee3ddc92f634c8545013",
+   "bytes": 6979
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

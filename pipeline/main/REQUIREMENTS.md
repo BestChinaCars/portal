@@ -361,3 +361,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-054: Advance the release driver to patch 327
 
 - Status: pipeline-only; Android versionCode 2026127327.
+
+
+## R-MAIN-055: DNS defaults spelling and the About repository link
+
+- Source: owner 27 Dec 02:36 ("да, правь модель и возвращай в абоут ссылку на наш репо").
+- Status: product commit `7bb395df`, patch 109; about_test and the dns defaults test passed. The DnsOverrideKey parity test still fails: prizrak-core adds RawDNS key fake-ip-disable-mapping which the Dart model lacks.
+
+## R-MAIN-056: Advance the release driver to patch 328
+
+- Status: pipeline-only; Android versionCode 2026127328.
