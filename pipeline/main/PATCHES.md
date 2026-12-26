@@ -237,3 +237,16 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-038. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 318 -> 319 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
 - Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 319 = 2026127319`, suffix 319, greater than patch 318's `2026127318` - monotonic.
 - Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports zero differing paths, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
+
+
+## 101-dashboard-side-bus-sky-notification.patch
+
+- Requirement: R-MAIN-039. Product commit `0641615d` (20 product paths); patch SHA-256 `40d0a6221ae2add97b607ae9166fcf8212cf37111b7fb9d3e0fa0c7541804b9e`, 213162 bytes.
+- Change: edge bus with one wire per filter card entering the Settings/Subscriptions buttons from below and the header chains Settings->Apps->top, Subscriptions->Connections->knee->top with the Direct/kB/s label at the knee; ordinary card->disc tracks become horizontal/45-degree/orthogonal segments; portal sky: nebulae drift visibly, planets leave past the rim without shrinking and a surviving planet no longer jumps when its neighbour leaves; notification ping refreshes while the screen is interactive and coalesces while it is off (PowerManager.isInteractive + ACTION_SCREEN_ON/OFF); a focused card keeps its thick rim regardless of traffic; the card country/flag comes from the actually selected outbound (DIRECT shows the Direct label); the connections button is restored with Direct and its rate beside it.
+- Verification: integrated dashboard+providers+xray gate 1577 passed, analyzer clean, `git diff --check` clean; NotificationRefreshGateTest 7/7 JVM tests passed; full main replay passed. No platform build was run in this step.
+
+## Release driver patch 320 (pipeline-only)
+
+- Requirement: R-MAIN-040. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 319 -> 320 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
+- Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 320 = 2026127320`, suffix 320, greater than patch 319's `2026127319` - monotonic.
+- Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports zero differing paths, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.

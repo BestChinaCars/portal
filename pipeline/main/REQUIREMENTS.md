@@ -270,3 +270,18 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set release driver `PATCH = 319` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly.
 - Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
 - Status: pipeline-only commit; recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 319 = 2026127319`, suffix 319, greater than patch 318's `2026127318`. Driver tests and main replay passed. No platform build or packaging was run.
+
+
+## R-MAIN-039: Owner 0.8.01 defect fixes after the installed 319 review
+
+- Source: owner feedback on the installed 319 build of 26 Dec 2026 (flags, focus rim, header button, Direct label, side bus, sky motion) and his choice of the screen-interactive notification gate (option A).
+- Requirement: edge bus with one wire per card into the corner buttons (bottom entry), Settings->Apps->top and Subscriptions->Connections->knee->top with the Direct/kB/s knee label; card->disc tracks angular; nebulae drift visibly; planets exit past the rim without shrinking; the surviving planet does not jump; notification ping refreshes while the screen is interactive; focused card keeps its rim; country/flag from the selected outbound, DIRECT shows the Direct label; connections button restored with Direct and its rate beside it.
+- Acceptance: RED/GREEN widget/geometry tests, NotificationRefreshGateTest 7/7, dashboard+providers gate 1577 passed, analyzer clean, main replay with zero differing paths and reverse pass.
+- Status: product commit `0641615d`, patch 101. Gate green; JVM gate passed; main replay passed. No build/install/publication in this step.
+
+## R-MAIN-040: Advance the release driver to patch 320
+
+- Source: owner freeze order for the 0.8.01 verification candidate.
+- Requirement: set release driver `PATCH = 320` (pipeline file, no product patch); preserve the monotonic versionCode invariant.
+- Acceptance: driver tests; main replay with zero differing paths and reverse pass.
+- Status: pipeline-only commit; recomputed Android versionCode `2026127320`. Driver tests and main replay passed. No platform build or packaging was run.

@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "73e9cfb653dc09de735bcebb608df21d76cae62a",
+ "product_tree": "767dff196622de5880df383c1d638c67ccb514de",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2137,6 +2137,36 @@
    ],
    "sha256": "fbb2bd48afc007185cc731e04bdaad8cb72c6057a9eee0f45bf0ad8a794a2f08",
    "bytes": 87624
+  },
+  {
+   "id": "dashboard-side-bus-sky-notification",
+   "file": "101-dashboard-side-bus-sky-notification.patch",
+   "title": "Side bus, portal sky motion, notification screen-interactive gate, focus rim, route country, header readout",
+   "requirement": "R-MAIN-039: owner 0.8.01 defect fixes on the installed 319 \u2014 the edge bus with one wire per filter card into the corner buttons, planets leaving past the rim without shrinking and no survivor jump, nebulae visibly drifting, notification ping refreshing while the screen is interactive, a persistent focus rim, route country/flag from the actually selected outbound, and the connections button restored with DIRECT and its rate beside it.",
+   "paths": [
+    "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
+    "android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt",
+    "android/tests/service/NotificationRefreshGateTest.kt",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/portal_gateway.dart",
+    "lib/views/dashboard/portal_route_country.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_direct_bus_test.dart",
+    "test/views/dashboard/portal_filter_circuit_layout_test.dart",
+    "test/views/dashboard/portal_filter_circuit_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_geometry_test.dart",
+    "test/views/dashboard/portal_hub_hidden_gate_test.dart",
+    "test/views/dashboard/portal_route_country_test.dart",
+    "test/views/dashboard/portal_side_bus_contract_test.dart",
+    "test/views/dashboard/portal_ui317_integration_test.dart"
+   ],
+   "sha256": "40d0a6221ae2add97b607ae9166fcf8212cf37111b7fb9d3e0fa0c7541804b9e",
+   "bytes": 213162
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
