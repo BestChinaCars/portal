@@ -20,6 +20,7 @@ import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
@@ -33,6 +34,7 @@ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
         tutorialScreenCloser,
         tutorialScreenOpened;
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+import 'package:fl_clash/widgets/widgets.dart' show CommonTargetIcon;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,6 +111,7 @@ void main() {
     List<Group> groups = const [],
     bool running = false,
     String? logoPath,
+    DateTime Function()? clock,
   }) {
     container = ProviderContainer(
       overrides: [
@@ -146,6 +149,7 @@ void main() {
             ),
           ),
         ),
+        portalFilterClockProvider.overrideWithValue(clock ?? DateTime.now),
       ],
     );
     globalState.container = container;
@@ -168,7 +172,11 @@ void main() {
     }
   }
 
-  Future<void> pump(WidgetTester tester, {Widget? child}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    Widget? child,
+    String locale = 'en',
+  }) async {
     tester.view.physicalSize = const Size(450, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -177,7 +185,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          locale: const Locale('en'),
+          locale: Locale(locale),
           child: child ?? const Scaffold(body: HeroDashboard()),
         ),
       ),
@@ -231,11 +239,371 @@ void main() {
     await pump(tester);
     final circuit = find.byType(PortalFilterCircuit);
     expect(circuit, findsOneWidget);
-    // No separate DIRECT card: the hub is the direct switch's display.
+    // No separate DIRECT card: the «Прямо» hub label lives in the header.
     expect(find.descendant(of: circuit, matching: find.text('DIRECT')), findsNothing);
-    expect(find.descendant(of: circuit, matching: find.text('Direct')), findsOneWidget);
+    expect(find.text('Direct'), findsOneWidget);
     expect(find.descendant(of: circuit, matching: find.text('Panel Filter')), findsOneWidget);
     expect(find.descendant(of: circuit, matching: find.text('Other Filter')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the header hub shows the DIRECT aggregate rate and still opens connections', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    final now = DateTime.now();
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(TrackerInfo(
+      id: 'real', start: now, metadata: const Metadata(),
+      chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
+    ), now.subtract(const Duration(seconds: 1)));
+    flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
+    await pump(tester);
+    // The hub occupies the old connections button: label plus aggregate.
+    // The rate appears twice: on the hub and on the named direct card that
+    // feeds it.
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('6.0 KB/s'), findsNWidgets(2));
+    // A tap still opens the connections destination: the pushed page on a
+    // phone, the root page switch on a desktop.
+    await tester.tap(find.text('Direct'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // The double-tap deadline delays the tap by 300 ms, so the push lands at
+    // the end of the advance and the entrance builds on the next frames.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final opened = find.byType(ConnectionFeedsView).evaluate().isNotEmpty ||
+        container.read(currentPageLabelProvider) == PageLabel.connections;
+    expect(opened, isTrue);
+    // Close the opened destination so its poll timers do not outlive the test.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    if (navigator.canPop()) {
+      navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the hub rate expires to zero after the direct flow goes idle', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    var now = DateTime.now();
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ], clock: () => now);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(TrackerInfo(
+      id: 'real', start: now, metadata: const Metadata(),
+      chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
+    ), now.subtract(const Duration(seconds: 1)));
+    flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
+    await pump(tester);
+    // Live: the hub and the named direct card both show the aggregate rate.
+    expect(find.text('6.0 KB/s'), findsNWidgets(2));
+
+    // The wire goes silent. After the live window expires, the existing
+    // one-second circuit refresh must bring the hub to an honest zero —
+    // no new traffic event, no new timer.
+    now = now.add(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('0.0 KB/s'), findsNWidgets(2));
+    expect(find.text('6.0 KB/s'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the bus packet ticker stops when the direct flow goes idle', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    var now = DateTime.now();
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(TrackerInfo(
+      id: 'real', start: now, metadata: const Metadata(),
+      chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
+    ), now.subtract(const Duration(seconds: 1)));
+    flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
+    final hubKey = GlobalKey();
+    final circuitKey = GlobalKey();
+    try {
+      await pump(tester, child: PortalVisualFocusScope(
+        child: PortalDirectBusOverlay(
+          hubKey: hubKey,
+          circuitKey: circuitKey,
+          subscriptionFilters: const ['Panel Filter'],
+          clock: () => now,
+          child: Column(
+            children: [
+              SizedBox(key: hubKey, width: 48, height: 48),
+              const SizedBox(height: 8),
+              PortalFilterCircuit(
+                key: circuitKey,
+                subscriptionFilters: const ['Panel Filter'],
+                clock: () => now,
+                child: const SizedBox(width: 168, height: 204),
+              ),
+            ],
+          ),
+        ),
+      ));
+      await tester.pump();
+      // Live: both motion consumers run their packet tickers.
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      // Silent wire: the shared refresh must stop the bus packets together
+      // with the circuit's own lanes, with no new traffic event.
+      now = now.add(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets('the session bytes stay visible above the group mark', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      const Group(
+        type: GroupType.Selector,
+        name: 'Auto',
+        hidden: false,
+        now: 'Node 0',
+        icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        all: [Proxy(name: 'Node 0', type: 'ss')],
+      ),
+    ]);
+    container.read(totalTrafficProvider.notifier).value =
+        const Traffic(up: 1258291, down: 300000);
+    await pump(tester);
+    // The session counter stays at the top of the lit portal, and the
+    // group's own art stays in the centre.
+    expect(find.text('↓ 293KB · ↑ 1.2MB'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PortalGatewayCore),
+        matching: find.byType(CommonTargetIcon),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('tapping any blank space clears the visual focus only', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', ['Node 0'], now: 'Node 0'),
+      _group('Beta', ['Node 1'], now: 'Node 1'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    container.read(portalGroupProvider.notifier).pick('Auto');
+    container.read(portalFilterFocusProvider.notifier).select('Auto');
+    await tester.pump();
+    expect(container.read(portalFilterFocusProvider), 'Auto');
+    // Blank space far from the strip: just right of the header title.
+    final title = tester.getRect(find.text('portal-connect'));
+    await tester.tapAt(Offset(title.right + 10, title.center.dy));
+    await tester.pump();
+    // Visual focus cleared; the group selection never moved.
+    expect(container.read(portalFilterFocusProvider), isNull);
+    expect(container.read(portalGroupProvider), 'Auto');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the hub label follows the app locale', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester, locale: 'ru');
+    expect(find.text('Прямо'), findsOneWidget);
+    expect(find.text('Direct'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the hub keeps the double-tap badge trick', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    expect(container.read(portalConnectionsBadgeProvider), isFalse);
+    await tester.tap(find.text('Direct'));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.text('Direct'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(portalConnectionsBadgeProvider), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the lit portal shows the session transferred bytes on top, elapsed below', (tester) async {
+    setUp_(profiles: [_profile()], running: true);
+    container.read(totalTrafficProvider.notifier).value =
+        const Traffic(up: 1258291, down: 300000);
+    await pump(tester);
+    // Top: the session's download+upload from the core's own counters.
+    expect(find.text('↓ 293KB · ↑ 1.2MB'), findsOneWidget);
+    // Bottom: the elapsed time stays.
+    expect(find.textContaining(RegExp(r'^00:')), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the strip focus takes the group mark out of the portal centre', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      const Group(
+        type: GroupType.Selector,
+        name: 'Auto',
+        hidden: false,
+        now: 'Node 0',
+        icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        all: [Proxy(name: 'Node 0', type: 'ss')],
+      ),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    expect(
+      find.descendant(
+        of: find.byType(PortalGatewayCore),
+        matching: find.byType(CommonTargetIcon),
+      ),
+      findsOneWidget,
+    );
+    container.read(portalFilterFocusProvider.notifier).select('Auto');
+    await tester.pump();
+    // Selected: the mark leaves; the portal still shows its connected art.
+    expect(
+      find.descendant(
+        of: find.byType(PortalGatewayCore),
+        matching: find.byType(CommonTargetIcon),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(PortalGatewayCore), findsOneWidget);
+    container.read(portalFilterFocusProvider.notifier).clear();
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byType(PortalGatewayCore),
+        matching: find.byType(CommonTargetIcon),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('tapping the strip blank space clears the visual focus only', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', ['Node 0'], now: 'Node 0'),
+      _group('Beta', ['Node 1'], now: 'Node 1'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    container.read(portalGroupProvider.notifier).pick('Auto');
+    container.read(portalFilterFocusProvider.notifier).select('Auto');
+    await tester.pump();
+    expect(container.read(portalFilterFocusProvider), 'Auto');
+    // Tap the strip's own blank area, right of the chips.
+    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+    final rect = tester.getRect(strip);
+    await tester.tapAt(Offset(rect.right - 8, rect.center.dy));
+    await tester.pump(const Duration(milliseconds: 400));
+    // Visual focus cleared; the group selection never moved.
+    expect(container.read(portalFilterFocusProvider), isNull);
+    expect(container.read(portalGroupProvider), 'Auto');
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('on TV the hub stays out of focus traversal and the portal stays reachable', (tester) async {
+    system.setTVForTesting(true);
+    addTearDown(() => system.setTVForTesting(false));
+    setUp_(profiles: [_profile()], groups: [
+      _group('Auto', ['Node 0'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    // The hub button is excluded from D-pad traversal on TV.
+    expect(
+      find.ancestor(
+        of: find.text('Direct'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ExcludeFocus && widget.excluding,
+        ),
+      ),
+      findsWidgets,
+    );
+    // The portal connect button is still reachable and interactive: no
+    // exclusion above it, and a press still starts the portal.
+    final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
+    expect(connect, findsOneWidget);
+    expect(
+      find.ancestor(
+        of: connect,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ExcludeFocus && widget.excluding,
+        ),
+      ),
+      findsNothing,
+    );
+    // D-pad traversal: the portal button stays in the focus graph (its ink
+    // well can request focus and nothing above it excludes it) and Select
+    // still starts the portal.
+    final ink = find.descendant(of: connect, matching: find.byType(InkWell)).first;
+    final inkWell = tester.widget<InkWell>(ink);
+    expect(inkWell.canRequestFocus, isTrue,
+        reason: 'the portal button must stay in the D-pad traversal graph');
+    expect(inkWell.onTap, isNotNull);
+    await tester.tap(connect);
+    await tester.pump();
+    final action =
+        container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+    expect(action.requests, [true]);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));

@@ -137,41 +137,47 @@ void main() {
     }
   });
 
-  test('hub sits next to the upper-right of the portal and never covers a card', () {
+  test('portal tracks leave the card horizontally and arrive radially under the minimum pulse', () {
     for (final width in [320.0, 420.0, 1200.0]) {
       final layout = PortalCircuitLayout(width: width, flows: flowsWith(10));
-      final hub = layout.hubRect;
       final portal = layout.portalCenter;
-      // Upper-right: above the portal's centre line and to its right.
-      expect(hub.center.dy, lessThan(portal.dy), reason: 'width $width');
-      expect(hub.center.dx, greaterThan(portal.dx), reason: 'width $width');
-      // Fully on-screen.
-      expect(hub.left, greaterThanOrEqualTo(0), reason: 'width $width');
-      expect(hub.top, greaterThanOrEqualTo(0), reason: 'width $width');
-      expect(hub.right, lessThanOrEqualTo(width), reason: 'width $width');
-      expect(
-        hub.bottom,
-        lessThanOrEqualTo(PortalCircuitLayout.height),
-        reason: 'width $width',
-      );
-      // The switch never covers a filter card.
-      for (final slot in layout.slots) {
-        expect(hub.overlaps(slot.rect), isFalse,
-            reason: 'width $width: hub vs ${slot.flow.name}');
+      const hiddenRadius =
+          PortalCircuitLayout.minPulse * PortalCircuitLayout.portalRadius;
+      for (final slot in layout.slots.where((slot) => !slot.direct)) {
+        final from = Offset(
+          slot.rect.center.dx < portal.dx
+              ? slot.rect.right
+              : slot.rect.left,
+          slot.rect.center.dy,
+        );
+        final track = layout.portalTrack(from);
+        expect(track, hasLength(4), reason: 'width $width');
+        // PCB style: the track leaves the card edge horizontally first.
+        expect(track[1].dy, closeTo(from.dy, 0.001), reason: 'width $width');
+        if (from.dx < portal.dx) {
+          expect(track[1].dx, greaterThan(from.dx), reason: 'width $width');
+        } else {
+          expect(track[1].dx, lessThan(from.dx), reason: 'width $width');
+        }
+        // The tip is the covered entry point under the pulsing disc.
+        final entry = track[3];
+        expect(entry, layout.portalHit(from), reason: 'width $width');
+        expect(
+          (entry - portal).distance,
+          lessThanOrEqualTo(hiddenRadius),
+          reason: 'width $width: ${slot.flow.name}',
+        );
+        // The final approach points at the portal centre: the last stretch
+        // stays under the disc while it pulses.
+        final approach = track[3] - track[2];
+        final radial = portal - track[3];
+        expect(
+          approach.dx * radial.dx + approach.dy * radial.dy,
+          greaterThan(0),
+          reason: 'width $width: approach must follow the radial',
+        );
       }
     }
-    // With room on a wide circuit the switch leaves the portal disc.
-    final wide = PortalCircuitLayout(width: 1200, flows: flowsWith(10));
-    expect(
-      wide.hubRect.left,
-      greaterThan(wide.portalCenter.dx + PortalCircuitLayout.portalRadius),
-    );
-    // On a narrow circuit it hugs the disc's upper-right rim instead.
-    final narrow = PortalCircuitLayout(width: 320, flows: flowsWith(10));
-    expect(
-      narrow.hubRect.right,
-      lessThanOrEqualTo(narrow.rightColumnLeft - PortalCircuitLayout.hubGap),
-    );
   });
 
   test('normal track endpoints stay hidden at the minimum pulse scale', () {
@@ -197,7 +203,7 @@ void main() {
     }
   });
 
-  test('direct track endpoint is the hub, never the portal', () {
+  test('a named direct card keeps the upper-right slot away from the portal disc', () {
     for (final width in [320.0, 420.0, 1200.0]) {
       final layout = PortalCircuitLayout(
         width: width,
@@ -207,26 +213,14 @@ void main() {
         ],
       );
       final direct = layout.slots.single;
-      final hit = layout.hubHit();
-      final hub = layout.hubRect;
-      // The direct lane plugs into the switch's right side.
-      expect(hit.dx, closeTo(hub.right, 0.001), reason: 'width $width');
-      expect(hit.dy, closeTo(hub.center.dy, 0.001), reason: 'width $width');
-      // Not into the portal: the hub never doubles as the portal's target.
+      expect(direct.direct, isTrue);
+      // The direct card sits in the right column, never on the portal lane.
+      expect(direct.rect.left, layout.rightColumnLeft, reason: 'width $width');
       expect(
-        (hit - layout.portalCenter).distance,
+        (direct.rect.center - layout.portalCenter).distance,
         greaterThan(PortalCircuitLayout.portalRadius),
         reason: 'width $width',
       );
-      expect(direct.direct, isTrue);
     }
-  });
-
-  test('hub outgoing cable exits above the widget bounds', () {
-    final layout = PortalCircuitLayout(width: 420, flows: flowsWith(10));
-    expect(layout.hubCableFrom.dy, PortalCircuitLayout.hubTop);
-    expect(layout.hubCableTo.dy, lessThan(0));
-    expect(layout.hubCableTo.dy, -PortalCircuitLayout.cableExit);
-    expect(layout.hubCableTo.dx, closeTo(layout.hubRect.center.dx, 0.001));
   });
 }

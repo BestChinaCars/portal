@@ -5,8 +5,8 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+import 'package:fl_clash/views/dashboard/portal_route_country.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
@@ -14,13 +14,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The selected Corner Rows layout: subscription filters whose chains exit
-/// through the Portal connect into the Portal disc, while every chain whose
-/// real exit is DIRECT plugs into a small noninteractive network switch
-/// labelled «Прямо» next to the Portal's upper right. A named group whose
-/// traffic exits DIRECT keeps its own card next to that switch; its bytes
-/// are also summed inside the switch's display. The switch's own outgoing
-/// cable leaves the circuit upward instead of joining the Portal, so DIRECT
-/// bytes are never drawn into the Portal picture.
+/// through the Portal connect into the Portal disc along PCB-style tracks
+/// that leave the card horizontally, bend smoothly and arrive under the
+/// pulsing disc; every chain whose real exit is DIRECT plugs into the
+/// «Прямо» hub in the header through the serial bus the header overlay
+/// paints (portal_direct_bus.dart), so DIRECT bytes are never drawn into
+/// the Portal picture.
 ///
 /// Corner Rows consumes the same [PortalVisualFocusScope] as the gateway:
 /// foreground/resumed app, focused visible desktop window, active uncovered
@@ -44,9 +43,9 @@ class PortalFilterCircuit extends ConsumerStatefulWidget {
   /// Test seam: the wall clock the rows age against.
   final DateTime Function() clock;
 
-  /// On-demand detail data for one filter card. Null (the default until the
-  /// filter-data lane merges) means no connection facts exist yet: the panel
-  /// shows the honest no-data state instead of inventing any.
+  /// On-demand detail data for one filter card. Null means no connection
+  /// facts exist yet: the panel shows the honest no-data state instead of
+  /// inventing any.
   final Future<PortalFilterDetails?> Function(PortalFilterFlow flow)?
       detailsLoader;
 
@@ -65,7 +64,7 @@ class PortalCardSlot {
   final PortalFilterFlow flow;
   final Rect rect;
 
-  /// True when the card's track plugs into the «Прямо» switch instead of the
+  /// True when the card's stub plugs into the «Прямо» bus instead of the
   /// Portal disc.
   final bool direct;
 }
@@ -137,19 +136,15 @@ class PortalCircuitLayout {
   /// nominal radius: below [minPulse], so the line never peeks out.
   static const trackUnder = 0.94;
 
+  /// Horizontal PCB lead before a portal track bends, and how far the final
+  /// control point extends past the entry so the curve arrives radially.
+  static const pcbRun = 16.0;
+  static const pcbLead = 14.0;
+
   static const rowTop = 5.0;
   static const rowPitch = 42.0;
   static const cardHeight = 36.0;
   static const cardGap = 4.0;
-
-  /// The «Прямо» switch box.
-  static const hubWidth = 64.0;
-  static const hubHeight = 34.0;
-  static const hubTop = 8.0;
-  static const hubGap = 6.0;
-
-  /// How far the switch's outgoing cable runs above the widget top.
-  static const cableExit = 16.0;
 
   /// Normal filters on the left column; the right column holds the direct
   /// cluster on row 0 and ordinary overflow below it.
@@ -165,22 +160,6 @@ class PortalCircuitLayout {
   double get rightColumnLeft => width - cardWidth - cardGap;
   Offset get portalCenter => Offset(width / 2, portalCenterY);
 
-  /// The switch rides just outside the Portal disc when there is room; on a
-  /// narrow circuit it hugs the disc's upper-right rim, clear of both card
-  /// columns, and its up-leading cable still reads as its own exit.
-  Rect get hubRect {
-    final outside = portalCenter.dx + radius + hubGap;
-    final left = math.min(outside, rightColumnLeft - hubWidth - hubGap);
-    return Rect.fromLTWH(left, hubTop, hubWidth, hubHeight);
-  }
-
-  Offset get hubCableFrom => Offset(hubRect.center.dx, hubTop);
-  Offset get hubCableTo => Offset(hubRect.center.dx, -cableExit);
-
-  /// The point where a card's track plugs into the switch: the middle of its
-  /// right side.
-  Offset hubHit() => Offset(hubRect.right, hubRect.center.dy);
-
   /// The point under the Portal disc where a normal track disappears:
   /// [trackUnder] of the nominal radius toward the card, so the pulsing
   /// gateway covers the line even at its smallest scale.
@@ -191,11 +170,31 @@ class PortalCircuitLayout {
     return portalCenter - direction / distance * (trackUnder * portalRadius);
   }
 
-  /// The DIRECT aggregate row (`name == 'DIRECT'`) feeds the hub display and
+  /// The PCB-style track for one portal-bound card, as four cubic control
+  /// points: the card edge, the end of a horizontal lead, a point beyond
+  /// the entry on the radial line, and the entry itself. The track leaves
+  /// the card horizontally, bends smoothly and arrives with a radial final
+  /// tangent, so the minimum-pulse disc always covers its tip.
+  List<Offset> portalTrack(Offset from) {
+    final to = portalHit(from);
+    final delta = to - from;
+    if (delta.distance < 1) return [from, to];
+    final out = delta.dx >= 0 ? 1.0 : -1.0;
+    final run = math.min(pcbRun, delta.dx.abs() * 0.45);
+    final p1 = from + Offset(out * run, 0);
+    // The lead point sits beyond the entry, away from the centre, so the
+    // curve arrives at the tip moving toward the centre: the last stretch
+    // runs along the radial line and stays under the pulsing disc.
+    final outward = to - portalCenter;
+    final p2 = to + outward / outward.distance * pcbLead;
+    return [from, p1, p2, to];
+  }
+
+  /// The DIRECT aggregate row (`name == 'DIRECT'`) feeds the header hub and
   /// never becomes a card. Named rows whose [PortalFilterFlow.target] is
-  /// direct keep their own card in the upper-right cluster, plugged into the
-  /// hub; ordinary portal rows fill the left column first and overflow into
-  /// the lower-right rows below the direct cluster. At most ten named cards.
+  /// direct keep their own card in the upper-right cluster; ordinary portal
+  /// rows fill the left column first and overflow into the lower-right rows
+  /// below the direct cluster. At most ten named cards.
   List<PortalCardSlot> get slots {
     final result = <PortalCardSlot>[];
     final directs = <PortalFilterFlow>[];
@@ -238,7 +237,8 @@ class PortalCircuitLayout {
       );
     }
     // Ordinary overflow must start below the direct cluster (never above
-    // row 1) so a portal track cannot cross the hub box on narrow circuits.
+    // row 1) so a portal track cannot cross the direct bus on narrow
+    // circuits.
     final overflowStart = directRows < 1 ? 1 : directRows;
     var index = 0;
     for (var row = 0; row < leftRows && index < normals.length; row++, index++) {
@@ -262,7 +262,6 @@ class PortalCircuitLayout {
     return result;
   }
 }
-
 
 /// The two sample points a live lane draws at [phase] seconds, moving from
 /// [from] toward [to]. Empty when the rate is not positive: packets never
@@ -289,6 +288,83 @@ List<Offset> packetOffsets({
       )!,
   ];
 }
+
+/// Two packet positions along a polyline path, uniform in path length,
+/// advancing with [phase] exactly like the straight-lane sampler. Empty
+/// when the rate is not positive: packets never move on a stale path.
+List<Offset> pathPackets({
+  required double phase,
+  required int bytesPerSecond,
+  required int index,
+  required List<Offset> points,
+}) {
+  if (bytesPerSecond <= 0 || points.length < 2) return const [];
+  final lengths = <double>[0];
+  var total = 0.0;
+  for (var i = 1; i < points.length; i++) {
+    total += (points[i] - points[i - 1]).distance;
+    lengths.add(total);
+  }
+  if (total < 1) return const [];
+  final speed = 0.6 + bytesPerSecond.clamp(0, 65536) / 65536;
+  Offset at(double t) {
+    final d = (t % 1) * total;
+    var i = 0;
+    while (i < lengths.length - 2 && lengths[i + 1] < d) {
+      i++;
+    }
+    final segment = lengths[i + 1] - lengths[i];
+    final fraction = segment <= 0 ? 0.0 : (d - lengths[i]) / segment;
+    return Offset.lerp(points[i], points[i + 1], fraction)!;
+  }
+
+  return [
+    at(phase * speed + index * 0.13),
+    at(phase * speed + index * 0.13 + 0.5),
+  ];
+}
+
+/// Flattens a cubic Bezier (four control points) into a polyline of
+/// [steps] + 1 points for path sampling.
+List<Offset> cubicPolyline(List<Offset> controls, {int steps = 12}) {
+  if (controls.length != 4) return List.of(controls);
+  final p0 = controls[0];
+  final p1 = controls[1];
+  final p2 = controls[2];
+  final p3 = controls[3];
+  return [
+    for (var i = 0; i <= steps; i++) _cubicAt(p0, p1, p2, p3, i / steps),
+  ];
+}
+
+Offset _cubicAt(Offset p0, Offset p1, Offset p2, Offset p3, double t) {
+  final u = 1 - t;
+  return Offset(
+    u * u * u * p0.dx + 3 * u * u * t * p1.dx + 3 * u * t * t * p2.dx + t * t * t * p3.dx,
+    u * u * u * p0.dy + 3 * u * u * t * p1.dy + 3 * u * t * t * p2.dy + t * t * t * p3.dy,
+  );
+}
+
+/// The wall clock the corner rows age against; overridable in tests so the
+/// hub, the circuit and the bus overlay share one controllable clock.
+final portalFilterClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// The one-second view refresh: the circuit's existing gate-driven timer
+/// bumps this on every tick, so the header hub and the bus overlay expire
+/// stale rates and stop their packet tickers on the same cadence without
+/// a periodic timer of their own.
+class PortalRowsRefreshNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final portalRowsRefreshProvider = NotifierProvider<PortalRowsRefreshNotifier, int>(
+  PortalRowsRefreshNotifier.new,
+);
 
 class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     with SingleTickerProviderStateMixin {
@@ -341,16 +417,25 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     final active = _focusListenable?.value ?? false;
     if (active && _refresh == null) {
       // The one-second view update expires old rows and clears stale speeds.
-      // No timer runs while the scope gate is closed.
+      // No timer runs while the scope gate is closed. The same tick bumps
+      // the shared refresh so the header hub and the bus overlay expire on
+      // this one cadence instead of running timers of their own.
       _refresh = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         if (!(_focusListenable?.value ?? false)) return;
+        ref.read(portalRowsRefreshProvider.notifier).bump();
         setState(() {});
       });
       // Reopen on the current clock at once: a row that expired while the
       // gate was closed must leave on the first frame, not one timer tick
-      // later.
-      if (refreshNow) setState(() {});
+      // later. The shared bump is deferred past the build: this seam also
+      // runs from didChangeDependencies.
+      if (refreshNow) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(portalRowsRefreshProvider.notifier).bump();
+        });
+        setState(() {});
+      }
       // A focused dashboard is also the moment to re-baseline connections the
       // core announced while the event feed was inactive; seeding never
       // invents movement and the notifier throttles the snapshot itself.
@@ -442,7 +527,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
   Widget build(BuildContext context) {
     ref.watch(portalFlowProvider);
     final appLocalizations = context.appLocalizations;
-    final display = ref.watch(portalDisplayProvider);
+    final focus = ref.watch(portalFilterFocusProvider);
     final flows = ref.read(portalFlowProvider.notifier)
         .visible(widget.subscriptionFilters, widget.clock());
     final moving = flows.any((flow) => flow.active);
@@ -497,23 +582,8 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
             ),
           ),
           for (final slot in slots)
-            _card(slot, colorByIndex, display, appLocalizations),
+            _card(slot, colorByIndex, appLocalizations, focus),
           Align(alignment: Alignment.topCenter, child: widget.child),
-          // The direct lane and the switch's outgoing cable paint above the
-          // gateway so the switch never reads as plugged into the Portal.
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: _DirectPainter(
-                  slots: slots,
-                  layout: layout,
-                  colorByIndex: colorByIndex,
-                  phase: _phase,
-                ),
-              ),
-            ),
-          ),
-          _hub(layout, colorByIndex, appLocalizations),
           if (panelOpen)
             _panel(openSlot, layout, appLocalizations),
         ]),
@@ -524,70 +594,71 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
   Widget _card(
     PortalCardSlot slot,
     Map<String, int> colorByIndex,
-    int display,
     AppLocalizations appLocalizations,
+    String? focus,
   ) {
     final flow = slot.flow;
-    final color = _laneColor(colorByIndex[flow.name] ?? 0);
-    final rate = flow.reserved
-        ? '—'
-        : '${(flow.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    final color = laneColor(colorByIndex[flow.name] ?? 0);
+    final focused = focus == flow.name;
+    final highlighted = focused && flow.active;
+    final rate = _rateText(flow, appLocalizations, split: focused);
     return Positioned(
       left: slot.rect.left,
       top: slot.rect.top,
       width: slot.rect.width,
       height: slot.rect.height,
-      child: MouseRegion(
-        onEnter: (_) => _hoverEnter(flow),
-        onExit: (_) => _hoverExit(),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onDoubleTap: () =>
-              ref.read(portalDisplayProvider.notifier).cycle(),
-          onLongPress: () => _togglePinned(flow),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: ShapeDecoration(
-              color: const Color(0xFF101722),
-              shape: RoundedSuperellipseBorder(
-                borderRadius: AppRadius.all(7),
-                side: BorderSide(
-                  color: flow.reserved
-                      ? const Color(0xFF58616D)
-                      : color.withValues(alpha: 0.65),
+      child: ExcludeFocus(
+        excluding: system.isTV,
+        child: MouseRegion(
+          onEnter: system.isTV ? null : (_) => _hoverEnter(flow),
+          onExit: system.isTV ? null : (_) => _hoverExit(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            // The corner cards own no display cycling: that hidden trick
+            // belongs to the strip's own chips (portalDisplayProvider).
+            onLongPress: system.isTV ? null : () => _togglePinned(flow),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: ShapeDecoration(
+                color: highlighted
+                    ? Color.lerp(const Color(0xFF101722), color, 0.12)
+                    : const Color(0xFF101722),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: AppRadius.all(7),
+                  side: BorderSide(
+                    color: flow.reserved
+                        ? const Color(0xFF58616D)
+                        : highlighted
+                        ? color
+                        : color.withValues(alpha: 0.65),
+                    // Constant width: a thicker highlighted border would
+                    // inset the shape's content and squeeze the lines.
+                    width: 1.0,
+                  ),
                 ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _firstLine(flow, color, display),
-                Row(children: [
-                  Text(
-                    // The agreed route country flag; a neutral dot when the
-                    // flows disagree or no chain carried a flag.
-                    _routeMark(flow.countryCode),
-                    maxLines: 1,
-                    style: AppTextStyle.custom(context, size: 10, leading: 13)
-                        .copyWith(color: const Color(0xFF88929F)),
-                  ),
-                  Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 14,
                     child: Text(
-                      rate,
+                      flow.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: AppTextStyle.custom(context, size: 10, leading: 13)
+                      style: AppTextStyle.caption2
+                          .of(context, emphasized: true)
                           .copyWith(
-                        color: flow.active
-                            ? color
-                            : const Color(0xFF88929F),
+                        color: flow.reserved
+                            ? const Color(0xFFADB4BD)
+                            : Colors.white,
                       ),
                     ),
                   ),
-                ]),
-              ],
+                  _secondLine(flow, rate, color, appLocalizations),
+                ],
+              ),
             ),
           ),
         ),
@@ -595,113 +666,78 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     );
   }
 
-  /// The first line follows the persisted three-mode display: 0 icon,
-  /// 1 icon + name, 2 name.
-  Widget _firstLine(PortalFilterFlow flow, Color color, int display) {
-    final name = Text(
-      flow.name,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: AppTextStyle.caption2.of(context, emphasized: true)
-          .copyWith(color: flow.reserved ? const Color(0xFFADB4BD) : Colors.white),
-    );
-    final icon = IconTheme(
-      data: IconThemeData(color: flow.reserved ? const Color(0xFFADB4BD) : color),
-      child: const GlyphIcon(AppGlyphs.filter, size: 14),
-    );
-    Widget line;
-    switch (display) {
-      case 0:
-        line = Row(children: [icon]);
-      case 1:
-        line = Row(children: [icon, const SizedBox(width: 4), Expanded(child: name)]);
-      default:
-        line = name;
-    }
-    return SizedBox(height: 14, child: line);
-  }
-
-  Widget _hub(
-    PortalCircuitLayout layout,
-    Map<String, int> colorByIndex,
+  /// The second line: the route's flag and real country name on the left,
+  /// the combined (or split, while focused) rate on the right, over an
+  /// opaque speed plate that hides a long country name behind it without
+  /// ever clipping the speed itself.
+  Widget _secondLine(
+    PortalFilterFlow flow,
+    String rate,
+    Color color,
     AppLocalizations appLocalizations,
   ) {
-    // The DIRECT aggregate row feeds the hub; it is a display, not a card.
-    PortalFilterFlow? direct;
-    for (final flow in layout.flows) {
-      if (flow.name == 'DIRECT' && flow.isDirect) {
-        direct = flow;
-        break;
-      }
-    }
-    final reserved = direct == null || direct.reserved;
-    final color = _laneColor(direct == null ? 0 : (colorByIndex[direct.name] ?? 0));
-    final cableColor = reserved ? const Color(0xFF58616D) : color;
-    final rate = reserved
-        ? '—'
-        : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
-    return Positioned(
-      left: layout.hubRect.left,
-      top: -PortalCircuitLayout.cableExit,
-      width: PortalCircuitLayout.hubWidth,
-      height: PortalCircuitLayout.cableExit + PortalCircuitLayout.hubHeight,
-      child: IgnorePointer(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: PortalCircuitLayout.hubWidth,
-              height: PortalCircuitLayout.cableExit,
-              child: CustomPaint(painter: _HubCablePainter(color: cableColor)),
+    final country = _countryLine(flow);
+    return SizedBox(
+      height: 13,
+      child: Stack(
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              country,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.custom(context, size: 10, leading: 13)
+                  .copyWith(color: const Color(0xFF88929F)),
             ),
-            Container(
-              width: PortalCircuitLayout.hubWidth,
-              height: PortalCircuitLayout.hubHeight,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              decoration: ShapeDecoration(
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(
+                // Opaque: the card's own colour, so the country text runs
+                // behind it and the speed stays fully legible.
                 color: const Color(0xFF101722),
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: AppRadius.all(6),
-                  side: BorderSide(
-                    color: reserved
-                        ? const Color(0xFF58616D)
-                        : color.withValues(alpha: 0.65),
-                  ),
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: Text(
+                rate,
+                maxLines: 1,
+                style: AppTextStyle.custom(context, size: 10, leading: 13)
+                    .copyWith(
+                  color: flow.active ? color : const Color(0xFF88929F),
                 ),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    appLocalizations.portalDirectHub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.custom(
-                      context,
-                      size: 10,
-                      leading: 13,
-                      weight: FontWeight.w600,
-                    ).copyWith(color: Colors.white),
-                  ),
-                  Text(
-                    rate,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.custom(context, size: 9, leading: 12)
-                        .copyWith(
-                      color: direct != null && direct.active
-                          ? color
-                          : const Color(0xFF88929F),
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+  }
+
+  String _countryLine(PortalFilterFlow flow) {
+    final mark = _routeMark(flow.countryCode);
+    final russian = Localizations.localeOf(context).languageCode == 'ru';
+    final label = routeCountryLabel(flow.countryCode, russian: russian);
+    if (label.isEmpty) return mark;
+    return '$mark $label';
+  }
+
+  /// The combined rate, or the honest split the owner asked for while the
+  /// card is selected by the strip's visual focus.
+  String _rateText(
+    PortalFilterFlow flow,
+    AppLocalizations appLocalizations, {
+    required bool split,
+  }) {
+    if (flow.reserved) return '—';
+    if (split) {
+      String kb(int bytes) => (bytes / 1024).toStringAsFixed(1);
+      return '↑ ${kb(flow.uploadBytesPerSecond)}'
+          ' · ↓ ${kb(flow.downloadBytesPerSecond)} KB/s';
+    }
+    return '${(flow.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
   }
 
   Widget _panel(
@@ -841,7 +877,8 @@ String _routeMark(String? countryCode) {
   return String.fromCharCodes([base + first, base + second]);
 }
 
-Color _laneColor(int index) => const [
+/// The lane palette, shared by the circuit and the header bus overlay.
+Color laneColor(int index) => const [
   Color(0xFF00F5A0), Color(0xFFFF687A), Color(0xFFFFAA58),
   Color(0xFFFFD166), Color(0xFF47E4E2), Color(0xFF9CD96D),
   Color(0xFFFF8973), Color(0xFF55D6B0),
@@ -864,30 +901,38 @@ class _CircuitPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final portal = layout.portalCenter;
     for (final slot in slots) {
-      if (slot.direct) continue; // The direct lane paints above the gateway.
+      if (slot.direct) continue; // The direct lane paints in the header bus.
       final flow = slot.flow;
       final from = Offset(
         slot.rect.center.dx < portal.dx ? slot.rect.right : slot.rect.left,
         slot.rect.center.dy,
       );
-      final to = layout.portalHit(from);
-      final color = _laneColor(colorByIndex[flow.name] ?? 0);
-      canvas.drawLine(
-        from,
-        to,
+      final color = laneColor(colorByIndex[flow.name] ?? 0);
+      // PCB style: horizontal lead, one smooth bend, radial arrival under
+      // the pulsing disc. Packets travel the exact same curve.
+      final track = layout.portalTrack(from);
+      final path = Path()
+        ..moveTo(track[0].dx, track[0].dy)
+        ..cubicTo(
+          track[1].dx, track[1].dy,
+          track[2].dx, track[2].dy,
+          track[3].dx, track[3].dy,
+        );
+      canvas.drawPath(
+        path,
         Paint()
           ..color = color.withValues(alpha: flow.active ? 0.75 : 0.28)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.8
-          ..strokeCap = StrokeCap.round,
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
       );
       if (!flow.active) continue;
-      for (final p in packetOffsets(
+      for (final p in pathPackets(
         phase: phase.value,
         bytesPerSecond: flow.bytesPerSecond,
         index: colorByIndex[flow.name] ?? 0,
-        from: from,
-        to: to,
+        points: cubicPolyline(track),
       )) {
         canvas.drawCircle(p, 2.4, Paint()..color = color);
       }
@@ -897,88 +942,4 @@ class _CircuitPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CircuitPainter old) =>
       old.slots != slots || old.layout != layout;
-}
-
-/// The direct switch lane: the DIRECT card plugs into the «Прямо» box instead
-/// of the Portal, so it draws above the gateway and can never read as a
-/// Portal connection.
-class _DirectPainter extends CustomPainter {
-  _DirectPainter({
-    required this.slots,
-    required this.layout,
-    required this.colorByIndex,
-    required this.phase,
-  }) : super(repaint: phase);
-
-  final List<PortalCardSlot> slots;
-  final PortalCircuitLayout layout;
-  final Map<String, int> colorByIndex;
-  final ValueNotifier<double> phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Every named direct card plugs into the hub; the hub aggregate itself
-    // is not a card and paints no lane.
-    for (final direct in slots.where((slot) => slot.direct)) {
-      final flow = direct.flow;
-      final color = _laneColor(colorByIndex[flow.name] ?? 0);
-      final from = Offset(direct.rect.left, direct.rect.center.dy);
-      final to = layout.hubHit();
-      final trackColor = flow.reserved
-          ? const Color(0xFF58616D).withValues(alpha: 0.55)
-          : color.withValues(alpha: flow.active ? 0.85 : 0.45);
-      canvas.drawLine(
-        from,
-        to,
-        Paint()
-          ..color = trackColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.2
-          ..strokeCap = StrokeCap.round,
-      );
-      if (flow.reserved || !flow.active) continue;
-      for (final p in packetOffsets(
-        phase: phase.value,
-        bytesPerSecond: flow.bytesPerSecond,
-        index: colorByIndex[flow.name] ?? 0,
-        from: from,
-        to: to,
-      )) {
-        canvas.drawCircle(p, 3.2, Paint()..color = color);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DirectPainter old) =>
-      old.slots != slots || old.layout != layout;
-}
-
-/// The switch's outgoing cable: it heads straight up and leaves the circuit
-/// through the widget's top edge, fading like a wire running behind the
-/// interface.
-class _HubCablePainter extends CustomPainter {
-  const _HubCablePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final x = size.width / 2;
-    for (var step = 0; step < 3; step++) {
-      final bottom = size.height * (3 - step) / 3;
-      final top = size.height * (2 - step) / 3;
-      canvas.drawLine(
-        Offset(x, bottom),
-        Offset(x, top),
-        Paint()
-          ..color = color.withValues(alpha: 0.55 - step * 0.16)
-          ..strokeWidth = 2.2
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HubCablePainter old) => old.color != color;
 }

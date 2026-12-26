@@ -58,6 +58,25 @@ void main() {
     expect(rows.last.active, isTrue);
   });
 
+  test('one event with both directions yields a combined rate, never double', () {
+    final ledger = PortalFilterFlowLedger();
+    ledger.onRequest(connection('a', ['node', 'Work']), start);
+    ledger.onTraffic({'a': (upload: 4096, download: 2048)}, after(1));
+    final row = ledger
+        .visible(['Work'], after(1))
+        .singleWhere((row) => row.name == 'Work');
+    // The combined rate is the honest sum of the split rates. A regression
+    // that summed the split rates on top of the per-direction bytes would
+    // double-count; this pins the exact contract.
+    expect(row.uploadBytesPerSecond, 4096);
+    expect(row.downloadBytesPerSecond, 2048);
+    expect(
+      row.bytesPerSecond,
+      row.uploadBytesPerSecond + row.downloadBytesPerSecond,
+    );
+    expect(row.bytesPerSecond, 6144);
+  });
+
   test(
     'five-minute activity window expires without new bytes; no fake motion',
     () {

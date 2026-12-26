@@ -660,6 +660,27 @@ final portalDisplayProvider = NotifierProvider<PortalDisplayNotifier, int>(
   PortalDisplayNotifier.new,
 );
 
+/// The strip's visual filter focus: the last chip the owner tapped.
+///
+/// Purely visual — it highlights the matching visible corner card (only
+/// while that card has real movement), switches the card's rate to the
+/// split ↑/↓ form and takes the group icon out of the portal centre. It
+/// never moves the route or the server-list selection: that stays
+/// [portalGroupProvider]'s job. Tapping blank space clears only this.
+class PortalFilterFocusNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String name) => state = name;
+
+  void clear() => state = null;
+}
+
+final portalFilterFocusProvider =
+    NotifierProvider<PortalFilterFocusNotifier, String?>(
+      PortalFilterFocusNotifier.new,
+    );
+
 /// What is actually crossing the wire right now: how many connections are open, and how
 /// fast the wire moves, taken from the engine's own answers. Nothing here is inferred or
 /// animated for show.
@@ -4154,6 +4175,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
         Expanded(
           child: GestureDetector(
             onDoubleTap: system.isTV ? null : _cycleDisplay,
+            // Tapping the strip's own blank space clears only the visual
+            // filter focus; the group/server-list selection never moves.
+            onTap: system.isTV
+                ? null
+                : () => ref.read(portalFilterFocusProvider.notifier).clear(),
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
                 if (notification is ScrollStartNotification) {
@@ -4237,6 +4263,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                               ref
                                   .read(portalGroupProvider.notifier)
                                   .pick(item.name);
+                              ref
+                                  .read(portalFilterFocusProvider.notifier)
+                                  .select(item.name);
                               tutorialTilePicked.value = (
                                 name: item.name,
                                 on: !bypassed,
@@ -4251,6 +4280,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                               ref
                                   .read(portalGroupProvider.notifier)
                                   .pick(item.name);
+                              ref
+                                  .read(portalFilterFocusProvider.notifier)
+                                  .select(item.name);
                               return;
                             }
                             // A tap enables and never disables, on touch and on a desktop
@@ -4258,6 +4290,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                             // on a server is a no-op: the repeated tap does not move it and
                             // the tour must not hear a state change that did not happen.
                             if (!bypassed) return;
+                            ref
+                                .read(portalFilterFocusProvider.notifier)
+                                .select(item.name);
                             activate();
                           }
 

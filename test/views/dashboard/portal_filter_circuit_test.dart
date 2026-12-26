@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -104,18 +105,14 @@ void main() {
       ),
     )));
     expect(find.text('DIRECT'), findsNothing);
-    expect(find.text('Direct'), findsOneWidget);
     expect(find.text('Panel Work'), findsOneWidget);
     expect(find.text('Video'), findsNothing);
     expect(find.textContaining('KB/s'), findsOneWidget);
     final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
-    final hub = tester.getRect(find.text('Direct'));
     final work = tester.getRect(find.text('Panel Work'));
-    // The direct switch hub is upper-right; normal filters sit on the left.
-    expect(hub.center.dx, greaterThan(circuitRect.center.dx));
+    // Normal filters sit on the left; the «Прямо» display lives in the
+    // header hub, not inside the circuit.
     expect(work.center.dx, lessThan(circuitRect.center.dx));
-    expect(hub.top, lessThanOrEqualTo(work.top));
-    expect(hub.top, lessThanOrEqualTo(work.bottom));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -147,12 +144,11 @@ void main() {
     now = now.add(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Panel Work'), findsNothing);
-    expect(find.text('Direct'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('narrow screens keep every slot on screen with the hub upper-right', (tester) async {
+  testWidgets('narrow screens keep every slot on screen', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1.0;
@@ -174,17 +170,11 @@ void main() {
         child: const SizedBox(width: 168, height: 204),
       ),
     )));
-    expect(find.text('Direct'), findsOneWidget);
-    expect(find.text('DIRECT'), findsNothing);
     final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
-    final hub = tester.getRect(find.text('Direct'));
-    expect(hub.left, greaterThan(circuitRect.center.dx));
     for (final name in names) {
       final rect = tester.getRect(find.text(name));
       expect(rect.left, greaterThanOrEqualTo(circuitRect.left));
       expect(rect.right, lessThanOrEqualTo(circuitRect.right));
-      // The hub is the upper-right corner: it is never below a filter card.
-      expect(hub.top, lessThanOrEqualTo(rect.top));
     }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -229,55 +219,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the hub carries the direct switch label and aggregate rate', (tester) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final now = DateTime.now();
-    final sink = container.read(portalFlowProvider.notifier);
-    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
-    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
-    await tester.pumpWidget(host(container, const SizedBox(
-      width: 420,
-      child: PortalFilterCircuit(
-        subscriptionFilters: ['Panel Work'],
-        child: SizedBox(width: 168, height: 204),
-      ),
-    )));
-    // Localized switch label; no separate DIRECT card exists any more.
-    expect(find.text('Direct'), findsOneWidget);
-    expect(find.text('DIRECT'), findsNothing);
-    // No traffic through DIRECT yet: honest dash, no invented rate.
-    expect(find.text('—'), findsOneWidget);
-    final hub = tester.getRect(find.text('Direct'));
-    final circuit = tester.getRect(find.byType(PortalFilterCircuit));
-    expect(hub.center.dx, greaterThan(circuit.center.dx));
-    expect(hub.top, lessThan(circuit.center.dy));
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('the hub label follows the app locale', (tester) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    await tester.pumpWidget(host(
-      container,
-      const SizedBox(
-        width: 420,
-        child: PortalFilterCircuit(
-          subscriptionFilters: ['Panel Work'],
-          child: SizedBox(width: 168, height: 204),
-        ),
-      ),
-      locale: 'ru',
-    ));
-    expect(find.text('Прямо'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('a named filter whose chain exits DIRECT keeps its own upper-right card and feeds the hub', (tester) async {
+  testWidgets('a named filter whose chain exits DIRECT keeps its own upper-right card', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -299,13 +241,11 @@ void main() {
     final chat = tester.getRect(find.text('Chat'));
     expect(work.center.dx, greaterThan(circuitRect.center.dx));
     expect(chat.center.dx, lessThan(circuitRect.center.dx));
-    // The card shows its own rate and the hub the same aggregate (4.0 KB/s
-    // twice: card + hub); the portal card keeps its own 2.0 KB/s.
-    expect(find.text('4.0 KB/s'), findsNWidgets(2));
+    // The card shows its own rate; the hub aggregate lives in the header now.
+    expect(find.text('4.0 KB/s'), findsOneWidget);
     expect(find.text('2.0 KB/s'), findsOneWidget);
     // No separate DIRECT card exists: the hub is the direct display.
     expect(find.text('DIRECT'), findsNothing);
-    expect(find.text('Direct'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -378,7 +318,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a rapid double tap cycles the persisted display mode', (tester) async {
+  testWidgets('corner cards stay name-only and ignore the strip display cycling', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -393,43 +333,24 @@ void main() {
         child: SizedBox(width: 168, height: 204),
       ),
     )));
-    // Default mode 1: icon + name on the card.
-    expect(container.read(portalDisplayProvider), 1);
-    expect(find.byType(GlyphIcon), findsOneWidget);
+    // The corner card is always name only: no filter glyph, whatever the
+    // strip's own display mode says.
+    expect(find.text('Panel Work'), findsOneWidget);
+    expect(find.byType(GlyphIcon), findsNothing);
+    container.read(portalDisplayProvider.notifier).cycle();
+    await tester.pump();
+    expect(find.byType(GlyphIcon), findsNothing);
+    expect(find.text('Panel Work'), findsOneWidget);
+    // A double tap on the card must not cycle the persisted display: that
+    // hidden trick belongs to the strip's chips alone.
     await tester.tap(find.text('Panel Work'));
     await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(find.text('Panel Work'));
     await tester.pump(const Duration(milliseconds: 400));
-    // Mode 2: name only; the choice is persisted in the settings.
+    // Still mode 2 from the strip-side cycle above: the card tap changed
+    // nothing.
     expect(container.read(portalDisplayProvider), 2);
     expect(container.read(appSettingProvider).portalDisplay, 2);
-    expect(find.byType(GlyphIcon), findsNothing);
-    expect(find.text('Panel Work'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('two separated single taps do not change the display mode', (tester) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final now = DateTime.now();
-    final sink = container.read(portalFlowProvider.notifier);
-    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
-    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
-    await tester.pumpWidget(host(container, const SizedBox(
-      width: 420,
-      child: PortalFilterCircuit(
-        subscriptionFilters: ['Panel Work'],
-        child: SizedBox(width: 168, height: 204),
-      ),
-    )));
-    await tester.tap(find.text('Panel Work'));
-    await tester.pump(const Duration(milliseconds: 800));
-    await tester.tap(find.text('Panel Work'));
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(container.read(portalDisplayProvider), 1);
-    expect(find.byType(GlyphIcon), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -619,9 +540,180 @@ void main() {
     final cardBox = tester.getRect(
       find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first,
     );
-    // The speed sits at the card's right edge; the neutral route mark leads.
-    expect(rate.right, closeTo(cardBox.right - 8, 1));
+    // The speed plate sits at the card's right edge, inside its padding, and
+    // is never clipped; the neutral route mark leads.
+    expect(rate.right, closeTo(cardBox.right - 9, 1));
+    expect(rate.right, lessThanOrEqualTo(cardBox.right));
     expect(find.text('·'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the strip focus shows split rates and highlights only real movement', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    var now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 1024)}, now);
+    await tester.pumpWidget(host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        clock: () => now,
+        child: const SizedBox(width: 168, height: 204),
+      ),
+    )));
+    Container card() => tester.widget<Container>(
+      find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first,
+    );
+    Color border() {
+      final decoration = card().decoration as ShapeDecoration;
+      return (decoration.shape as RoundedSuperellipseBorder).side.color;
+    }
+
+    // Unfocused: the combined rate, a dimmed border.
+    expect(find.text('5.0 KB/s'), findsOneWidget);
+    expect(border(), laneColor(1).withValues(alpha: 0.65));
+
+    // Focused while the wire moves: split up/down rates and a full-colour
+    // highlight.
+    container.read(portalFilterFocusProvider.notifier).select('Panel Work');
+    await tester.pump();
+    expect(find.text('↑ 4.0 · ↓ 1.0 KB/s'), findsOneWidget);
+    expect(find.text('5.0 KB/s'), findsNothing);
+    expect(border(), laneColor(1));
+
+    // Three seconds later the row is stale: split rates stay honest at zero,
+    // but the highlight leaves — no movement, no highlight.
+    now = now.add(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('↑ 0.0 · ↓ 0.0 KB/s'), findsOneWidget);
+    expect(border(), laneColor(1).withValues(alpha: 0.65));
+
+    // A focus without a matching visible card changes nothing.
+    container.read(portalFilterFocusProvider.notifier).select('Missing');
+    await tester.pump();
+    expect(find.textContaining('↑'), findsNothing);
+
+    // Clearing the focus returns the combined rate.
+    container.read(portalFilterFocusProvider.notifier).clear();
+    await tester.pump();
+    expect(find.text('0.0 KB/s'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the second line leads with the flag and the real route country name', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['🇭🇰 Hong Kong', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    expect(find.text('🇭🇰 Hong Kong'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('an unknown route country shows the honest code, never an invented name', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    // Cuba is a real flag but not in the label map: the code itself shows.
+    sink.onRequest(connection('a', ['🇨🇺 Havana', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    expect(find.text('🇨🇺 CU'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a long country label runs behind the opaque speed plate', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['🇦🇪 Dubai', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    final card = find.ancestor(of: find.text('Panel Work'), matching: find.byType(Container)).first;
+    final stack = tester.widget<Stack>(
+      find.descendant(of: card, matching: find.byType(Stack)).first,
+    );
+    // The country text leads (first child); the opaque plate is painted last,
+    // over it, so a long name hides behind it while the speed stays on top.
+    expect(stack.children, hasLength(2));
+    expect((stack.children.last as Align).alignment, Alignment.centerRight);
+    final plate = tester.widget<Container>(
+      find.descendant(of: find.byWidget(stack.children.last), matching: find.byType(Container)).first,
+    );
+    expect(plate.padding, isNotNull);
+    // The speed itself is fully inside the card: never clipped.
+    final rate = tester.getRect(find.text('4.0 KB/s'));
+    final cardBox = tester.getRect(card);
+    expect(rate.left, greaterThanOrEqualTo(cardBox.left));
+    expect(rate.right, lessThanOrEqualTo(cardBox.right));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('on TV the corner cards are not focusable and stay inert', (tester) async {
+    system.setTVForTesting(true);
+    addTearDown(() => system.setTVForTesting(false));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    // A long press opens no detail panel on TV.
+    await tester.longPress(find.text('Panel Work'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('No connection data yet'), findsNothing);
+    // The cards are excluded from D-pad focus traversal.
+    expect(
+      find.ancestor(
+        of: find.text('Panel Work'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ExcludeFocus && widget.excluding,
+        ),
+      ),
+      findsWidgets,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -805,7 +897,6 @@ void main() {
       // The 1024-byte burst lands at the same instant it was requested: a
       // sub-250 ms interval establishes activity at zero displayed speed.
       expect(find.text('0.0 KB/s'), findsOneWidget);
-      expect(find.text('Direct'), findsOneWidget);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();

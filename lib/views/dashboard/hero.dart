@@ -20,6 +20,7 @@ import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/connection/connection_feeds.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'portal_controls.dart';
+import 'portal_direct_bus.dart';
 import 'portal_filter_circuit.dart';
 import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
@@ -52,6 +53,12 @@ class HeroDashboard extends ConsumerStatefulWidget {
 
 class _HeroDashboardState extends ConsumerState<HeroDashboard> {
   late final OutboundIpProbe _probe;
+
+  /// Anchors the header bus overlay measures: the «Прямо» hub button, the
+  /// corner-row circuit and the header title.
+  final _hubKey = GlobalKey();
+  final _circuitKey = GlobalKey();
+  final _titleKey = GlobalKey();
 
   /// Guards against the tour being pushed twice when the profile list and the first frame
   /// both qualify in the same launch.
@@ -220,6 +227,20 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
         ),
       );
     }
+    // The DIRECT hub rate and the bus overlay need the same subscription
+    // names the circuit consumes; they are computed once, before the header.
+    final networkOn =
+        ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule &&
+        ref.watch(isStartProvider);
+    final engineGroups = networkOn ? ref.watch(groupsProvider) : const <Group>[];
+    final subscriptionGroups = engineGroups.isNotEmpty
+        ? engineGroups
+        : (networkOn
+            ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
+            : const <Group>[]);
+    final subscriptionNames = [
+      for (final group in portalGroups(subscriptionGroups)) group.name,
+    ];
     final headers = profile.headers;
     final header = Stack(
       alignment: Alignment.center,
@@ -238,6 +259,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
               // person looks for them.
               return EmojiText(
                 headers.displayName ?? headers.serviceName ?? 'portal-connect',
+                key: _titleKey,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyle.title3.of(context, emphasized: true),
@@ -293,31 +315,22 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
             // The connections list is the engine's answer, and in the simple
             // portal no engine runs: the page could only ever be empty. The
             // button exists exactly where its data exists — in the network.
-            if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) !=
-                Mode.global)
-              GestureDetector(
-                onDoubleTap: () =>
-                    ref.read(portalConnectionsBadgeProvider.notifier).toggle(),
-                child: IconButton(
-                  tooltip: context.appLocalizations.connections,
-                  // The connections page is not in the phone navigation any
-                  // more, so switching the page index did nothing: push it.
-                  onPressed: () => openRootDestination(
-                    context,
-                    ref,
-                    PageLabel.connections,
-                    (_) => const ConnectionFeedsView(),
-                  ),
-                  icon: Badge(
-                    // Fixed colours: the hero is dark in both themes, so a
-                    // theme-derived label turned black-on-black on white.
-                    backgroundColor: const Color(0xFF00F5A0),
-                    textColor: const Color(0xFF07110C),
-                    isLabelVisible: ref.watch(portalConnectionsBadgeProvider),
-                    label: Text('${ref.watch(requestsProvider).list.length}'),
-                    child: const GlyphIcon(AppGlyphs.connections, size: 22),
-                  ),
+            // It doubles as the «Прямо» hub: the label and the DIRECT
+            // aggregate rate live on it, the serial bus enters its bottom
+            // edge, and the outgoing channel leaves its left side.
+            if (mode != Mode.global)
+              _DirectHubButton(
+                key: _hubKey,
+                subscriptionFilters: subscriptionNames,
+                onPressed: () => openRootDestination(
+                  context,
+                  ref,
+                  PageLabel.connections,
+                  (_) => const ConnectionFeedsView(),
                 ),
+                onDoubleTap: () => ref
+                    .read(portalConnectionsBadgeProvider.notifier)
+                    .toggle(),
               ),
             GestureDetector(
               onDoubleTap: () =>
@@ -343,129 +356,137 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
         ),
       ],
     );
-    final networkOn =
-        ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule &&
-        ref.watch(isStartProvider);
-    final engineGroups = networkOn ? ref.watch(groupsProvider) : const <Group>[];
-    final subscriptionGroups = engineGroups.isNotEmpty
-        ? engineGroups
-        : (networkOn
-            ? ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]
-            : const <Group>[]);
-    final subscriptionNames = [
-      for (final group in portalGroups(subscriptionGroups)) group.name,
-    ];
-    // One shared gate for the whole dashboard motion: the gateway and the
-    // Corner Rows circuit receive the exact same foreground/window/route/
-    // ticker/reduced-motion condition and share one native window listener.
-    final controls = PortalVisualFocusScope(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          networkOn
-              ? PortalFilterCircuit(
-                  subscriptionFilters: subscriptionNames,
-                  // The one on-demand seam: each card resolves its own
-                  // detail facts through the filter ledger's tooltip
-                  // contract. Connection hosts inside are display-only
-                  // private URLs and must never be logged anywhere.
-                  detailsLoader: (flow) async {
-                    final tooltip = await ref
-                        .read(portalFlowProvider.notifier)
-                        .tooltipFor(
-                          flow.name,
-                          subscriptionNames,
-                          target: flow.target,
-                        );
-                    if (tooltip == null) return null;
-                    return PortalFilterDetails(
-                      name: tooltip.name,
-                      uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
-                      downloadBytesPerSecond:
-                          tooltip.downloadBytesPerSecond,
-                      openConnections: tooltip.openConnections,
-                      fromSnapshot: tooltip.fromSnapshot,
-                      connections: [
-                        for (final connection in tooltip.connections)
-                          PortalConnectionDetails(
-                            uploadBytesPerSecond:
-                                connection.uploadBytesPerSecond,
-                            downloadBytesPerSecond:
-                                connection.downloadBytesPerSecond,
-                            active: connection.active,
-                            host: connection.host,
-                          ),
-                      ],
-                    );
-                  },
-                  child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
-                )
-              : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
-          const SizedBox(height: 12),
-          PortalPlanCard(key: portalPlanCardKey),
-          const SizedBox(height: _gap),
-          const PortalModeSwitch(),
-        ],
-      ),
+    // One shared gate for the whole dashboard motion: the gateway, the
+    // Corner Rows circuit and the header bus overlay receive the exact same
+    // foreground/window/route/ticker/reduced-motion condition and share one
+    // native window listener. The scope sits above the overlay so the bus
+    // painter can subscribe to the same gate.
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        networkOn
+            ? PortalFilterCircuit(
+                key: _circuitKey,
+                subscriptionFilters: subscriptionNames,
+                // One clock for every corner-row consumer: the circuit, the
+                // header hub and the bus overlay all age against it.
+                clock: () => ref.read(portalFilterClockProvider)(),
+                // The one on-demand seam: each card resolves its own
+                // detail facts through the filter ledger's tooltip
+                // contract. Connection hosts inside are display-only
+                // private URLs and must never be logged anywhere.
+                detailsLoader: (flow) async {
+                  final tooltip = await ref
+                      .read(portalFlowProvider.notifier)
+                      .tooltipFor(
+                        flow.name,
+                        subscriptionNames,
+                        target: flow.target,
+                      );
+                  if (tooltip == null) return null;
+                  return PortalFilterDetails(
+                    name: tooltip.name,
+                    uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
+                    downloadBytesPerSecond:
+                        tooltip.downloadBytesPerSecond,
+                    openConnections: tooltip.openConnections,
+                    fromSnapshot: tooltip.fromSnapshot,
+                    connections: [
+                      for (final connection in tooltip.connections)
+                        PortalConnectionDetails(
+                          uploadBytesPerSecond:
+                              connection.uploadBytesPerSecond,
+                          downloadBytesPerSecond:
+                              connection.downloadBytesPerSecond,
+                          active: connection.active,
+                          host: connection.host,
+                        ),
+                    ],
+                  );
+                },
+                child: _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+              )
+            : _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+        const SizedBox(height: 12),
+        PortalPlanCard(key: portalPlanCardKey),
+        const SizedBox(height: _gap),
+        const PortalModeSwitch(),
+      ],
     );
     final physics = tourScrollLocked.value
         ? const NeverScrollableScrollPhysics()
         : const AlwaysScrollableScrollPhysics();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide =
-            getProfilesColumns(
-              constraints.maxWidth - padding.horizontal,
-              spacing: 16,
-              minItemWidth: 320,
-            ) >
-            1;
-        final servers = PortalServerList(
-          key: tutorialKeys[TutorialTarget.autoPingColumn],
-          showFilterStrip: !wide,
-        );
-        if (wide) {
-          // The connection, plan, mode and horizontal filter tiles remain fixed.
-          // Only server rows have a vertical scroll position.
-          return Padding(
-            padding: padding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                const SizedBox(height: 8),
-                controls,
-                const SizedBox(height: 4),
-                const PortalFilterStrip(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: heroScroll,
-                    physics: physics,
-                    child: servers,
-                  ),
+    // One shared gate for the whole dashboard motion: the gateway, the
+    // circuit and the header bus overlay follow the exact same condition.
+    // The overlay spans the full visible body, so the bus enters the hub's
+    // bottom edge and the outgoing cable exits at the interface top.
+    return PortalVisualFocusScope(
+      child: PortalDirectBusOverlay(
+        hubKey: _hubKey,
+        circuitKey: _circuitKey,
+        titleKey: _titleKey,
+        subscriptionFilters: subscriptionNames,
+        // Tapping anywhere blank clears only the visual filter focus; the
+        // underlying group/server-list selection never moves.
+        onBlankTap: () =>
+            ref.read(portalFilterFocusProvider.notifier).clear(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide =
+                getProfilesColumns(
+                  constraints.maxWidth - padding.horizontal,
+                  spacing: 16,
+                  minItemWidth: 320,
+                ) >
+                1;
+            final servers = PortalServerList(
+              key: tutorialKeys[TutorialTarget.autoPingColumn],
+              showFilterStrip: !wide,
+            );
+            if (wide) {
+              // The connection, plan, mode and horizontal filter tiles remain fixed.
+              // Only server rows have a vertical scroll position.
+              return Padding(
+                padding: padding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: 8),
+                    controls,
+                    const SizedBox(height: 4),
+                    const PortalFilterStrip(),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: heroScroll,
+                        physics: physics,
+                        child: servers,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        }
-        // The narrow layout still scrolls as one page, but it must fill the window
-        // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
-        return SingleChildScrollView(
-          controller: heroScroll,
-          physics: physics,
-          padding: padding.copyWith(bottom: _gap),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              header,
-              const SizedBox(height: 8),
-              controls,
-              const SizedBox(height: 4),
-              servers,
-            ],
-          ),
-        );
-      },
+              );
+            }
+            // The narrow layout still scrolls as one page, but it must fill the window
+            // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
+            return SingleChildScrollView(
+              controller: heroScroll,
+              physics: physics,
+              padding: padding.copyWith(bottom: _gap),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  const SizedBox(height: 8),
+                  controls,
+                  const SizedBox(height: 4),
+                  servers,
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -574,8 +595,11 @@ class _ConnectButton extends ConsumerWidget {
   }
 
   /// The mark of whatever is carrying traffic right now: the group's own icon when
-  /// the panel ships one, its monogram otherwise.
+  /// the panel ships one, its monogram otherwise. While the strip's visual focus
+  /// selects a filter, the centre yields to the session counter instead — the
+  /// off art (power glyph) and the connected art stay untouched.
   Widget? _connectedMark(WidgetRef ref) {
+    if (ref.watch(portalFilterFocusProvider) != null) return null;
     final groups = ref.watch(groupsProvider);
     if (groups.isEmpty) return null;
     final current = ref.watch(
@@ -612,6 +636,12 @@ class _ConnectButton extends ConsumerWidget {
     final intensity = live.connections == 0
         ? 0.0
         : (rate / (2 * 1024 * 1024)).clamp(0.08, 1.0);
+    // The session's transferred bytes, straight from the core's own total
+    // counters: they reset with every stop and every new session, and the
+    // existing one-second runtime ticker refreshes them — no new timer.
+    final sessionTraffic = ref.watch(totalTrafficProvider);
+    final sessionText = '↓ ${sessionTraffic.down.traffic.show}'
+        ' · ↑ ${sessionTraffic.up.traffic.show}';
     final label = suspended
         ? appLocalizations.suspended
         : isStart
@@ -665,6 +695,7 @@ class _ConnectButton extends ConsumerWidget {
                       openedAtMs: portalOpenedAtMs.value,
                       suspended: suspended,
                       runTime: runTime,
+                      topText: sessionText,
                       center: _connectedMark(ref),
                       intensity: intensity,
                       connections: live.connections,
@@ -686,6 +717,108 @@ class _ConnectButton extends ConsumerWidget {
                 .copyWith(color: isStart ? Colors.white : const Color(0xFFADB4BD)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The compact «Прямо» hub occupying the header's connections button: the
+/// hub label over the DIRECT aggregate rate. A tap still opens the
+/// connections page and the double-tap badge trick stays; on TV the hub is
+/// display-only and excluded from the D-pad traversal, so the portal button
+/// keeps the focus path.
+class _DirectHubButton extends ConsumerWidget {
+  const _DirectHubButton({
+    super.key,
+    required this.subscriptionFilters,
+    required this.onPressed,
+    required this.onDoubleTap,
+  });
+
+  final List<String> subscriptionFilters;
+  final VoidCallback onPressed;
+  final VoidCallback onDoubleTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    ref.watch(portalFlowProvider);
+    // The circuit's one-second gate-driven refresh and the shared clock:
+    // the hub expires stale DIRECT rates on the same cadence, with no
+    // timer of its own.
+    ref.watch(portalRowsRefreshProvider);
+    final clock = ref.watch(portalFilterClockProvider);
+    final flows = ref
+        .read(portalFlowProvider.notifier)
+        .visible(subscriptionFilters, clock());
+    PortalFilterFlow? direct;
+    for (final flow in flows) {
+      if (flow.name == 'DIRECT' && flow.isDirect) {
+        direct = flow;
+        break;
+      }
+    }
+    final rate = direct == null || direct.reserved
+        ? '—'
+        : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    return ExcludeFocus(
+      excluding: system.isTV,
+      child: GestureDetector(
+        onDoubleTap: system.isTV ? null : onDoubleTap,
+        child: Tooltip(
+          message: appLocalizations.connections,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: RoundedRectangleBorder(
+                borderRadius: AppRadius.all(8),
+              ),
+              onTap: system.isTV ? null : onPressed,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Badge(
+                  backgroundColor: const Color(0xFF00F5A0),
+                  textColor: const Color(0xFF07110C),
+                  isLabelVisible: ref.watch(portalConnectionsBadgeProvider),
+                  label: Text('${ref.watch(requestsProvider).list.length}'),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          appLocalizations.portalDirectHub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.custom(
+                            context,
+                            size: 10,
+                            leading: 13,
+                            weight: FontWeight.w600,
+                          ).copyWith(color: Colors.white),
+                        ),
+                        Text(
+                          rate,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.custom(
+                            context,
+                            size: 8,
+                            leading: 11,
+                          ).copyWith(
+                            color: direct != null && direct.active
+                                ? laneColor(0)
+                                : const Color(0xFF88929F),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

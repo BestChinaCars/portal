@@ -38,6 +38,7 @@ class PortalGatewayCore extends StatefulWidget {
     this.intensity = 0,
     this.connections = 0,
     this.rateText,
+    this.topText,
     this.closedAtMs,
     this.openedAtMs,
     this.nowMs = _systemNowMs,
@@ -58,6 +59,11 @@ class PortalGatewayCore extends StatefulWidget {
   /// Open connections in the engine right now, and their measured rate.
   final int connections;
   final String? rateText;
+
+  /// The session fact shown at the top of a lit portal without a centre
+  /// mark (the transferred bytes). When null the gateway falls back to the
+  /// elapsed time it always drew.
+  final String? topText;
 
   /// Wall-clock moment the portal was switched off. The closing animation is computed
   /// from it, so it survives the widget being rebuilt (or recreated) mid-animation.
@@ -207,6 +213,17 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       core = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // The session fact stays visible at the top even while the
+          // connected group's own art sits in the centre.
+          if (widget.topText != null) ...[
+            Text(
+              widget.topText!,
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: Colors.white.withValues(alpha: 0.92)),
+            ),
+            const SizedBox(height: 4),
+          ],
           widget.center!,
           if (widget.rateText != null) ...[
             const SizedBox(height: 4),
@@ -223,11 +240,13 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
     } else {
       core = Text(
-        getTimeText(widget.runTime),
-        // The timer sits on the dark sky, not on the page: on a light theme the
-        // theme's own text colour would be black on black.
-        style: AppTextStyle.title3
-            .of(context)
+        widget.topText ?? getTimeText(widget.runTime),
+        // The text sits on the dark sky, not on the page: on a light theme the
+        // theme's own text colour would be black on black. The session line is
+        // a compact caption so long byte totals stay inside the disc.
+        style: (widget.topText != null
+                ? AppTextStyle.caption1.of(context)
+                : AppTextStyle.title3.of(context))
             .copyWith(color: Colors.white.withValues(alpha: 0.92)),
       );
     }
