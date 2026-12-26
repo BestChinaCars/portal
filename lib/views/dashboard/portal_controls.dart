@@ -2812,6 +2812,26 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     }
     if (!current()) return;
     final after = ref.read(tcpDelayProvider);
+    // The shade's number is the dashboard's number: a fresh reading this
+    // automatic interval produced for the node still selected is reported
+    // through the same native channel the manual path uses — the same
+    // measurement session, never a second probe. A cancelled, dead or
+    // unasked row reports nothing: no fresh number exists to write, and an
+    // automatic sweep is never a shade failure.
+    if (interval) {
+      final selectedName = ref.read(portalSelectionProvider).xray;
+      if (selectedName.isNotEmpty &&
+          !identical(before[selectedName], after[selectedName])) {
+        final selectedMs = newestDelay(after[selectedName]);
+        if (selectedMs != null && selectedMs > 0) {
+          await _reportShadeXrayLatency(
+            ref.read,
+            leaf: selectedName,
+            ms: selectedMs,
+          );
+        }
+      }
+    }
     if (!ref.read(appSettingProvider).portalXrayAutoSelectEnabled) return;
     await _pickBest(
       candidates: interval
