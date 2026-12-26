@@ -37,7 +37,7 @@ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
         tutorialScreenCloser,
         tutorialScreenOpened;
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
-import 'package:fl_clash/widgets/widgets.dart' show CommonTargetIcon;
+import 'package:fl_clash/widgets/widgets.dart' show CommonTargetIcon, CountryFlag;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -256,6 +256,226 @@ void main() {
       expect(find.byType(AddProfileForm), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  const spaceDashboard = PortalVisualFocusScope(
+    child: Scaffold(body: HeroDashboard(space: true)),
+  );
+
+  testWidgets('Space keeps settings accessible before adding a subscription', (
+    tester,
+  ) async {
+    setUp_();
+    await pump(tester, child: spaceDashboard, size: const Size(320, 640));
+    expect(find.byType(AddProfileForm), findsOneWidget);
+    expect(find.byGlyph(AppGlyphs.settings).hitTestable(), findsOneWidget);
+    expect(find.byType(PortalGatewayCore), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets(
+    'Space caption toggles the portal and both status lines follow it',
+    (tester) async {
+      setUp_(profiles: [_profile()]);
+      await pump(tester, child: spaceDashboard);
+      final plan = find.byType(PortalPlanCard);
+      expect(find.text('Open portal'), findsOneWidget);
+      expect(
+        find.descendant(of: plan, matching: find.text('Disconnected')),
+        findsNWidgets(2),
+      );
+      await tester.tap(find.text('Open portal'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Close portal'), findsOneWidget);
+      expect(
+        find.descendant(of: plan, matching: find.text('Connected')),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(of: plan, matching: find.byGlyph(AppGlyphs.swap)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: plan, matching: find.byGlyph(AppGlyphs.key)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close portal'));
+      await tester.pump();
+      expect(find.text('Open portal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'Space phone header, gateway, Rules and flagged rows follow StartScreen',
+    (tester) async {
+      setUp_(
+        profiles: [
+          _profile(headers: const {'flclashx-servicename': 'Trial'}),
+        ],
+        running: true,
+        groups: [
+          _group('Europe', [
+            '🇩🇪 Germany',
+            '🇳🇱 Netherlands',
+          ], now: '🇩🇪 Germany'),
+        ],
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.rule));
+      await pump(tester, child: spaceDashboard, size: const Size(432, 910.5));
+      await tester.pump(const Duration(milliseconds: 600));
+      final title = tester.getRect(find.text('portal-connect').first);
+      expect(title.center.dx, closeTo(216, 1));
+      expect(
+        tester.getCenter(find.byGlyph(AppGlyphs.appsList)).dx,
+        lessThan(title.left),
+      );
+      expect(
+        tester.getCenter(_connectionsButton()).dx,
+        greaterThan(title.right),
+      );
+      final portal = tester.getRect(find.byType(PortalGatewayCore));
+      expect(portal.center.dx, closeTo(216, 1));
+      expect(portal.width, inInclusiveRange(190, 235));
+      expect(portal.top, greaterThan(title.bottom));
+      final caption = tester.getRect(find.text('Close portal'));
+      expect(caption.top, greaterThan(portal.bottom));
+      final plan = tester.getRect(find.byType(PortalPlanCard));
+      expect(plan.top, greaterThan(caption.bottom));
+      final rules = tester.getRect(find.text('Rules'));
+      expect(rules.top, greaterThan(plan.bottom));
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      final row = find.widgetWithText(ListTile, 'Germany');
+      expect(tester.getRect(row).top, greaterThan(rules.bottom));
+      expect(
+        find.descendant(of: row, matching: find.byGlyph(AppGlyphs.globe)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<CountryFlag>(
+              find.descendant(of: row, matching: find.byType(CountryFlag)),
+            )
+            .countryCode,
+        'DE',
+      );
+      expect(
+        find.descendant(of: row, matching: find.text('SS')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'Space large text and a long protocol leave room for the country on a narrow phone',
+    (tester) async {
+      const size = Size(320, 640);
+      const protocol = 'vless + reality + grpc';
+      setUp_(
+        size: size,
+        profiles: [_profile()],
+        running: true,
+        groups: [
+          _group('Europe', ['🇩🇪 Germany'], now: '🇩🇪 Germany').copyWith(
+            all: const [Proxy(name: '🇩🇪 Germany', type: protocol)],
+          ),
+        ],
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.rule));
+      await pump(
+        tester,
+        size: size,
+        child: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.8)),
+            child: spaceDashboard,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      final row = find.widgetWithText(ListTile, 'Germany');
+      expect(
+        tester
+            .getSize(find.descendant(of: row, matching: find.text('Germany')))
+            .width,
+        greaterThan(64),
+      );
+      expect(
+        find.descendant(of: row, matching: find.text(protocol.toUpperCase())),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'Space full circuit and a plan announcement leave the desktop list reachable',
+    (tester) async {
+      const size = Size(1024, 720);
+      final now = DateTime.now();
+      final names = [for (var i = 0; i < 16; i++) 'Filter$i'];
+      setUp_(
+        size: size,
+        running: true,
+        clock: () => now,
+        profiles: [
+          _profile(headers: const {'announce': 'Maintenance\nMonday\nEvening'}),
+        ],
+        groups: [
+          for (final name in names) _group(name, ['Node A'], now: 'Node A'),
+        ],
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.rule));
+      final flow = container.read(portalFlowProvider.notifier);
+      for (final (index, name) in names.indexed) {
+        flow.onRequest(
+          TrackerInfo(
+            id: name,
+            start: now,
+            metadata: const Metadata(),
+            chains: [index < 10 ? 'Node A' : 'DIRECT', name],
+            rule: 'MATCH',
+            rulePayload: '',
+          ),
+          now.subtract(const Duration(seconds: 1)),
+        );
+        flow.onTraffic({name: (upload: 4096, download: 2048)}, now);
+      }
+      await pump(tester, child: spaceDashboard, size: size);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.takeException(), isNull);
+      final circuit = find.byType(PortalFilterCircuit);
+      for (final name in names) {
+        expect(
+          find.descendant(of: circuit, matching: find.text(name)),
+          findsOneWidget,
+        );
+      }
+      final row = find.widgetWithText(ListTile, 'Node A');
+      await tester.ensureVisible(row);
+      await tester.pump();
+      expect(row.hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
@@ -1776,6 +1996,54 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  testWidgets(
+    'switching Portal Classic to Space and back keeps a live session',
+    (tester) async {
+      setUp_(profiles: [_profile()], running: true);
+      container.listen(themeSettingProvider, (_, _) {});
+      void select(ThemeStyle style) => container
+          .read(themeSettingProvider.notifier)
+          .update((state) => state.copyWith(style: style));
+      select(ThemeStyle.enhanced);
+      await pump(
+        tester,
+        child: const PortalVisualFocusScope(child: DashboardView()),
+      );
+      final gateway = find.byType(PortalGatewayCore);
+      final classic = Theme.of(tester.element(gateway)).colorScheme;
+      expect(tester.getSize(gateway), const Size.square(168));
+      expect(find.text('Rules'), findsNothing);
+
+      select(ThemeStyle.space);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Rules'), findsOneWidget);
+      expect(find.text('Close portal'), findsOneWidget);
+      expect(tester.getSize(gateway).height, greaterThan(168));
+      expect(
+        Theme.of(tester.element(gateway)).colorScheme.surface,
+        const Color(0xff160337),
+      );
+
+      select(ThemeStyle.enhanced);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Rules'), findsNothing);
+      expect(find.text('Close portal'), findsNothing);
+      expect(tester.getSize(gateway), const Size.square(168));
+      expect(Theme.of(tester.element(gateway)).colorScheme, classic);
+      expect(container.read(runTimeProvider), 1);
+      expect(
+        (container.read(setupActionProvider.notifier) as _RecordingSetupAction)
+            .requests,
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 
   testWidgets('the dashboard swaps its grid for the hero in enhanced style', (
     tester,

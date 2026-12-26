@@ -455,26 +455,56 @@ void main() {
         expect(config.appSettingProps.checkCertificate, isTrue);
       });
 
-      test('a new install only records it', () async {
-        final store = _FakeMigrationStore(
-          configMap: null,
-          version: 0,
-          upgradeVersion: 0,
-        );
+      test(
+        'an upgrade preserves Portal Space and old style-less grids',
+        () async {
+          for (final (value, style) in const [
+            ('space', ThemeStyle.space),
+            ('enhanced', ThemeStyle.enhanced),
+            ('original', ThemeStyle.original),
+            (null, ThemeStyle.original),
+          ]) {
+            final map = _createConfigMap();
+            final theme = map['themeProps']! as Map<String, Object?>;
+            if (value == null) {
+              theme.remove('style');
+            } else {
+              theme['style'] = value;
+            }
+            final store = _FakeMigrationStore(
+              configMap: map,
+              version: Migration.currentVersion,
+              upgradeVersion: 1,
+            );
+            final config = await Migration(store: store).run();
+            expect(config.themeProps.style, style);
+          }
+        },
+      );
 
-        final config = await Migration(store: store).run();
+      test(
+        'a new install starts on Portal Classic and records it once',
+        () async {
+          final store = _FakeMigrationStore(
+            configMap: null,
+            version: 0,
+            upgradeVersion: 0,
+          );
 
-        expect(
-          config.themeProps,
-          defaultThemeProps.copyWith(style: ThemeStyle.enhanced),
-        );
-        expect(store.savedConfig?.themeProps.style, ThemeStyle.enhanced);
-        expect(store.upgradeVersion, Migration.upgradeVersion);
-        expect(
-          store.events.where((event) => event == 'saveConfig'),
-          hasLength(1),
-        );
-      });
+          final config = await Migration(store: store).run();
+
+          expect(
+            config.themeProps,
+            defaultThemeProps.copyWith(style: ThemeStyle.enhanced),
+          );
+          expect(store.savedConfig?.themeProps.style, ThemeStyle.enhanced);
+          expect(store.upgradeVersion, Migration.upgradeVersion);
+          expect(
+            store.events.where((event) => event == 'saveConfig'),
+            hasLength(1),
+          );
+        },
+      );
 
       test('waits for the next launch when saving fails', () async {
         final store = _FakeMigrationStore(

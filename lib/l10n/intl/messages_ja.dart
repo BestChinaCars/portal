@@ -1319,6 +1319,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
+    "portalRules": MessageLookupByLibrary.simpleMessage("ルール"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ こんにちは！シンプルモードに切り替わりました。\n\nここでは X-Ray が動作し、より多くのブロック回避方法に対応しています。ただし、サービスごとに別の国を選べるのは「ポータルネットワーク」だけです。\n\n⚡️ 稲妻ボタンを長押しすると、遅延を確認する頻度と方法を設定できます。\n✨ 「自動最速」を長押しすると、サーバーを自動選択から除外できます。手動で選ぶことは引き続き可能です。\n\n両方のメニューを開いてみてください。",
     ),
@@ -1926,10 +1927,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("外観"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("テーマモード"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "強化版では、ウィジェットグリッドの代わりにサービスのロゴ、プラン、サーバー、接続ボタンをホームに表示します。",
+      "FLClashX はウィジェットをグリッド表示します。Portal Classic は円形のポータル、Portal Space は光るゲートとネオンカラーを使います。",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("強化版"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("オリジナル"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
     "time": MessageLookupByLibrary.simpleMessage("時刻"),

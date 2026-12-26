@@ -112,6 +112,7 @@ void main() {
   Future<ProviderContainer> pumpHero(
     WidgetTester tester, {
     required Size size,
+    bool space = false,
     bool reduceMotion = false,
     bool betaDirect = false,
     DateTime Function()? clock,
@@ -225,8 +226,8 @@ void main() {
                   ),
                 )
               : (child) => child,
-          child: const PortalVisualFocusScope(
-            child: Scaffold(body: HeroDashboard()),
+          child: PortalVisualFocusScope(
+            child: Scaffold(body: HeroDashboard(space: space)),
           ),
         ),
       ),
@@ -258,76 +259,97 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   }
 
-  testWidgets('a card brings its off-screen chip into the filter strip', (
-    tester,
-  ) async {
-    final names = [for (var index = 0; index < 10; index++) 'Filter $index'];
-    final container = await pumpHero(
-      tester,
-      size: const Size(450, 900),
-      filterNames: names,
+  for (final space in [false, true]) {
+    testWidgets(
+      'a card brings its off-screen chip into the filter strip (space=$space)',
+      (tester) async {
+        final names = [
+          for (var index = 0; index < 10; index++) 'Filter $index',
+        ];
+        final container = await pumpHero(
+          tester,
+          size: const Size(450, 900),
+          filterNames: names,
+          space: space,
+        );
+        final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+        final controller = tester
+            .widget<SingleChildScrollView>(strip)
+            .controller!;
+        final viewport = tester.getRect(strip);
+        expect(controller.position.maxScrollExtent, greaterThan(0));
+        expect(
+          tester.getRect(chip('Filter 9')).left,
+          greaterThan(viewport.right),
+        );
+        final selection = container.read(portalSelectionProvider);
+        final pending = container.read(portalPendingProvider);
+        final bypass = container.read(portalBypassProvider);
+        final group = container.read(portalGroupProvider);
+
+        Future<void> tapCard(String name) async {
+          await tester.tapAt(
+            tester.getCenter(card(name)),
+            kind: PointerDeviceKind.touch,
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(container.read(portalFilterFocusProvider), name);
+          final rect = tester.getRect(chip(name));
+          expect(rect.left, greaterThanOrEqualTo(viewport.left - 1));
+          expect(rect.right, lessThanOrEqualTo(viewport.right + 1));
+          expect(container.read(portalSelectionProvider), selection);
+          expect(container.read(portalPendingProvider), pending);
+          expect(container.read(portalBypassProvider), bypass);
+          expect(container.read(portalGroupProvider), group);
+        }
+
+        await tapCard('Filter 9');
+        expect(controller.offset, greaterThan(0));
+        // Partially clipped chips must be fully brought back, not left at the edge.
+        final partialOffset =
+            controller.offset +
+            tester.getRect(chip('Filter 4')).left -
+            viewport.left +
+            40;
+        controller.jumpTo(partialOffset);
+        await tester.pump();
+        expect(tester.getRect(chip('Filter 4')).left, lessThan(viewport.left));
+        expect(
+          tester.getRect(chip('Filter 4')).right,
+          greaterThan(viewport.left),
+        );
+        await tapCard('Filter 4');
+        final centeredChip = find
+            .ancestor(of: chip('Filter 4'), matching: find.byType(ChoiceChip))
+            .first;
+        expect(
+          tester.getRect(centeredChip).center.dx,
+          closeTo(viewport.center.dx, 2),
+        );
+        await tapCard('Filter 1');
+        expect(controller.offset, lessThan(350));
+        // Selecting the same card again must work after a manual strip scroll.
+        await tapCard('Filter 9');
+        controller.jumpTo(0);
+        await tester.pump();
+        expect(
+          tester.getRect(chip('Filter 9')).left,
+          greaterThan(viewport.right),
+        );
+        await tapCard('Filter 9');
+        // Direct chip taps continue to select the chip without a card request.
+        await tester.tapAt(tester.getCenter(chip('Filter 8')));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(container.read(portalFilterFocusProvider), 'Filter 8');
+        expect(tester.takeException(), isNull);
+        await close(tester);
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      },
     );
-    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
-    final controller = tester.widget<SingleChildScrollView>(strip).controller!;
-    final viewport = tester.getRect(strip);
-    expect(controller.position.maxScrollExtent, greaterThan(0));
-    expect(tester.getRect(chip('Filter 9')).left, greaterThan(viewport.right));
-    final selection = container.read(portalSelectionProvider);
-    final pending = container.read(portalPendingProvider);
-    final bypass = container.read(portalBypassProvider);
-    final group = container.read(portalGroupProvider);
-
-    Future<void> tapCard(String name) async {
-      await tester.tapAt(
-        tester.getCenter(card(name)),
-        kind: PointerDeviceKind.touch,
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(container.read(portalFilterFocusProvider), name);
-      final rect = tester.getRect(chip(name));
-      expect(rect.left, greaterThanOrEqualTo(viewport.left - 1));
-      expect(rect.right, lessThanOrEqualTo(viewport.right + 1));
-      expect(container.read(portalSelectionProvider), selection);
-      expect(container.read(portalPendingProvider), pending);
-      expect(container.read(portalBypassProvider), bypass);
-      expect(container.read(portalGroupProvider), group);
-    }
-
-    await tapCard('Filter 9');
-    expect(controller.offset, greaterThan(0));
-    // Partially clipped chips must be fully brought back, not left at the edge.
-    final partialOffset = controller.offset +
-        tester.getRect(chip('Filter 4')).left - viewport.left + 40;
-    controller.jumpTo(partialOffset);
-    await tester.pump();
-    expect(tester.getRect(chip('Filter 4')).left, lessThan(viewport.left));
-    expect(tester.getRect(chip('Filter 4')).right, greaterThan(viewport.left));
-    await tapCard('Filter 4');
-    final centeredChip = find.ancestor(
-      of: chip('Filter 4'),
-      matching: find.byType(ChoiceChip),
-    ).first;
-    expect(tester.getRect(centeredChip).center.dx,
-        closeTo(viewport.center.dx, 2));
-    await tapCard('Filter 1');
-    expect(controller.offset, lessThan(350));
-    // Selecting the same card again must work after a manual strip scroll.
-    await tapCard('Filter 9');
-    controller.jumpTo(0);
-    await tester.pump();
-    expect(tester.getRect(chip('Filter 9')).left, greaterThan(viewport.right));
-    await tapCard('Filter 9');
-    // Direct chip taps continue to select the chip without a card request.
-    await tester.tapAt(tester.getCenter(chip('Filter 8')));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(container.read(portalFilterFocusProvider), 'Filter 8');
-    expect(tester.takeException(), isNull);
-    await close(tester);
-    container.dispose();
-    await tester.pump(const Duration(milliseconds: 1));
-  });
+  }
 
   testWidgets('TV card taps never request a strip scroll', (tester) async {
     system.setTVForTesting(true);

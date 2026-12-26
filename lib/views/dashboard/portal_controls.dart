@@ -48,6 +48,7 @@ import 'widgets/auto_exclusion_tutorial.dart';
 import 'widgets/auto_fastest_button.dart';
 import 'widgets/simple_mode_intro.dart';
 import 'hero.dart' show tourScrollLocked;
+import 'portal_stage.dart';
 import 'portal_visual_focus.dart';
 
 extension PortalSortExt on PortalSort {
@@ -1661,7 +1662,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
       },
     );
     final group = shown.group;
-    final sort = ref.watch(portalSortProvider);
+    final space = PortalSpaceScope.of(context);
     final autoPing = ref.watch(autoPingProvider);
     // Both modes answer through one provider: what is on disk, and how many times in a row
     // this run has failed to fetch it. Each control speaks only for its own mode, and the
@@ -1714,6 +1715,228 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
         if (mounted) _dismissSimpleIntro(markSeen: false);
       });
     }
+    void switchRules(bool network) {
+      if (network == (mode == Mode.rule)) return;
+      final slots = ref.read(portalProfileSlotsProvider);
+      final missingProfile = network
+          ? slots.networkProfileId == null
+          : slots.simpleProfileId == null;
+      if (missingProfile && !(tourSimulatesSimple.value && !network)) {
+        final l10n = context.appLocalizations;
+        unawaited(() async {
+          final accepted = await dialogs.showMessage(
+            context: context,
+            message: TextSpan(text: l10n.portalModeProfileMissing),
+            cancelText: l10n.portalModeProfileMissingCancel,
+            confirmText: l10n.portalModeProfileMissingAssign,
+          );
+          if (accepted != true || !context.mounted) return;
+          unawaited(
+            openRootDestination(
+              context,
+              ref,
+              PageLabel.profiles,
+              (_) => const ProfilesView(),
+            ),
+          );
+        }());
+        return;
+      }
+      // Neither side can be entered: the control still shows the
+      // current mode, and its tooltip carries both reasons.
+      if (bothUnavailable) return;
+      // One side alive: the direction that is not offered refuses
+      // with its own reason instead of moving and snapping back.
+      if (!tourSimulatesSimple.value &&
+          (network ? !engineAvailable : !xrayAvailable)) {
+        HapticFeedback.vibrate();
+        dialogs.showNotifier(
+          network ? engineReason : xrayReason,
+          level: MessageLevel.warning,
+        );
+        return;
+      }
+      HapticFeedback.selectionClick();
+      // During the tour the simple side may not exist: flipping
+      // the mode visually is the whole lesson, and only turning
+      // the network on is its action.
+      if (tourSimulatesSimple.value && !network) {
+        ref
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith(mode: Mode.global));
+        return;
+      }
+      TutorialBus.fire(TutorialEvent.modeChanged);
+      // The portal underneath either comes up on the other core
+      // or comes back exactly as it was.
+      unawaited(_switchPortal(ref, toSimple: !network));
+    }
+
+    final rules = context.appLocalizations.portalRules;
+    final modeActions = <Widget>[
+      // Each mode's action sits against the selector: the network's
+      // Portals page, or automatic server selection for the child.
+      if (network) ...[
+        if (!space) const SizedBox(width: _modeActionGap),
+        IconButton(
+          key: tutorialKeys[TutorialTarget.modeLabel],
+          tooltip: context.appLocalizations.proxies,
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            TutorialBus.fire(TutorialEvent.labelTapped);
+            // The tour hides while this screen is up and closes it afterwards,
+            // the same way it does for the filter list. The page owns its exit.
+            tutorialScreenPushed(
+              closeRootDestination(context, ref, PageLabel.proxies),
+            );
+            unawaited(
+              openRootDestination(
+                context,
+                ref,
+                PageLabel.proxies,
+                (_) => const ProxiesView(),
+              ).whenComplete(tutorialScreenPopped),
+            );
+          },
+          icon: const GlyphIcon(AppGlyphs.globe, size: 20),
+        ),
+      ] else if (simple) ...[
+        if (!space) const SizedBox(width: _modeActionGap),
+        SizedBox(
+          key: _autoIntroKey,
+          child: KeyedSubtree(
+            key: const ValueKey('portal-auto-exclusions-hold'),
+            child: AutoFastestButton(
+              key: const ValueKey('portal-xray-auto'),
+              width: 48,
+              primaryLabel: context.appLocalizations.portalAutoFastest
+                  .split('\n')
+                  .first,
+              secondaryLabel: context.appLocalizations.portalAutoFastest
+                  .split('\n')
+                  .last,
+              semanticLabel: context.appLocalizations.portalAutoFastest
+                  .replaceAll('\n', ' '),
+              enabled: ref.watch(
+                appSettingProvider.select((s) => s.portalXrayAutoSelectEnabled),
+              ),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                final auto = ref.read(autoPingProvider.notifier);
+                final active = ref
+                    .read(appSettingProvider)
+                    .portalXrayAutoSelectEnabled;
+                final pingWasEnabled = auto.current.enabled;
+                auto.setAutoSelectEnabled(!active);
+                if (!pingWasEnabled && !active) {
+                  _reapplyXrayAutoPing(ref);
+                }
+              },
+              onLongPressStart: (_) {
+                HapticFeedback.heavyImpact();
+                _dismissSimpleIntro();
+                _openAutoEditor();
+              },
+            ),
+          ),
+        ),
+      ],
+    ];
+    final delayActions = <Widget>[
+      Builder(
+        builder: (context) {
+          // Turning auto-ping on is a request for the core to time its own nodes, not a
+          // request for this screen to do it: the period is written into the document and
+          // the core measures by itself. Nothing here raises or lowers a tunnel.
+
+          return GestureDetector(
+            key: const ValueKey('portal-test-all'),
+            // A long press sets the period in both modes: the number of requests a
+            // minute is a decision about the phone's battery, so it is the owner's to make.
+            // In the network mode it is the engine's url-test override; in the simple
+            // portal it is the child document's observatory interval (and its on/off).
+            onLongPress: () {
+              HapticFeedback.heavyImpact();
+              if (simple) _dismissSimpleIntro();
+              unawaited(_showAutoPingPeriod(context, ref));
+            },
+            // Long and short presses are both owned here; the button inside only paints.
+            behavior: HitTestBehavior.opaque,
+            child: IconButton(
+              key: tutorialKeys[TutorialTarget.autoPing],
+              // No tooltip: a Tooltip opens on long press by default, which swallowed the
+              // gesture this button exists for — the period menu answered nothing because the
+              // tooltip took the press first. The label stays for screen readers.
+              tooltip: null,
+              // A delay test says which servers answer, so it must not depend on the portal
+              // being open: the test wakes the engine for its duration and closes it again.
+              // A tap is the switch: on, the list keeps refreshing itself; off, the numbers
+              // grow stale and nothing is spent in the background.
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                // In the network mode the engine times its nodes by itself — a
+                // `url-test` group with an interval is not something the owner can turn
+                // off, only time differently. So the tap opens the period menu; there is
+                // no off state to toggle into.
+                // One press, one meaning in both modes: measure every server in front of
+                // the owner. In the simple portal the child measures in its own slot and
+                // no tunnel is touched; in the network mode the engine answers for its own
+                // nodes. The period menu stays on the long press.
+                final simple =
+                    ref.read(patchClashConfigProvider).mode == Mode.global;
+                if (simple) {
+                  // The list the screen is drawing, not a fresh fetch: the provider is
+                  // awaited so a press works even before the list has finished loading —
+                  // reading `.value` here was null on a cold screen and the press did
+                  // nothing at all.
+                  unawaited(
+                    ref.read(xrayBestAfterPingProvider)(
+                      onRequest: () =>
+                          TutorialBus.fire(TutorialEvent.pingAllStarted),
+                    ),
+                  );
+                  return;
+                }
+                unawaited(forceMihomoUrlTest(ref.read));
+                return;
+              },
+              icon: testing
+                  ? SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.primary,
+                      ),
+                    )
+                  : GlyphIcon(
+                      AppGlyphs.bolt,
+                      size: space ? 20 : 18,
+                      // Lit while the list keeps measuring itself. In the network mode
+                      // the engine always times its nodes, so the bolt is always lit
+                      // there: it opens the period menu, it is not an off switch.
+                      color: (autoPing.enabled || mode != Mode.global)
+                          ? (space
+                                ? theme.colorScheme.onSurface
+                                : const Color(0xFF00F5A0))
+                          : theme.colorScheme.onSurfaceVariant.withValues(
+                              alpha: space ? 1 : 0.4,
+                            ),
+                    ),
+            ),
+          );
+        },
+      ),
+      if (system.isTV)
+        IconButton(
+          key: const ValueKey('tv-auto-ping-period'),
+          tooltip: context.appLocalizations.autoPingPeriod,
+          onPressed: () {
+            HapticFeedback.heavyImpact();
+            unawaited(_showAutoPingPeriod(context, ref));
+          },
+          icon: const GlyphIcon(AppGlyphs.wrench, size: 18),
+        ),
+    ];
     // The two names the control shows, each broken after its first word: a phone
     // reads two short lines, and the measurement below lays out exactly these.
     final labels = [
@@ -1722,290 +1945,110 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: space
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.start,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            // One measurement for the whole bar: the selector follows its own
-            // labels, the globe follows the selector because it opens the mode's
-            // own page, and sorting and the bolt keep the right edge.
-            final selector = _measureModeSelector(
-              context,
-              labels: labels,
-              rowWidth: constraints.hasBoundedWidth
-                  ? constraints.maxWidth
-                  : double.infinity,
-              // The globe is counted in every mode so the label type does not
-              // change size when the mode that shows it is entered.
-              actions: 3 + (system.isTV ? 1 : 0),
-            );
-            return Row(
+        if (space)
+          PortalPanel(
+            child: Row(
               children: [
-                // The mode is a choice between two named states, not a power switch: the
-                // access panel's segmented control says which one is on and lets the owner
-                // move straight to the other, while the reason a side is unavailable stays
-                // on the control that would have taken it.
-                SizedBox(
-                  width: selector.width,
+                const SizedBox(width: 6),
+                Semantics(
+                  label: rules,
                   child: Tooltip(
-                    message: bothUnavailable
-                        ? shownReason
-                        : (simple ? engineReason : xrayReason),
-                    child: SegmentedControl<bool>(
+                    message: shownReason,
+                    child: Switch(
                       key: tutorialKeys[TutorialTarget.modeSwitch],
-                      labelFontSize: selector.labelSize,
-                      segments: [(false, labels[0]), (true, labels[1])],
-                      value: mode == Mode.rule,
-                      onChanged: (network) {
-                        if (network == (mode == Mode.rule)) return;
-                        final slots = ref.read(portalProfileSlotsProvider);
-                        final missingProfile = network
-                            ? slots.networkProfileId == null
-                            : slots.simpleProfileId == null;
-                        if (missingProfile &&
-                            !(tourSimulatesSimple.value && !network)) {
-                          final l10n = context.appLocalizations;
-                          unawaited(() async {
-                            final accepted = await dialogs.showMessage(
-                              context: context,
-                              message: TextSpan(
-                                text: l10n.portalModeProfileMissing,
-                              ),
-                              cancelText: l10n.portalModeProfileMissingCancel,
-                              confirmText: l10n.portalModeProfileMissingAssign,
-                            );
-                            if (accepted != true || !context.mounted) return;
-                            unawaited(
-                              openRootDestination(
-                                context,
-                                ref,
-                                PageLabel.profiles,
-                                (_) => const ProfilesView(),
-                              ),
-                            );
-                          }());
-                          return;
-                        }
-                        // Neither side can be entered: the control still shows the
-                        // current mode, and its tooltip carries both reasons.
-                        if (bothUnavailable) return;
-                        // One side alive: the direction that is not offered refuses
-                        // with its own reason instead of moving and snapping back.
-                        if (!tourSimulatesSimple.value &&
-                            (network ? !engineAvailable : !xrayAvailable)) {
-                          HapticFeedback.vibrate();
-                          dialogs.showNotifier(
-                            network ? engineReason : xrayReason,
-                            level: MessageLevel.warning,
-                          );
-                          return;
-                        }
-                        HapticFeedback.selectionClick();
-                        // During the tour the simple side may not exist: flipping
-                        // the mode visually is the whole lesson, and only turning
-                        // the network on is its action.
-                        if (tourSimulatesSimple.value && !network) {
-                          ref
-                              .read(patchClashConfigProvider.notifier)
-                              .update(
-                                (state) => state.copyWith(mode: Mode.global),
-                              );
-                          return;
-                        }
-                        TutorialBus.fire(TutorialEvent.modeChanged);
-                        // The portal underneath either comes up on the other core
-                        // or comes back exactly as it was.
-                        unawaited(_switchPortal(ref, toSimple: !network));
-                      },
+                      value: network,
+                      onChanged: switchRules,
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: PortalPalette.violet,
+                      inactiveTrackColor:
+                          theme.colorScheme.surfaceContainerHighest,
+                      trackOutlineColor: const WidgetStatePropertyAll(
+                        Colors.transparent,
+                      ),
                     ),
                   ),
                 ),
-                // Each mode's action sits against the selector: the network's
-                // Portals page, or automatic server selection for the child.
-                if (network) ...[
-                  const SizedBox(width: _modeActionGap),
-                  IconButton(
-                    key: tutorialKeys[TutorialTarget.modeLabel],
-                    tooltip: context.appLocalizations.proxies,
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      TutorialBus.fire(TutorialEvent.labelTapped);
-                      // The tour hides while this screen is up and closes it afterwards,
-                      // the same way it does for the filter list. The page owns its exit.
-                      tutorialScreenPushed(
-                        closeRootDestination(context, ref, PageLabel.proxies),
-                      );
-                      unawaited(
-                        openRootDestination(
-                          context,
-                          ref,
-                          PageLabel.proxies,
-                          (_) => const ProxiesView(),
-                        ).whenComplete(tutorialScreenPopped),
-                      );
-                    },
-                    icon: const GlyphIcon(AppGlyphs.globe, size: 20),
-                  ),
-                ] else if (simple) ...[
-                  const SizedBox(width: _modeActionGap),
-                  SizedBox(
-                    key: _autoIntroKey,
-                    child: KeyedSubtree(
-                      key: const ValueKey('portal-auto-exclusions-hold'),
-                      child: AutoFastestButton(
-                        key: const ValueKey('portal-xray-auto'),
-                        width: 48,
-                        primaryLabel: context.appLocalizations.portalAutoFastest
-                            .split('\n')
-                            .first,
-                        secondaryLabel: context
-                            .appLocalizations
-                            .portalAutoFastest
-                            .split('\n')
-                            .last,
-                        semanticLabel: context
-                            .appLocalizations
-                            .portalAutoFastest
-                            .replaceAll('\n', ' '),
-                        enabled: ref.watch(
-                          appSettingProvider.select(
-                            (s) => s.portalXrayAutoSelectEnabled,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: InkWell(
+                          canRequestFocus: false,
+                          excludeFromSemantics: true,
+                          onTap: () => switchRules(!network),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              rules,
+                              maxLines: 1,
+                              style: AppTextStyle.subheadline.of(context),
+                            ),
                           ),
                         ),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          final auto = ref.read(autoPingProvider.notifier);
-                          final active = ref
-                              .read(appSettingProvider)
-                              .portalXrayAutoSelectEnabled;
-                          final pingWasEnabled = auto.current.enabled;
-                          auto.setAutoSelectEnabled(!active);
-                          if (!pingWasEnabled && !active) {
-                            _reapplyXrayAutoPing(ref);
-                          }
-                        },
-                        onLongPressStart: (_) {
-                          HapticFeedback.heavyImpact();
-                          _dismissSimpleIntro();
-                          _openAutoEditor();
-                        },
+                      ),
+                      ...modeActions,
+                    ],
+                  ),
+                ),
+                if (network && !system.isTV)
+                  const _PortalFilterButton()
+                else
+                  const _PortalSortButton(),
+                Container(width: 1, height: 18, color: PortalPalette.divider),
+                ...delayActions,
+              ],
+            ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // One measurement for the whole bar: the selector follows its own
+              // labels, the globe follows the selector because it opens the mode's
+              // own page, and sorting and the bolt keep the right edge.
+              final selector = _measureModeSelector(
+                context,
+                labels: labels,
+                rowWidth: constraints.hasBoundedWidth
+                    ? constraints.maxWidth
+                    : double.infinity,
+                // The globe is counted in every mode so the label type does not
+                // change size when the mode that shows it is entered.
+                actions: 3 + (system.isTV ? 1 : 0),
+              );
+              return Row(
+                children: [
+                  // The mode is a choice between two named states, not a power switch: the
+                  // access panel's segmented control says which one is on and lets the owner
+                  // move straight to the other, while the reason a side is unavailable stays
+                  // on the control that would have taken it.
+                  SizedBox(
+                    width: selector.width,
+                    child: Tooltip(
+                      message: bothUnavailable
+                          ? shownReason
+                          : (simple ? engineReason : xrayReason),
+                      child: SegmentedControl<bool>(
+                        key: tutorialKeys[TutorialTarget.modeSwitch],
+                        labelFontSize: selector.labelSize,
+                        segments: [(false, labels[0]), (true, labels[1])],
+                        value: mode == Mode.rule,
+                        onChanged: switchRules,
                       ),
                     ),
                   ),
+                  ...modeActions,
+                  const Spacer(),
+                  const _PortalSortButton(),
+                  ...delayActions,
                 ],
-                // Sorting and the delay test act on the list the mode chooses; they keep
-                // the right edge of the bar so a thumb finds them where they always are.
-                const Spacer(),
-                IconButton(
-                  tooltip: context.appLocalizations.sortTooltip(
-                    sortLabelFor(context, sort),
-                  ),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    ref.read(portalSortProvider.notifier).cycle();
-                  },
-                  icon: GlyphIcon(switch (sort) {
-                    PortalSort.subscription => AppGlyphs.sliders,
-                    PortalSort.ping => AppGlyphs.sort,
-                    PortalSort.alphabet => AppGlyphs.textShort,
-                  }, size: 18),
-                ),
-                Builder(
-                  builder: (context) {
-                    // Turning auto-ping on is a request for the core to time its own nodes, not a
-                    // request for this screen to do it: the period is written into the document and
-                    // the core measures by itself. Nothing here raises or lowers a tunnel.
-
-                    return GestureDetector(
-                      key: const ValueKey('portal-test-all'),
-                      // A long press sets the period in both modes: the number of requests a
-                      // minute is a decision about the phone's battery, so it is the owner's to make.
-                      // In the network mode it is the engine's url-test override; in the simple
-                      // portal it is the child document's observatory interval (and its on/off).
-                      onLongPress: () {
-                        HapticFeedback.heavyImpact();
-                        if (simple) _dismissSimpleIntro();
-                        unawaited(_showAutoPingPeriod(context, ref));
-                      },
-                      // Long and short presses are both owned here; the button inside only paints.
-                      behavior: HitTestBehavior.opaque,
-                      child: IconButton(
-                        key: tutorialKeys[TutorialTarget.autoPing],
-                        // No tooltip: a Tooltip opens on long press by default, which swallowed the
-                        // gesture this button exists for — the period menu answered nothing because the
-                        // tooltip took the press first. The label stays for screen readers.
-                        tooltip: null,
-                        // A delay test says which servers answer, so it must not depend on the portal
-                        // being open: the test wakes the engine for its duration and closes it again.
-                        // A tap is the switch: on, the list keeps refreshing itself; off, the numbers
-                        // grow stale and nothing is spent in the background.
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          // In the network mode the engine times its nodes by itself — a
-                          // `url-test` group with an interval is not something the owner can turn
-                          // off, only time differently. So the tap opens the period menu; there is
-                          // no off state to toggle into.
-                          // One press, one meaning in both modes: measure every server in front of
-                          // the owner. In the simple portal the child measures in its own slot and
-                          // no tunnel is touched; in the network mode the engine answers for its own
-                          // nodes. The period menu stays on the long press.
-                          final simple =
-                              ref.read(patchClashConfigProvider).mode ==
-                              Mode.global;
-                          if (simple) {
-                            // The list the screen is drawing, not a fresh fetch: the provider is
-                            // awaited so a press works even before the list has finished loading —
-                            // reading `.value` here was null on a cold screen and the press did
-                            // nothing at all.
-                            unawaited(
-                              ref.read(xrayBestAfterPingProvider)(
-                                onRequest: () => TutorialBus.fire(
-                                  TutorialEvent.pingAllStarted,
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          unawaited(forceMihomoUrlTest(ref.read));
-                          return;
-                        },
-                        icon: testing
-                            ? SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              )
-                            : GlyphIcon(
-                                AppGlyphs.bolt,
-                                size: 18,
-                                // Lit while the list keeps measuring itself. In the network mode
-                                // the engine always times its nodes, so the bolt is always lit
-                                // there: it opens the period menu, it is not an off switch.
-                                color: (autoPing.enabled || mode != Mode.global)
-                                    ? const Color(0xFF00F5A0)
-                                    : theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.4),
-                              ),
-                      ),
-                    );
-                  },
-                ),
-                if (system.isTV)
-                  IconButton(
-                    key: const ValueKey('tv-auto-ping-period'),
-                    tooltip: context.appLocalizations.autoPingPeriod,
-                    onPressed: () {
-                      HapticFeedback.heavyImpact();
-                      unawaited(_showAutoPingPeriod(context, ref));
-                    },
-                    icon: const GlyphIcon(AppGlyphs.wrench, size: 18),
-                  ),
-              ],
-            );
-          },
-        ),
+              );
+            },
+          ),
         // One line, not a tooltip: a phone has to say why a control does not move without
         // being long-pressed first. Two lines at most, so a long reason cannot push the list
         // off the dashboard.
@@ -2020,6 +2063,82 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
             ),
           ),
       ],
+    );
+  }
+}
+
+class _PortalSortButton extends ConsumerWidget {
+  const _PortalSortButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sort = ref.watch(portalSortProvider);
+    final space = PortalSpaceScope.of(context);
+    return IconButton(
+      tooltip: context.appLocalizations.sortTooltip(
+        sortLabelFor(context, sort),
+      ),
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        ref.read(portalSortProvider.notifier).cycle();
+      },
+      icon: GlyphIcon(switch (sort) {
+        PortalSort.subscription => space ? AppGlyphs.sort : AppGlyphs.sliders,
+        PortalSort.ping => space ? AppGlyphs.clock : AppGlyphs.sort,
+        PortalSort.alphabet => AppGlyphs.textShort,
+      }, size: 18),
+    );
+  }
+}
+
+class _PortalFilterButton extends ConsumerWidget {
+  const _PortalFilterButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final space = PortalSpaceScope.of(context);
+    final button = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          TutorialBus.fire(TutorialEvent.filtersOpened);
+          // The tour steps off the screen while the list is open, and comes back when it closes.
+          // The list is a route on this page's navigator, not the window's the tour is drawn
+          // in, so the page hands the way out over with the push.
+          tutorialScreenPushed(Navigator.of(context).pop);
+          unawaited(
+            showPortalFilterEditor(context).whenComplete(tutorialScreenPopped),
+          );
+        },
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          tutorialScreenPushed(
+            closeRootDestination(context, ref, PageLabel.proxies),
+          );
+          unawaited(
+            openRootDestination(
+              context,
+              ref,
+              PageLabel.proxies,
+              (_) => const ProxiesView(),
+            ).whenComplete(tutorialScreenPopped),
+          );
+        },
+        child: Padding(
+          key: tutorialKeys[TutorialTarget.filters],
+          padding: !space || system.isTV
+              ? const EdgeInsets.only(right: 6)
+              : const EdgeInsets.all(14),
+          child: const GlyphIcon(AppGlyphs.sliders, size: 20),
+        ),
+      ),
+    );
+    if (!space) return button;
+    return Tooltip(
+      message: context.appLocalizations.filter,
+      triggerMode: TooltipTriggerMode.manual,
+      child: button,
     );
   }
 }
@@ -2326,6 +2445,28 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
               (ranks[a.name] ?? 1 << 30).compareTo(ranks[b.name] ?? 1 << 30),
         );
     }
+    final space = PortalSpaceScope.of(context);
+    final rows = [
+      for (final (index, proxy) in members.indexed)
+        _ServerEnter(
+          // The key names the mode as well as the row: without it the widget state survives a
+          // switch, every row stays "already shown", and the wave never plays on the one
+          // occasion it exists for.
+          key: ValueKey('${simple ? 'xray' : 'engine'}:${proxy.name}'),
+          // The list arrives from the top, one row after another, so a switch reads as the
+          // new list replacing the old one rather than as something being pressed in it.
+          index: index,
+          child: _ServerRow(
+            group: group,
+            proxy: proxy,
+            selected: selectedName == proxy.name,
+            // Present only on the child's list: the row then knows a tap starts that node
+            // instead of asking the engine for a proxy it does not have.
+            xrayServer: xrayServerByName[proxy.name],
+            // Only the child's rows use its forced-outbound measurement process.
+          ),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2347,25 +2488,28 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
             xrayServers.isEmpty &&
             groups.isNotEmpty)
           const _FilterStripEnter(child: _GroupStrip()),
-        for (final (index, proxy) in members.indexed)
-          _ServerEnter(
-            // The key names the mode as well as the row: without it the widget state survives a
-            // switch, every row stays "already shown", and the wave never plays on the one
-            // occasion it exists for.
-            key: ValueKey('${simple ? 'xray' : 'engine'}:${proxy.name}'),
-            // The list arrives from the top, one row after another, so a switch reads as the
-            // new list replacing the old one rather than as something being pressed in it.
-            index: index,
-            child: _ServerRow(
-              group: group,
-              proxy: proxy,
-              selected: selectedName == proxy.name,
-              // Present only on the child's list: the row then knows a tap starts that node
-              // instead of asking the engine for a proxy it does not have.
-              xrayServer: xrayServerByName[proxy.name],
-              // Only the child's rows use its forced-outbound measurement process.
+        if (space && rows.isNotEmpty) ...[
+          if (widget.showFilterStrip && !simple && groups.isNotEmpty)
+            const SizedBox(height: 8),
+          PortalPanel(
+            child: Column(
+              children: [
+                for (final (index, row) in rows.indexed) ...[
+                  if (index > 0)
+                    const Divider(
+                      height: 1,
+                      thickness: .5,
+                      indent: 12,
+                      endIndent: 12,
+                      color: PortalPalette.divider,
+                    ),
+                  row,
+                ],
+              ],
             ),
           ),
+        ] else
+          ...rows,
       ],
     );
   }
@@ -4321,6 +4465,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     _chipKeys.removeWhere((name, _) => !visibleNames.contains(name));
     final display = ref.watch(portalDisplayProvider);
     final active = ref.watch(portalGroupProvider) ?? groups.firstOrNull?.name;
+    final space = PortalSpaceScope.of(context);
     final visualFocus = ref.watch(portalFilterFocusProvider);
     final bypassedNames = ref.watch(portalBypassProvider).keys.toSet();
     final pendingByGroup = ref.watch(portalPendingProvider);
@@ -4333,45 +4478,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-        // Leftmost control of the strip: tap for the filter editor, hold for the
-        // proxies dashboard. Sorting lives on its own button and is not repeated here.
-        Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              TutorialBus.fire(TutorialEvent.filtersOpened);
-              // The tour steps off the screen while the list is open, and comes back when it closes.
-              // The list is a route on this page's navigator, not the window's the tour is drawn
-              // in, so the page hands the way out over with the push.
-              tutorialScreenPushed(Navigator.of(context).pop);
-              unawaited(
-                showPortalFilterEditor(
-                  context,
-                ).whenComplete(tutorialScreenPopped),
-              );
-            },
-            onLongPress: () {
-              HapticFeedback.mediumImpact();
-              tutorialScreenPushed(
-                closeRootDestination(context, ref, PageLabel.proxies),
-              );
-              unawaited(
-                openRootDestination(
-                  context,
-                  ref,
-                  PageLabel.proxies,
-                  (_) => const ProxiesView(),
-                ).whenComplete(tutorialScreenPopped),
-              );
-            },
-            child: Padding(
-              key: tutorialKeys[TutorialTarget.filters],
-              padding: const EdgeInsets.only(right: 6),
-              child: const GlyphIcon(AppGlyphs.sliders, size: 20),
-            ),
-          ),
-        ),
+          // A remote must be able to reach the filter editor from a tile.
+          if (space && !system.isTV)
+            const _PortalSortButton()
+          else
+            const _PortalFilterButton(),
         if (!system.isTV)
           SizedBox(
             width: 18,
@@ -4559,6 +4670,18 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                   child: Opacity(
                                     opacity: bypassed ? 0.45 : 1,
                                     child: ChoiceChip(
+                                      side: space ? BorderSide.none : null,
+                                      backgroundColor: space
+                                          ? theme.colorScheme.surfaceContainer
+                                          : null,
+                                      selectedColor: space
+                                          ? theme.colorScheme.secondaryContainer
+                                          : null,
+                                      shape: space
+                                          ? RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(7),
+                                            )
+                                          : null,
                                       showCheckmark: false,
                                       // Three layouts, one row each: icon, icon+name, name.
                                       // Everything centres by construction.
@@ -4628,20 +4751,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                               ),
                                               if (bottom != null) ...[
                                                 const SizedBox(height: 1),
-                                                Text(
-                                                  bottom,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .labelSmall
-                                                      ?.copyWith(
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                ),
+                                                _serverLabel(bottom, theme, space),
                                               ],
                                             ],
                                           );
@@ -4692,6 +4802,16 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
         ],
       ),
     );
+  }
+
+  Widget _serverLabel(String name, ThemeData theme, bool space) {
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    // The Space chips use the same bundled flag font as the corner cards.
+    return space
+        ? EmojiText(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)
+        : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
   }
 }
 
@@ -4896,6 +5016,18 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     final protocolLabel = protocolChain.isNotEmpty
         ? protocolChain
         : widget.proxy.type;
+    final space = PortalSpaceScope.of(context);
+    // Strip only a flag that we can actually replace with the bundled
+    // artwork. Routing, exclusions and ping lookups keep the original name.
+    final fullName = widget.proxy.name;
+    final bareName = space ? fullName.withoutLeadingFlag : fullName;
+    final flag =
+        bareName != fullName &&
+            bareName.isNotEmpty &&
+            CountryFlag.has(fullName.flagCountryCode)
+        ? fullName.flagCountryCode
+        : null;
+    final displayName = flag == null ? fullName : bareName;
     void testSingleServer() {
       HapticFeedback.mediumImpact();
       // The tutorial counts the held row, not a network result that can arrive
@@ -4927,10 +5059,12 @@ class _ServerRowState extends ConsumerState<_ServerRow>
         // settles into the row's tint, so the eye can follow the switch.
         final sweep = widget.selected ? (1 - t) : 0.0;
         return Container(
-          margin: const EdgeInsets.symmetric(vertical: 1),
+          margin: space ? null : const EdgeInsets.symmetric(vertical: 1),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
+            borderRadius: space ? null : BorderRadius.circular(10),
+            color: space
+                ? scheme.primary.withValues(alpha: .10 * t)
+                : scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
             gradient: sweep <= 0
                 ? null
                 : LinearGradient(
@@ -4952,54 +5086,184 @@ class _ServerRowState extends ConsumerState<_ServerRow>
         behavior: HitTestBehavior.opaque,
         child: Builder(
           builder: (context) {
+            final mark = editing
+                ? Checkbox(
+                    key: ValueKey('portal-auto-checkbox-${widget.proxy.name}'),
+                    value: !excluded,
+                    onChanged: (_) => ref
+                        .read(autoExclusionEditorProvider.notifier)
+                        .toggle(widget.proxy.name),
+                  )
+                : space
+                ? GlyphIcon(
+                    AppGlyphs.globe,
+                    size: 18,
+                    color: widget.selected ? scheme.primary : scheme.onSurface,
+                  )
+                : widget.selected
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.primary.withValues(alpha: 0.55),
+                          blurRadius: 9,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: Image.asset(
+                        'assets/images/portal_glyph.png',
+                        width: 20,
+                        height: 20,
+                        color: scheme.primary,
+                        colorBlendMode: BlendMode.srcIn,
+                      ),
+                    ),
+                  )
+                : GlyphIcon(AppGlyphs.proxies, size: 20, color: color);
+            final metrics = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // The transport above the number it belongs to: the protocol chain is the
+                // row's second line on the right and the measurement sits under it, the same
+                // two-line shape the name and its note make on the left. A balancer row names
+                // its transport too; its delay below already follows the fastest member.
+                if (protocolLabel.trim().isNotEmpty) ...[
+                  Text(
+                    protocolLabel.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: space
+                          ? (excluded ? color : scheme.onSurfaceVariant)
+                          : color.withValues(alpha: 0.75),
+                      letterSpacing: space ? .35 : .4,
+                      fontWeight: space ? FontWeight.w500 : null,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                ],
+                // The number arrives the moment the answer does, not at the end of the whole
+                // sweep: the spinner yields to the figure the instant one exists. A server that
+                // answered with a timeout or never answered shows a cross, not a dash that could
+                // also mean "still measuring". The spinner runs only while nothing has come back.
+                Builder(
+                  builder: (context) {
+                    final busy =
+                        ref.watch(
+                          delayBusyProvider.select(
+                            (busy) => busy.contains(widget.proxy.name),
+                          ),
+                        ) ||
+                        (!measurable &&
+                            ref.watch(nativeForceCountProvider) > 0);
+                    // Newest first. While a measurement is in flight the last two completed
+                    // values shift left and the spinner takes the newest slot; once it lands the
+                    // value replaces the spinner. A timeout is a measurement too: a cross.
+                    final values = history ?? const <int?>[];
+                    Widget slot(int? value, double opacity) {
+                      if (value != null && value > 0) {
+                        return Text(
+                          _delayText(value),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: _delayColor(
+                              context,
+                              value,
+                            ).withValues(alpha: opacity),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        );
+                      }
+                      return GlyphIcon(
+                        AppGlyphs.close,
+                        size: 14,
+                        color: _delayBad(context).withValues(alpha: opacity),
+                      );
+                    }
+
+                    final pieces = <Widget>[];
+                    void push(int? value, double opacity) {
+                      pieces
+                        ..add(slot(value, opacity))
+                        ..add(const SizedBox(width: 3));
+                    }
+
+                    if (busy) {
+                      if (values.length >= 2) push(values[1], 0.25);
+                      if (values.isNotEmpty) push(values[0], 0.5);
+                      pieces.add(
+                        SizedBox.square(
+                          dimension: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.6,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      );
+                    } else {
+                      if (values.length >= 3) push(values[2], 0.25);
+                      if (values.length >= 2) push(values[1], 0.5);
+                      if (values.isNotEmpty) {
+                        pieces.add(slot(values[0], 1));
+                      } else if (fallbackDelay != null) {
+                        pieces.add(slot(fallbackDelay, 1));
+                      } else if (!space) {
+                        pieces.add(
+                          Text('—', style: theme.textTheme.labelMedium),
+                        );
+                      }
+                    }
+                    final valuesRow = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: pieces,
+                    );
+                    return space
+                        ? FittedBox(fit: BoxFit.scaleDown, child: valuesRow)
+                        : valuesRow;
+                  },
+                ),
+              ],
+            );
             final row = ListTile(
               dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              // The leading mark is one height for every row: 20, the globe's size. A picked server
-              // shows the firm's own glyph — the quick-settings tile, tinted and lit — at that same
-              // size, so nothing in the column grows or shrinks with the selection.
-              leading: editing
-                  ? Checkbox(
-                      key: ValueKey(
-                        'portal-auto-checkbox-${widget.proxy.name}',
-                      ),
-                      value: !excluded,
-                      onChanged: (_) => ref
-                          .read(autoExclusionEditorProvider.notifier)
-                          .toggle(widget.proxy.name),
-                    )
-                  : widget.selected
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: scheme.primary.withValues(alpha: 0.55),
-                            blurRadius: 9,
-                            spreadRadius: 1,
+              selected: space && widget.selected,
+              minTileHeight: space ? 40 : null,
+              minLeadingWidth: space ? 18 : null,
+              horizontalTitleGap: space ? 12 : null,
+              minVerticalPadding: space ? 6 : null,
+              contentPadding: EdgeInsets.symmetric(horizontal: space ? 14 : 8),
+              leading: space
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        mark,
+                        if (flag != null) ...[
+                          const SizedBox(width: 18),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(1.5),
+                            child: SizedBox(
+                              width: 19,
+                              height: 14,
+                              child: CountryFlag(countryCode: flag),
+                            ),
                           ),
                         ],
-                      ),
-                      child: SizedBox.square(
-                        dimension: 20,
-                        child: Image.asset(
-                          'assets/images/portal_glyph.png',
-                          width: 20,
-                          height: 20,
-                          color: scheme.primary,
-                          colorBlendMode: BlendMode.srcIn,
-                        ),
-                      ),
+                      ],
                     )
-                  : GlyphIcon(AppGlyphs.proxies, size: 20, color: color),
+                  : mark,
               // The title, then the panel's own note about the server — «только Gemini»,
               // «для ИИ» — under it, when the panel wrote one. A note is a fact about the node,
               // not part of its name: it is drawn small and muted, drops out when it would not
               // fit, and never joins the name the engine is asked to select.
               title: Builder(
                 builder: (context) {
-                  final head = node == null || node == widget.proxy.name
-                      ? widget.proxy.name
-                      : '${widget.proxy.name} · $node';
+                  final head = node == null || node == fullName
+                      ? displayName
+                      : '$displayName · $node';
                   // The second line is the panel's comment and nothing else. The protocol is a
                   // different fact and sits with the measurement, where it is read together with
                   // the number: «какой протокол» and «сколько он отвечает» are one question.
@@ -5017,14 +5281,23 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                               loading: () => '',
                               error: (_, _) => '',
                             );
-                  final base = theme.textTheme.bodyLarge?.copyWith(
-                    color: excluded
-                        ? color
-                        : widget.selected
-                        ? scheme.onPrimaryContainer
-                        : null,
-                    fontWeight: widget.selected ? FontWeight.w600 : null,
-                  );
+                  final base = space
+                      ? AppTextStyle.subheadline
+                            .of(context)
+                            .copyWith(
+                              color: excluded ? color : scheme.onSurface,
+                              fontWeight: widget.selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            )
+                      : theme.textTheme.bodyLarge?.copyWith(
+                          color: excluded
+                              ? color
+                              : widget.selected
+                              ? scheme.onPrimaryContainer
+                              : null,
+                          fontWeight: widget.selected ? FontWeight.w600 : null,
+                        );
                   if (under.isEmpty) {
                     return Text(
                       head,
@@ -5063,105 +5336,19 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                   );
                 },
               ),
-              trailing: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  // The transport above the number it belongs to: the protocol chain is the
-                  // row's second line on the right and the measurement sits under it, the same
-                  // two-line shape the name and its note make on the left. A balancer row names
-                  // its transport too; its delay below already follows the fastest member.
-                  if (protocolLabel.trim().isNotEmpty) ...[
-                    Text(
-                      protocolLabel.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: color.withValues(alpha: 0.75),
-                        letterSpacing: 0.4,
+              trailing: space
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: (MediaQuery.sizeOf(context).width * .29)
+                              .clamp(72.0, 170.0),
+                        ),
+                        child: metrics,
                       ),
-                    ),
-                    const SizedBox(height: 1),
-                  ],
-                  // The number arrives the moment the answer does, not at the end of the whole
-                  // sweep: the spinner yields to the figure the instant one exists. A server that
-                  // answered with a timeout or never answered shows a cross, not a dash that could
-                  // also mean "still measuring". The spinner runs only while nothing has come back.
-                  Builder(
-                    builder: (context) {
-                      final busy =
-                          ref.watch(
-                            delayBusyProvider.select(
-                              (busy) => busy.contains(widget.proxy.name),
-                            ),
-                          ) ||
-                          (!measurable &&
-                              ref.watch(nativeForceCountProvider) > 0);
-                      // Newest first. While a measurement is in flight the last two completed
-                      // values shift left and the spinner takes the newest slot; once it lands the
-                      // value replaces the spinner. A timeout is a measurement too: a cross.
-                      final values = history ?? const <int?>[];
-                      Widget slot(int? value, double opacity) {
-                        if (value != null && value > 0) {
-                          return Text(
-                            _delayText(value),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: _delayColor(
-                                context,
-                                value,
-                              ).withValues(alpha: opacity),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          );
-                        }
-                        return GlyphIcon(
-                          AppGlyphs.close,
-                          size: 14,
-                          color: _delayBad(context).withValues(alpha: opacity),
-                        );
-                      }
-
-                      final pieces = <Widget>[];
-                      void push(int? value, double opacity) {
-                        pieces
-                          ..add(slot(value, opacity))
-                          ..add(const SizedBox(width: 3));
-                      }
-
-                      if (busy) {
-                        if (values.length >= 2) push(values[1], 0.25);
-                        if (values.isNotEmpty) push(values[0], 0.5);
-                        pieces.add(
-                          SizedBox.square(
-                            dimension: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.6,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        );
-                      } else {
-                        if (values.length >= 3) push(values[2], 0.25);
-                        if (values.length >= 2) push(values[1], 0.5);
-                        if (values.isNotEmpty) {
-                          pieces.add(slot(values[0], 1));
-                        } else if (fallbackDelay != null) {
-                          pieces.add(slot(fallbackDelay, 1));
-                        } else {
-                          pieces.add(
-                            Text('—', style: theme.textTheme.labelMedium),
-                          );
-                        }
-                      }
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: pieces,
-                      );
-                    },
-                  ),
-                ],
-              ),
+                    )
+                  : metrics,
               onTap: () {
                 HapticFeedback.selectionClick();
                 if (editing) {
@@ -5307,6 +5494,7 @@ class PortalPlanCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (PortalSpaceScope.of(context)) return const _SpaceStatusPanel();
     final theme = Theme.of(context);
     final profile = ref.watch(currentProfileProvider);
     final announcement = ref.watch(announcementProvider);
@@ -5416,6 +5604,177 @@ class PortalPlanCard extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SpaceStatusPanel extends ConsumerWidget {
+  const _SpaceStatusPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final profile = ref.watch(currentProfileProvider);
+    final announcement = ref.watch(announcementProvider);
+    final l10n = context.appLocalizations;
+    final running = ref.watch(isStartProvider);
+    final suspended = running && ref.watch(suspendProvider);
+    final status = ref.watch(portalStatusProvider);
+    final service = suspended
+        ? l10n.suspended
+        : running
+        ? l10n.connected
+        : l10n.disconnected;
+    final tunnel = suspended
+        ? l10n.suspended
+        : status.phase == 'Starting'
+        ? l10n.connecting
+        : status.active && status.owner != null
+        ? l10n.connected
+        : l10n.disconnected;
+    final ink = theme.colorScheme.onSurface;
+    final secondary = theme.colorScheme.onSurfaceVariant;
+    final text = AppTextStyle.footnote.of(context);
+    final name =
+        profile?.headers.displayName ??
+        profile?.headers.serviceName ??
+        profile?.realLabel;
+    final facts = profile == null ? null : SubscriptionFacts.of(profile);
+    final hasFacts =
+        facts != null && (facts.traffic != '— / —' || facts.expiry != '—');
+    const line = Divider(
+      height: 1,
+      thickness: .5,
+      color: PortalPalette.divider,
+    );
+
+    return PortalPanel(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        children: [
+                          Text(
+                            PortalPalette.brand,
+                            style: text.copyWith(color: ink),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10),
+                            child: GlyphIcon(
+                              AppGlyphs.swap,
+                              size: 17,
+                              color: PortalPalette.lavender,
+                            ),
+                          ),
+                          Text(service, style: text.copyWith(color: secondary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (running)
+                    Consumer(
+                      builder: (context, ref, _) => Text(
+                        getTimeText(ref.watch(runTimeProvider)),
+                        style: AppTextStyle.caption1
+                            .of(context)
+                            .toTabular
+                            .copyWith(
+                              color: secondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            line,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Row(
+                children: [
+                  const GlyphIcon(
+                    AppGlyphs.key,
+                    size: 16,
+                    color: PortalPalette.lavender,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(tunnel, style: text.copyWith(color: ink)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      name ?? '',
+                      maxLines: 1,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: secondary),
+                    ),
+                  ),
+                  if (profile?.headers.webPageUrl != null)
+                    _PlanCardLink(
+                      icon: AppGlyphs.openExternal,
+                      tooltip: l10n.site,
+                      url: profile!.headers.webPageUrl!,
+                    ),
+                  if (profile?.headers.supportUrl != null)
+                    _PlanCardLink(
+                      icon: AppGlyphs.support,
+                      tooltip: l10n.support,
+                      url: profile!.headers.supportUrl!,
+                    ),
+                ],
+              ),
+            ),
+            if (hasFacts) ...[
+              line,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 10,
+                  children: [
+                    Text(facts.traffic, style: text.copyWith(color: secondary)),
+                    if (facts.expiry != '—')
+                      Text(
+                        '${l10n.expiresUntil(facts.expiry)} ${facts.mark}',
+                        style: text.copyWith(color: secondary),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (announcement != null && announcement.isNotEmpty) ...[
+              line,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  announcement,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.copyWith(color: secondary),
                 ),
               ),
             ],

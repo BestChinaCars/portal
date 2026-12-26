@@ -903,6 +903,49 @@ void main() {
     }
   });
 
+  testWidgets('a suspended Space gateway blurs, stops ticking and resumes', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    Widget gateway(bool suspended) => UncontrolledProviderScope(
+      container: container,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: PortalVisualFocusScope(
+          child: Center(
+            child: PortalGatewayCore(
+              isStart: true,
+              suspended: suspended,
+              runTime: 0,
+              size: 220,
+              spaceHeight: 248,
+              center: const Text('route'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _mount(tester, gateway(false));
+    await _mount(tester, gateway(true));
+    expect(find.byType(ImageFiltered), findsOneWidget);
+    expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ImageFiltered), matching: find.byGlyph(AppGlyphs.wifiOff)),
+      findsNothing,
+    );
+    expect(find.text('route'), findsNothing);
+    final paused = _gatewayTurn(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_gatewayTurn(tester), paused);
+    expect(tester.binding.transientCallbackCount, 0);
+    await _mount(tester, gateway(false));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_gatewayTurn(tester), greaterThan(paused));
+    expect(find.byType(ImageFiltered), findsNothing);
+    expect(find.byGlyph(AppGlyphs.wifiOff), findsNothing);
+    expect(find.text('route'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'a suspended portal shows the Wi-Fi off glyph instead of the route mark',
     (tester) async {

@@ -839,7 +839,7 @@ enum LiquidGlassMode { none, standard, ultra }
 
 /// The home page as upstream draws it, or the fork's hero page around the
 /// service's logo, plan and server.
-enum ThemeStyle { original, enhanced }
+enum ThemeStyle { original, enhanced, space }
 
 enum Language { yaml, javaScript, json }
 

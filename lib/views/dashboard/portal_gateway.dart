@@ -12,10 +12,11 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'portal_planet.dart';
+import 'portal_stage.dart';
 import 'portal_visual_focus.dart';
 
-/// The portal itself, drawn the way the legacy PortalVPN gateway drew it: a
-/// breathing core with two rings turning in opposite directions.
+/// Classic's breathing disc and Space's illuminated П share a single sky,
+/// animation clock, transition timing and visibility gate.
 ///
 /// It is only the visual layer and keeps no state of its own: the caller owns
 /// the toggle, the run time and the suspended flag, so the button behaves the
@@ -33,6 +34,7 @@ class PortalGatewayCore extends StatefulWidget {
     required this.suspended,
     required this.runTime,
     this.size = 168,
+    this.spaceHeight,
     this.center,
     this.intensity = 0,
     this.connections = 0,
@@ -48,11 +50,13 @@ class PortalGatewayCore extends StatefulWidget {
   final int? runTime;
   final double size;
 
+  /// A rectangular gateway in Space. Classic always uses the square disc.
+  final double? spaceHeight;
+
   /// The connected server's mark, shown inside a lit portal.
   final Widget? center;
 
-  /// Live traffic pressure 0..1: it decides how many packets cross the portal and how
-  /// fast they move, so the picture follows the wire instead of a fixed loop.
+  /// Live traffic pressure (0..1) brightens the moving stars in Space.
   final double intensity;
 
   /// Open connections in the engine right now, and their measured rate.
@@ -230,27 +234,66 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
 
   @override
   Widget build(BuildContext context) {
+    final doorway = widget.spaceHeight != null;
+    final dimensions = Size(widget.size, widget.spaceHeight ?? widget.size);
     final colorScheme = context.colorScheme;
     final portal = colorScheme.primary;
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (_visualState == PortalVisualState.hidden) {
       // A minimized/hidden window paints nothing at all: no sky, no blur
       // layer, no hidden raster. The state and banked clock phase survive.
-      return SizedBox.square(dimension: widget.size);
+      return SizedBox.fromSize(size: dimensions);
     }
     final Widget core;
     if (!widget.isStart) {
       // The requested off state: a red central power glyph inside the dark
       // disc, so it cannot be mistaken for ON.
-      core = const m.Icon(
-        m.Icons.power_settings_new,
-        size: 38,
-        color: Color(0xFFFF687A),
-      );
+      core = doorway
+          ? const GlyphIcon(AppGlyphs.power, size: 38, color: Color(0xFFFF687A))
+          : const m.Icon(
+              m.Icons.power_settings_new,
+              size: 38,
+              color: Color(0xFFFF687A),
+            );
     } else if (widget.suspended) {
       // An excluded Wi-Fi network suspends the tunnel: the Wi-Fi off glyph
       // must sit over the portal instead of the route mark.
-      core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
+      core = doorway
+          ? const SizedBox.shrink()
+          : const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
+    } else if (doorway) {
+      Widget readout(String value, {bool bold = false}) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          maxLines: 1,
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(
+                color: Colors.white,
+                fontWeight: bold ? FontWeight.w700 : null,
+                shadows: const [
+                  Shadow(blurRadius: 4, color: Color(0xff00143d)),
+                ],
+              ),
+        ),
+      );
+      core = Column(
+        children: [
+          if (widget.topText != null) readout(widget.topText!, bold: true),
+          Expanded(
+            child: Center(
+              child:
+                  widget.center ??
+                  (widget.topText == null
+                      ? readout(getTimeText(widget.runTime))
+                      : const SizedBox.shrink()),
+            ),
+          ),
+          if (widget.rateText != null)
+            readout('${widget.connections} · ${widget.rateText}'),
+        ],
+      );
     } else if (widget.center != null) {
       core = Column(
         mainAxisSize: MainAxisSize.min,
@@ -287,34 +330,40 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
         // The text sits on the dark sky, not on the page: on a light theme the
         // theme's own text colour would be black on black. The session line is
         // a compact caption so long byte totals stay inside the disc.
-        style: (widget.topText != null
-                ? AppTextStyle.headline
-                    .of(context, emphasized: true)
-                    .copyWith(fontWeight: FontWeight.w700)
-                : AppTextStyle.title3.of(context))
-            .copyWith(color: Colors.white.withValues(alpha: 0.96)),
+        style:
+            (widget.topText != null
+                    ? AppTextStyle.headline
+                          .of(context, emphasized: true)
+                          .copyWith(fontWeight: FontWeight.w700)
+                    : AppTextStyle.title3.of(context))
+                .copyWith(color: Colors.white.withValues(alpha: 0.96)),
       );
     }
-    final Widget disc = AnimatedBuilder(
+    final opening = doorway
+        ? PortalGlyph(Offset.zero & dimensions).opening
+        : null;
+    final gateway = AnimatedBuilder(
       animation: _clock,
       builder: (context, child) {
         final t = reduced ? 0.0 : _clock.value;
+        final painter = _GatewayPainter(
+          doorway: doorway,
+          portal: portal,
+          turn: t,
+          active: widget.isStart || _igniting(),
+          intensity: widget.intensity,
+          space: _space,
+          ignite: _ignite(),
+          collapse: _collapse(),
+        );
+        if (doorway) return CustomPaint(painter: painter, child: child);
         final pulse = reduced ? 1.0 : 0.97 + 0.05 * _pulseWave(t);
         return Transform.scale(
           scale: pulse,
           child: CustomPaint(
-            painter: _GatewayPainter(
-              portal: portal,
-              turn: t,
-              active: widget.isStart || _igniting(),
-              intensity: widget.intensity,
-              space: _space,
-              ignite: _ignite(),
-              collapse: _collapse(),
-            ),
+            painter: painter,
             child: Center(
               child: IconTheme.merge(
-                // Same reason as the timer: the core sits on the dark sky.
                 data: IconThemeData(color: Colors.white.withValues(alpha: 0.9)),
                 child: DefaultTextStyle.merge(
                   style: TextStyle(color: portal),
@@ -325,10 +374,24 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
           ),
         );
       },
-      child: core,
+      child: opening == null
+          ? core
+          : Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: opening.deflate(8),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      vertical: opening.height * .08,
+                    ),
+                    child: Center(child: core),
+                  ),
+                ),
+              ],
+            ),
     );
     // A visible but unfocused window must not leave the sky sharply frozen:
-    // while the gate is closed in the dimmed state the whole disc is
+    // while the gate is closed in the dimmed state the whole gateway is
     // rendered once through a static blur, so the portal reads as out of
     // focus instead of paused. One cheap raster: the clock is already
     // stopped, so ImageFiltered keeps a single still image and is dropped
@@ -340,14 +403,43 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
         widget.suspended ||
         (_visualState == PortalVisualState.dimmed &&
             (widget.isStart || _igniting() || _collapse() < 1.0));
-    return SizedBox.square(
-      dimension: widget.size,
-      child: blurred
-          ? m.ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 1.6, sigmaY: 1.6),
-              child: disc,
+    final scene = blurred
+        ? m.ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 1.6, sigmaY: 1.6),
+            child: gateway,
+          )
+        : gateway;
+    return SizedBox.fromSize(
+      size: dimensions,
+      child: opening != null && widget.isStart && widget.suspended
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                scene,
+                // Keep the reason for suspension legible over the blurred sky.
+                Positioned.fromRect(
+                  rect: opening,
+                  child: const Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Color(0x99160337),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(9),
+                        child: GlyphIcon(
+                          AppGlyphs.wifiOff,
+                          size: 34,
+                          fill: 1,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             )
-          : disc,
+          : scene,
     );
   }
 
@@ -376,6 +468,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
 
 class _GatewayPainter extends CustomPainter {
   const _GatewayPainter({
+    required this.doorway,
     required this.portal,
     required this.turn,
     required this.active,
@@ -385,6 +478,7 @@ class _GatewayPainter extends CustomPainter {
     required this.collapse,
   });
 
+  final bool doorway;
   final Color portal;
   final double turn;
   final bool active;
@@ -394,11 +488,15 @@ class _GatewayPainter extends CustomPainter {
   /// 0 → 1 over the first 0.9 s of an open portal; 1 means "fully open".
   final double ignite;
 
-  /// 0 → 1 over the 0.7 s after the portal closes; 1 means fully closed.
+  /// 0 → 1 over the 1.3 s after the portal closes; 1 means fully closed.
   final double collapse;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (doorway) {
+      _paintDoorway(canvas, size);
+      return;
+    }
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
 
@@ -418,15 +516,115 @@ class _GatewayPainter extends CustomPainter {
         ? math.max(1.0, (radius - 1) * (1 - collapse))
         : radius - 1;
     final skyRect = Rect.fromCircle(center: center, radius: skyR);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(skyRect));
+    _paintSky(canvas, skyRect, radius);
+  }
 
-    final sky = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF080B18), Color(0xFF0D0A1E), Color(0xFF02030A)],
-      ).createShader(skyRect);
+  void _paintDoorway(Canvas canvas, Size size) {
+    final glyph = PortalGlyph(Offset.zero & size);
+    final aperture = glyph.opening;
+    final closing = !active && collapse < 1;
+    final power = active ? 1.0 : 1 - collapse;
+    final frame = glyph.frame;
+
+    // The white strokes remain solid over the circuit's endpoints. The
+    // opening closes symmetrically between them, leaving a dark idle sky.
+    canvas.drawPath(
+      frame,
+      Paint()
+        ..color = Color.lerp(const Color(0xFF7144B0), Colors.white, power)!,
+    );
+    canvas.drawRect(aperture, Paint()..color = const Color(0xff09051c));
+    if (active || closing) {
+      final window = Rect.fromCenter(
+        center: aperture.center,
+        width: aperture.width * power,
+        height: aperture.height,
+      );
+      _paintSky(
+        canvas,
+        aperture,
+        aperture.longestSide / 2,
+        frame: glyph.bounds,
+        window: window,
+      );
+    }
+    canvas.drawRect(
+      Rect.fromLTRB(0, size.height - 2, size.width, size.height),
+      Paint()
+        ..color = Color.lerp(PortalPalette.violet, PortalPalette.cyan, power)!,
+    );
+  }
+
+  /// Glowing inner edges and a few square reflections on the threshold.
+  void _paintThreshold(Canvas canvas, Rect window, double pulse) {
+    final glow = PortalPalette.cyan.withValues(alpha: .84 * pulse);
+    final clear = PortalPalette.cyan.withValues(alpha: 0);
+    final paint = Paint()
+      ..shader = LinearGradient(
+        colors: [glow, clear, clear, glow],
+        stops: const [0, .09, .91, 1],
+      ).createShader(window);
+    canvas.drawRect(window, paint);
+    paint.shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [glow, clear, clear, glow],
+      stops: const [0, .065, .76, 1],
+    ).createShader(window);
+    canvas.drawRect(window, paint);
+    paint.shader = null;
+    final step = window.width / 22;
+    for (var i = 0; i < 83; i++) {
+      final x = i % 3 == 0 || i % 5 == 0
+          ? i % 22
+          : (i.isEven ? i % 3 : 21 - i % 3);
+      final y = i % 3 == 0
+          ? window.bottom - (i % 5 + 1) * step
+          : window.top + _noise(i * 42.8) * window.height;
+      paint.color = PortalPalette.cyan.withValues(
+        alpha: (.56 + .3 * math.sin(turn * 1.5 + i)) * pulse,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(window.left + x * step, y, step, step),
+        paint,
+      );
+    }
+  }
+
+  void _paintSky(
+    Canvas canvas,
+    Rect skyRect,
+    double radius, {
+    Rect? frame,
+    Rect? window,
+  }) {
+    final closing = !active && collapse < 1;
+    final center = skyRect.center;
+    final skyR = skyRect.longestSide / 2;
+    canvas.save();
+    if (window != null) {
+      canvas.clipRect(window);
+    } else {
+      canvas.clipPath(Path()..addOval(skyRect));
+    }
+    final gradient = doorway
+        ? const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF0055AF),
+              Color(0xFF071762),
+              Color(0xFF004DAD),
+              Color(0xFF00CFF4),
+            ],
+            stops: [0, .44, .75, 1],
+          )
+        : const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF080B18), Color(0xFF0D0A1E), Color(0xFF02030A)],
+          );
+    final sky = Paint()..shader = gradient.createShader(skyRect);
     canvas.drawRect(skyRect, sky);
 
     for (final nebula in space.nebulae) {
@@ -472,14 +670,24 @@ class _GatewayPainter extends CustomPainter {
         final z = phase - epoch;
         final angle =
             star.angle + (_noise(star.seed + epoch * 17.31) - 0.5) * 0.9;
+        final dx = math.cos(angle);
+        final dy = math.sin(angle);
+        // The doorway's outer corners are further away than its opening.
+        // Scale the marked trajectories to reach the page in every direction.
+        final starR = frame != null && star.escapes && !closing
+            ? math.min(
+                frame.width / 2 / dx.abs(),
+                (dy < 0 ? center.dy : frame.bottom - center.dy) / dy.abs(),
+              )
+            : skyR;
         final distance = PortalSkyGeometry.starRadius(
-          skyRadius: skyR,
+          skyRadius: starR,
           depth: z,
           escapes: star.escapes && !closing,
         );
         final offset = Offset(
-          center.dx + math.cos(angle) * distance,
-          center.dy + math.sin(angle) * distance,
+          center.dx + dx * distance,
+          center.dy + dy * distance,
         );
         // Escaping stars keep their light through the rim; only fade near
         // the end of their journey, already far out on the page.
@@ -488,7 +696,8 @@ class _GatewayPainter extends CustomPainter {
           (1.0 - z) / (star.escapes && !closing ? 0.035 : 0.08),
         );
         final twinkle = 0.55 + 0.45 * math.sin(turn * 4.5 + angle * 9);
-        final alpha = ((0.15 + 0.85 * z) * edge * twinkle).clamp(0.0, 1.0);
+        final light = doorway ? 0.3 + intensity * .15 : 0.15;
+        final alpha = ((light + 0.85 * z) * edge * twinkle).clamp(0.0, 1.0);
 
         // Motion blur: the trail is the distance the star covered in the last
         // instant, so fast near stars streak and slow far ones stay points.
@@ -498,15 +707,15 @@ class _GatewayPainter extends CustomPainter {
         final zBefore = beforePhase - beforePhase.floorToDouble();
         if (beforePhase.floorToDouble() == epoch) {
           final previousDistance = PortalSkyGeometry.starRadius(
-            skyRadius: skyR,
+            skyRadius: starR,
             depth: zBefore,
             escapes: star.escapes && !closing,
           );
           final trail = distance - previousDistance;
           if (trail > 0.6) {
             final tail = Offset(
-              center.dx + math.cos(angle) * (distance - trail),
-              center.dy + math.sin(angle) * (distance - trail),
+              center.dx + dx * (distance - trail),
+              center.dy + dy * (distance - trail),
             );
             canvas.drawLine(
               tail,
@@ -616,65 +825,91 @@ class _GatewayPainter extends CustomPainter {
 
     paintStars(true);
 
-    if (ignite < 1) {
-      // Opening: a shock ring runs out from the core and the sky brightens, so the
-      // moment of connection is visible instead of merely being "on".
-      final e = ignite;
+    if (window != null) {
+      paintComets(true);
+      if (ignite < 1) {
+        final flash = PortalPalette.cyan.withValues(alpha: 1 - ignite);
+        canvas.drawRect(
+          skyRect,
+          Paint()..color = flash.withValues(alpha: .36 * (1 - ignite)),
+        );
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: center,
+            width: skyRect.width * ignite,
+            height: skyRect.height,
+          ),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = flash,
+        );
+      }
+      _paintThreshold(canvas, window, .9 + .1 * math.sin(turn * 2.4));
+      canvas.restore();
+    } else {
+      if (ignite < 1) {
+        // Opening: a shock ring runs out from the core and the sky brightens, so the
+        // moment of connection is visible instead of merely being "on".
+        final e = ignite;
+        canvas.drawCircle(
+          center,
+          radius * (0.15 + 0.85 * e),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4 * (1 - e) + 0.6
+            ..color = portal.withValues(alpha: 0.75 * (1 - e)),
+        );
+        canvas.drawCircle(
+          center,
+          radius,
+          Paint()..color = portal.withValues(alpha: 0.22 * (1 - e)),
+        );
+      }
+
+      canvas.restore();
+
+      if (closing) {
+        // The iris edge: a bright contracting ring where the sky is being cut off.
+        canvas.drawCircle(
+          center,
+          skyR,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4 * (1 - collapse) + 0.8
+            ..color = portal.withValues(alpha: 0.55 + 0.35 * (1 - collapse)),
+        );
+        canvas.drawCircle(
+          center,
+          skyR + 6 * collapse,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = portal.withValues(alpha: 0.25 * (1 - collapse)),
+        );
+      }
+
+      // The porthole frame stays, so the sky still reads as the portal.
       canvas.drawCircle(
         center,
-        radius * (0.15 + 0.85 * e),
+        radius - 1,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4 * (1 - e) + 0.6
-          ..color = portal.withValues(alpha: 0.75 * (1 - e)),
-      );
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = portal.withValues(alpha: 0.22 * (1 - e)),
+          ..strokeWidth = 1.4
+          ..color = portal.withValues(alpha: 0.55),
       );
     }
-
-    canvas.restore();
-
-    if (closing) {
-      // The iris edge: a bright contracting ring where the sky is being cut off.
-      canvas.drawCircle(
-        center,
-        skyR,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4 * (1 - collapse) + 0.8
-          ..color = portal.withValues(alpha: 0.55 + 0.35 * (1 - collapse)),
-      );
-      canvas.drawCircle(
-        center,
-        skyR + 6 * collapse,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = portal.withValues(alpha: 0.25 * (1 - collapse)),
-      );
-    }
-
-    // The porthole frame stays, so the sky still reads as the portal.
-    canvas.drawCircle(
-      center,
-      radius - 1,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = portal.withValues(alpha: 0.55),
-    );
-
     if (!closing) {
-      // Paint only the portion beyond the sky, keeping nebulae, planets,
-      // comets and the inner star depth order inside the original disc clip.
-      // The oversized outer rect includes the full 1.65-radius flight path.
+      // Only marked stars leave the sky. The white frame occludes them
+      // until they emerge on the page, keeping the three strokes solid.
       final outside = Path()
         ..fillType = PathFillType.evenOdd
-        ..addRect(Rect.fromCircle(center: center, radius: radius * 3))
-        ..addOval(skyRect);
+        ..addRect(Rect.fromCircle(center: center, radius: radius * 3));
+      if (frame == null) {
+        outside.addOval(skyRect);
+      } else {
+        outside.addRect(frame);
+      }
       canvas.save();
       canvas.clipPath(outside);
       paintStars(false, outside: true);
@@ -707,6 +942,8 @@ class _GatewayPainter extends CustomPainter {
       oldDelegate.turn != turn ||
       oldDelegate.active != active ||
       oldDelegate.portal != portal ||
+      oldDelegate.doorway != doorway ||
+      (doorway && oldDelegate.intensity != intensity) ||
       oldDelegate.space != space ||
       oldDelegate.ignite != ignite ||
       oldDelegate.collapse != collapse;

@@ -567,6 +567,7 @@ const _$ThemeModeEnumMap = {
 const _$ThemeStyleEnumMap = {
   ThemeStyle.original: 'original',
   ThemeStyle.enhanced: 'enhanced',
+  ThemeStyle.space: 'space',
 };
 
 const _$ColorStyleEnumMap = {

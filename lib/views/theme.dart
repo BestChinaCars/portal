@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme_preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -118,6 +119,13 @@ class _ThemeStyleItem extends ConsumerWidget {
                 screen: CustomPaint(painter: _HeroSketch(colorScheme)),
               ),
             ),
+            PreviewChoice(
+              value: ThemeStyle.space,
+              label: appLocalizations.themeStyleSpace,
+              pictogram: const MiniScreenThumb(
+                screen: CustomPaint(painter: _SpaceSketch()),
+              ),
+            ),
           ],
           onChanged: (value) {
             ref
@@ -137,6 +145,36 @@ class _ThemeStyleItem extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _SpaceSketch extends CustomPainter {
+  const _SpaceSketch();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = PortalPalette.page;
+    canvas.drawRect(Offset.zero & size, paint);
+    // MiniScreenThumb shows the bottom of the miniature screen.
+    final gate = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height - 37),
+      width: 38,
+      height: 42,
+    );
+    final glyph = PortalGlyph(gate);
+    canvas.drawRect(glyph.opening, paint..color = PortalPalette.violet);
+    canvas.drawPath(glyph.frame, paint..color = Colors.white);
+    canvas.drawRect(
+      Rect.fromLTWH(gate.left, gate.bottom, gate.width, 3),
+      paint..color = PortalPalette.cyan,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(12, size.height - 9, size.width - 24, 4),
+      paint..color = PortalPalette.magenta,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpaceSketch oldDelegate) => false;
 }
 
 /// The hero page in miniature: logo, name, plan card, server row and the

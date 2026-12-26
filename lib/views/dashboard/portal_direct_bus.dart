@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+import 'package:fl_clash/ui/portal_palette.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, visibleForTesting;
@@ -63,6 +65,7 @@ class PortalDirectBusGeometry {
     required this.connectionsRect,
     required this.subscriptionsRect,
     required List<PortalFilterFlow> flows,
+    this.space = false,
   }) : flows = List.of(flows);
 
   final double overlayWidth;
@@ -77,8 +80,9 @@ class PortalDirectBusGeometry {
   final Rect subscriptionsRect;
   final List<PortalFilterFlow> flows;
 
+  final bool space;
   PortalCircuitLayout get layout =>
-      PortalCircuitLayout(width: width, flows: flows);
+      PortalCircuitLayout(width: width, flows: flows, space: space);
   List<PortalCardSlot> get visibleSlots => [
     for (final slot in layout.slots)
       if (circuitTop + slot.rect.bottom > 0 &&
@@ -122,7 +126,7 @@ class PortalDirectBusGeometry {
   List<Offset> get subscriptionsToConnections => const [];
 }
 
-/// A canvas path through a polyline. All bends are angular, never rounded.
+/// A canvas path through a polyline with small fillets at the bends.
 Path polylinePath(List<Offset> points, {double cornerRadius = 4}) {
   // Rounded design: every bend is a small fillet instead of a hard angle.
   final path = Path();
@@ -311,7 +315,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
     super.dispose();
   }
 
-  void _scheduleMeasure(List<PortalFilterFlow> flows) {
+  void _scheduleMeasure(List<PortalFilterFlow> flows, bool space) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // The screen may have become hidden between the build and this
       // callback: a hidden window must not measure or rebuild.
@@ -320,13 +324,14 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
         return;
       }
       final next = _measure(flows);
-      if (next == _frame) return;
+      if (next == _frame && (_geometry?.space ?? space) == space) return;
       setState(() {
         _frame = next;
         _geometry = next == null
             ? null
             : PortalDirectBusGeometry(
                 width: next.width,
+                space: space,
                 overlayWidth: next.overlayWidth,
                 overlayHeight: next.overlayHeight,
                 settingsRect: next.settingsRect,
@@ -399,6 +404,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
     // Re-measure when the visible viewport itself changes size.
     MediaQuery.sizeOf(context);
     final dataVisible = PortalVisualFocusScope.dataVisibleOf(context);
+    final space = PortalSpaceScope.of(context);
     final List<PortalFilterFlow> flows;
     if (dataVisible) {
       ref.watch(portalFlowProvider);
@@ -417,7 +423,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
           if (mounted) _syncTicker();
         });
       }
-      _scheduleMeasure(flows);
+      _scheduleMeasure(flows, space);
     } else {
       // Hidden, blurred, covered or minimized: do not watch traffic, do not
       // measure or rebuild; paint the cached last visible scene statically.
@@ -444,7 +450,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
           onNotification: (_) {
             // In the narrow dashboard the anchors scroll beneath this fixed
             // overlay without rebuilding it. Re-measure after that frame.
-            _scheduleMeasure(_sceneFlows ?? const <PortalFilterFlow>[]);
+            _scheduleMeasure(_sceneFlows ?? const <PortalFilterFlow>[], space);
             return false;
           },
           child: child,
@@ -577,11 +583,11 @@ class PortalDirectBusPainter extends CustomPainter {
     for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
       final flow = lane.slot.flow;
       final color = flow.reserved
-          ? const Color(0xFF58616D)
-          : laneColor(colorByIndex[flow.name] ?? 0);
+          ? (geometry.space ? PortalPalette.lavender : const Color(0xFF58616D))
+          : laneColor(colorByIndex[flow.name] ?? 0, space: geometry.space);
       canvas.drawPath(
         polylinePath(lane.path),
-        stroke(color, flow.active ? 0.85 : 0.48, 1.4),
+        stroke(color, flow.active ? 0.85 : 0.48, geometry.space ? 2 : 1.4),
       );
       if (!flow.reserved && flow.active) {
         for (final packet in busPackets(
@@ -590,7 +596,11 @@ class PortalDirectBusPainter extends CustomPainter {
           index: colorByIndex[flow.name] ?? 0,
           lane: lane,
         )) {
-          canvas.drawCircle(packet, 2, Paint()..color = color);
+          if (geometry.space) {
+            paintPortalPacket(canvas, packet, color);
+          } else {
+            canvas.drawCircle(packet, 2, Paint()..color = color);
+          }
         }
       }
     }

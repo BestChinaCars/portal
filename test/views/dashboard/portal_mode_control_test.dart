@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
@@ -148,6 +149,7 @@ Future<void> _pump(
   EdgeInsets padding = EdgeInsets.zero,
   Locale locale = const Locale('en'),
   bool showServers = false,
+  bool space = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -174,6 +176,8 @@ Future<void> _pump(
                           ),
                         ],
                       )
+                    : space
+                    ? const PortalSpaceScope(child: PortalModeSwitch())
                     : const PortalModeSwitch(),
               ),
             ),
@@ -629,6 +633,81 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Rules toggles both directions and reports the active mode', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.rule,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container, space: true);
+    final toggle = find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!);
+    for (final expected in [true, false]) {
+      expect(tester.widget<Switch>(toggle).value, expected);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(patchClashConfigProvider).mode,
+        expected ? Mode.global : Mode.rule,
+      );
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final (locale, label) in const [
+    (Locale('en'), 'Rules'),
+    (Locale('ru'), 'Правила'),
+  ]) {
+    for (final size in const [_motorola, _narrow, Size(1280, 800)]) {
+      testWidgets(
+        'Rules and actions fit at 1x to 3x in $locale at ${size.width}',
+        (tester) async {
+          final container = _container(
+            mode: Mode.rule,
+            engineAvailable: true,
+            xrayAvailable: true,
+          );
+          for (final scale in [1.0, 2.0, 3.0]) {
+            await _pump(
+              tester,
+              container,
+              space: true,
+              size: size,
+              textScale: scale,
+              padding: _phoneInset,
+              locale: locale,
+            );
+            final toggle = tester.getRect(
+              find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+            );
+            final caption = tester.getRect(find.text(label));
+            final bolt = tester.getRect(
+              find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
+            );
+            final filter = tester.getRect(
+              find.byKey(tutorialKeys[TutorialTarget.filters]!),
+            );
+            expect(toggle.left, greaterThanOrEqualTo(_phoneInset.left));
+            expect(toggle.right, lessThanOrEqualTo(caption.left));
+            expect(caption.right, lessThanOrEqualTo(filter.left));
+            expect(filter.right, lessThanOrEqualTo(bolt.left));
+            expect(bolt.right, closeTo(size.width - _phoneInset.right, 2));
+            expect(
+              tester
+                  .renderObject<RenderParagraph>(find.text(label))
+                  .didExceedMaxLines,
+              isFalse,
+            );
+            expect(tester.takeException(), isNull);
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 1));
+        },
+      );
+    }
+  }
 
   testWidgets('mode control is the access segmented control, not a switch', (
     tester,

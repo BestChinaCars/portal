@@ -1296,6 +1296,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
+    "portalRules": MessageLookupByLibrary.simpleMessage("규칙"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ 안녕하세요! 간편 모드로 전환했습니다.\n\n여기에서는 X-Ray가 작동하며 차단 우회 방식을 더 많이 지원합니다. 하지만 서비스별로 다른 국가를 선택하는 것은 포털 네트워크에서만 가능합니다.\n\n⚡️ 번개 버튼을 길게 눌러 지연을 확인하는 빈도와 방법을 설정하세요.\n✨ “자동 최고 속도”를 길게 눌러 서버를 자동 선택에서 제외하세요. 수동으로는 계속 선택할 수 있습니다.\n\n두 메뉴를 모두 열어 보세요.",
     ),
@@ -1891,10 +1892,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("외관"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("테마 모드"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "향상됨은 홈 화면에 위젯 그리드 대신 서비스 로고, 요금제, 서버, 연결 버튼을 표시합니다.",
+      "FLClashX는 위젯을 격자로 표시합니다. Portal Classic은 원형 포털을, Portal Space는 빛나는 문틀과 네온 색상을 사용합니다.",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("향상됨"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("오리지널"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
     "time": MessageLookupByLibrary.simpleMessage("시간"),

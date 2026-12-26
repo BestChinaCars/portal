@@ -70,6 +70,11 @@ class AppLocalizations {
     return Intl.message('Simple portal', name: 'global', desc: '', args: []);
   }
 
+  /// `Rules`
+  String get portalRules {
+    return Intl.message('Rules', name: 'portalRules', desc: '', args: []);
+  }
+
   /// `Simple mode`
   String get modeSimple {
     return Intl.message('Simple mode', name: 'modeSimple', desc: '', args: []);
@@ -925,10 +930,10 @@ class AppLocalizations {
     return Intl.message('Theme mode', name: 'themeStyle', desc: '', args: []);
   }
 
-  /// `Original`
+  /// `FLClashX`
   String get themeStyleOriginal {
     return Intl.message(
-      'Original',
+      'FLClashX',
       name: 'themeStyleOriginal',
       desc: '',
       args: [],
@@ -1070,20 +1075,30 @@ class AppLocalizations {
     return Intl.message('Default', name: 'autoPingDefault', desc: '', args: []);
   }
 
-  /// `Portal`
+  /// `Portal Classic`
   String get themeStyleEnhanced {
     return Intl.message(
-      'Portal',
+      'Portal Classic',
       name: 'themeStyleEnhanced',
       desc: '',
       args: [],
     );
   }
 
-  /// `Enhanced puts the service logo, plan, portal and a connect button on the home page in place of the widget grid.`
+  /// `Portal Space`
+  String get themeStyleSpace {
+    return Intl.message(
+      'Portal Space',
+      name: 'themeStyleSpace',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `FLClashX shows a widget grid. Portal Classic has a round portal. Portal Space adds a glowing gateway and neon colors.`
   String get themeStyleDesc {
     return Intl.message(
-      'Enhanced puts the service logo, plan, portal and a connect button on the home page in place of the widget grid.',
+      'FLClashX shows a widget grid. Portal Classic has a round portal. Portal Space adds a glowing gateway and neon colors.',
       name: 'themeStyleDesc',
       desc: '',
       args: [],

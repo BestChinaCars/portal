@@ -1641,6 +1641,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "De retour dans le portail",
     ),
+    "portalRules": MessageLookupByLibrary.simpleMessage("Règles"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ Bonjour ! Vous êtes en mode simple.\n\nIci, X-Ray prend en charge plus de méthodes pour contourner les blocages. Mais le choix d’un pays différent pour chaque service n’est possible que dans le « Réseau des portails ».\n\n⚡️ Maintenez l’éclair — configurez la fréquence et la méthode de mesure de la latence.\n✨ Maintenez « Auto plus rapide » — excluez des serveurs de la sélection automatique. Ils resteront disponibles manuellement.\n\nEssayez d’ouvrir les deux menus.",
     ),
@@ -2386,10 +2387,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("Apparence"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("Mode du thème"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "Amélioré affiche sur l’accueil le logo du service, le forfait, le serveur et un bouton de connexion à la place de la grille de widgets.",
+      "FLClashX affiche une grille de widgets. Portal Classic propose un portail rond. Portal Space ajoute un cadre lumineux et des couleurs néon.",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("Amélioré"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("Original"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
     "time": MessageLookupByLibrary.simpleMessage("Heure"),

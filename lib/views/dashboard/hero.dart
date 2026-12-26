@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
 import 'package:fl_clash/enum/enum.dart' show Mode, PageLabel;
+import 'package:fl_clash/manager/theme_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -24,6 +25,7 @@ import 'portal_direct_bus.dart';
 import 'portal_filter_circuit.dart';
 import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
+import 'portal_stage.dart';
 import 'portal_visual_focus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,8 +61,6 @@ const _gap = 12.0;
 /// buttons sit flush at the screen's own edges.
 const _heroSide = 16.0;
 
-/// The hero home page: the service's logo and name over the plan, the
-/// server and one connect button, the way the fork drew it.
 /// True while the tour is up: the working screen does not scroll under it.
 ///
 /// The tour measures its target every frame, so a frame cannot lag behind a scroll — but a page the
@@ -69,7 +69,9 @@ const _heroSide = 16.0;
 final tourScrollLocked = ValueNotifier<bool>(false);
 
 class HeroDashboard extends ConsumerStatefulWidget {
-  const HeroDashboard({super.key});
+  const HeroDashboard({super.key, this.space = false});
+
+  final bool space;
 
   @override
   ConsumerState<HeroDashboard> createState() => _HeroDashboardState();
@@ -246,7 +248,182 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       if (next.value?.status != EngineFormatStatus.parseFailed) return;
       _recoverBrokenProfile();
     });
-    return _buildBody(context);
+    final body = _buildBody(context);
+    if (!widget.space) return body;
+    return PortalSpaceScope(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        // Cover the status bar above the dashboard's SafeArea as well.
+        sized: false,
+        value: const SystemUiOverlayStyle(
+          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+        child: Theme(
+          data: watchAppTheme(ref, Brightness.dark, spaceDashboard: true),
+          child: Material(
+            color: PortalPalette.page,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -.2),
+                  radius: 1.15,
+                  colors: [Color(0xff290961), PortalPalette.page],
+                ),
+              ),
+              child: body,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, Mode mode, Profile? profile) {
+    final space = widget.space;
+    final settings = IconButton(
+      key: _settingsKey,
+      tooltip: context.appLocalizations.tools,
+      // Desktop shortcuts reuse their tab; phones keep route history.
+      onPressed: () => openRootDestination(
+        context,
+        ref,
+        PageLabel.tools,
+        (_) => const ToolsView(),
+      ),
+      icon: GlyphIcon(
+        AppGlyphs.settings,
+        size: 22,
+        color: space ? Colors.white : null,
+      ),
+    );
+    final apps = KeyedSubtree(
+      key: _appsKey,
+      child: IconButton(
+        // Shortcut to the per-app bypass list: the one setting a
+        // user reaches for while looking at the server list.
+        tooltip: context.appLocalizations.accessControl,
+        key: tutorialKeys[TutorialTarget.accessControl],
+        onPressed: () {
+          // The tour hides while the apps list is up and advances only
+          // when the owner closes that screen.
+          tutorialScreenPushed(
+            closeRootDestination(context, ref, PageLabel.access),
+          );
+          unawaited(
+            openRootDestination(
+              context,
+              ref,
+              PageLabel.access,
+              (_) => const AccessView(),
+            ).whenComplete(tutorialScreenPopped),
+          );
+        },
+        icon: GlyphIcon(
+          AppGlyphs.appsList,
+          size: 22,
+          color: space ? Colors.white : null,
+        ),
+      ),
+    );
+    final connections = _DirectHubButton(
+      connectionsKey: _connectionsKey,
+      onPressed: () => openRootDestination(
+        context,
+        ref,
+        PageLabel.connections,
+        (_) => const ConnectionFeedsView(),
+      ),
+      onDoubleTap: () =>
+          ref.read(portalConnectionsBadgeProvider.notifier).toggle(),
+    );
+    final profiles = GestureDetector(
+      onDoubleTap: () =>
+          ref.read(portalProfilesBadgeProvider.notifier).toggle(),
+      child: IconButton(
+        key: _subscriptionsKey,
+        tooltip: context.appLocalizations.profiles,
+        onPressed: () => openRootDestination(
+          context,
+          ref,
+          PageLabel.profiles,
+          (_) => const ProfilesView(),
+        ),
+        icon: Badge(
+          backgroundColor: space ? PortalPalette.cyan : const Color(0xFF00F5A0),
+          textColor: space ? PortalPalette.page : const Color(0xFF07110C),
+          isLabelVisible: ref.watch(portalProfilesBadgeProvider),
+          label: Text('${ref.watch(profilesProvider).length}'),
+          child: GlyphIcon(
+            AppGlyphs.profiles,
+            size: 22,
+            color: space ? Colors.white : null,
+          ),
+        ),
+      ),
+    );
+    if (space) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          children: [
+            settings,
+            apps,
+            const Expanded(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    PortalPalette.brand,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: .25,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            connections,
+            profiles,
+          ],
+        ),
+      );
+    }
+    final headers = profile?.headers;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            left: mode == Mode.global ? 112 : 96,
+            right: mode == Mode.global ? 112 : 168,
+          ),
+          child: EmojiText(
+            headers?.displayName ?? headers?.serviceName ?? PortalPalette.brand,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.title3.of(context, emphasized: true),
+          ),
+        ),
+        Row(
+          children: [
+            SizedBox(
+              width: 96,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [settings, apps],
+              ),
+            ),
+            const Spacer(),
+            if (mode != Mode.global) connections,
+            profiles,
+          ],
+        ),
+      ],
+    );
   }
 
   Widget _buildBody(BuildContext context) {
@@ -263,11 +440,29 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     final profile = profiles.getProfile(selectedId) ?? profiles.firstOrNull;
     final padding = EdgeInsets.fromLTRB(
       _heroSide,
-      MediaQuery.paddingOf(context).top + 8,
+      MediaQuery.paddingOf(context).top + (widget.space ? 14 : 8),
       _heroSide,
       16 + context.bottomInset,
     );
+    final vertical = EdgeInsets.only(top: padding.top, bottom: padding.bottom);
     if (profile == null) {
+      if (widget.space) {
+        return SingleChildScrollView(
+          padding: vertical,
+          child: Column(
+            children: [
+              _buildHeader(context, mode, profile),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _heroSide),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: heroMaxWidth),
+                  child: const _EmptyHero(),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
       return Padding(
         padding: padding,
         child: Center(
@@ -278,12 +473,10 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         ),
       );
     }
-    // The DIRECT hub rate and the bus overlay need the same subscription
-    // names the circuit consumes; they are computed once, before the header.
-    final networkOn =
-        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
-            Mode.rule &&
-        ref.watch(isStartProvider);
+    final header = _buildHeader(context, mode, profile);
+    final running =
+        (widget.space || mode == Mode.rule) && ref.watch(isStartProvider);
+    final networkOn = mode == Mode.rule && running;
     final engineGroups = networkOn
         ? ref.watch(groupsProvider)
         : const <Group>[];
@@ -295,177 +488,60 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     final subscriptionNames = [
       for (final group in portalGroups(subscriptionGroups)) group.name,
     ];
-    final headers = profile.headers;
-    final header = Stack(
-      alignment: Alignment.center,
-      children: [
-        // Leave the DIRECT knee readout clear of the title on narrow
-        // screens. In simple mode the original centred title remains.
-        Padding(
-          padding: EdgeInsets.only(
-            left: mode == Mode.global ? 112 : 96,
-            right: mode == Mode.global ? 112 : 168,
-          ),
-          child: Consumer(
-            // The working screen says the same two facts the list does:
-            // name, then traffic, then expiry, in one column.
-            builder: (context, ref, _) {
-              // Only the name lives in the header. Traffic, expiry and the
-              // state mark belong to the subscription card, which is where a
-              // person looks for them.
-              return EmojiText(
-                headers.displayName ?? headers.serviceName ?? 'portal-connect',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.title3.of(context, emphasized: true),
-              );
-            },
-          ),
-        ),
-        Row(
-          children: [
-            SizedBox(
-              width: 96,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    key: _settingsKey,
-                    tooltip: context.appLocalizations.tools,
-                    // Desktop shortcuts reuse their tab; phones keep route history.
+    final clock = ref.read(portalFilterClockProvider);
+    Widget gateway([Rect? gate]) {
+      final connect = _ConnectButton(
+        key: tutorialKeys[TutorialTarget.start],
+        focusNode: _gatewayFocusNode,
+        spaceSize: gate?.size,
+      );
+      if (!networkOn) {
+        if (gate == null) return connect;
+        return SizedBox(
+          height: PortalCircuitLayout.spaceHeight,
+          child: Center(child: connect),
+        );
+      }
+      return PortalFilterCircuit(
+        key: _circuitKey,
+        subscriptionFilters: subscriptionNames,
+        // One clock for every corner-row consumer: the circuit, the
+        // header hub and the bus overlay all age against it.
+        clock: clock,
+        // The one on-demand seam: each card resolves its own
+        // detail facts through the filter ledger's tooltip
+        // contract. Connection hosts inside are display-only
+        // private URLs and must never be logged anywhere.
+        detailsLoader: (flow) async {
+          final tooltip = await ref
+              .read(portalFlowProvider.notifier)
+              .tooltipFor(flow.name, subscriptionNames, target: flow.target);
+          if (tooltip == null) return null;
+          return PortalFilterDetails(
+            name: tooltip.name,
+            uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
+            downloadBytesPerSecond: tooltip.downloadBytesPerSecond,
+            openConnections: tooltip.openConnections,
+            fromSnapshot: tooltip.fromSnapshot,
+            connections: [
+              for (final connection in tooltip.connections)
+                PortalConnectionDetails(
+                  uploadBytesPerSecond: connection.uploadBytesPerSecond,
+                  downloadBytesPerSecond: connection.downloadBytesPerSecond,
+                  active: connection.active,
+                  host: connection.host,
+                ),
+            ],
+          );
+        },
+        child: connect,
+      );
+    }
 
-                    onPressed: () => openRootDestination(
-                      context,
-                      ref,
-                      PageLabel.tools,
-                      (_) => const ToolsView(),
-                    ),
-                    icon: const GlyphIcon(AppGlyphs.settings, size: 22),
-                  ),
-                  KeyedSubtree(
-                    key: _appsKey,
-                    child: IconButton(
-                      // Shortcut to the per-app bypass list: the one setting a
-                      // user reaches for while looking at the server list.
-                      tooltip: context.appLocalizations.accessControl,
-                      key: tutorialKeys[TutorialTarget.accessControl],
-                      onPressed: () {
-                        // The tour hides while the apps list is up and advances only
-                        // when the owner closes that screen.
-                        tutorialScreenPushed(
-                          closeRootDestination(context, ref, PageLabel.access),
-                        );
-                        unawaited(
-                          openRootDestination(
-                            context,
-                            ref,
-                            PageLabel.access,
-                            (_) => const AccessView(),
-                          ).whenComplete(tutorialScreenPopped),
-                        );
-                      },
-                      icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            // Connections remains a separate button; DIRECT's aggregate is
-            // now the one bottom-right card inside the circuit.
-            if (mode != Mode.global)
-              _DirectHubButton(
-                connectionsKey: _connectionsKey,
-                onPressed: () => openRootDestination(
-                  context,
-                  ref,
-                  PageLabel.connections,
-                  (_) => const ConnectionFeedsView(),
-                ),
-                onDoubleTap: () =>
-                    ref.read(portalConnectionsBadgeProvider.notifier).toggle(),
-              ),
-            GestureDetector(
-              onDoubleTap: () =>
-                  ref.read(portalProfilesBadgeProvider.notifier).toggle(),
-              child: IconButton(
-                key: _subscriptionsKey,
-                tooltip: context.appLocalizations.profiles,
-                onPressed: () => openRootDestination(
-                  context,
-                  ref,
-                  PageLabel.profiles,
-                  (_) => const ProfilesView(),
-                ),
-                icon: Badge(
-                  backgroundColor: const Color(0xFF00F5A0),
-                  textColor: const Color(0xFF07110C),
-                  isLabelVisible: ref.watch(portalProfilesBadgeProvider),
-                  label: Text('${ref.watch(profilesProvider).length}'),
-                  child: const GlyphIcon(AppGlyphs.profiles, size: 22),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-    // One shared gate for the whole dashboard motion: the gateway, the
-    // Corner Rows circuit and the header bus overlay receive the exact same
-    // foreground/window/route/ticker/reduced-motion condition and share one
-    // native window listener. The scope sits above the overlay so the bus
-    // painter can subscribe to the same gate.
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        networkOn
-            ? PortalFilterCircuit(
-                key: _circuitKey,
-                subscriptionFilters: subscriptionNames,
-                // One clock for every corner-row consumer: the circuit, the
-                // header hub and the bus overlay all age against it.
-                clock: () => ref.read(portalFilterClockProvider)(),
-                // The one on-demand seam: each card resolves its own
-                // detail facts through the filter ledger's tooltip
-                // contract. Connection hosts inside are display-only
-                // private URLs and must never be logged anywhere.
-                detailsLoader: (flow) async {
-                  final tooltip = await ref
-                      .read(portalFlowProvider.notifier)
-                      .tooltipFor(
-                        flow.name,
-                        subscriptionNames,
-                        target: flow.target,
-                      );
-                  if (tooltip == null) return null;
-                  return PortalFilterDetails(
-                    name: tooltip.name,
-                    uploadBytesPerSecond: tooltip.uploadBytesPerSecond,
-                    downloadBytesPerSecond: tooltip.downloadBytesPerSecond,
-                    openConnections: tooltip.openConnections,
-                    fromSnapshot: tooltip.fromSnapshot,
-                    connections: [
-                      for (final connection in tooltip.connections)
-                        PortalConnectionDetails(
-                          uploadBytesPerSecond: connection.uploadBytesPerSecond,
-                          downloadBytesPerSecond:
-                              connection.downloadBytesPerSecond,
-                          active: connection.active,
-                          host: connection.host,
-                        ),
-                    ],
-                  );
-                },
-                child: _ConnectButton(
-                  key: tutorialKeys[TutorialTarget.start],
-                  focusNode: _gatewayFocusNode,
-                ),
-              )
-            : _ConnectButton(
-                key: tutorialKeys[TutorialTarget.start],
-                focusNode: _gatewayFocusNode,
-              ),
-        const SizedBox(height: 12),
+        if (!widget.space) ...[gateway(), const SizedBox(height: 12)],
         PortalPlanCard(key: portalPlanCardKey),
         const SizedBox(height: _gap),
         if (system.isTV)
@@ -503,23 +579,23 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       subscriptionsKey: _subscriptionsKey,
       circuitKey: _circuitKey,
       subscriptionFilters: subscriptionNames,
+      clock: clock,
       // Tapping anywhere blank clears only the visual filter focus; the
       // underlying group/server-list selection never moves. A tap that
       // lands on a corner card is not blank space and keeps the focus, so
       // the selected filter's icon never reappears in the portal centre.
       onBlankTapUp: (details) {
+        if (!mounted || !portalGateOpen) return;
         final circuitBox =
             _circuitKey.currentContext?.findRenderObject() as RenderBox?;
         if (circuitBox != null && circuitBox.attached && circuitBox.hasSize) {
           final local = circuitBox.globalToLocal(details.globalPosition);
           final flows = ref
               .read(portalFlowProvider.notifier)
-              .visible(
-                subscriptionNames,
-                ref.read(portalFilterClockProvider)(),
-              );
+              .visible(subscriptionNames, clock());
           final layout = PortalCircuitLayout(
             width: circuitBox.size.width,
+            space: widget.space,
             flows: flows,
           );
           if (layout.slots.any((slot) => slot.rect.contains(local))) {
@@ -530,20 +606,33 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final width = constraints.maxWidth - padding.horizontal;
           final wide =
-              getProfilesColumns(
-                constraints.maxWidth - padding.horizontal,
-                spacing: 16,
-                minItemWidth: 320,
-              ) >
-              1;
+              (!widget.space ||
+                  constraints.maxHeight - padding.vertical >= 680) &&
+              getProfilesColumns(width, spacing: 16, minItemWidth: 320) > 1;
           final servers = PortalServerList(
             key: tutorialKeys[TutorialTarget.autoPingColumn],
             showFilterStrip: !wide,
           );
+          if (widget.space) {
+            return _spaceLayout(
+              context,
+              constraints: constraints,
+              width: width,
+              wide: wide,
+              running: running,
+              padding: vertical,
+              physics: physics,
+              gateway: gateway,
+              header: header,
+              controls: controls,
+              servers: servers,
+            );
+          }
           if (wide) {
             // The connection, plan, mode and horizontal filter tiles remain fixed.
-            // Only server rows have a vertical scroll position. The header is
+            // Only server rows have a vertical scroll position.
             // The header remains full-bleed; the card wires terminate at
             // the screen border below it.
             return Padding(
@@ -612,6 +701,139 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       ),
     );
   }
+
+  Widget _spaceLayout(
+    BuildContext context, {
+    required BoxConstraints constraints,
+    required double width,
+    required bool wide,
+    required bool running,
+    required EdgeInsets padding,
+    required ScrollPhysics physics,
+    required Widget Function(Rect) gateway,
+    required Widget header,
+    required Widget controls,
+    required Widget servers,
+  }) {
+    final gate = PortalCircuitLayout(
+      width: width,
+      space: true,
+      flows: const [],
+    ).gateway;
+    final headroom = wide ? 24.0 : 58.0;
+    const inset = EdgeInsets.symmetric(horizontal: _heroSide);
+    final stage = Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          // Avoid a list-sized raster layer for large subscriptions.
+          height: headroom + gate.bottom + PortalStagePainter.floorDepth,
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: PortalStagePainter(
+                  gate: gate.shift(Offset(_heroSide, headroom)),
+                  lit: running,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: inset,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: headroom),
+              gateway(gate),
+              SizedBox(height: wide ? 8 : 44),
+              Center(
+                child: InkWell(
+                  canRequestFocus: false,
+                  excludeFromSemantics: true,
+                  onTap: () => _togglePortal(ref),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                    child: Text(
+                      running
+                          ? context.appLocalizations.closePortal
+                          : context.appLocalizations.openPortal,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              controls,
+              const SizedBox(height: 8),
+              if (wide) ...[
+                const PortalFilterStrip(),
+                const SizedBox(height: 8),
+              ],
+              if (!wide) servers,
+            ],
+          ),
+        ),
+      ],
+    );
+    // Keep the controls pinned in tall desktop windows. Short windows
+    // and phones scroll as a single page so no action is cut off.
+    if (wide) {
+      return Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // A full right stack plus a long announcement can be
+            // taller than the window. Keep two server rows reachable
+            // and let the controls scroll only if they exceed the cap.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight - padding.vertical - 88,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                physics: tourScrollLocked.value
+                    ? const NeverScrollableScrollPhysics()
+                    : const ClampingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [header, stage],
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: inset,
+                controller: heroScroll,
+                physics: physics,
+                child: servers,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      controller: heroScroll,
+      physics: physics,
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, stage],
+      ),
+    );
+  }
 }
 
 class _EmptyHero extends StatelessWidget {
@@ -627,6 +849,31 @@ class _EmptyHero extends StatelessWidget {
         // is the product's face, not a stretched logo strip.
         LayoutBuilder(
           builder: (context, constraints) {
+            if (PortalSpaceScope.of(context)) {
+              final width = constraints.maxWidth;
+              final side = (width * .52).clamp(120.0, 210.0);
+              final gate = Rect.fromLTWH(
+                (width - side) / 2,
+                36,
+                side,
+                side * 1.12,
+              );
+              return CustomPaint(
+                painter: PortalStagePainter(gate: gate, lit: false),
+                child: Padding(
+                  padding: EdgeInsets.only(top: gate.top, bottom: 12),
+                  child: Center(
+                    child: PortalGatewayCore(
+                      isStart: false,
+                      suspended: false,
+                      runTime: null,
+                      size: gate.width,
+                      spaceHeight: gate.height,
+                    ),
+                  ),
+                ),
+              );
+            }
             final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
             return Center(
               child: PortalGatewayCore(
@@ -702,8 +949,24 @@ final ValueNotifier<int?> portalOpenedAtMs = ValueNotifier<int?>(null);
 /// The working screen's own scroll, so the tour can show the owner what is further down.
 final heroScroll = ScrollController();
 
+void _togglePortal(WidgetRef ref, {bool held = false}) {
+  final running = ref.read(isStartProvider);
+  final now = DateTime.now().millisecondsSinceEpoch;
+  if (running) {
+    unawaited(AppHaptics.closed());
+    portalClosedAtMs.value = now;
+  } else {
+    unawaited(AppHaptics.opened());
+    portalOpenedAtMs.value = now;
+    if (!held) TutorialBus.fire(TutorialEvent.started);
+  }
+  ref.read(commonActionProvider.notifier).toggleRunning();
+}
+
 class _ConnectButton extends ConsumerStatefulWidget {
-  const _ConnectButton({super.key, required this.focusNode});
+  const _ConnectButton({super.key, required this.focusNode, this.spaceSize});
+
+  final Size? spaceSize;
 
   final FocusNode focusNode;
 
@@ -719,18 +982,6 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
   PortalLive _live = (connections: 0, down: 0, up: 0);
   Traffic _sessionTraffic = const Traffic();
   Widget? _mark;
-
-  /// The press answers with its own rhythm: opening is a heavier double beat, closing a
-  /// softer pair — the hand should feel which way the portal is going.
-  void _portalHaptics({required bool starting}) {
-    // One rhythm per direction: opening swells like a door giving way, closing is the three short
-    // knocks of a latch — the hand knows which way the portal went before the screen says it.
-    if (starting) {
-      unawaited(AppHaptics.opened());
-    } else {
-      unawaited(AppHaptics.closed());
-    }
-  }
 
   /// Only Simple mode shows its connected group's real icon. In Network
   /// mode the centre stays visually empty, while retaining the gateway's
@@ -814,7 +1065,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     // Live traffic sets how busy the portal looks: 2 MB/s and above is a full flow.
     final live = _live;
     final rate = (live.up + live.down).toDouble();
-    // No connections, no motion: the animation is the wire, not a loop.
+    // The sky keeps its baseline intensity while the connection is idle.
     final intensity = live.connections == 0
         ? 0.0
         : (rate / (2 * 1024 * 1024)).clamp(0.08, 1.0);
@@ -830,88 +1081,77 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
         : isStart
         ? appLocalizations.closePortal
         : appLocalizations.openPortal;
-    void toggle() => ref.read(commonActionProvider.notifier).toggleRunning();
-    // The portal is the one control a remote must never lose: it wears a ring while focused.
-    return FocusRing(
-      shape: const CircleBorder(),
-      standsOff: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Tooltip(
-            message: label,
-            child: Semantics(
-              button: true,
-              label: label,
-              child: RisingHold(
-                enabled: system.isAndroid,
-                onHeld: () {
-                  _portalHaptics(starting: !isStart);
-                  if (isStart) {
-                    portalClosedAtMs.value =
-                        DateTime.now().millisecondsSinceEpoch;
-                  } else {
-                    portalOpenedAtMs.value =
-                        DateTime.now().millisecondsSinceEpoch;
-                  }
-                  toggle();
-                },
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    focusNode: widget.focusNode,
-                    customBorder: const CircleBorder(),
-                    onTap: () {
-                      _portalHaptics(starting: !isStart);
-                      if (isStart) {
-                        portalClosedAtMs.value =
-                            DateTime.now().millisecondsSinceEpoch;
-                      } else {
-                        portalOpenedAtMs.value =
-                            DateTime.now().millisecondsSinceEpoch;
-                        TutorialBus.fire(TutorialEvent.started);
-                      }
-                      toggle();
-                    },
-                    child: PortalGatewayCore(
-                      isStart: isStart,
-                      closedAtMs: portalClosedAtMs.value,
-                      openedAtMs: portalOpenedAtMs.value,
-                      suspended: suspended,
-                      runTime: runTime,
-                      topText: sessionText,
-                      center: _mark,
-                      intensity: intensity,
-                      connections: live.connections,
-                      rateText: live.connections == 0
-                          ? null
-                          : context.appLocalizations.speedKilobytes(
-                              (rate / 1024).toStringAsFixed(0),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
+    final spaceSize = widget.spaceSize;
+    final shape = spaceSize == null
+        ? const CircleBorder()
+        : const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(3)),
+          );
+    final gateway = PortalGatewayCore(
+      size: spaceSize?.width ?? 168,
+      spaceHeight: spaceSize?.height,
+      isStart: isStart,
+      closedAtMs: portalClosedAtMs.value,
+      openedAtMs: portalOpenedAtMs.value,
+      suspended: suspended,
+      runTime: runTime,
+      topText: sessionText,
+      center: _mark,
+      intensity: intensity,
+      connections: live.connections,
+      rateText: live.connections == 0
+          ? null
+          : context.appLocalizations.speedKilobytes(
+              (rate / 1024).toStringAsFixed(0),
+            ),
+    );
+    final button = Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: RisingHold(
+          enabled: system.isAndroid,
+          onHeld: () => _togglePortal(ref, held: true),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              focusNode: widget.focusNode,
+              customBorder: shape,
+              onTap: () => _togglePortal(ref),
+              child: spaceSize == null
+                  ? gateway
+                  : RepaintBoundary(child: gateway),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            getTimeText(runTime),
-            style: AppTextStyle.headline
-                .of(context, emphasized: true)
-                .copyWith(
-                  color: isStart ? Colors.white : const Color(0xFFADB4BD),
-                ),
-          ),
-        ],
+        ),
       ),
+    );
+    return FocusRing(
+      shape: shape,
+      standsOff: true,
+      child: spaceSize != null
+          ? button
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                button,
+                const SizedBox(height: 10),
+                Text(
+                  getTimeText(runTime),
+                  style: AppTextStyle.headline
+                      .of(context, emphasized: true)
+                      .copyWith(
+                        color: isStart ? Colors.white : const Color(0xFFADB4BD),
+                      ),
+                ),
+              ],
+            ),
     );
   }
 }
 
-/// The DIRECT readout and the original connections icon button share a header
-/// row, but are separate surfaces: the passive readout labels the outlet knee;
-/// the icon opens connections and keeps its double-tap badge shortcut.
+/// The connections shortcut and its double-tap badge are independent of DIRECT.
 class _DirectHubButton extends ConsumerStatefulWidget {
   const _DirectHubButton({
     required this.connectionsKey,
@@ -958,6 +1198,7 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
       _captureSnapshot(watch: false);
     }
     final appLocalizations = context.appLocalizations;
+    final space = PortalSpaceScope.of(context);
     return GestureDetector(
       onDoubleTap: widget.onDoubleTap,
       child: IconButton(
@@ -965,11 +1206,15 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
         tooltip: appLocalizations.connections,
         onPressed: widget.onPressed,
         icon: Badge(
-          backgroundColor: const Color(0xFF00F5A0),
-          textColor: const Color(0xFF07110C),
+          backgroundColor: space ? PortalPalette.cyan : const Color(0xFF00F5A0),
+          textColor: space ? PortalPalette.page : const Color(0xFF07110C),
           isLabelVisible: _badgeVisible,
           label: Text('$_requestCount'),
-          child: const GlyphIcon(AppGlyphs.connections, size: 22),
+          child: GlyphIcon(
+            AppGlyphs.connections,
+            size: 22,
+            color: space ? Colors.white : null,
+          ),
         ),
       ),
     );

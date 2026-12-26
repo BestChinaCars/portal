@@ -1191,6 +1191,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalNoRules": MessageLookupByLibrary.simpleMessage("此订阅不包含门户网络的规则"),
     "portalOff": MessageLookupByLibrary.simpleMessage("门户已关闭"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("恢复经由门户"),
+    "portalRules": MessageLookupByLibrary.simpleMessage("规则"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ 你好！你已切换到简单模式。\n\n这里使用 X-Ray：它支持更多绕过封锁的方式。不过，只有在“门户网络”中才能为不同服务分别选择国家。\n\n⚡️ 长按闪电按钮——设置检查延迟的频率和方式。\n✨ 长按“自动最快”——将服务器排除在自动选择之外。仍可手动选择。\n\n试试打开这两个菜单。",
     ),
@@ -1736,10 +1737,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("外观"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("主题模式"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "增强版在主页显示服务标志、套餐、服务器和连接按钮，取代小部件网格。",
+      "FLClashX 在首页显示小组件网格。Portal Classic 使用圆形传送门，Portal Space 使用发光门框和霓虹配色。",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("门户"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("原版"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
     "time": MessageLookupByLibrary.simpleMessage("时间"),

@@ -1595,6 +1595,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "Вернуть в портал",
     ),
+    "portalRules": MessageLookupByLibrary.simpleMessage("Правила"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ Привет! Ты в Простом режиме.\n\nЗдесь работает X-Ray: он поддерживает больше способов обхода блокировок. Но выбирать отдельную страну для каждого сервиса можно только в «Сети порталов».\n\n⚡️ Удержи молнию — настрой, как часто и каким способом проверять задержку.\n✨ Удержи «Авто быстрейший» — исключи серверы из автоматического выбора. Вручную они останутся доступны.\n\nПопробуй открыть оба меню.",
     ),
@@ -2318,10 +2319,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("Оформление"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("Режим темы"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "Улучшенный показывает на главной логотип сервиса, тариф, портал и кнопку подключения вместо сетки виджетов.",
+      "В FLClashX на главном экране расположена сетка виджетов. В Portal Classic портал круглый, а в Portal Space у него светящаяся рамка и неоновые цвета.",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("Портал"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("Оригинальный"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
     "time": MessageLookupByLibrary.simpleMessage("Время"),

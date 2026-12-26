@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_route_country.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -172,12 +173,20 @@ class PortalCircuitLayout {
   PortalCircuitLayout({
     required this.width,
     required List<PortalFilterFlow> flows,
+    this.space = false,
     this.portalCenterY = portalCenterYDefault,
     this.radius = portalRadius,
   }) : flows = List.of(flows);
 
   /// Five rows per column leave the plan card close under the portal.
   static const height = 212.0;
+  static const _spacePitch = 50.0;
+  static const _spaceCardHeight = 44.0;
+  static const spaceHeight =
+      rowTop + (leftRows - 1) * _spacePitch + _spaceCardHeight + 3;
+  final bool space;
+  double get _pitch => space ? _spacePitch : rowPitch;
+  double get _cardHeight => space ? _spaceCardHeight : cardHeight;
 
   /// Where the gateway child's disc centre sits when aligned top-centre.
   static const portalCenterYDefault = 84.0;
@@ -209,15 +218,36 @@ class PortalCircuitLayout {
   final double portalCenterY;
   final double radius;
 
-  double get cardWidth => ((width - 196) / 2).clamp(72.0, 146.0);
+  double get cardWidth => space
+      ? math.min(width * 0.27, (width * 0.20).clamp(76.0, 146.0))
+      : ((width - 196) / 2).clamp(72.0, 146.0);
   double get leftColumnLeft => cardGap;
   double get rightColumnLeft => width - cardWidth - cardGap;
-  Offset get portalCenter => Offset(width / 2, portalCenterY);
+  Offset get portalCenter =>
+      Offset(width / 2, space ? spaceHeight / 2 : portalCenterY);
+
+  /// Both the button and its traces use these jambs. Reserve a clear lead on
+  /// each side even on a 320 dp phone with two columns of live cards.
+  Rect get gateway {
+    final span = math.min(224.0, math.max(1.0, width - 2 * (cardWidth + 10)));
+    return Rect.fromCenter(
+      center: portalCenter,
+      width: span,
+      height: math.min(spaceHeight - 4, span * 1.48),
+    );
+  }
 
   /// The point under the Portal disc where a normal track disappears:
   /// [trackUnder] of the nominal radius toward the card, so the pulsing
   /// gateway covers the line even at its smallest scale.
   Offset portalHit(Offset from) {
+    if (space) {
+      final gate = gateway;
+      return Offset(
+        from.dx < portalCenter.dx ? gate.left + 4 : gate.right - 4,
+        from.dy.clamp(gate.top + 5, gate.bottom - 5),
+      );
+    }
     final direction = portalCenter - from;
     final distance = direction.distance;
     if (distance < 1) return portalCenter;
@@ -240,6 +270,29 @@ class PortalCircuitLayout {
     return [from, lead, knee, to];
   }
 
+  // Space grows under the gateway so ten ordinary exits can coexist with
+  // DIRECT. Its footer stays pinned below up to five visible service rows.
+  late final double _directHeight = _directCardHeight();
+  double _directCardHeight() {
+    final services = flows
+        .where((f) => f.isDirect && f.name != 'DIRECT')
+        .length;
+    return space
+        ? 28.0 + math.min(5, services) * 14
+        : math.min(height - rowTop - 3, cardHeight + services * 14.0);
+  }
+
+  late final double extent = _extent();
+  double _extent() {
+    if (!space) return height;
+    if (!flows.any((f) => f.isDirect && f.name == 'DIRECT')) return spaceHeight;
+    final ordinary = flows.where((f) => !f.isDirect).length;
+    return math.max(
+      spaceHeight,
+      rowTop + math.max(0, ordinary - leftRows) * _pitch + _directHeight + 3,
+    );
+  }
+
   /// Ordinary filters fill five left slots, then the right above DIRECT.
   /// Named DIRECT flows are lines inside the single bottom-right aggregate.
   List<PortalCardSlot> get slots {
@@ -256,11 +309,7 @@ class PortalCircuitLayout {
         normals.add(flow);
       }
     }
-    final directHeight = math.min(
-      height - rowTop - 3,
-      cardHeight + services.length * 14.0,
-    );
-    final directTop = height - 3 - directHeight;
+    final directTop = extent - 3 - _directHeight;
     var index = 0;
     for (
       var row = 0;
@@ -272,21 +321,21 @@ class PortalCircuitLayout {
           flow: normals[index],
           rect: Rect.fromLTWH(
             leftColumnLeft,
-            rowTop + row * rowPitch,
+            rowTop + row * _pitch,
             cardWidth,
-            cardHeight,
+            _cardHeight,
           ),
           direct: false,
         ),
       );
     }
     for (var row = 0; row < leftRows && index < normals.length; row++) {
-      final top = rowTop + row * rowPitch;
-      if (direct != null && top + cardHeight + cardGap > directTop) break;
+      final top = rowTop + row * _pitch;
+      if (direct != null && top + _cardHeight + cardGap > directTop) break;
       result.add(
         PortalCardSlot(
           flow: normals[index++],
-          rect: Rect.fromLTWH(rightColumnLeft, top, cardWidth, cardHeight),
+          rect: Rect.fromLTWH(rightColumnLeft, top, cardWidth, _cardHeight),
           direct: false,
         ),
       );
@@ -299,7 +348,7 @@ class PortalCircuitLayout {
             rightColumnLeft,
             directTop,
             cardWidth,
-            directHeight,
+            _directHeight,
           ),
           direct: true,
           services: services,
@@ -663,7 +712,11 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final layout = PortalCircuitLayout(width: width, flows: flows);
+        final layout = PortalCircuitLayout(
+          width: width,
+          flows: flows,
+          space: PortalSpaceScope.of(context),
+        );
         final slots = layout.slots;
         // A row that expired takes its open panel with it.
         if (_detailName != null &&
@@ -689,7 +742,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
         final panelOpen = openSlot != null && (_hoverRefs > 0 || _pinned);
         return SizedBox(
           key: _surfaceKey,
-          height: PortalCircuitLayout.height,
+          height: layout.extent,
           width: width,
           child: Stack(
             clipBehavior: Clip.none,
@@ -709,9 +762,15 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                   ),
                 ),
               ),
+              if (layout.space)
+                Positioned.fromRect(
+                  rect: layout.gateway,
+                  child: Center(child: widget.child),
+                ),
               for (final slot in slots)
                 _card(slot, colorByIndex, appLocalizations, focus, layout),
-              Align(alignment: Alignment.topCenter, child: widget.child),
+              if (!layout.space)
+                Align(alignment: Alignment.topCenter, child: widget.child),
               if (panelOpen) _panel(openSlot, layout, appLocalizations),
             ],
           ),
@@ -728,12 +787,14 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     PortalCircuitLayout layout,
   ) {
     final flow = slot.flow;
-    final color = laneColor(colorByIndex[flow.name] ?? 0);
+    final color = laneColor(colorByIndex[flow.name] ?? 0, space: layout.space);
     // The chip and card share the filter name; rank and live speed can change
     // without changing which filter owns the visual focus.
-    final focused = focus == flow.name;
-    final highlighted = focused;
-    final rate = _rateText(flow, appLocalizations, split: focused);
+    final highlighted = focus == flow.name;
+    final space = layout.space;
+    final base = space ? PortalPalette.panel : const Color(0xFF101722);
+    final muted = space ? PortalPalette.muted : const Color(0xFFADB4BD);
+    final rate = _rateText(flow, split: highlighted && !space);
     final exitsRight = slot.rect.center.dx < layout.portalCenter.dx;
     final lamps = portalCardLamps(flow);
     final lampPositions = portalCardLampPositions(
@@ -784,19 +845,21 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                   lampPositions: lampPositions,
                 ),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                     horizontal: 6,
-                    vertical: 3,
+                    vertical: space ? 2 : 3,
                   ),
                   decoration: ShapeDecoration(
-                    color: highlighted
-                        ? Color.lerp(const Color(0xFF101722), color, 0.12)
-                        : const Color(0xFF101722),
+                    color: highlighted ? Color.lerp(base, color, 0.12) : base,
                     shape: RoundedSuperellipseBorder(
                       borderRadius: AppRadius.all(7),
                       side: BorderSide(
                         color: flow.reserved
-                            ? const Color(0xFF58616D)
+                            ? (space
+                                  ? PortalPalette.lavender.withValues(
+                                      alpha: .42,
+                                    )
+                                  : const Color(0xFF58616D))
                             : highlighted
                             ? color
                             : color.withValues(alpha: 0.65),
@@ -820,13 +883,30 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                             style: AppTextStyle.caption2
                                 .of(context, emphasized: true)
                                 .copyWith(
-                                  color: flow.reserved
-                                      ? const Color(0xFFADB4BD)
-                                      : Colors.white,
+                                  color: flow.reserved ? muted : Colors.white,
                                 ),
                           ),
                         ),
-                        _secondLine(flow, rate, color, appLocalizations),
+                        if (space) ...[
+                          _counter(
+                            _countryLine(flow, appLocalizations),
+                            muted,
+                            align: Alignment.centerLeft,
+                            height: highlighted ? 8 : 11,
+                          ),
+                          _counter(
+                            rate,
+                            flow.active ? color : muted,
+                            height: highlighted ? 8 : 12,
+                          ),
+                          if (highlighted)
+                            _counter(
+                              _rateText(flow, split: true),
+                              color,
+                              height: 8,
+                            ),
+                        ] else
+                          _secondLine(flow, rate, color, appLocalizations),
                       ] else ...[
                         if (slot.services.isNotEmpty)
                           Expanded(
@@ -840,32 +920,22 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                                         children: [
                                           Text(
                                             '${_routeMark(service.countryCode)} ',
-                                            style:
-                                                AppTextStyle.custom(
-                                                  context,
-                                                  size: 10,
-                                                  leading: 13,
-                                                ).copyWith(
-                                                  color: const Color(
-                                                    0xFFADB4BD,
-                                                  ),
-                                                ),
+                                            style: AppTextStyle.custom(
+                                              context,
+                                              size: 10,
+                                              leading: 13,
+                                            ).copyWith(color: muted),
                                           ),
                                           Expanded(
                                             child: Text(
                                               service.name,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style:
-                                                  AppTextStyle.custom(
-                                                    context,
-                                                    size: 10,
-                                                    leading: 13,
-                                                  ).copyWith(
-                                                    color: const Color(
-                                                      0xFFADB4BD,
-                                                    ),
-                                                  ),
+                                              style: AppTextStyle.custom(
+                                                context,
+                                                size: 10,
+                                                leading: 13,
+                                              ).copyWith(color: muted),
                                             ),
                                           ),
                                         ],
@@ -910,7 +980,9 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                                         ).copyWith(
                                           color: flow.active
                                               ? color
-                                              : const Color(0xFF88929F),
+                                              : (space
+                                                    ? muted
+                                                    : const Color(0xFF88929F)),
                                         ),
                                   ),
                                 ),
@@ -929,6 +1001,34 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
       ),
     );
   }
+
+  /// Give the route and the rate separate lines so even the narrow cards
+  /// retain their flag. Fitting the rate keeps its unit inside the bezel.
+  Widget _counter(
+    String label,
+    Color color, {
+    Alignment align = Alignment.centerRight,
+    required double height,
+  }) => SizedBox(
+    width: double.infinity,
+    height: height,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: FittedBox(
+        alignment: align,
+        fit: BoxFit.scaleDown,
+        child: EmojiText(
+          label,
+          maxLines: 1,
+          style: AppTextStyle.custom(
+            context,
+            size: 10,
+            leading: 11,
+          ).copyWith(color: color),
+        ),
+      ),
+    ),
+  );
 
   /// The second line: the route's flag and real country name on the left,
   /// the combined (or split, while focused) rate on the right, over an
@@ -1003,11 +1103,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
 
   /// The combined rate, or the honest split the owner asked for while the
   /// card is selected by the strip's visual focus.
-  String _rateText(
-    PortalFilterFlow flow,
-    AppLocalizations appLocalizations, {
-    required bool split,
-  }) {
+  String _rateText(PortalFilterFlow flow, {required bool split}) {
     if (flow.reserved) return '—';
     if (split) {
       String kb(int bytes) => (bytes / 1024).toStringAsFixed(1);
@@ -1022,13 +1118,16 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     PortalCircuitLayout layout,
     AppLocalizations appLocalizations,
   ) {
+    final space = layout.space;
+    final muted = space ? PortalPalette.muted : const Color(0xFFADB4BD);
+    final secondary = space ? PortalPalette.muted : const Color(0xFF88929F);
     const panelWidth = 216.0;
     final anchor = slot.rect;
     final onLeft = anchor.center.dx < layout.portalCenter.dx;
     final left = onLeft ? anchor.right + 6 : anchor.left - panelWidth - 6;
     final top = slot.direct
         ? math.max(0.0, anchor.center.dy - 100)
-        : anchor.top.clamp(0.0, PortalCircuitLayout.height - 210.0);
+        : anchor.top.clamp(0.0, layout.extent - 210.0);
     final flow = slot.flow;
     final details = _details;
     final rate = flow.reserved
@@ -1064,10 +1163,16 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: ShapeDecoration(
-                    color: const Color(0xFF141C28),
+                    color: space
+                        ? PortalPalette.panel
+                        : const Color(0xFF141C28),
                     shape: RoundedSuperellipseBorder(
                       borderRadius: AppRadius.all(8),
-                      side: const BorderSide(color: Color(0xFF58616D)),
+                      side: BorderSide(
+                        color: space
+                            ? PortalPalette.divider
+                            : const Color(0xFF58616D),
+                      ),
                     ),
                   ),
                   child: Column(
@@ -1089,7 +1194,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                           context,
                           size: 10,
                           leading: 13,
-                        ).copyWith(color: const Color(0xFF88929F)),
+                        ).copyWith(color: secondary),
                       ),
                       const SizedBox(height: 4),
                       if (details == null && !_detailsPending)
@@ -1098,7 +1203,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                           maxLines: 2,
                           style: AppTextStyle.caption2
                               .of(context)
-                              .copyWith(color: const Color(0xFFADB4BD)),
+                              .copyWith(color: muted),
                         )
                       else if (details == null)
                         const SizedBox.shrink()
@@ -1108,7 +1213,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                           maxLines: 2,
                           style: AppTextStyle.caption2
                               .of(context)
-                              .copyWith(color: const Color(0xFFADB4BD)),
+                              .copyWith(color: muted),
                         )
                       else if (details.connections.isEmpty)
                         Text(
@@ -1116,11 +1221,11 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                           maxLines: 2,
                           style: AppTextStyle.caption2
                               .of(context)
-                              .copyWith(color: const Color(0xFFADB4BD)),
+                              .copyWith(color: muted),
                         )
                       else ...[
                         for (final connection in details.connections)
-                          _connectionRow(connection),
+                          _connectionRow(connection, muted),
                         if (details.openConnections >
                             details.connections.length)
                           Text(
@@ -1133,7 +1238,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                               context,
                               size: 10,
                               leading: 13,
-                            ).copyWith(color: const Color(0xFF88929F)),
+                            ).copyWith(color: secondary),
                           ),
                       ],
                     ],
@@ -1147,7 +1252,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     );
   }
 
-  Widget _connectionRow(PortalConnectionDetails connection) {
+  Widget _connectionRow(PortalConnectionDetails connection, Color muted) {
     String rate(int bytes) => (bytes / 1024).toStringAsFixed(1);
     final rowStyle = AppTextStyle.custom(context, size: 10, leading: 13);
     return Padding(
@@ -1161,9 +1266,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: rowStyle.copyWith(
-                color: connection.active
-                    ? Colors.white
-                    : const Color(0xFFADB4BD),
+                color: connection.active ? Colors.white : muted,
               ),
             ),
           ),
@@ -1192,16 +1295,27 @@ String _routeMark(String? countryCode) {
 }
 
 /// The lane palette, shared by the circuit and the header bus overlay.
-Color laneColor(int index) => const [
-  Color(0xFF00F5A0),
-  Color(0xFFFF687A),
-  Color(0xFFFFAA58),
-  Color(0xFFFFD166),
-  Color(0xFF47E4E2),
-  Color(0xFF9CD96D),
-  Color(0xFFFF8973),
-  Color(0xFF55D6B0),
-][index % 8];
+Color laneColor(int index, {bool space = false}) => space
+    ? const [
+        PortalPalette.cyan,
+        PortalPalette.magenta,
+        PortalPalette.lavender,
+        Color(0xFFFFD166),
+        Color(0xFF72CAFF),
+        Color(0xFF93FFCB),
+        Color(0xFFFF8973),
+        Color(0xFF55D6E4),
+      ][index % 8]
+    : const [
+        Color(0xFF00F5A0),
+        Color(0xFFFF687A),
+        Color(0xFFFFAA58),
+        Color(0xFFFFD166),
+        Color(0xFF47E4E2),
+        Color(0xFF9CD96D),
+        Color(0xFFFF8973),
+        Color(0xFF55D6B0),
+      ][index % 8];
 
 /// Paints the focused card's thick outer contour and the two router-style I/O
 /// lamps without touching layout: the content keeps its exact bounds and
@@ -1266,6 +1380,18 @@ class _CardForegroundPainter extends CustomPainter {
       old.lampPositions.upload != lampPositions.upload;
 }
 
+/// Shared luminous pixel on the inner and outer sections of a wire.
+void paintPortalPacket(Canvas canvas, Offset point, Color color) {
+  canvas.drawRect(
+    Rect.fromCenter(center: point, width: 8, height: 8),
+    Paint()..color = color.withValues(alpha: 0.24),
+  );
+  canvas.drawRect(
+    Rect.fromCenter(center: point, width: 4.5, height: 4.5),
+    Paint()..color = color,
+  );
+}
+
 class _CircuitPainter extends CustomPainter {
   _CircuitPainter({
     required this.slots,
@@ -1291,7 +1417,10 @@ class _CircuitPainter extends CustomPainter {
         slot.rect.center.dx < portal.dx ? slot.rect.right : slot.rect.left,
         slot.rect.center.dy,
       );
-      final color = laneColor(colorByIndex[flow.name] ?? 0);
+      final color = laneColor(
+        colorByIndex[flow.name] ?? 0,
+        space: layout.space,
+      );
       // PCB style: a horizontal lead, an angled knee, then an orthogonal
       // segment into the pulsing disc. Packets follow the same polyline.
       final track = layout.portalTrack(from);
@@ -1312,7 +1441,11 @@ class _CircuitPainter extends CustomPainter {
         index: colorByIndex[flow.name] ?? 0,
         points: portalTrackPoints(track, flow),
       )) {
-        canvas.drawCircle(p, 2.4, Paint()..color = color);
+        if (layout.space) {
+          paintPortalPacket(canvas, p, color);
+        } else {
+          canvas.drawCircle(p, 2.4, Paint()..color = color);
+        }
       }
     }
   }
@@ -1321,7 +1454,6 @@ class _CircuitPainter extends CustomPainter {
   bool shouldRepaint(_CircuitPainter old) =>
       old.slots != slots || old.layout != layout;
 }
-
 
 /// Angular PCB track with slightly rounded corners (the design is rounded).
 Path _roundedTrack(List<Offset> points, {double cornerRadius = 4}) {

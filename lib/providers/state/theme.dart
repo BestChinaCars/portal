@@ -46,6 +46,7 @@ ColorScheme genColorScheme(
   final themeSetting = ref.watch(
     themeSettingProvider.select(
       (state) => (
+        space: state.style == ThemeStyle.space,
         primaryColor: state.primaryColor,
         colorStyle: state.colorStyle,
         pureBlack: state.pureBlack,
@@ -59,6 +60,17 @@ ColorScheme genColorScheme(
     seedColor = dynamicColor.seedOf(brightness);
   } else {
     seedColor = color ?? Color(themeSetting.primaryColor!);
+  }
+  // The default swatch follows the dashboard brand. Explicit swatches,
+  // color styles and their previews keep using the normal seed pipeline.
+  if (themeSetting.space &&
+      !ignoreConfig &&
+      color == null &&
+      seedColor == const Color(defaultPrimaryColor) &&
+      themeSetting.colorStyle == ColorStyle.vivid) {
+    return brightness == Brightness.dark
+        ? PortalPalette.dark.toPureBlack(pureBlack ?? themeSetting.pureBlack)
+        : PortalPalette.light;
   }
   return _cachedColorScheme(
     seedColor,

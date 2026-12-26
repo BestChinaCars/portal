@@ -38,14 +38,23 @@ Widget _closeButtonIcon(BuildContext context) =>
     const GlyphIcon(AppGlyphs.close);
 
 /// A rebuilt ThemeData never equals the last, and ThemeCrossFade fades on that.
-final _appThemes = <Brightness, ({Object inputs, ThemeData theme})>{};
+final _appThemes = <(Brightness, bool), ({Object inputs, ThemeData theme})>{};
 
-ThemeData watchAppTheme(WidgetRef ref, Brightness brightness) {
+ThemeData watchAppTheme(
+  WidgetRef ref,
+  Brightness brightness, {
+  bool spaceDashboard = false,
+}) {
+  assert(!spaceDashboard || brightness == Brightness.dark);
+  final key = (brightness, spaceDashboard);
   final locale = ref.watch(appSettingProvider.select((state) => state.locale));
   final fontFamily = ref.watch(
     themeSettingProvider.select((state) => state.fontFamily),
   );
-  final colorScheme = ref.watch(genColorSchemeProvider(brightness));
+  // The hero always has a dark sky, including with a light system theme.
+  final colorScheme = spaceDashboard
+      ? PortalPalette.dark
+      : ref.watch(genColorSchemeProvider(brightness));
   final locales = [
     ?getLocaleForString(locale),
     ...WidgetsBinding.instance.platformDispatcher.locales,
@@ -56,7 +65,7 @@ ThemeData watchAppTheme(WidgetRef ref, Brightness brightness) {
     colorScheme: colorScheme,
     locales: locales.join(','),
   );
-  if (_appThemes[brightness] case (
+  if (_appThemes[key] case (
     inputs: final cached,
     :final theme,
   ) when cached == inputs) {
@@ -78,7 +87,7 @@ ThemeData watchAppTheme(WidgetRef ref, Brightness brightness) {
         ElevatedColorScheme(colorScheme.elevated),
     ],
   ).withAppShapes.withAppSurfaces.withAppTypography.withPointerCursor;
-  _appThemes[brightness] = (inputs: inputs, theme: theme);
+  _appThemes[key] = (inputs: inputs, theme: theme);
   return theme;
 }
 

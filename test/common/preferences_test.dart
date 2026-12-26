@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/config.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +56,38 @@ void main() {
   });
 
   group('config', () {
+    test(
+      'dashboard style survives a save and reload for all three themes',
+      () async {
+        final source = ProviderContainer();
+        addTearDown(source.dispose);
+        source.listen(configProvider, (_, _) {});
+        for (final (style, key) in const [
+          (ThemeStyle.enhanced, 'enhanced'),
+          (ThemeStyle.space, 'space'),
+          (ThemeStyle.original, 'original'),
+        ]) {
+          source
+              .read(themeSettingProvider.notifier)
+              .update((props) => props.copyWith(style: style, pureBlack: true));
+          expect(
+            await preferences.saveConfig(source.read(configProvider)),
+            isTrue,
+          );
+          final saved = (await preferences.getConfigMap())!;
+          expect((saved['themeProps'] as Map)['style'], key);
+          final restored = ProviderContainer(
+            overrides: buildConfigOverrides(Config.realFromJson(saved)),
+          );
+          addTearDown(restored.dispose);
+          expect(
+            restored.read(themeSettingProvider),
+            source.read(themeSettingProvider),
+          );
+        }
+      },
+    );
+
     test('getConfigMap returns null when nothing is stored', () async {
       expect(await preferences.getConfigMap(), isNull);
     });

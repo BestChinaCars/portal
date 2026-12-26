@@ -1529,6 +1529,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "Back into the portal",
     ),
+    "portalRules": MessageLookupByLibrary.simpleMessage("Rules"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ Hello, you\'ve switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.",
     ),
@@ -2224,10 +2225,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("Appearance"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("Theme mode"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "Enhanced puts the service logo, plan, portal and a connect button on the home page in place of the widget grid.",
+      "FLClashX shows a widget grid. Portal Classic has a round portal. Portal Space adds a glowing gateway and neon colors.",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("Portal"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("Original"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("Tight"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
     "time": MessageLookupByLibrary.simpleMessage("Time"),

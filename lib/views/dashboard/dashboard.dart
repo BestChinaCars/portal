@@ -54,11 +54,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   Widget build(BuildContext context) {
     final platform = widget.platform ?? SupportPlatform.currentPlatform;
     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
-    final hero = ref.watch(
-      themeSettingProvider.select(
-        (state) => state.style == ThemeStyle.enhanced,
-      ),
-    );
+    final style = ref.watch(themeSettingProvider.select((state) => state.style));
+    final hero = style != ThemeStyle.original;
+    final space = style == ThemeStyle.space;
     final mode = hero
         ? ref.watch(patchClashConfigProvider.select((state) => state.mode))
         : null;
@@ -76,13 +74,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       // No app bar at all on the working screen: an empty bar still reserves its
       // height and reads as a hole above the portal.
       return Material(
-        color: DashboardColors.of(context).page,
+        color: space ? PortalPalette.page : DashboardColors.of(context).page,
         child: SafeArea(
           bottom: false,
           child: DashboardDensityScope(
             density: DashboardDensity.mobile,
             scale: scale,
-            child: const HeroDashboard(),
+            child: HeroDashboard(space: space),
           ),
         ),
       );

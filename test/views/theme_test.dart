@@ -53,20 +53,26 @@ void main() {
   ThemeProps readTheme() => container.read(themeSettingProvider);
 
   group('theme style', () {
-    testWidgets('starts on the original page and switches to the hero', (
-      tester,
-    ) async {
+    testWidgets('selects all three branded dashboards', (tester) async {
       await pumpThemeView(tester);
 
       expect(readTheme().style, ThemeStyle.original);
       expect(find.text('Theme mode'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
 
-      await tester.tap(find.text('Portal'));
+      await tester.tap(find.text('Portal Classic'));
       await tester.pumpAndSettle();
       expect(readTheme().style, ThemeStyle.enhanced);
 
-      await tester.tap(find.text('Original'));
+      await tester.tap(find.text('Portal Space'));
+      await tester.pumpAndSettle();
+      expect(readTheme().style, ThemeStyle.space);
+
+      await tester.tap(find.text('Portal Classic'));
+      await tester.pumpAndSettle();
+      expect(readTheme().style, ThemeStyle.enhanced);
+
+      await tester.tap(find.text('FLClashX'));
       await tester.pumpAndSettle();
       expect(readTheme().style, ThemeStyle.original);
     });

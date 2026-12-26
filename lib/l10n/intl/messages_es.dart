@@ -1639,6 +1639,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "De vuelta al portal",
     ),
+    "portalRules": MessageLookupByLibrary.simpleMessage("Reglas"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
       "🙋🏼‍♂️ ¡Hola! Estás en el modo simple.\n\nAquí funciona X-Ray: admite más formas de eludir bloqueos. Pero solo puedes elegir un país distinto para cada servicio en la «Red de portales».\n\n⚡️ Mantén pulsado el botón del rayo — configura con qué frecuencia y cómo medir la latencia.\n✨ Mantén pulsado «Auto más rápido» — excluye servidores de la selección automática. Seguirán disponibles manualmente.\n\nPrueba a abrir ambos menús.",
     ),
@@ -2382,10 +2383,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeMode": MessageLookupByLibrary.simpleMessage("Apariencia"),
     "themeStyle": MessageLookupByLibrary.simpleMessage("Modo del tema"),
     "themeStyleDesc": MessageLookupByLibrary.simpleMessage(
-      "Mejorado muestra en la página principal el logotipo del servicio, el plan, el servidor y un botón de conexión en lugar de la cuadrícula de widgets.",
+      "FLClashX muestra una cuadrícula de widgets. Portal Classic tiene un portal redondo. Portal Space usa un marco luminoso y colores neón.",
     ),
-    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("Mejorado"),
-    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("Original"),
+    "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage(
+      "Portal Classic",
+    ),
+    "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+    "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
     "tight": MessageLookupByLibrary.simpleMessage("Ajustado"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
     "time": MessageLookupByLibrary.simpleMessage("Hora"),

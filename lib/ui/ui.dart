@@ -50,6 +50,7 @@ export 'outer_shadow.dart';
 export 'page_transition.dart';
 export 'paged_sheet.dart';
 export 'pop_scope.dart';
+export 'portal_palette.dart';
 export 'popup.dart';
 export 'qr_code.dart';
 export 'route_motion_hold.dart';
