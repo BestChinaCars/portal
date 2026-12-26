@@ -15,6 +15,7 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 
 import 'tutorial_bus.dart';
 import 'quick_settings_guide.dart';
@@ -403,9 +404,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     );
   }
 
-  /// Track moving targets only while the app is visible. A mounted background
-  /// tour must not keep waking the Dart isolate for invisible mask updates.
+  /// Track moving targets only while the app is visible and the window is
+  /// visible and focused. A mounted background or minimized tour must not
+  /// keep waking the Dart isolate for invisible mask updates.
   Timer? _follow;
+
+  /// Whether the native window reports itself visible and focused. Android
+  /// publishes nothing and stays active; a minimized or blurred desktop
+  /// window closes this gate together with the app lifecycle.
+  bool _windowActive = true;
 
   /// The chosen registered control for each screen spotlight stage. Kept across
   /// frames so scrolling moves the frame with the same real hitbox until it
@@ -480,7 +487,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   }
 
   void _syncFollowTimer(AppLifecycleState? state) {
-    if (state != null && state != AppLifecycleState.resumed) {
+    final foreground = state == null || state == AppLifecycleState.resumed;
+    if (!foreground || !_windowActive) {
       _follow?.cancel();
       _follow = null;
       return;
@@ -516,6 +524,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     tourScrollLocked.value = true;
     WidgetsBinding.instance.addObserver(this);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onScreenPointer);
+    final visual = ref.read(portalWindowVisualProvider);
+    _windowActive = visual.visible && visual.focused;
     _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
     TutorialBus.last.addListener(_onAction);
     tutorialTilePicked.addListener(_onTilePicked);
@@ -1464,6 +1474,12 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(portalWindowVisualProvider, (_, next) {
+      final active = next.visible && next.focused;
+      if (active == _windowActive) return;
+      _windowActive = active;
+      _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
+    });
     // No runnable engine means no page to teach; render nothing rather than index past the list.
     if (_steps.isEmpty) return const SizedBox.shrink();
     final step = _steps[_index];

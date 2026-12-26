@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/print.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/ui/inherited.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 typedef PollGuard = bool Function();
 
@@ -12,8 +15,10 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   Timer? _pollTimer;
   bool _isForeground = false;
   bool _isPageActive = true;
+  bool _isWindowVisible = true;
   bool _isPolling = false;
   int _pollGeneration = 0;
+  ProviderSubscription<PortalWindowVisual>? _windowVisualSubscription;
 
   Duration get pollInterval;
 
@@ -21,20 +26,61 @@ mixin ActivePollingMixin<T extends StatefulWidget>
 
   Future<void> poll(PollGuard isCurrent);
 
-  bool get canPoll => mounted && _isForeground && _isPageActive;
+  bool get canPoll =>
+      mounted &&
+      _isForeground &&
+      _isPageActive &&
+      (!system.isDesktop || system.isAndroid || _isWindowVisible);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
-    _isForeground =
-        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
+    _isForeground = system.isAndroid
+        ? lifecycleState == AppLifecycleState.resumed
+        : lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _syncPolling();
       }
     });
+  }
+
+  /// Desktop windows stay in the widget tree while minimized, and the
+  /// lifecycle observer does not report that state on every platform. The
+  /// native window manager publishes it into [portalWindowVisualProvider];
+  /// subscribe here so minimizing stops the timer and invalidates an in-flight
+  /// poll, and restoring resumes from scratch.
+  bool _syncWindowVisibility() {
+    if (!system.isDesktop || system.isAndroid) {
+      return false;
+    }
+    final ProviderContainer container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } on StateError {
+      // Standalone widgets in tests may have no scope; they have no native
+      // window to report either, so the default visible state stands.
+      return false;
+    }
+    _windowVisualSubscription ??= container.listen(portalWindowVisualProvider, (
+      _,
+      next,
+    ) {
+      final visible = next.visible;
+      if (_isWindowVisible == visible) {
+        return;
+      }
+      _isWindowVisible = visible;
+      _syncPolling();
+    });
+    final visible = container.read(portalWindowVisualProvider).visible;
+    if (_isWindowVisible == visible) {
+      return false;
+    }
+    _isWindowVisible = visible;
+    return true;
   }
 
   @override
@@ -45,7 +91,8 @@ mixin ActivePollingMixin<T extends StatefulWidget>
     final isPageActive =
         PageActivityScope.isActiveOf(context) &&
         TickerMode.valuesOf(context).enabled;
-    if (_isPageActive == isPageActive) {
+    final windowChanged = _syncWindowVisibility();
+    if (_isPageActive == isPageActive && !windowChanged) {
       return;
     }
     _isPageActive = isPageActive;
@@ -66,7 +113,10 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _windowVisualSubscription?.close();
+    _windowVisualSubscription = null;
     _isForeground = false;
+    _isWindowVisible = false;
     stopPolling();
     super.dispose();
   }

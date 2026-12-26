@@ -28,6 +28,8 @@ void main() {
   setUp(() {
     navigationPort = navigation;
     addTearDown(() => navigationPort = null);
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   testWidgets('initial desktop layout does not animate mobile navigation out', (

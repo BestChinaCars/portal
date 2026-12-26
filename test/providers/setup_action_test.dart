@@ -21,6 +21,7 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
@@ -803,6 +804,9 @@ void main() {
     void setVisible(bool visible) =>
         scoped.read(appVisibleProvider.notifier).value = visible;
 
+    void setWindowVisible(bool visible) =>
+        scoped.read(portalWindowVisualProvider.notifier).setVisible(visible);
+
     testWidgets('reads traffic only while the app is visible', (tester) async {
       final setup = buildScoped();
       await setup.setRunning(true);
@@ -851,6 +855,9 @@ void main() {
       (tester) async {
         system.setAndroidForTesting(true);
         addTearDown(() => system.setAndroidForTesting(null));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         final setup = buildScoped();
         setVisible(false);
         var sharedStateUpdates = 0;
@@ -876,6 +883,9 @@ void main() {
         expect(trafficUpdates(), 0);
 
         // Coming back to the UI resumes both the clock and traffic collection.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         setVisible(true);
         await tester.pump();
         expect(trafficUpdates(), 1);
@@ -887,24 +897,119 @@ void main() {
       },
     );
 
-    testWidgets('the macOS menu bar title keeps traffic coming while hidden', (
+    testWidgets('Android ticks only while the Activity is strictly resumed', (
       tester,
     ) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       final setup = buildScoped();
-      setVisible(false);
+      setVisible(true);
       await setup.setRunning(true);
-      await tester.pump(const Duration(seconds: 2));
-      expect(trafficUpdates(), 0);
+      expect(trafficUpdates(), 1);
 
-      scoped
-          .read(appSettingProvider.notifier)
-          .update((state) => state.copyWith(showTrayTitle: true));
       await tester.pump(const Duration(seconds: 2));
+      expect(trafficUpdates(), 3);
 
-      expect(trafficUpdates(), system.isMacOS ? 3 : 0);
+      // The notification shade or a system dialog covers the Activity:
+      // inactive still keeps the shared visibility flag true, but the UI
+      // ticker must stop and the clock must not move.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      final hiddenAt = trafficUpdates();
+      final runTimeAt = scoped.read(runTimeProvider);
+      await tester.pump(const Duration(seconds: 3));
+      expect(trafficUpdates(), hiddenAt);
+      expect(scoped.read(runTimeProvider), runTimeAt);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 3));
+      expect(trafficUpdates(), hiddenAt);
+      expect(scoped.read(runTimeProvider), runTimeAt);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(trafficUpdates(), hiddenAt + 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(trafficUpdates(), hiddenAt + 2);
 
       await setup.setRunning(false);
       scoped.dispose();
+      await tester.pump();
+    });
+
+    testWidgets(
+      'desktop window minimize stops the ticker and restore resumes it',
+      (tester) async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        final setup = buildScoped();
+        setVisible(true);
+        setWindowVisible(true);
+        await setup.setRunning(true);
+        expect(trafficUpdates(), 1);
+
+        await tester.pump(const Duration(seconds: 2));
+        expect(trafficUpdates(), 3);
+
+        // Minimized: the app lifecycle stays resumed and the shared visibility
+        // flag stays true, only the native window is no longer visible.
+        setWindowVisible(false);
+        await tester.pump();
+        final runTimeAt = scoped.read(runTimeProvider);
+        await tester.pump(const Duration(seconds: 5));
+        expect(trafficUpdates(), 3);
+        expect(scoped.read(runTimeProvider), runTimeAt);
+        expect(scoped.read(isStartProvider), isTrue);
+
+        // Restored: one immediate refresh, then the 1 Hz tick continues.
+        setWindowVisible(true);
+        await tester.pump();
+        expect(trafficUpdates(), 4);
+        await tester.pump(const Duration(seconds: 1));
+        expect(trafficUpdates(), 5);
+        expect(scoped.read(runTimeProvider), isNotNull);
+
+        await setup.setRunning(false);
+        scoped.dispose();
+        await tester.pump();
+      },
+    );
+
+    testWidgets('the macOS menu bar title does not keep hidden UI ticking', (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final setup = buildScoped();
+      setVisible(true);
+      setWindowVisible(true);
+      scoped
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(showTrayTitle: true));
+      await setup.setRunning(true);
+      await tester.pump(const Duration(seconds: 2));
+      expect(trafficUpdates(), 3);
+
+      // Minimized with the tray title on: feeding the tray reads traffic
+      // providers the hidden dashboard watches, so the UI ticker still stops.
+      setWindowVisible(false);
+      await tester.pump();
+      final hiddenAt = trafficUpdates();
+      await tester.pump(const Duration(seconds: 3));
+      expect(trafficUpdates(), hiddenAt);
+
+      // Hidden by the app lifecycle likewise stays stopped.
+      setWindowVisible(true);
+      await tester.pump();
+      setVisible(false);
+      await tester.pump();
+      final appHiddenAt = trafficUpdates();
+      await tester.pump(const Duration(seconds: 3));
+      expect(trafficUpdates(), appHiddenAt);
+
+      await setup.setRunning(false);
+      scoped.dispose();
+      await tester.pump();
     });
   });
 
@@ -2114,9 +2219,7 @@ void main() {
           started.complete();
           return answer.future;
         });
-        when(
-          () => core.changeProxy(any()),
-        ).thenAnswer((invocation) async {
+        when(() => core.changeProxy(any())).thenAnswer((invocation) async {
           final params =
               invocation.positionalArguments.first as ChangeProxyParams;
           if (currentNow.containsKey(params.groupName)) {

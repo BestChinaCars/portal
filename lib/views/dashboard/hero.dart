@@ -31,6 +31,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fl_clash/common/outbound.dart';
 import 'package:fl_clash/ui/haptics.dart';
 
+/// Test-only counters for the hidden-window energy contract on the two header
+/// controls: a blurred or minimized dashboard must not rebuild the DIRECT hub
+/// or the portal connect button on provider traffic. The increments live
+/// inside asserts, so release builds compile them out.
+@visibleForTesting
+class PortalHeroProbe {
+  int hubBuilds = 0;
+  int connectBuilds = 0;
+
+  void reset() {
+    hubBuilds = 0;
+    connectBuilds = 0;
+  }
+}
+
+/// The process-wide [PortalHeroProbe] the widget test reads.
+@visibleForTesting
+final portalHeroProbe = PortalHeroProbe();
+
 const heroMaxWidth = 520.0;
 
 const _gap = 12.0;
@@ -51,7 +70,8 @@ class HeroDashboard extends ConsumerStatefulWidget {
   ConsumerState<HeroDashboard> createState() => _HeroDashboardState();
 }
 
-class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+class _HeroDashboardState extends ConsumerState<HeroDashboard>
+    with PortalVisualGateAware<HeroDashboard> {
   late final OutboundIpProbe _probe;
 
   /// Anchors the header bus overlay measures: the «Прямо» hub button, the
@@ -148,7 +168,26 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
   }
 
   void _onLockChanged() {
-    if (mounted) setState(() {});
+    if (mounted && portalGateOpen) setState(() {});
+  }
+
+  /// The listeners below are registered with `ref.listen`, which Riverpod
+  /// does not pause under `TickerMode(false)`. They are UI-only: while the
+  /// gate is closed they do nothing, and on return the latest state is
+  /// re-read once instead of replaying hidden-time events.
+  @override
+  void onPortalVisualPaused() {}
+
+  @override
+  void onPortalVisualResumed() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeShowTutorial();
+    });
+    if (ref.read(engineFormatStatusProvider).value?.status ==
+        EngineFormatStatus.parseFailed) {
+      _recoverBrokenProfile();
+    }
   }
 
   @override
@@ -163,6 +202,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     // The profile list can arrive after the first frame (import after install): listen for it
     // so the tour still starts when the first profile lands.
     ref.listen(profilesProvider, (_, _) {
+      if (!portalGateOpen) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _maybeShowTutorial();
       });
@@ -172,6 +212,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     ref.listen(
       portalAvailabilityProvider.select((state) => state.engine.available),
       (_, _) {
+        if (!portalGateOpen) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _maybeShowTutorial();
         });
@@ -183,6 +224,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     ref.listen(
       patchClashConfigProvider.select((config) => config.mode),
       (_, _) {
+        if (!portalGateOpen) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _maybeShowTutorial();
         });
@@ -192,6 +234,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     // that answered an error page) is not shown a dead switch: it is updated once, and if the
     // update fails the profile is removed — which drops the owner on the add-subscription screen.
     ref.listen(engineFormatStatusProvider, (previous, next) {
+      if (!portalGateOpen) return;
       if (next.value?.status != EngineFormatStatus.parseFailed) return;
       _recoverBrokenProfile();
     });
@@ -417,19 +460,40 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
         ? const NeverScrollableScrollPhysics()
         : const AlwaysScrollableScrollPhysics();
     // One shared gate for the whole dashboard motion: the gateway, the
-    // circuit and the header bus overlay follow the exact same condition.
+    // circuit and the header bus overlay follow the exact same condition,
+    // mounted by the page shell above DashboardView.
     // The overlay spans the full visible body, so the bus enters the hub's
     // bottom edge and the outgoing cable exits at the interface top.
-    return PortalVisualFocusScope(
-      child: PortalDirectBusOverlay(
+    return PortalDirectBusOverlay(
         hubKey: _hubKey,
         circuitKey: _circuitKey,
         titleKey: _titleKey,
         subscriptionFilters: subscriptionNames,
         // Tapping anywhere blank clears only the visual filter focus; the
-        // underlying group/server-list selection never moves.
-        onBlankTap: () =>
-            ref.read(portalFilterFocusProvider.notifier).clear(),
+        // underlying group/server-list selection never moves. A tap that
+        // lands on a corner card is not blank space and keeps the focus, so
+        // the selected filter's icon never reappears in the portal centre.
+        onBlankTapUp: (details) {
+          final circuitBox =
+              _circuitKey.currentContext?.findRenderObject() as RenderBox?;
+          if (circuitBox != null && circuitBox.attached && circuitBox.hasSize) {
+            final local = circuitBox.globalToLocal(details.globalPosition);
+            final flows = ref
+                .read(portalFlowProvider.notifier)
+                .visible(
+                  subscriptionNames,
+                  ref.read(portalFilterClockProvider)(),
+                );
+            final layout = PortalCircuitLayout(
+              width: circuitBox.size.width,
+              flows: flows,
+            );
+            if (layout.slots.any((slot) => slot.rect.contains(local))) {
+              return;
+            }
+          }
+          ref.read(portalFilterFocusProvider.notifier).clear();
+        },
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide =
@@ -486,7 +550,6 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
             );
           },
         ),
-      ),
     );
   }
 }
@@ -579,8 +642,21 @@ final ValueNotifier<int?> portalOpenedAtMs = ValueNotifier<int?>(null);
 /// The working screen's own scroll, so the tour can show the owner what is further down.
 final heroScroll = ScrollController();
 
-class _ConnectButton extends ConsumerWidget {
+class _ConnectButton extends ConsumerStatefulWidget {
   const _ConnectButton({super.key});
+
+  @override
+  ConsumerState<_ConnectButton> createState() => _ConnectButtonState();
+}
+
+class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+  bool _hasSnapshot = false;
+  bool _isStart = false;
+  bool _suspended = false;
+  int? _runTime;
+  PortalLive _live = (connections: 0, down: 0, up: 0);
+  Traffic _sessionTraffic = const Traffic();
+  Widget? _mark;
 
   /// The press answers with its own rhythm: opening is a heavier double beat, closing a
   /// softer pair — the hand should feel which way the portal is going.
@@ -598,13 +674,20 @@ class _ConnectButton extends ConsumerWidget {
   /// the panel ships one, its monogram otherwise. While the strip's visual focus
   /// selects a filter, the centre yields to the session counter instead — the
   /// off art (power glyph) and the connected art stay untouched.
-  Widget? _connectedMark(WidgetRef ref) {
-    if (ref.watch(portalFilterFocusProvider) != null) return null;
-    final groups = ref.watch(groupsProvider);
+  Widget? _connectedMark({required bool watch}) {
+    final focus = watch
+        ? ref.watch(portalFilterFocusProvider)
+        : ref.read(portalFilterFocusProvider);
+    if (focus != null) return null;
+    final groups = watch ? ref.watch(groupsProvider) : ref.read(groupsProvider);
     if (groups.isEmpty) return null;
-    final current = ref.watch(
-      currentProfileProvider.select((profile) => profile?.currentGroupName),
-    );
+    final current = watch
+        ? ref.watch(
+            currentProfileProvider.select(
+              (profile) => profile?.currentGroupName,
+            ),
+          )
+        : ref.read(currentProfileProvider)?.currentGroupName;
     final group =
         groups.where((g) => g.name == current).firstOrNull ??
         groups.firstWhere(
@@ -623,14 +706,50 @@ class _ConnectButton extends ConsumerWidget {
     );
   }
 
+  /// Captures everything the button paints. While the gate is open the
+  /// providers are watched; while it is closed the last active snapshot is
+  /// reused, so hidden traffic cannot rebuild the button. A widget mounted
+  /// already hidden takes one read-only snapshot so its first paint matches
+  /// the current data.
+  void _captureSnapshot({required bool watch}) {
+    final isStart = watch
+        ? ref.watch(isStartProvider)
+        : ref.read(isStartProvider);
+    final suspend = watch
+        ? ref.watch(suspendProvider)
+        : ref.read(suspendProvider);
+    _isStart = isStart;
+    _suspended = isStart && suspend;
+    _runTime = watch ? ref.watch(runTimeProvider) : ref.read(runTimeProvider);
+    _live = watch ? ref.watch(portalLiveProvider) : ref.read(portalLiveProvider);
+    _sessionTraffic = watch
+        ? ref.watch(totalTrafficProvider)
+        : ref.read(totalTrafficProvider);
+    _mark = _connectedMark(watch: watch);
+    _hasSnapshot = true;
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    assert(() {
+      portalHeroProbe.connectBuilds++;
+      return true;
+    }());
+    // Keep the animation-eligibility dependency registered; data visibility
+    // is separate so reduced motion still follows fresh rates/session bytes.
+    PortalVisualFocusScope.isActiveOf(context);
+    final active = PortalVisualFocusScope.dataVisibleOf(context);
+    if (active) {
+      _captureSnapshot(watch: true);
+    } else if (!_hasSnapshot) {
+      _captureSnapshot(watch: false);
+    }
     final appLocalizations = context.appLocalizations;
-    final isStart = ref.watch(isStartProvider);
-    final suspended = isStart && ref.watch(suspendProvider);
-    final runTime = ref.watch(runTimeProvider);
+    final isStart = _isStart;
+    final suspended = _suspended;
+    final runTime = _runTime;
     // Live traffic sets how busy the portal looks: 2 MB/s and above is a full flow.
-    final live = ref.watch(portalLiveProvider);
+    final live = _live;
     final rate = (live.up + live.down).toDouble();
     // No connections, no motion: the animation is the wire, not a loop.
     final intensity = live.connections == 0
@@ -639,7 +758,7 @@ class _ConnectButton extends ConsumerWidget {
     // The session's transferred bytes, straight from the core's own total
     // counters: they reset with every stop and every new session, and the
     // existing one-second runtime ticker refreshes them — no new timer.
-    final sessionTraffic = ref.watch(totalTrafficProvider);
+    final sessionTraffic = _sessionTraffic;
     final sessionText = '↓ ${sessionTraffic.down.traffic.show}'
         ' · ↑ ${sessionTraffic.up.traffic.show}';
     final label = suspended
@@ -696,7 +815,7 @@ class _ConnectButton extends ConsumerWidget {
                       suspended: suspended,
                       runTime: runTime,
                       topText: sessionText,
-                      center: _connectedMark(ref),
+                      center: _mark,
                       intensity: intensity,
                       connections: live.connections,
                       rateText: live.connections == 0
@@ -727,7 +846,7 @@ class _ConnectButton extends ConsumerWidget {
 /// connections page and the double-tap badge trick stays; on TV the hub is
 /// display-only and excluded from the D-pad traversal, so the portal button
 /// keeps the focus path.
-class _DirectHubButton extends ConsumerWidget {
+class _DirectHubButton extends ConsumerStatefulWidget {
   const _DirectHubButton({
     super.key,
     required this.subscriptionFilters,
@@ -740,17 +859,43 @@ class _DirectHubButton extends ConsumerWidget {
   final VoidCallback onDoubleTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
-    ref.watch(portalFlowProvider);
-    // The circuit's one-second gate-driven refresh and the shared clock:
-    // the hub expires stale DIRECT rates on the same cadence, with no
-    // timer of its own.
-    ref.watch(portalRowsRefreshProvider);
-    final clock = ref.watch(portalFilterClockProvider);
-    final flows = ref
-        .read(portalFlowProvider.notifier)
-        .visible(subscriptionFilters, clock());
+  ConsumerState<_DirectHubButton> createState() => _DirectHubButtonState();
+}
+
+class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
+  bool _hasSnapshot = false;
+  String _rate = '—';
+  bool _directActive = false;
+  bool _badgeVisible = false;
+  int _requestCount = 0;
+
+  /// Captures the hub rate and badge once per gate state. While the gate is
+  /// open the flow and refresh providers are watched; while it is closed the
+  /// cached snapshot is reused, so hidden traffic cannot rebuild the hub. A
+  /// widget mounted already hidden takes one read-only snapshot so its first
+  /// paint matches the current data.
+  void _captureSnapshot({required bool watch}) {
+    final List<PortalFilterFlow> flows;
+    if (watch) {
+      ref.watch(portalFlowProvider);
+      // The circuit's one-second gate-driven refresh and the shared clock:
+      // the hub expires stale DIRECT rates on the same cadence, with no
+      // timer of its own.
+      ref.watch(portalRowsRefreshProvider);
+      final clock = ref.watch(portalFilterClockProvider);
+      flows = ref
+          .read(portalFlowProvider.notifier)
+          .visible(widget.subscriptionFilters, clock());
+      _badgeVisible = ref.watch(portalConnectionsBadgeProvider);
+      _requestCount = ref.watch(requestsProvider).list.length;
+    } else {
+      final clock = ref.read(portalFilterClockProvider);
+      flows = ref
+          .read(portalFlowProvider.notifier)
+          .visible(widget.subscriptionFilters, clock());
+      _badgeVisible = ref.read(portalConnectionsBadgeProvider);
+      _requestCount = ref.read(requestsProvider).list.length;
+    }
     PortalFilterFlow? direct;
     for (final flow in flows) {
       if (flow.name == 'DIRECT' && flow.isDirect) {
@@ -758,60 +903,93 @@ class _DirectHubButton extends ConsumerWidget {
         break;
       }
     }
-    final rate = direct == null || direct.reserved
+    _rate = direct == null || direct.reserved
         ? '—'
         : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    _directActive = direct != null && direct.active;
+    _hasSnapshot = true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    assert(() {
+      portalHeroProbe.hubBuilds++;
+      return true;
+    }());
+    PortalVisualFocusScope.isActiveOf(context);
+    final active = PortalVisualFocusScope.dataVisibleOf(context);
+    if (active) {
+      _captureSnapshot(watch: true);
+    } else if (!_hasSnapshot) {
+      _captureSnapshot(watch: false);
+    }
+    final appLocalizations = context.appLocalizations;
+    final rate = _rate;
+    final theme = Theme.of(context);
+    final radius = AppRadius.all(10);
+    final shape = RoundedRectangleBorder(borderRadius: radius);
     return ExcludeFocus(
       excluding: system.isTV,
       child: GestureDetector(
-        onDoubleTap: system.isTV ? null : onDoubleTap,
+        onDoubleTap: system.isTV ? null : widget.onDoubleTap,
         child: Tooltip(
           message: appLocalizations.connections,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              customBorder: RoundedRectangleBorder(
-                borderRadius: AppRadius.all(8),
+          child: Semantics(
+            button: true,
+            label: '${appLocalizations.portalDirectHub}, $rate',
+            child: Material(
+              color: theme.colorScheme.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(color: theme.colorScheme.outline, width: 1),
               ),
-              onTap: system.isTV ? null : onPressed,
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Badge(
-                  backgroundColor: const Color(0xFF00F5A0),
-                  textColor: const Color(0xFF07110C),
-                  isLabelVisible: ref.watch(portalConnectionsBadgeProvider),
-                  label: Text('${ref.watch(requestsProvider).list.length}'),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          appLocalizations.portalDirectHub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.custom(
-                            context,
-                            size: 10,
-                            leading: 13,
-                            weight: FontWeight.w600,
-                          ).copyWith(color: Colors.white),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: shape,
+                onTap: system.isTV ? null : widget.onPressed,
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Badge(
+                      backgroundColor: const Color(0xFF00F5A0),
+                      textColor: const Color(0xFF07110C),
+                      isLabelVisible: _badgeVisible,
+                      label: Text('$_requestCount'),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              appLocalizations.portalDirectHub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.custom(
+                                context,
+                                size: 10,
+                                leading: 13,
+                                weight: FontWeight.w600,
+                              ).copyWith(color: theme.colorScheme.onSurface),
+                            ),
+                            Text(
+                              rate,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.custom(
+                                context,
+                                size: 8,
+                                leading: 11,
+                              ).copyWith(
+                                color: _directActive
+                                    ? (theme.brightness == Brightness.dark
+                                          ? laneColor(0)
+                                          : const Color(0xFF007A52))
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          rate,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.custom(
-                            context,
-                            size: 8,
-                            leading: 11,
-                          ).copyWith(
-                            color: direct != null && direct.active
-                                ? laneColor(0)
-                                : const Color(0xFF88929F),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

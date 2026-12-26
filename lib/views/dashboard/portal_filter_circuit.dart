@@ -69,6 +69,65 @@ class PortalCardSlot {
   final bool direct;
 }
 
+/// Router-style I/O lamps for one card: green when download bytes/s is positive,
+/// red when upload bytes/s is positive, both dark when that direction is idle.
+class PortalCardLamps {
+  const PortalCardLamps({required this.download, required this.upload});
+
+  final bool download;
+  final bool upload;
+}
+
+PortalCardLamps portalCardLamps(PortalFilterFlow flow) => PortalCardLamps(
+  download: !flow.reserved && flow.downloadBytesPerSecond > 0,
+  upload: !flow.reserved && flow.uploadBytesPerSecond > 0,
+);
+
+/// The two lamps' centres inside a card. Ordinary cards sit at their track
+/// exit (the edge facing the Portal disc); DIRECT cards hang from the top edge
+/// to the header hub, so their lamps sit on the bottom horizontal edge near
+/// the centre, clear of the bus stub's anchor.
+class PortalCardLampPositions {
+  const PortalCardLampPositions({
+    required this.download,
+    required this.upload,
+  });
+
+  final Offset download;
+  final Offset upload;
+}
+
+const portalLampDownloadColor = Color(0xFF00F5A0);
+const portalLampUploadColor = Color(0xFFFF4B6E);
+const portalLampBezelColor = Color(0xFF0B111A);
+const portalLampOffColor = Color(0xFF2A3442);
+const portalLampRadius = 1.7;
+const portalLampBezelRadius = 2.5;
+const portalLampCenterInset = 3.5;
+const portalLampPairOffset = 5.0;
+
+PortalCardLampPositions portalCardLampPositions({
+  required Size cardSize,
+  required bool direct,
+  required bool exitRight,
+}) {
+  if (direct) {
+    final y = cardSize.height - portalLampCenterInset;
+    return PortalCardLampPositions(
+      download: Offset(cardSize.width / 2 - portalLampPairOffset, y),
+      upload: Offset(cardSize.width / 2 + portalLampPairOffset, y),
+    );
+  }
+  final x = exitRight
+      ? cardSize.width - portalLampCenterInset
+      : portalLampCenterInset;
+  final centerY = cardSize.height / 2;
+  return PortalCardLampPositions(
+    download: Offset(x, centerY - portalLampPairOffset),
+    upload: Offset(x, centerY + portalLampPairOffset),
+  );
+}
+
 /// The detail panel's connection contract. [PortalConnectionDetails.host] is
 /// display-only: it is a private URL and must never be logged anywhere.
 class PortalFilterDetails {
@@ -369,6 +428,13 @@ final portalRowsRefreshProvider = NotifierProvider<PortalRowsRefreshNotifier, in
 class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     with SingleTickerProviderStateMixin {
   final _phase = ValueNotifier<double>(0);
+  // [Ticker.stop] forgets its elapsed time: the next start begins again at
+  // zero. Fold each finished run's final reading into [_frozenSeconds] so a
+  // paused gate resumes from the phase it stopped on, and keep the current
+  // run's raw elapsed in [_runSeconds] so time spent stopped never reaches
+  // the phase.
+  double _frozenSeconds = 0;
+  double _runSeconds = 0;
   Ticker? _ticker;
   Timer? _refresh;
   bool _packetsActive = false;
@@ -384,12 +450,22 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
   bool _pinned = false;
   int _hoverRefs = 0;
   Object? _detailRequest;
+  final _surfaceKey = GlobalKey();
+
+  /// The last scene rendered while the shared visual gate was open. A closed
+  /// gate reuses this snapshot so background ledger updates (traffic) do not
+  /// rebuild or repaint the hidden circuit; reopening reads the providers anew.
+  List<PortalFilterFlow> _cachedFlows = const [];
+  String? _cachedFocus;
+  bool _hasCachedScene = false;
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker((elapsed) {
-      _phase.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+      final runSeconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+      _runSeconds = runSeconds;
+      _phase.value = _frozenSeconds + runSeconds;
     });
   }
 
@@ -447,8 +523,18 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     if (active && _packetsActive) {
       if (_ticker?.isActive == false) _ticker?.start();
     } else {
-      _ticker?.stop();
+      _stopPackets();
     }
+  }
+
+  /// Stops the packet clock while banking the phase it reached, so the next
+  /// start continues from there instead of restarting the packets at zero.
+  void _stopPackets() {
+    final ticker = _ticker;
+    if (ticker == null) return;
+    ticker.stop();
+    _frozenSeconds += _runSeconds;
+    _runSeconds = 0;
   }
 
   @override
@@ -523,13 +609,60 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     }
   }
 
+  /// A pointer down outside the open panel dismisses it. The anchor card is
+  /// left for the card's own gesture (tap closes, long-press toggles), so a
+  /// repeated long-press still toggles instead of reopening after this
+  /// pointer-down closed the panel. Nothing is consumed: the tap reaches the
+  /// widget underneath.
+  void _handlePanelTapOutside(PointerDownEvent event, PortalCardSlot slot) {
+    if (!mounted) return;
+    final box = _surfaceKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.hasSize) {
+      final local = box.globalToLocal(event.position);
+      if (slot.rect.contains(local)) return;
+    }
+    if (_detailName == (slot.flow.name, slot.flow.target)) {
+      _closeDetails();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.watch(portalFlowProvider);
+    // Keep the animation-eligibility dependency registered; the visibility
+    // check below decides whether provider data is followed.
+    PortalVisualFocusScope.isActiveOf(context);
+    final visible = PortalVisualFocusScope.dataVisibleOf(context);
     final appLocalizations = context.appLocalizations;
-    final focus = ref.watch(portalFilterFocusProvider);
-    final flows = ref.read(portalFlowProvider.notifier)
-        .visible(widget.subscriptionFilters, widget.clock());
+    final String? focus;
+    final List<PortalFilterFlow> flows;
+    if (visible) {
+      // Focus changes and traffic events may rebuild the visible circuit even
+      // when reduced motion keeps its ticker and timer stopped. While the
+      // screen is hidden or inactive neither provider is watched, so the
+      // ledger keeps recording in the background without waking this layer.
+      focus = ref.watch(portalFilterFocusProvider);
+      ref.watch(portalFlowProvider);
+      flows = ref
+          .read(portalFlowProvider.notifier)
+          .visible(widget.subscriptionFilters, widget.clock());
+      _cachedFlows = flows;
+      _cachedFocus = focus;
+      _hasCachedScene = true;
+    } else if (!_hasCachedScene) {
+      // A screen mounted under reduced motion still shows the honest static
+      // state once; it is read without subscribing, so later traffic cannot
+      // wake this inactive layer either.
+      focus = ref.read(portalFilterFocusProvider);
+      flows = ref
+          .read(portalFlowProvider.notifier)
+          .visible(widget.subscriptionFilters, widget.clock());
+      _cachedFlows = flows;
+      _cachedFocus = focus;
+      _hasCachedScene = true;
+    } else {
+      focus = _cachedFocus;
+      flows = _cachedFlows;
+    }
     final moving = flows.any((flow) => flow.active);
     if (moving != _packetsActive) {
       _packetsActive = moving;
@@ -563,6 +696,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                 .firstOrNull;
       final panelOpen = openSlot != null && (_hoverRefs > 0 || _pinned);
       return SizedBox(
+        key: _surfaceKey,
         height: PortalCircuitLayout.height,
         width: width,
         child: Stack(clipBehavior: Clip.none, children: [
@@ -582,7 +716,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
             ),
           ),
           for (final slot in slots)
-            _card(slot, colorByIndex, appLocalizations, focus),
+            _card(slot, colorByIndex, appLocalizations, focus, layout),
           Align(alignment: Alignment.topCenter, child: widget.child),
           if (panelOpen)
             _panel(openSlot, layout, appLocalizations),
@@ -596,12 +730,20 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     Map<String, int> colorByIndex,
     AppLocalizations appLocalizations,
     String? focus,
+    PortalCircuitLayout layout,
   ) {
     final flow = slot.flow;
     final color = laneColor(colorByIndex[flow.name] ?? 0);
     final focused = focus == flow.name;
     final highlighted = focused && flow.active;
     final rate = _rateText(flow, appLocalizations, split: focused);
+    final exitsRight = slot.rect.center.dx < layout.portalCenter.dx;
+    final lamps = portalCardLamps(flow);
+    final lampPositions = portalCardLampPositions(
+      cardSize: Size(slot.rect.width, slot.rect.height),
+      direct: slot.direct,
+      exitRight: exitsRight,
+    );
     return Positioned(
       left: slot.rect.left,
       top: slot.rect.top,
@@ -612,52 +754,80 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
         child: MouseRegion(
           onEnter: system.isTV ? null : (_) => _hoverEnter(flow),
           onExit: system.isTV ? null : (_) => _hoverExit(),
-          child: GestureDetector(
+          child: TapRegion(
+            groupId: portalFilterFocusTapGroup,
             behavior: HitTestBehavior.opaque,
-            // The corner cards own no display cycling: that hidden trick
-            // belongs to the strip's own chips (portalDisplayProvider).
-            onLongPress: system.isTV ? null : () => _togglePinned(flow),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              decoration: ShapeDecoration(
-                color: highlighted
-                    ? Color.lerp(const Color(0xFF101722), color, 0.12)
-                    : const Color(0xFF101722),
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: AppRadius.all(7),
-                  side: BorderSide(
-                    color: flow.reserved
-                        ? const Color(0xFF58616D)
-                        : highlighted
-                        ? color
-                        : color.withValues(alpha: 0.65),
-                    // Constant width: a thicker highlighted border would
-                    // inset the shape's content and squeeze the lines.
-                    width: 1.0,
-                  ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // The card is an interactive region, not blank space: a plain
+              // tap keeps the strip's visual filter focus (closing its own
+              // open panel, if any) instead of letting the page's blank-tap
+              // handler clear the highlight.
+              onTap: system.isTV
+                  ? null
+                  : () {
+                      final detail = _detailName;
+                      if (detail == (flow.name, flow.target)) {
+                        _closeDetails();
+                      }
+                    },
+              // The corner cards own no display cycling: that hidden trick
+              // belongs to the strip's own chips (portalDisplayProvider).
+              onLongPress: system.isTV ? null : () => _togglePinned(flow),
+              child: CustomPaint(
+                foregroundPainter: _CardForegroundPainter(
+                  color: color,
+                  highlighted: highlighted,
+                  lamps: lamps,
+                  lampPositions: lampPositions,
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 14,
-                    child: Text(
-                      flow.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption2
-                          .of(context, emphasized: true)
-                          .copyWith(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: highlighted
+                        ? Color.lerp(const Color(0xFF101722), color, 0.12)
+                        : const Color(0xFF101722),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: AppRadius.all(7),
+                      side: BorderSide(
                         color: flow.reserved
-                            ? const Color(0xFFADB4BD)
-                            : Colors.white,
+                            ? const Color(0xFF58616D)
+                            : highlighted
+                            ? color
+                            : color.withValues(alpha: 0.65),
+                        // Constant layout border: the thicker focused contour
+                        // is painted in the foreground so the content never
+                        // shrinks or overflows.
+                        width: 1.0,
                       ),
                     ),
                   ),
-                  _secondLine(flow, rate, color, appLocalizations),
-                ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 14,
+                        child: Text(
+                          flow.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.caption2
+                              .of(context, emphasized: true)
+                              .copyWith(
+                                color: flow.reserved
+                                    ? const Color(0xFFADB4BD)
+                                    : Colors.white,
+                              ),
+                        ),
+                      ),
+                      _secondLine(flow, rate, color, appLocalizations),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -759,13 +929,24 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
       left: left.clamp(0.0, layout.width - panelWidth),
       top: top,
       width: panelWidth,
-      child: MouseRegion(
-        onEnter: (_) {
-          _hoverRefs++;
-          setState(() {});
-        },
-        onExit: (_) => _hoverExit(),
-        child: Container(
+      child: TapRegion(
+        groupId: portalFilterFocusTapGroup,
+        behavior: HitTestBehavior.opaque,
+        child: TapRegion(
+          behavior: HitTestBehavior.opaque,
+          onTapOutside: (event) => _handlePanelTapOutside(event, slot),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            // The panel is its own interactive surface: a tap on it must not
+            // bubble to the page's blank-tap handler and clear the strip focus.
+            onTap: () {},
+            child: MouseRegion(
+              onEnter: (_) {
+                _hoverRefs++;
+                setState(() {});
+              },
+              onExit: (_) => _hoverExit(),
+              child: Container(
           padding: const EdgeInsets.all(8),
           decoration: ShapeDecoration(
             color: const Color(0xFF141C28),
@@ -830,6 +1011,9 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
               ],
             ],
           ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -883,6 +1067,73 @@ Color laneColor(int index) => const [
   Color(0xFFFFD166), Color(0xFF47E4E2), Color(0xFF9CD96D),
   Color(0xFFFF8973), Color(0xFF55D6B0),
 ][index % 8];
+
+/// Paints the focused card's thick outer contour and the two router-style I/O
+/// lamps without touching layout: the content keeps its exact bounds and
+/// never overflows, while a focused moving card gets a clearly heavier rim.
+class _CardForegroundPainter extends CustomPainter {
+  const _CardForegroundPainter({
+    required this.color,
+    required this.highlighted,
+    required this.lamps,
+    required this.lampPositions,
+  });
+
+  final Color color;
+  final bool highlighted;
+  final PortalCardLamps lamps;
+  final PortalCardLampPositions lampPositions;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (highlighted) {
+      // Centered on the edge, inflated by one pixel: a broad visible contour
+      // (3.2 px plus the card's own 1 px border) that extends outside the
+      // card, so no content is squeezed or clipped.
+      final shape = RoundedSuperellipseBorder(
+        borderRadius: AppRadius.all(7),
+        side: BorderSide(
+          color: color,
+          width: 3.2,
+          strokeAlign: BorderSide.strokeAlignCenter,
+        ),
+      );
+      shape.paint(
+        canvas,
+        (Offset.zero & size).inflate(1.0),
+        textDirection: TextDirection.ltr,
+      );
+    }
+    void lamp(Offset center, bool on, Color lit) {
+      canvas.drawCircle(
+        center,
+        portalLampBezelRadius,
+        Paint()..color = portalLampBezelColor,
+      );
+      canvas.drawCircle(
+        center,
+        portalLampRadius,
+        Paint()..color = on ? lit : portalLampOffColor,
+      );
+    }
+
+    lamp(
+      lampPositions.download,
+      lamps.download,
+      portalLampDownloadColor,
+    );
+    lamp(lampPositions.upload, lamps.upload, portalLampUploadColor);
+  }
+
+  @override
+  bool shouldRepaint(_CardForegroundPainter old) =>
+      old.color != color ||
+      old.highlighted != highlighted ||
+      old.lamps.download != lamps.download ||
+      old.lamps.upload != lamps.upload ||
+      old.lampPositions.download != lampPositions.download ||
+      old.lampPositions.upload != lampPositions.upload;
+}
 
 class _CircuitPainter extends CustomPainter {
   _CircuitPainter({

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A compact line-art mini-infographic for the final Android tour step: pull down the
@@ -12,8 +14,9 @@ import 'package:material_ui/material_ui.dart';
 /// It is a generic Android schematic, not a screenshot of any vendor's shade. The widget is
 /// self-contained: it never calls app or system settings, asks for no tap, and localizes every
 /// word it shows. A light looping gesture animation stops its controller whenever the app is
-/// not resumed, its [TickerMode] is disabled, or reduced motion is requested; reduced motion
-/// draws every step at once as a readable static guide.
+/// not resumed, the desktop window is hidden or unfocused, its [TickerMode] is disabled, or
+/// reduced motion is requested; reduced motion draws every step at once as a readable static
+/// guide.
 class QuickSettingsGuide extends StatefulWidget {
   const QuickSettingsGuide({super.key});
 
@@ -44,6 +47,9 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
   bool _reducedMotion = false;
   bool _tickerEnabled = true;
   bool _lifecycleResumed = true;
+  bool _windowActive = true;
+  ProviderContainer? _windowContainer;
+  ProviderSubscription<PortalWindowVisual>? _windowSubscription;
 
   @override
   void initState() {
@@ -63,7 +69,39 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
     super.didChangeDependencies();
     _reducedMotion = MediaQuery.disableAnimationsOf(context);
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _syncWindowVisual();
     _syncTicker();
+  }
+
+  /// Subscribes to the shared window visual state when the app's provider
+  /// scope is present. A standalone preview/test without a scope keeps the
+  /// window gate open instead of failing to find a provider.
+  void _syncWindowVisual() {
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } on StateError {
+      container = null;
+    }
+    if (identical(container, _windowContainer)) return;
+    _windowSubscription?.close();
+    _windowSubscription = null;
+    _windowContainer = container;
+    if (container == null) {
+      _windowActive = true;
+      return;
+    }
+    final visual = container.read(portalWindowVisualProvider);
+    _windowActive = visual.visible && visual.focused;
+    _windowSubscription = container.listen(
+      portalWindowVisualProvider,
+      (_, next) {
+        final active = next.visible && next.focused;
+        if (active == _windowActive) return;
+        _windowActive = active;
+        _syncTicker();
+      },
+    );
   }
 
   @override
@@ -78,7 +116,11 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
     if (!mounted) {
       return;
     }
-    final shouldRun = !_reducedMotion && _tickerEnabled && _lifecycleResumed;
+    final shouldRun =
+        !_reducedMotion &&
+        _tickerEnabled &&
+        _lifecycleResumed &&
+        _windowActive;
     if (shouldRun) {
       if (!_controller.isAnimating) {
         _controller.repeat();
@@ -106,6 +148,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _windowSubscription?.close();
     _controller.removeListener(_onFrame);
     _controller.dispose();
     _activeStep.dispose();

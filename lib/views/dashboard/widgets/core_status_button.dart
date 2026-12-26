@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +17,8 @@ class CoreStatusButton extends ConsumerStatefulWidget {
   ConsumerState<CoreStatusButton> createState() => _CoreStatusButtonState();
 }
 
-class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
+class _CoreStatusButtonState extends ConsumerState<CoreStatusButton>
+    with PortalVisualGateAware<CoreStatusButton> {
   static const _holdDuration = Duration(milliseconds: 600);
 
   Timer? _holdTimer;
@@ -27,8 +29,21 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
     super.initState();
     _status = ref.read(coreStatusProvider);
     ref.listenManual(coreStatusProvider, (_, next) {
+      if (!portalGateOpen) return;
       _onStatusChanged(next);
     });
+  }
+
+  @override
+  void onPortalVisualPaused() {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+  }
+
+  @override
+  void onPortalVisualResumed() {
+    if (!mounted) return;
+    _onStatusChanged(ref.read(coreStatusProvider));
   }
 
   @override
@@ -38,12 +53,13 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
   }
 
   void _onStatusChanged(CoreStatus next) {
+    if (!mounted) return;
     setState(() {
       _status = next;
       switch (next) {
         case CoreStatus.connecting:
           _holdTimer ??= Timer(_holdDuration, () {
-            if (mounted) {
+            if (mounted && portalGateOpen) {
               setState(() {
                 _holdTimer = null;
               });

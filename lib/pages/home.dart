@@ -7,6 +7,7 @@ import 'package:fl_clash/manager/app_manager.dart';
 import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -225,7 +226,16 @@ class _NavigationPageState extends State<_NavigationPage> {
     final item = widget.item;
     final scopedView = Consumer(builder: (context, ref, _) {
       final view = PageFocusScope(child: widget.view);
-      return item.label == PageLabel.dashboard ? view : RootPageBackScope(
+      if (item.label == PageLabel.dashboard) {
+        // The one visual gate for the whole dashboard subtree: it sits above
+        // DashboardView/HeroDashboard and every provider-watching parent of
+        // the working screen, yet under the page's activity/TickerMode and
+        // MaterialPage so page switches, covering routes and desktop window
+        // state all feed the same condition. No other dashboard branch mounts
+        // its own scope.
+        return PortalVisualFocusScope(child: view);
+      }
+      return RootPageBackScope(
         onBack: () => unawaited(portalBack(ref.read)),
         child: view,
       );

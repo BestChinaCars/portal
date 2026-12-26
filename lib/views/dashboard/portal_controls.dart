@@ -6,6 +6,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/navigation.dart';
@@ -681,6 +682,15 @@ final portalFilterFocusProvider =
       PortalFilterFocusNotifier.new,
     );
 
+/// Tap regions that belong to the filter-focus interaction: the strip, the
+/// corner filter cards and the card detail panel.
+///
+/// Taps on any of them are interactive, not blank, so the strip's
+/// outside-tap handler must not clear the visual focus there. A shared group
+/// makes the three regions behave as one surface for [TapRegion], without
+/// touching the gesture arena or swallowing the tap's own action.
+const String portalFilterFocusTapGroup = 'portal-filter-focus-region';
+
 /// What is actually crossing the wire right now: how many connections are open, and how
 /// fast the wire moves, taken from the engine's own answers. Nothing here is inferred or
 /// animated for show.
@@ -1355,7 +1365,8 @@ class PortalModeSwitch extends ConsumerStatefulWidget {
   ConsumerState<PortalModeSwitch> createState() => _PortalModeSwitchState();
 }
 
-class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+    with PortalVisualGateAware<PortalModeSwitch> {
   final GlobalKey _autoIntroKey = GlobalKey();
   OverlayEntry? _simpleIntroEntry;
   OverlayEntry? _autoEditorEntry;
@@ -1367,10 +1378,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
   AutoExclusionEditorNotifier? _editorController;
   bool _introQueued = false;
   bool _introDismissedInSession = false;
+  bool _pendingSimpleIntroRequest = false;
 
   @override
   void initState() {
     super.initState();
+    _seenProfileId = ref.read(currentProfileIdProvider);
     simpleIntroRequests.addListener(_onSimpleIntroRequest);
   }
 
@@ -1379,8 +1392,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
   /// out and measurable.
   void _onSimpleIntroRequest() {
     if (!mounted) return;
+    if (!portalGateOpen) {
+      _pendingSimpleIntroRequest = true;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _maybeShowSimpleIntro(force: true);
+      if (mounted && portalGateOpen) _maybeShowSimpleIntro(force: true);
     });
   }
 
@@ -1407,6 +1424,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
 
   void _maybeShowSimpleIntro({bool force = false}) {
     _introQueued = false;
+    if (!mounted || !portalGateOpen) return;
     // TV has neither the general touch tour nor the Simple-mode touch intro.
     // Keep this guard here as well as at the automatic entry: a replay request
     // must not open it on a television either.
@@ -1565,10 +1583,32 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
 
   OwnedGroup? _heldChild;
 
+  int? _seenProfileId;
+
+  @override
+  void onPortalVisualResumed() {
+    if (!mounted) return;
+    if (_pendingSimpleIntroRequest) {
+      _pendingSimpleIntroRequest = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && portalGateOpen) _maybeShowSimpleIntro(force: true);
+      });
+    }
+    final profile = ref.read(currentProfileIdProvider);
+    if (profile == _seenProfileId) return;
+    _seenProfileId = profile;
+    setState(() {
+      _heldEngine = null;
+      _heldChild = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(currentProfileIdProvider, (previous, next) {
+      if (!portalGateOpen) return;
       if (previous == next) return;
+      _seenProfileId = next;
       _heldEngine = null;
       _heldChild = null;
     });
@@ -1985,25 +2025,86 @@ class PortalFilterStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final focus = ref.watch(portalFilterFocusProvider);
+    Widget clearOutside(Widget child) => TapRegion(
+      groupId: portalFilterFocusTapGroup,
+      enabled: focus != null,
+      onTapOutside: (_) {
+        if (ref.read(portalFilterFocusProvider) == null) return;
+        ref.read(portalFilterFocusProvider.notifier).clear();
+      },
+      child: child,
+    );
     if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
         Mode.global) {
-      return const SizedBox.shrink();
+      return clearOutside(const SizedBox.shrink());
     }
     final engine = ref.watch(groupsProvider);
     final groups = engine.isNotEmpty
         ? engine
         : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
-    if (groups.isEmpty) return const SizedBox.shrink();
+    if (groups.isEmpty) return clearOutside(const SizedBox.shrink());
     return const _FilterStripEnter(child: _GroupStrip());
   }
 }
 
-class _PortalServerListState extends ConsumerState<PortalServerList> {
+class _PortalServerListState extends ConsumerState<PortalServerList>
+    with PortalVisualGateAware<PortalServerList> {
   /// The last group this list drew, per owner. A switch empties both sources for a moment and
   /// an empty list there is the flicker the owner saw; the owner is part of the memory.
   OwnedGroup? _heldEngine;
 
   OwnedGroup? _heldChild;
+
+  int? _seenProfileId;
+  Mode? _seenMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _seenProfileId = ref.read(currentProfileIdProvider);
+    _seenMode = ref.read(patchClashConfigProvider).mode;
+  }
+
+  void _rememberServers(List<XrayServerConfig> servers) {
+    if (servers.isEmpty) return;
+    ref
+        .read(portalChildRowsProvider.notifier)
+        .remember(
+          profileId: '${ref.read(currentProfileIdProvider) ?? ''}',
+          servers: servers,
+        );
+  }
+
+  void _rememberGroups(List<Group> groups) {
+    if (groups.isEmpty) return;
+    final profileId = '${ref.read(currentProfileIdProvider) ?? ''}';
+    final notifier = ref.read(portalEngineRowsProvider.notifier);
+    for (final group in groups) {
+      notifier.remember(profileId: profileId, group: group);
+    }
+  }
+
+  @override
+  void onPortalVisualResumed() {
+    if (!mounted) return;
+    final profile = ref.read(currentProfileIdProvider);
+    if (profile != _seenProfileId) {
+      _seenProfileId = profile;
+      _heldEngine = null;
+      _heldChild = null;
+      ref.read(tcpDelayProvider.notifier).resetForProfile();
+    }
+    final mode = ref.read(patchClashConfigProvider).mode;
+    if (mode != _seenMode) {
+      _seenMode = mode;
+      ref.read(tcpDelayProvider.notifier).cancelSweep();
+      commonPrint.log('portal test: sweep cancelled, mode is now ${mode.name}');
+    }
+    _rememberServers(ref.read(xrayServersProvider).value ?? const []);
+    _rememberGroups(ref.read(groupsProvider));
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2037,43 +2138,40 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
       previous,
       next,
     ) {
+      if (!portalGateOpen) return;
       if (previous == next) return;
+      _seenMode = next;
       // A bump, not a reset: the sweep that was running must not take the next number and
       // believe it is current again.
       ref.read(tcpDelayProvider.notifier).cancelSweep();
       commonPrint.log('portal test: sweep cancelled, mode is now ${next.name}');
     });
     ref.listen(currentProfileIdProvider, (previous, next) {
+      if (!portalGateOpen) return;
       if (previous == next) return;
+      _seenProfileId = next;
       // Held groups belong to the old subscription even when they have the right core.
       _heldEngine = null;
       _heldChild = null;
       ref.read(tcpDelayProvider.notifier).resetForProfile();
     });
     ref.listen(xrayServersProvider, (previous, next) {
+      if (!portalGateOpen) return;
       final servers = next.value;
       if (servers == null || servers.isEmpty) return;
-      ref
-          .read(portalChildRowsProvider.notifier)
-          .remember(
-            profileId: '${ref.read(currentProfileIdProvider) ?? ''}',
-            servers: servers,
-          );
+      _rememberServers(servers);
       // Nothing to start here: `_TcpDelaySweep` owns the launch measurement, from a lifecycle
       // method, and the button asks for a fresh one.
     });
     ref.listen(groupsProvider, (previous, next) {
+      if (!portalGateOpen) return;
       if (next.isEmpty) return;
       // This listener is the engine's own feed (`groupsProvider` answers only from the engine),
       // so what it writes is engine rows by construction — no conditions needed, and none that
       // could delay a cache a mode switch wants to draw from immediately. Every group is
       // remembered under its own name, so a filter chosen while the portal is closed still
       // finds its own members instead of the main group's.
-      final profileId = '${ref.read(currentProfileIdProvider) ?? ''}';
-      final notifier = ref.read(portalEngineRowsProvider.notifier);
-      for (final group in next) {
-        notifier.remember(profileId: profileId, group: group);
-      }
+      _rememberGroups(next);
     });
     // The simple portal is driven by the child, whose build of the same subscription names
     // its own servers; the network mode draws the engine's. Each mode's rows come from its
@@ -3718,14 +3816,33 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
     onBattery: _power.onBattery,
   );
 
+  bool get _powerPollVisible =>
+      ref.read(appVisibleProvider) &&
+      ref.read(portalWindowVisualProvider).visible;
+
+  void _syncPowerPoll() {
+    if (!mounted) return;
+    if (!_powerPollVisible) {
+      _powerTimer?.cancel();
+      _powerTimer = null;
+      return;
+    }
+    if (_powerTimer != null) return;
+    unawaited(_refreshPower());
+    _powerTimer = Timer.periodic(autoPingPowerPollInterval, (_) {
+      if (mounted && _powerPollVisible) unawaited(_refreshPower());
+    });
+  }
+
   @override
   void initState() {
     super.initState();
-    _refreshPower();
-    _powerTimer = Timer.periodic(
-      autoPingPowerPollInterval,
-      (_) => _refreshPower(),
+    ref.listenManual(appVisibleProvider, (_, _) => _syncPowerPoll());
+    ref.listenManual(
+      portalWindowVisualProvider.select((visual) => visual.visible),
+      (_, _) => _syncPowerPoll(),
     );
+    _syncPowerPoll();
   }
 
   @override
@@ -3735,6 +3852,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
   }
 
   Future<void> _refreshPower() async {
+    if (!_powerPollVisible) return;
     final read = ref.read(autoPingPowerStatusProvider);
     PowerStatus next;
     try {
@@ -4071,6 +4189,13 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     });
   }
 
+  /// Clears only the visual focus; routing and the selected group stay put.
+  void _clearFilterFocus() {
+    if (!mounted) return;
+    if (ref.read(portalFilterFocusProvider) == null) return;
+    ref.read(portalFilterFocusProvider.notifier).clear();
+  }
+
   void _syncEdges() {
     if (!mounted || !_controller.hasClients) return;
     final position = _controller.position;
@@ -4092,16 +4217,23 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     // no filters to pick — the strip says that instead of offering chips that choose nothing.
     final availability = ref.watch(portalAvailabilityProvider);
     if (!availability.engine.available) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text(
-          context.appLocalizations.engineFormatUnusable(
-            _availabilityReason(context.appLocalizations, availability.engine),
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
+      return TapRegion(
+        groupId: portalFilterFocusTapGroup,
+        onTapOutside: (_) => _clearFilterFocus(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+            context.appLocalizations.engineFormatUnusable(
+              _availabilityReason(
+                context.appLocalizations,
+                availability.engine,
+              ),
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
           ),
         ),
       );
@@ -4121,11 +4253,14 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     final bypassedNames = ref.watch(portalBypassProvider).keys.toSet();
     final pendingByGroup = ref.watch(portalPendingProvider);
     final hint = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
-    return Row(
-      crossAxisAlignment: system.isTV
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
-      children: [
+    return TapRegion(
+      groupId: portalFilterFocusTapGroup,
+      onTapOutside: (_) => _clearFilterFocus(),
+      child: Row(
+        crossAxisAlignment: system.isTV
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
         // Leftmost control of the strip: tap for the filter editor, hold for the
         // proxies dashboard. Sorting lives on its own button and is not repeated here.
         Material(
@@ -4287,9 +4422,24 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                             }
                             // A tap enables and never disables, on touch and on a desktop
                             // alike. Turning a filter off is the hold below. A tile already
-                            // on a server is a no-op: the repeated tap does not move it and
-                            // the tour must not hear a state change that did not happen.
-                            if (!bypassed) return;
+                            // on a server is a no-op for the route: the repeated tap does not
+                            // move it and the tour must not hear a state change that did not
+                            // happen. The visual focus belongs to the same tap: tapping the
+                            // already focused selected filter clears only that highlight, and
+                            // tapping it without focus lights it — none of which moves traffic.
+                            if (!bypassed) {
+                              if (ref.read(portalFilterFocusProvider) ==
+                                  item.name) {
+                                ref
+                                    .read(portalFilterFocusProvider.notifier)
+                                    .clear();
+                              } else {
+                                ref
+                                    .read(portalFilterFocusProvider.notifier)
+                                    .select(item.name);
+                              }
+                              return;
+                            }
                             ref
                                 .read(portalFilterFocusProvider.notifier)
                                 .select(item.name);
@@ -4462,7 +4612,8 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                 ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
                 : null,
           ),
-      ],
+        ],
+      ),
     );
   }
 }

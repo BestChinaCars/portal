@@ -469,22 +469,42 @@ void main() {
       // that phase instead of teleporting back to the beginning.
       Future<void> pauseAndResume(
         Future<void> Function() pause,
-        Future<void> Function() resume,
-      ) async {
+        Future<void> Function() resume, {
+        bool paintedWhilePaused = true,
+      }) async {
         await pause();
         await tester.pump();
         expect(tester.binding.transientCallbackCount, 0);
-        expect(
-          _gatewayTurn(tester),
-          phase,
-          reason: 'Closing the gate must not rewind the sky phase.',
-        );
-        await tester.pump(const Duration(seconds: 3));
-        expect(
-          _gatewayTurn(tester),
-          phase,
-          reason: 'Time spent hidden must not advance the sky.',
-        );
+        if (paintedWhilePaused) {
+          expect(
+            _gatewayTurn(tester),
+            phase,
+            reason: 'Closing the gate must not rewind the sky phase.',
+          );
+          await tester.pump(const Duration(seconds: 3));
+          expect(
+            _gatewayTurn(tester),
+            phase,
+            reason: 'Time spent hidden must not advance the sky.',
+          );
+        } else {
+          // Minimized: no visual is painted at all while hidden.
+          expect(
+            find.descendant(
+              of: find.byType(PortalGatewayCore),
+              matching: find.byType(CustomPaint),
+            ),
+            findsNothing,
+          );
+          await tester.pump(const Duration(seconds: 3));
+          expect(
+            find.descendant(
+              of: find.byType(PortalGatewayCore),
+              matching: find.byType(CustomPaint),
+            ),
+            findsNothing,
+          );
+        }
         expect(tester.binding.transientCallbackCount, 0);
 
         await resume();
@@ -513,6 +533,7 @@ void main() {
       await pauseAndResume(
         () async => _hide(container),
         () async => _show(container),
+        paintedWhilePaused: false,
       );
       await pauseAndResume(
         () async => tester.binding
@@ -579,7 +600,62 @@ void main() {
     }
   });
 
-  testWidgets('a hidden window and a hidden app both blur the portal', (
+  testWidgets('a minimized window paints nothing and never shows a hidden blur', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _mount(tester, _hosted(container));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      final before = _gatewayTurn(tester);
+      expect(find.byType(ImageFiltered), findsNothing);
+
+      _hide(container); // minimize
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byType(ImageFiltered), findsNothing,
+          reason: 'A hidden/minimized window must not render a hidden blur.');
+      expect(
+        find.descendant(
+          of: find.byType(PortalGatewayCore),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+        reason: 'A minimized portal paints no visuals at all.',
+      );
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(PortalGatewayCore),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _show(container); // restore
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(PortalGatewayCore),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
+      expect(_gatewayTurn(tester), greaterThanOrEqualTo(before));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_gatewayTurn(tester), greaterThan(before));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a hidden app holds without blur and resumes on return', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -587,24 +663,106 @@ void main() {
     try {
       await _mount(tester, _hosted(container));
       expect(find.byType(ImageFiltered), findsNothing);
+      final before = _gatewayTurn(tester);
 
-      _hide(container); // minimize
-      await tester.pump();
-      expect(find.byType(ImageFiltered), findsOneWidget);
-      expect(tester.binding.transientCallbackCount, 0);
-
-      _show(container); // restore
-      await tester.pump();
-      expect(find.byType(ImageFiltered), findsNothing);
-
+      // App hidden/paused on Android: freeze the working screen. No blur is
+      // swapped in, because that would rebuild a visual layer while inactive.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await tester.pump();
-      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(find.byType(ImageFiltered), findsNothing);
       expect(tester.binding.transientCallbackCount, 0);
+      expect(_gatewayTurn(tester), before);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(_gatewayTurn(tester), before);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_gatewayTurn(tester), greaterThan(before));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a minimized window restored while the app is still hidden paints the static disc', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _mount(tester, _hosted(container));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      _hide(container);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(PortalGatewayCore),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+
+      // Window returns before the app resumes: hidden -> held must restore
+      // the still disc instead of leaving the empty hidden box.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      _show(container);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(PortalGatewayCore),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a visible unfocused window keeps one static blurred layer', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _mount(tester, _hosted(container));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      final before = _gatewayTurn(tester);
+
+      _blur(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(_gatewayTurn(tester), before);
+
+      // Unfocused time must neither drop the blur nor wake the clock.
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(_gatewayTurn(tester), before);
+
+      _focus(container);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_gatewayTurn(tester), greaterThan(before));
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());

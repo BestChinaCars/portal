@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/core/controller.dart';
@@ -16,6 +18,7 @@ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show debugOnProfilePaint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,6 +47,7 @@ Widget host(
   Widget child, {
   GlobalKey<NavigatorState>? navigatorKey,
   String locale = 'en',
+  bool reduceMotion = false,
 }) =>
     UncontrolledProviderScope(
       container: container,
@@ -57,13 +61,72 @@ Widget host(
               child: Localizations.override(
                 context: context,
                 locale: Locale(locale),
-                child: PortalVisualFocusScope(child: child),
+                child: reduceMotion
+                    ? MediaQuery(
+                        data: MediaQuery.of(
+                          context,
+                        ).copyWith(disableAnimations: true),
+                        child: PortalVisualFocusScope(child: child),
+                      )
+                    : PortalVisualFocusScope(child: child),
               ),
             ),
           ),
         ),
       ),
     );
+
+bool _rgbNear(ByteData raw, int width, int x, int y, Color color,
+    {int tolerance = 38}) {
+  final offset = (y * width + x) * 4;
+  final r = raw.getUint8(offset);
+  final g = raw.getUint8(offset + 1);
+  final b = raw.getUint8(offset + 2);
+  return (r - color.r * 255).abs() <= tolerance &&
+      (g - color.g * 255).abs() <= tolerance &&
+      (b - color.b * 255).abs() <= tolerance;
+}
+
+bool _lanePinkPixel(ByteData raw, int width, int x, int y) {
+  final offset = (y * width + x) * 4;
+  final r = raw.getUint8(offset);
+  final g = raw.getUint8(offset + 1);
+  final b = raw.getUint8(offset + 2);
+  return r > 140 && r - g > 45 && r - b > 40;
+}
+
+/// Reads the circuit's packet clock directly from its painter's phase
+/// notifier instead of inferring it from pixels.
+double _circuitPhase(WidgetTester tester) {
+  final paints = tester.widgetList<CustomPaint>(
+    find.descendant(
+      of: find.byType(PortalFilterCircuit),
+      matching: find.byType(CustomPaint),
+    ),
+  );
+  for (final paint in paints) {
+    final painter = paint.painter;
+    if (painter != null &&
+        painter.runtimeType.toString() == '_CircuitPainter') {
+      final phase = (painter as dynamic).phase as ValueListenable<double>;
+      return phase.value;
+    }
+  }
+  fail('circuit painter not found');
+}
+
+/// Captures the repaint boundary at [key] and returns its logical top-left
+/// and pixel scale (1.0 at the test device pixel ratio).
+Future<(ui.Image, Offset, double)> _captureBoundary(
+  WidgetTester tester,
+  GlobalKey key,
+) async {
+  final rect = tester.getRect(find.byKey(key));
+  final image = (await tester.runAsync(
+    () => captureImage(key.currentContext! as Element),
+  ))!;
+  return (image, rect.topLeft, image.width / rect.width);
+}
 
 PortalFilterDetails details({
   String name = 'Panel Work',
@@ -1090,4 +1153,747 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     }
   });
+
+  testWidgets(
+    'a focused moving card paints a substantially thicker contour without resizing its content',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final now = DateTime.now();
+      final sink = container.read(portalFlowProvider.notifier);
+      sink.onRequest(
+        connection('a', ['node', 'Panel Work']),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      sink.onTraffic({'a': (upload: 4096, download: 1024)}, now);
+      final boundaryKey = GlobalKey();
+      await tester.pumpWidget(
+        host(
+          container,
+          RepaintBoundary(
+            key: boundaryKey,
+            child: SizedBox(
+              width: 420,
+              child: PortalFilterCircuit(
+                subscriptionFilters: const ['Panel Work'],
+                clock: () => now,
+                child: const SizedBox(width: 168, height: 204),
+              ),
+            ),
+          ),
+        ),
+      );
+      final card = find
+          .ancestor(
+            of: find.text('Panel Work'),
+            matching: find.byType(Container),
+          )
+          .first;
+      final cardRect = tester.getRect(card);
+      final nameRect = tester.getRect(find.text('Panel Work'));
+
+      Future<int> strokePixels() async {
+        final (image, origin, scale) = await _captureBoundary(
+          tester,
+          boundaryKey,
+        );
+        final raw = (await tester.runAsync(
+          () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+        ))!;
+        final width = image.width;
+        final height = image.height;
+        image.dispose();
+        final y = ((cardRect.center.dy - origin.dy) * scale).round();
+        final left = ((cardRect.left - origin.dx) * scale).round();
+        var count = 0;
+        for (var x = left - 6; x <= left + 5; x++) {
+          if (x < 0 || x >= width || y < 0 || y >= height) continue;
+          if (_lanePinkPixel(raw, width, x, y)) count++;
+        }
+        return count;
+      }
+
+      final unfocused = await strokePixels();
+      container.read(portalFilterFocusProvider.notifier).select('Panel Work');
+      await tester.pump();
+      final focused = await strokePixels();
+      expect(
+        unfocused,
+        inInclusiveRange(1, 2),
+        reason: 'unfocused outline is a thin one-pixel border',
+      );
+      expect(
+        focused,
+        greaterThanOrEqualTo(4),
+        reason: 'focused moving card must paint a visibly thick contour',
+      );
+      expect(
+        focused,
+        greaterThanOrEqualTo(unfocused + 2),
+        reason: 'the focused contour must be substantially thicker',
+      );
+      expect(tester.getRect(card), cardRect);
+      expect(tester.getRect(find.text('Panel Work')), nameRect);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  test('router I/O lamps follow each direction and card placement', () {
+    PortalFilterFlow flow({
+      int up = 0,
+      int down = 0,
+      bool reserved = false,
+      PortalFilterTarget target = PortalFilterTarget.portal,
+    }) => PortalFilterFlow(
+      name: 'F',
+      bytesPerSecond: up + down,
+      uploadBytesPerSecond: up,
+      downloadBytesPerSecond: down,
+      active: true,
+      reserved: reserved,
+      target: target,
+      openConnections: 0,
+    );
+
+    final idle = portalCardLamps(flow());
+    expect(idle.download, isFalse);
+    expect(idle.upload, isFalse);
+    final upOnly = portalCardLamps(flow(up: 1));
+    expect(upOnly.upload, isTrue);
+    expect(upOnly.download, isFalse);
+    final downOnly = portalCardLamps(flow(down: 1));
+    expect(downOnly.download, isTrue);
+    expect(downOnly.upload, isFalse);
+    final both = portalCardLamps(flow(up: 1, down: 1));
+    expect(both.download, isTrue);
+    expect(both.upload, isTrue);
+    final reserved = portalCardLamps(flow(up: 1, down: 1, reserved: true));
+    expect(reserved.download, isFalse);
+    expect(reserved.upload, isFalse);
+
+    const size = Size(146, 36);
+    final right = portalCardLampPositions(
+      cardSize: size,
+      direct: false,
+      exitRight: true,
+    );
+    expect(right.download.dx, closeTo(size.width - portalLampCenterInset, 0.01));
+    expect(right.upload.dx, closeTo(size.width - portalLampCenterInset, 0.01));
+    expect(right.download.dy, lessThan(right.upload.dy));
+    final left = portalCardLampPositions(
+      cardSize: size,
+      direct: false,
+      exitRight: false,
+    );
+    expect(left.download.dx, closeTo(portalLampCenterInset, 0.01));
+    final direct = portalCardLampPositions(
+      cardSize: size,
+      direct: true,
+      exitRight: true,
+    );
+    expect(direct.download.dy, closeTo(size.height - portalLampCenterInset, 0.01));
+    expect(direct.upload.dy, closeTo(size.height - portalLampCenterInset, 0.01));
+    expect(direct.download.dx, lessThan(size.width / 2));
+    expect(direct.upload.dx, greaterThan(size.width / 2));
+  });
+
+  testWidgets(
+    'card lamps render green for download, red for upload, and dark at idle',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      var now = DateTime.now();
+      final sink = container.read(portalFlowProvider.notifier);
+      sink.onRequest(
+        connection('a', ['node', 'Panel Work']),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      sink.onRequest(
+        connection('b', ['node', 'Chat']),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      sink.onTraffic({
+        'a': (upload: 4096, download: 0),
+        'b': (upload: 0, download: 2048),
+      }, now);
+      final boundaryKey = GlobalKey();
+      await tester.pumpWidget(
+        host(
+          container,
+          RepaintBoundary(
+            key: boundaryKey,
+            child: SizedBox(
+              width: 420,
+              child: PortalFilterCircuit(
+                subscriptionFilters: const ['Panel Work', 'Chat'],
+                clock: () => now,
+                child: const SizedBox(width: 168, height: 204),
+              ),
+            ),
+          ),
+        ),
+      );
+      final boundaryRect = tester.getRect(find.byKey(boundaryKey));
+      // Use the card box itself, not the text inside its padding.
+      Offset cardOrigin(String name) {
+        final card = find
+            .ancestor(of: find.text(name), matching: find.byType(Container))
+            .first;
+        return tester.getRect(card).topLeft - boundaryRect.topLeft;
+      }
+
+      Future<(ByteData, int, double)> rawImage() async {
+        final (image, origin, scale) = await _captureBoundary(
+          tester,
+          boundaryKey,
+        );
+        final raw = (await tester.runAsync(
+          () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+        ))!;
+        final width = image.width;
+        image.dispose();
+        return (raw, width, scale);
+      }
+
+      bool litLamp(ByteData raw, int width, String name, Offset lamp, Color c) {
+        final origin = cardOrigin(name);
+        return _rgbNear(
+          raw,
+          width,
+          ((origin.dx + lamp.dx) * 1).round(),
+          ((origin.dy + lamp.dy) * 1).round(),
+          c,
+          tolerance: 24,
+        );
+      }
+
+      final (raw1, width1, _) = await rawImage();
+      final panelSize = tester.getSize(
+        find
+            .ancestor(
+              of: find.text('Panel Work'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final panelLamps = portalCardLampPositions(
+        cardSize: panelSize,
+        direct: false,
+        exitRight: true,
+      );
+      expect(
+        litLamp(raw1, width1, 'Panel Work', panelLamps.upload,
+            portalLampUploadColor),
+        isTrue,
+        reason: 'upload bytes must light the red lamp',
+      );
+      expect(
+        litLamp(raw1, width1, 'Panel Work', panelLamps.download,
+            portalLampDownloadColor),
+        isFalse,
+      );
+      final chatSize = tester.getSize(
+        find
+            .ancestor(of: find.text('Chat'), matching: find.byType(Container))
+            .first,
+      );
+      final chatLamps = portalCardLampPositions(
+        cardSize: chatSize,
+        direct: false,
+        exitRight: true,
+      );
+      expect(
+        litLamp(raw1, width1, 'Chat', chatLamps.download,
+            portalLampDownloadColor),
+        isTrue,
+        reason: 'download bytes must light the green lamp',
+      );
+      expect(
+        litLamp(raw1, width1, 'Chat', chatLamps.upload,
+            portalLampUploadColor),
+        isFalse,
+      );
+
+      // The wire goes idle: the same lamps turn dark, no invented glow.
+      now = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      final (raw2, width2, _) = await rawImage();
+      for (final (name, lamps) in [
+        ('Panel Work', panelLamps),
+        ('Chat', chatLamps),
+      ]) {
+        expect(
+          litLamp(raw2, width2, name, lamps.download, portalLampOffColor),
+          isTrue,
+          reason: '$name download lamp must be dark at idle',
+        );
+        expect(
+          litLamp(raw2, width2, name, lamps.upload, portalLampOffColor),
+          isTrue,
+          reason: '$name upload lamp must be dark at idle',
+        );
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets('card lamps stay static under reduced motion and offscreen', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(
+      connection('a', ['node', 'Panel Work']),
+      now.subtract(const Duration(seconds: 1)),
+    );
+    sink.onTraffic({'a': (upload: 4096, download: 4096)}, now);
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(
+      host(
+        container,
+        RepaintBoundary(
+          key: boundaryKey,
+          child: SizedBox(
+            width: 420,
+            child: PortalFilterCircuit(
+              subscriptionFilters: const ['Panel Work'],
+              clock: () => now,
+              child: const SizedBox(width: 168, height: 204),
+            ),
+          ),
+        ),
+        reduceMotion: true,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.binding.transientCallbackCount,
+      0,
+      reason: 'reduced motion keeps the circuit ticker stopped',
+    );
+    final boundaryRect = tester.getRect(find.byKey(boundaryKey));
+    final card = find
+        .ancestor(of: find.text('Panel Work'), matching: find.byType(Container))
+        .first;
+    final cardSize = tester.getSize(card);
+    final cardOrigin = tester.getRect(card).topLeft - boundaryRect.topLeft;
+    final lamps = portalCardLampPositions(
+      cardSize: cardSize,
+      direct: false,
+      exitRight: true,
+    );
+
+    Future<(ByteData, int)> rawImage() async {
+      final (image, _, _) = await _captureBoundary(tester, boundaryKey);
+      final raw = (await tester.runAsync(
+        () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+      ))!;
+      final width = image.width;
+      image.dispose();
+      return (raw, width);
+    }
+
+    final (before, widthBefore) = await rawImage();
+    bool lampAt(ByteData raw, int width, Offset lamp, Color color) => _rgbNear(
+      raw,
+      width,
+      (cardOrigin.dx + lamp.dx).round(),
+      (cardOrigin.dy + lamp.dy).round(),
+      color,
+      tolerance: 24,
+    );
+    expect(
+      lampAt(before, widthBefore, lamps.download, portalLampDownloadColor),
+      isTrue,
+    );
+    expect(
+      lampAt(before, widthBefore, lamps.upload, portalLampUploadColor),
+      isTrue,
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.binding.transientCallbackCount, 0);
+    final (afterReduced, widthReduced) = await rawImage();
+    expect(
+      lampAt(afterReduced, widthReduced, lamps.download,
+          portalLampDownloadColor),
+      isTrue,
+    );
+    expect(
+      lampAt(afterReduced, widthReduced, lamps.upload, portalLampUploadColor),
+      isTrue,
+    );
+
+    // Now the same mounted lamps while the app is not foregrounded.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    final (paused, widthPaused) = await rawImage();
+    expect(
+      lampAt(paused, widthPaused, lamps.download, portalLampDownloadColor),
+      isTrue,
+    );
+    expect(
+      lampAt(paused, widthPaused, lamps.upload, portalLampUploadColor),
+      isTrue,
+    );
+    await tester.pump(const Duration(seconds: 2));
+    final (afterPaused, widthAfterPaused) = await rawImage();
+    expect(
+      lampAt(afterPaused, widthAfterPaused, lamps.download,
+          portalLampDownloadColor),
+      isTrue,
+    );
+    expect(
+      lampAt(afterPaused, widthAfterPaused, lamps.upload, portalLampUploadColor),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets(
+    'the pinned detail panel dismisses on an outside tap without swallowing the tap',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final now = DateTime.now();
+      final sink = container.read(portalFlowProvider.notifier);
+      sink.onRequest(
+        connection('a', ['node', 'Panel Work']),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+      var underneath = 0;
+      await tester.pumpWidget(
+        host(
+          container,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => underneath++,
+            child: SizedBox(
+              width: 420,
+              child: PortalFilterCircuit(
+                subscriptionFilters: const ['Panel Work'],
+                child: const SizedBox(width: 168, height: 204),
+                detailsLoader: (flow) async => details(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.text('Panel Work').first);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('example-1.org'), findsOneWidget);
+      // Tapping inside the panel keeps it open and never reaches the page.
+      await tester.tap(find.text('example-1.org'));
+      await tester.pump();
+      expect(find.text('example-1.org'), findsOneWidget);
+      expect(underneath, 0);
+      // Outside the panel, on the wrapping page area: closes it and the tap
+      // still lands on the widget underneath.
+      final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
+      await tester.tapAt(
+        Offset(circuitRect.right - 6, circuitRect.bottom - 6),
+      );
+      await tester.pump();
+      expect(find.text('example-1.org'), findsNothing);
+      expect(underneath, 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'hidden window traffic causes zero circuit builds, paints or periodic callbacks and resumes latest state',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        debugOnRebuildDirtyWidget = null;
+        debugOnProfilePaint = null;
+      });
+      for (final hidden in ['blur', 'minimize']) {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        var now = DateTime.now();
+        final sink = container.read(portalFlowProvider.notifier);
+        sink.onRequest(
+          connection('a', ['node', 'Panel Work']),
+          now.subtract(const Duration(seconds: 1)),
+        );
+        sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+        final boundaryKey = GlobalKey();
+        var periodicCreated = 0;
+        var periodicFired = 0;
+        await runZoned(
+          () async {
+            await tester.pumpWidget(
+              host(
+                container,
+                RepaintBoundary(
+                  key: boundaryKey,
+                  child: SizedBox(
+                    width: 420,
+                    child: PortalFilterCircuit(
+                      subscriptionFilters: const ['Panel Work', 'Chat'],
+                      clock: () => now,
+                      child: const SizedBox(width: 168, height: 204),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+            final circuit = find.byType(PortalFilterCircuit);
+            expect(circuit, findsOneWidget);
+            final circuitElement = tester.element(circuit);
+            expect(
+              PortalVisualFocusScope.isActiveOf(circuitElement),
+              isTrue,
+            );
+            expect(find.text('4.0 KB/s'), findsOneWidget);
+            expect(periodicCreated, greaterThanOrEqualTo(1));
+            expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+            await tester.pump(const Duration(seconds: 1));
+            final phaseBefore = _circuitPhase(tester);
+            expect(phaseBefore, greaterThan(0.5), reason: hidden);
+
+            var builds = 0;
+            var paints = 0;
+            debugOnRebuildDirtyWidget = (element, builtOnce) {
+              if (identical(element, circuitElement)) builds++;
+            };
+            debugOnProfilePaint = (renderObject) {
+              final creator = renderObject.debugCreator;
+              if (creator is! DebugCreator) return;
+              var inCircuit = identical(creator.element, circuitElement);
+              if (!inCircuit) {
+                creator.element.visitAncestorElements((ancestor) {
+                  if (identical(ancestor, circuitElement)) {
+                    inCircuit = true;
+                    return false;
+                  }
+                  return true;
+                });
+              }
+              if (inCircuit) paints++;
+            };
+
+            Future<Uint8List> snapshot() async {
+              final (image, _, _) = await _captureBoundary(
+                tester,
+                boundaryKey,
+              );
+              final raw = (await tester.runAsync(
+                () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+              ))!;
+              final bytes = Uint8List.fromList(
+                raw.buffer.asUint8List(),
+              );
+              image.dispose();
+              return bytes;
+            }
+
+            // Capture the last painted active frame while the subtree still
+            // paints. A hidden Visibility deliberately paints nothing, so a
+            // hidden captureImage is not a valid baseline.
+            final cachedBeforeHide = await snapshot();
+
+            // Close the one shared visual gate: blurred window or minimized
+            // window. No timer/ticker may remain, and the circuit is static.
+            if (hidden == 'blur') {
+              container
+                  .read(portalWindowVisualProvider.notifier)
+                  .setFocused(false);
+            } else {
+              container
+                  .read(portalWindowVisualProvider.notifier)
+                  .setVisible(false);
+            }
+            await tester.pump();
+            expect(
+              PortalVisualFocusScope.isActiveOf(circuitElement),
+              isFalse,
+              reason: hidden,
+            );
+            expect(tester.binding.transientCallbackCount, 0, reason: hidden);
+            expect(
+              _circuitPhase(tester),
+              phaseBefore,
+              reason: '$hidden: closing the gate must not rewind phase',
+            );
+
+            final buildsBase = builds;
+            final paintsBase = paints;
+            final periodicCreatedBase = periodicCreated;
+            final periodicFiredBase = periodicFired;
+
+            // Background traffic must still update the provider/ledger, while
+            // the hidden visual layer stays exactly as it was.
+            now = now.add(const Duration(seconds: 1));
+            sink.onRequest(
+              connection('b', ['node', 'Chat']),
+              now.subtract(const Duration(seconds: 1)),
+            );
+            sink.onTraffic({
+              'a': (upload: 12288, download: 0),
+              'b': (upload: 0, download: 2048),
+            }, now);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 2));
+
+            expect(
+              builds,
+              buildsBase,
+              reason: '$hidden: hidden traffic must not rebuild the circuit',
+            );
+            expect(
+              paints,
+              paintsBase,
+              reason: '$hidden: hidden traffic must not repaint the circuit',
+            );
+            expect(
+              paints - paintsBase,
+              0,
+              reason: '$hidden: zero paint callbacks may run while hidden',
+            );
+            expect(periodicFired, periodicFiredBase, reason: hidden);
+            expect(periodicCreated, periodicCreatedBase, reason: hidden);
+            expect(tester.binding.transientCallbackCount, 0, reason: hidden);
+            expect(tester.binding.hasScheduledFrame, isFalse, reason: hidden);
+            expect(
+              _circuitPhase(tester),
+              phaseBefore,
+              reason: '$hidden: hidden time must not advance phase',
+            );
+            expect(find.text('4.0 KB/s'), findsOneWidget, reason: hidden);
+            expect(find.text('8.0 KB/s'), findsNothing, reason: hidden);
+            expect(find.text('Chat'), findsNothing, reason: hidden);
+
+            // Reopening reads the newest ledger state at once and resumes both
+            // the packet ticker and the one-second refresh timer.
+            if (hidden == 'blur') {
+              container
+                  .read(portalWindowVisualProvider.notifier)
+                  .setFocused(true);
+            } else {
+              container
+                  .read(portalWindowVisualProvider.notifier)
+                  .setVisible(true);
+            }
+            await tester.pump();
+            expect(builds, greaterThan(buildsBase), reason: hidden);
+            expect(paints, greaterThan(paintsBase), reason: hidden);
+            expect(
+              tester.binding.transientCallbackCount,
+              greaterThan(0),
+              reason: hidden,
+            );
+            expect(find.text('8.0 KB/s'), findsOneWidget, reason: hidden);
+            expect(find.text('Chat'), findsOneWidget, reason: hidden);
+            // The restored frame must not be the cached pre-hide scene: the
+            // hidden traffic has to be painted in once the gate reopens.
+            final restored = await snapshot();
+            expect(
+              restored,
+              isNot(equals(cachedBeforeHide)),
+              reason:
+                  '$hidden: restoring must repaint the latest scene instead of the cached pre-hide frame',
+            );
+            expect(
+              periodicCreated,
+              greaterThan(periodicCreatedBase),
+              reason: hidden,
+            );
+            final resumedPhase = _circuitPhase(tester);
+            expect(
+              resumedPhase,
+              greaterThanOrEqualTo(phaseBefore),
+              reason: '$hidden: reopening must not reset circuit phase',
+            );
+            await tester.pump(const Duration(milliseconds: 500));
+            expect(
+              _circuitPhase(tester),
+              greaterThan(resumedPhase),
+              reason: '$hidden: reopened circuit must keep moving forward',
+            );
+            await tester.pump(const Duration(milliseconds: 500));
+            expect(
+              periodicFired,
+              greaterThan(periodicFiredBase),
+              reason: hidden,
+            );
+            // The live traffic subscription is back too: the next event
+            // rebuilds the visible circuit without waiting for the timer.
+            final buildsResumed = builds;
+            now = now.add(const Duration(seconds: 1));
+            sink.onTraffic({
+              'a': (upload: 24576, download: 0),
+            }, now);
+            await tester.pump();
+            expect(builds, greaterThan(buildsResumed), reason: hidden);
+            expect(find.text('12.0 KB/s'), findsOneWidget, reason: hidden);
+          },
+          zoneSpecification: ZoneSpecification(
+            createPeriodicTimer: (
+              zone,
+              parent,
+              zoneSpecification,
+              duration,
+              callback,
+            ) {
+              if (duration == const Duration(seconds: 1)) {
+                periodicCreated++;
+                return parent.createPeriodicTimer(zone, duration, (timer) {
+                  periodicFired++;
+                  callback(timer);
+                });
+              }
+              return parent.createPeriodicTimer(zone, duration, callback);
+            },
+          ),
+        );
+        debugOnRebuildDirtyWidget = null;
+        debugOnProfilePaint = null;
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    },
+  );
 }

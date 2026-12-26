@@ -84,8 +84,7 @@ class PortalGatewayCore extends StatefulWidget {
   State<PortalGatewayCore> createState() => _PortalGatewayCoreState();
 }
 
-class _PortalGatewayCoreState extends State<PortalGatewayCore>
-    with SingleTickerProviderStateMixin {
+class _PortalGatewayCoreState extends State<PortalGatewayCore> {
   // An endless clock, not a cycle: nothing rewinds, so the sky never cuts back to a
   // beginning. Depth is a function of elapsed seconds.
   final ValueNotifier<double> _clock = ValueNotifier<double>(0);
@@ -97,12 +96,19 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
   double _runSeconds = 0;
   Ticker? _ticker;
   ValueListenable<bool>? _focusListenable;
+  ValueListenable<PortalVisualState>? _visualListenable;
+  PortalVisualState _visualState = PortalVisualState.dimmed;
 
   @override
   void initState() {
     super.initState();
     // A late field would only be created on first read — that is, in dispose.
-    _ticker = createTicker((elapsed) {
+    // The ticker is driven explicitly by the scope's gate notifier (stop/start
+    // synchronous, phase banked), not muted indirectly by TickerMode: the
+    // scope's own TickerMode wrapper is rebuilt a frame later, and a ticker
+    // started while that wrapper is still disabled would lose a frame and
+    // bunch the first tick at elapsed zero.
+    _ticker = Ticker((elapsed) {
       final runSeconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
       _runSeconds = runSeconds;
       _clock.value = _frozenSeconds + runSeconds;
@@ -114,7 +120,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       if (_igniting() || _collapse() < 1.0) return;
       _stopClock();
       setState(() {});
-    });
+    }, debugLabel: 'PortalGatewayCore');
     // The shared gate is read on the first didChangeDependencies, which runs
     // before the first frame: nothing ever ticks without its approval.
   }
@@ -122,16 +128,40 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The inherited snapshot drives rebuilds (for the final-frame repaint),
-    // but stop/start must not wait for one: a hidden app produces no frames,
-    // so the ticker follows the scope's notifier synchronously instead.
+    // The inherited notifiers drive stop/start and the static paint state
+    // synchronously: a hidden app produces no frames, so neither the ticker
+    // nor the blur layer may wait for a rebuild to react.
     final listenable = PortalVisualFocusScope.activeListenableOf(context);
     if (!identical(listenable, _focusListenable)) {
       _focusListenable?.removeListener(_syncTicker);
       _focusListenable = listenable;
       _focusListenable?.addListener(_syncTicker);
     }
+    final visual = PortalVisualFocusScope.visualStateListenableOf(context);
+    if (!identical(visual, _visualListenable)) {
+      _visualListenable?.removeListener(_onVisualStateChanged);
+      _visualListenable = visual;
+      _visualListenable?.addListener(_onVisualStateChanged);
+    }
+    _visualState = visual?.value ?? PortalVisualState.dimmed;
     _syncTicker();
+  }
+
+  /// Repaints only when the paint state changes. Held is a silent freeze of
+  /// the last frame: no rebuild, no blur swap, no new visual layer. The one
+  /// exception is hidden -> held: hidden had painted nothing at all, so it
+  /// must rebuild the still disc instead of leaving the empty placeholder.
+  void _onVisualStateChanged() {
+    final next = _visualListenable?.value ?? PortalVisualState.dimmed;
+    if (next == _visualState) return;
+    final previous = _visualState;
+    _visualState = next;
+    if (!mounted) return;
+    if (next == PortalVisualState.held &&
+        previous != PortalVisualState.hidden) {
+      return;
+    }
+    setState(() {});
   }
 
   _SpaceField _space = _SpaceField.generate(math.Random());
@@ -153,7 +183,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
 
   /// Whether the gate plus the widget's own phase demand a running clock.
   bool _wantsTicks() =>
-      PortalVisualFocusScope.isActiveOf(context) &&
+      (_focusListenable?.value ?? false) &&
       (widget.isStart || _igniting() || _collapse() < 1.0);
 
   /// Runs the endless clock only while there is something to animate: a lit
@@ -172,8 +202,9 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       _stopClock();
       // The wall clock keeps running while the gate is closed: repaint once
       // so an interrupted ignition or a closing iris lands on its terminal
-      // frame instead of freezing mid-transition.
-      setState(() {});
+      // frame instead of freezing mid-transition. An inactive Android app
+      // (held) skips even that repaint: its last frame stays untouched.
+      if (_visualState != PortalVisualState.held) setState(() {});
     }
   }
 
@@ -190,6 +221,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
   @override
   void dispose() {
     _focusListenable?.removeListener(_syncTicker);
+    _visualListenable?.removeListener(_onVisualStateChanged);
     _ticker?.dispose();
     _clock.dispose();
     super.dispose();
@@ -200,6 +232,11 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
     final colorScheme = context.colorScheme;
     final portal = colorScheme.primary;
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (_visualState == PortalVisualState.hidden) {
+      // A minimized/hidden window paints nothing at all: no sky, no blur
+      // layer, no hidden raster. The state and banked clock phase survive.
+      return SizedBox.square(dimension: widget.size);
+    }
     final Widget core;
     if (!widget.isStart) {
       // The requested off state: a red central power glyph inside the dark
@@ -282,12 +319,14 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       },
       child: core,
     );
-    // Losing focus must not leave the sky sharply frozen: on the gate's
-    // closing edge the whole disc is rendered once through a static blur,
-    // so the portal reads as out of focus instead of paused. One cheap
-    // raster: the clock is already stopped, so ImageFiltered keeps a single
-    // still image and is dropped again the moment focus returns.
-    final blurred = !PortalVisualFocusScope.isActiveOf(context) &&
+    // A visible but unfocused window must not leave the sky sharply frozen:
+    // while the gate is closed in the dimmed state the whole disc is
+    // rendered once through a static blur, so the portal reads as out of
+    // focus instead of paused. One cheap raster: the clock is already
+    // stopped, so ImageFiltered keeps a single still image and is dropped
+    // again the moment focus returns. Held and hidden never blur: an
+    // inactive app holds its last frame, a minimized window paints nothing.
+    final blurred = _visualState == PortalVisualState.dimmed &&
         (widget.isStart || _igniting() || _collapse() < 1.0);
     return SizedBox.square(
       dimension: widget.size,

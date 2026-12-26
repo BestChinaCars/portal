@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import '../../helpers/scratch_temp.dart';
@@ -14,6 +15,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
@@ -164,7 +166,9 @@ void main() {
           container: container,
           child: const TestApp(
             locale: Locale('en'),
-            child: Scaffold(body: HeroDashboard()),
+            child: PortalVisualFocusScope(
+              child: Scaffold(body: HeroDashboard()),
+            ),
           ),
         ),
       );
@@ -198,6 +202,14 @@ void main() {
       final scale = image.width / size.width;
       int r(int x, int y) => raw.getUint8(((y * image.width + x) * 4));
       int g(int x, int y) => raw.getUint8(((y * image.width + x) * 4 + 1));
+      int b(int x, int y) => raw.getUint8(((y * image.width + x) * 4 + 2));
+      int distance((int, int, int) a, (int, int, int) c) =>
+          (a.$1 - c.$1).abs() + (a.$2 - c.$2).abs() + (a.$3 - c.$3).abs();
+      (int, int, int) rgbAt(double x, double y) {
+        final xp = (x * scale).round();
+        final yp = (y * scale).round();
+        return (r(xp, yp), g(xp, yp), b(xp, yp));
+      }
 
       // The DIRECT lane green (0xFF00F5A0) has a near-zero red channel, so
       // the cable reads as a red drop against any theme, light or dark.
@@ -211,6 +223,18 @@ void main() {
 
       bool anyCable(Iterable<(double, double)> points) =>
           points.any((point) => cableAt(point.$1, point.$2));
+
+      // Any saturated lane ink: a card link carries the card's own lane
+      // colour, not necessarily the DIRECT green.
+      bool laneInkAt(double x, double y) {
+        final xp = (x * scale).round();
+        final yp = (y * scale).round();
+        final rgb = [r(xp, yp), g(xp, yp), b(xp, yp)];
+        return rgb.reduce(math.max) - rgb.reduce(math.min) >= 60;
+      }
+
+      bool anyLaneInk(Iterable<(double, double)> points) =>
+          points.any((point) => laneInkAt(point.$1, point.$2));
 
       // The inlet enters the exact bottom-centre of the hub button and runs
       // down from it.
@@ -242,6 +266,21 @@ void main() {
       expect(anyCable(topPoints), isTrue,
           reason: 'width ${size.width}: channel must exit the interface top');
 
+      // The DIRECT hub renders as a real button: an opaque fill distinct
+      // from the page behind it and a visible border along its edge.
+      final fill = rgbAt(hub.left + 5, hub.center.dy);
+      final outside = rgbAt(hub.center.dx, hub.top - 6);
+      expect(distance(fill, outside), greaterThanOrEqualTo(30),
+          reason: 'width ${size.width}: hub must have a visible fill');
+      var borderContrast = 0;
+      for (var dy = -1.0; dy <= 2.0; dy += 0.5) {
+        final sample = rgbAt(hub.center.dx, hub.top + dy);
+        final contrast = distance(sample, fill);
+        if (contrast > borderContrast) borderContrast = contrast;
+      }
+      expect(borderContrast, greaterThanOrEqualTo(80),
+          reason: 'width ${size.width}: hub must have a visible border');
+
       // The bus rail hugs the right side of the direct column, clear of the
       // portal disc, with each card's stub plugging in.
       final railX = circuitRect.right - 2;
@@ -253,6 +292,30 @@ void main() {
       ];
       expect(anyCable(railPoints), isTrue,
           reason: 'width ${size.width}: the rail must run down the right side');
+
+      // Each DIRECT card's link leaves the exact centre of its long bottom
+      // horizontal edge: the pixels just under that centre are cable.
+      final probeLayout = PortalCircuitLayout(
+        width: circuitRect.width,
+        flows: const [],
+      );
+      final cardWidth = probeLayout.cardWidth;
+      final directCard = Rect.fromLTWH(
+        circuitRect.left +
+            circuitRect.width -
+            cardWidth -
+            PortalCircuitLayout.cardGap,
+        circuitRect.top + PortalCircuitLayout.rowTop,
+        cardWidth,
+        PortalCircuitLayout.cardHeight,
+      );
+      final exitPoints = <(double, double)>[
+        (directCard.center.dx, directCard.bottom + 0.5),
+        (directCard.center.dx, directCard.bottom + 1.0),
+      ];
+      expect(anyLaneInk(exitPoints), isTrue,
+          reason:
+              'width ${size.width}: direct card link must leave the horizontal-edge centre');
 
       // The lane never crosses the portal disc's interior: the disc's right
       // rim band must not carry the cable's dark-red signature.

@@ -37,7 +37,19 @@ class PortalStatusNotifier extends Notifier<PortalRuntimeStatus> {
     // A desktop has no native coordinator writing that record: the same question is answered
     // from what this side runs. Same rule as on the phone — only the owner's own live answer
     // fills the list — and the same shape, so nothing downstream needs a second code path.
-    void follow() => state = _desktopStatus();
+    // A paused consumer resuming during build flushes isStartProvider; its
+    // listener must not write this provider's state inside that build phase.
+    void follow() {
+      final next = _desktopStatus();
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        scheduleMicrotask(() {
+          if (ref.mounted) state = _desktopStatus();
+        });
+      } else {
+        state = next;
+      }
+    }
     ref.listen(isStartProvider, (_, _) => follow());
     ref.listen(patchClashConfigProvider.select((s) => s.mode), (_, _) => follow());
     return _desktopStatus();

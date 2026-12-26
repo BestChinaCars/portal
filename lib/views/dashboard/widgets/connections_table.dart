@@ -11,6 +11,7 @@ import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/views/connection/connections.dart';
 import 'package:fl_clash/views/connection/requests.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dns_queries.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -164,7 +165,8 @@ class ThrottledCount extends ConsumerStatefulWidget {
   ConsumerState<ThrottledCount> createState() => _ThrottledCountState();
 }
 
-class _ThrottledCountState extends ConsumerState<ThrottledCount> {
+class _ThrottledCountState extends ConsumerState<ThrottledCount>
+    with PortalVisualGateAware<ThrottledCount> {
   late var _count = ref.read(widget.provider);
   late var _latest = _count;
   Timer? _repaint;
@@ -175,15 +177,30 @@ class _ThrottledCountState extends ConsumerState<ThrottledCount> {
     super.initState();
     ref.listenManual(widget.provider, (_, next) {
       _latest = next;
-      if (!_active) {
+      if (!portalGateOpen || !_active) {
         return;
       }
       _repaint ??= Timer(renderThrottleDuration, _showLatest);
     });
   }
 
+  @override
+  void onPortalVisualPaused() {
+    _repaint?.cancel();
+    _repaint = null;
+  }
+
+  @override
+  void onPortalVisualResumed() {
+    if (!mounted) return;
+    if (_latest != _count) {
+      setState(() => _count = _latest);
+    }
+  }
+
   void _showLatest() {
     _repaint = null;
+    if (!mounted || !portalGateOpen) return;
     setState(() => _count = _latest);
   }
 
@@ -226,7 +243,8 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
         WidgetsBindingObserver,
         ActivePollingMixin<ConnectionsTableCard>,
         RouteMotionHoldMixin<ConnectionsTableCard>,
-        ConnectionsPolling<ConnectionsTableCard> {
+        ConnectionsPolling<ConnectionsTableCard>,
+        PortalVisualGateAware<ConnectionsTableCard> {
   var _feed = DashboardFeed.connections;
   List<TrackerInfo> _requests = const [];
   List<DnsQuery> _queries = const [];
@@ -241,12 +259,30 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
     _takeSnapshot();
     ref.listenManual(
       requestsProvider.select((state) => state.revision),
-      (_, _) => _scheduleSnapshot(DashboardFeed.requests),
+      (_, _) {
+        if (!portalGateOpen) return;
+        _scheduleSnapshot(DashboardFeed.requests);
+      },
     );
     ref.listenManual(
       dnsQueriesProvider.select((state) => state.revision),
-      (_, _) => _scheduleSnapshot(DashboardFeed.dns),
+      (_, _) {
+        if (!portalGateOpen) return;
+        _scheduleSnapshot(DashboardFeed.dns);
+      },
     );
+  }
+
+  @override
+  void onPortalVisualPaused() {
+    _snapshot?.cancel();
+    _snapshot = null;
+  }
+
+  @override
+  void onPortalVisualResumed() {
+    if (!mounted) return;
+    setState(_takeSnapshot);
   }
 
   @override
@@ -256,10 +292,12 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
   }
 
   void _scheduleSnapshot(DashboardFeed feed) {
-    if (feed != _feed) return;
+    if (!portalGateOpen || feed != _feed) return;
     _snapshot ??= Timer(renderThrottleDuration, () {
       _snapshot = null;
-      if (mounted) updateWhenRouteSettled(() => setState(_takeSnapshot));
+      if (mounted && portalGateOpen) {
+        updateWhenRouteSettled(() => setState(_takeSnapshot));
+      }
     });
   }
 

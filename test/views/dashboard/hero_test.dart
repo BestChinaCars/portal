@@ -1,5 +1,6 @@
 
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import '../../helpers/scratch_temp.dart';
 
@@ -89,13 +90,35 @@ Profile _profile({Map<String, String> headers = const {}}) => Profile(
   providerHeaders: headers,
 );
 
-Group _group(String name, List<String> proxies, {String? now}) => Group(
+Group _group(
+  String name,
+  List<String> proxies, {
+  String? now,
+  String icon = '',
+}) => Group(
   type: GroupType.Selector,
   name: name,
   hidden: false,
   now: now,
+  icon: icon,
   all: [for (final proxy in proxies) Proxy(name: proxy, type: 'ss')],
 );
+
+/// The header hub button specifically: its semantics label names the DIRECT
+/// aggregate rate, so it stays distinguishable from a circuit card showing
+/// the same rate.
+Finder _directHub() => find.ancestor(
+  of: find.text('Direct'),
+  matching: find.byWidgetPredicate(
+    (widget) =>
+        widget is Semantics &&
+        (widget.properties.label ?? '').startsWith('Direct, '),
+  ),
+);
+
+/// A real one-pixel PNG icon a panel ships for a group.
+const _icon =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 void main() {
   late ProviderContainer container;
@@ -112,6 +135,7 @@ void main() {
     bool running = false,
     String? logoPath,
     DateTime Function()? clock,
+    Size size = const Size(450, 900),
   }) {
     container = ProviderContainer(
       overrides: [
@@ -130,7 +154,7 @@ void main() {
         ),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
         suspendProvider.overrideWithValue(false),
-        viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
+        viewSizeProvider.overrideWithBuild((_, _) => size),
         // The working screen's engine controls (filter strip, mode reasons) read
         // availability from the selected subscription's document. The tests seed the
         // groups directly, so treat both modes as usable: the strip then shows its
@@ -176,17 +200,32 @@ void main() {
     WidgetTester tester, {
     Widget? child,
     String locale = 'en',
+    Size size = const Size(450, 900),
+    bool reducedMotion = false,
   }) async {
-    tester.view.physicalSize = const Size(450, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final content = child ?? const PortalVisualFocusScope(
+      child: Scaffold(body: HeroDashboard()),
+    );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
           locale: Locale(locale),
-          child: child ?? const Scaffold(body: HeroDashboard()),
+          child: reducedMotion
+              ? Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(disableAnimations: true),
+                    child: content,
+                  ),
+                )
+              : content,
         ),
       ),
     );
@@ -325,6 +364,352 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('a hidden wide dashboard skips hub/connect/bus work on traffic and reopens with latest rates', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    final now = DateTime.now();
+    var clockNow = now;
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Panel Filter', ['Node A'], now: 'Node A', icon: _icon),
+      ],
+      clock: () => clockNow,
+      size: const Size(1280, 800),
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    String sessionText(Traffic traffic) =>
+        '↓ ${traffic.down.traffic.show} · ↑ ${traffic.up.traffic.show}';
+    const initialTotal = Traffic(up: 1258291, down: 300000);
+    const nextTotal = Traffic(up: 2500000, down: 600000);
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(
+      TrackerInfo(
+        id: 'direct-a',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['DIRECT', 'Panel Filter'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+      now.subtract(const Duration(seconds: 1)),
+    );
+    flow.onTraffic({'direct-a': (upload: 4096, download: 2048)}, now);
+    container.read(totalTrafficProvider.notifier).value = initialTotal;
+    container.read(requestsProvider.notifier).addRequest(
+      TrackerInfo(
+        id: 'direct-a',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['DIRECT', 'Panel Filter'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+    );
+    container
+        .read(trafficsProvider.notifier)
+        .addTraffic(const Traffic(up: 4096, down: 2048));
+
+    try {
+      await pump(tester, size: const Size(1280, 800));
+      // Let the dashboard's one-shot entry animations settle so the frame
+      // count below measures only the gated motion clocks.
+      await tester.pump(const Duration(milliseconds: 600));
+      // Full wide hero: dedicated strip, hub and connect live with real data.
+      expect(find.byType(PortalFilterStrip), findsOneWidget);
+      expect(find.text('6.0 KB/s'), findsNWidgets(2));
+      expect(find.text(sessionText(initialTotal)), findsOneWidget);
+      expect(find.text('1 · 6 KB/s'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      // Blur closes the gate. Let the gate-driven rebuild settle, then watch
+      // only for hidden traffic work.
+      container.read(portalWindowVisualProvider.notifier).setFocused(false);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.text('6.0 KB/s'), findsNWidgets(2));
+      expect(find.text(sessionText(initialTotal)), findsOneWidget);
+      expect(find.text('1 · 6 KB/s'), findsOneWidget);
+      portalHeroProbe.reset();
+      portalDirectBusProbe.reset();
+
+      // Traffic keeps arriving while blurred: none of the header controls or
+      // the bus may rebuild or paint, and the visible snapshot stays frozen.
+      clockNow = now.add(const Duration(seconds: 1));
+      flow.onTraffic({
+        'direct-a': (upload: 4096 + 8192, download: 2048 + 4096),
+      }, clockNow);
+      container.read(totalTrafficProvider.notifier).value = nextTotal;
+      container.read(requestsProvider.notifier).addRequest(
+        TrackerInfo(
+          id: 'direct-b',
+          start: clockNow,
+          metadata: const Metadata(),
+          chains: const ['DIRECT', 'Panel Filter'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+      );
+      container
+          .read(trafficsProvider.notifier)
+          .addTraffic(const Traffic(up: 20480, down: 10240));
+      container.read(portalRowsRefreshProvider.notifier).bump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(portalHeroProbe.hubBuilds, 0,
+          reason: 'hidden traffic must not rebuild the DIRECT hub');
+      expect(portalHeroProbe.connectBuilds, 0,
+          reason: 'hidden traffic must not rebuild the connect button');
+      expect(portalDirectBusProbe.builds, 0,
+          reason: 'hidden traffic must not rebuild the bus overlay');
+      expect(portalDirectBusProbe.measures, 0,
+          reason: 'hidden traffic must not measure the bus');
+      expect(portalDirectBusProbe.paints, 0,
+          reason: 'hidden traffic must not repaint the bus');
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(
+        find.descendant(
+          of: _directHub(),
+          matching: find.text('6.0 KB/s'),
+        ),
+        findsOneWidget,
+        reason: 'the hub keeps its frozen last-active rate while hidden',
+      );
+      expect(find.text(sessionText(initialTotal)), findsOneWidget);
+      expect(find.text('1 · 6 KB/s'), findsOneWidget);
+
+      // Reopen: the dashboard reads the latest DIRECT, session and live rates.
+      portalDirectBusProbe.reset();
+      portalHeroProbe.reset();
+      container.read(portalWindowVisualProvider.notifier).setFocused(true);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(portalHeroProbe.hubBuilds, greaterThan(0));
+      expect(portalHeroProbe.connectBuilds, greaterThan(0));
+      expect(portalDirectBusProbe.builds, greaterThan(0));
+      expect(find.text('12.0 KB/s'), findsNWidgets(2));
+      expect(find.text(sessionText(nextTotal)), findsOneWidget);
+      expect(find.text('2 · 30 KB/s'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      // Minimized (visible false) follows the same hidden contract.
+      container.read(portalWindowVisualProvider.notifier).setVisible(false);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.transientCallbackCount, 0);
+      portalHeroProbe.reset();
+      portalDirectBusProbe.reset();
+      clockNow = clockNow.add(const Duration(seconds: 1));
+      flow.onTraffic({
+        'direct-a': (
+          upload: 4096 + 8192 + 16384,
+          download: 2048 + 4096 + 8192,
+        ),
+      }, clockNow);
+      container
+          .read(totalTrafficProvider.notifier)
+          .value = const Traffic(up: 4200000, down: 900000);
+      container
+          .read(trafficsProvider.notifier)
+          .addTraffic(const Traffic(up: 30720, down: 15360));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(portalHeroProbe.hubBuilds, 0,
+          reason: 'minimized traffic must not rebuild the DIRECT hub');
+      expect(portalHeroProbe.connectBuilds, 0,
+          reason: 'minimized traffic must not rebuild the connect button');
+      expect(portalDirectBusProbe.paints, 0,
+          reason: 'minimized traffic must not repaint the bus');
+      expect(tester.binding.transientCallbackCount, 0);
+
+      container.read(portalWindowVisualProvider.notifier).setVisible(true);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('24.0 KB/s'), findsNWidgets(2));
+      expect(
+        find.text(
+          sessionText(const Traffic(up: 4200000, down: 900000)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('2 · 45 KB/s'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets('reduced motion keeps visible dashboard data live and animation stopped', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    final now = DateTime.now();
+    var clockNow = now;
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Panel Filter', ['Node A'], now: 'Node A', icon: _icon),
+      ],
+      clock: () => clockNow,
+      size: const Size(1280, 800),
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    String sessionText(Traffic traffic) =>
+        '↓ ${traffic.down.traffic.show} · ↑ ${traffic.up.traffic.show}';
+    const initialTotal = Traffic(up: 1258291, down: 300000);
+    const nextTotal = Traffic(up: 2500000, down: 600000);
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(
+      TrackerInfo(
+        id: 'direct-a',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['DIRECT', 'Panel Filter'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+      now.subtract(const Duration(seconds: 1)),
+    );
+    flow.onTraffic({'direct-a': (upload: 4096, download: 2048)}, now);
+    container.read(totalTrafficProvider.notifier).value = initialTotal;
+    container.read(requestsProvider.notifier).addRequest(
+      TrackerInfo(
+        id: 'direct-a',
+        start: now,
+        metadata: const Metadata(),
+        chains: const ['DIRECT', 'Panel Filter'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+    );
+    container
+        .read(trafficsProvider.notifier)
+        .addTraffic(const Traffic(up: 4096, down: 2048));
+
+    try {
+      await pump(
+        tester,
+        size: const Size(1280, 800),
+        reducedMotion: true,
+      );
+      // Let one-shot dashboard entry animations settle; reduced motion keeps
+      // the continuous motion clocks stopped.
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(
+        find.descendant(
+          of: _directHub(),
+          matching: find.text('6.0 KB/s'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(sessionText(initialTotal)), findsOneWidget);
+      expect(find.text('1 · 6 KB/s'), findsOneWidget);
+
+      // The visible bus still measures geometry with motion disabled.
+      final busPaint = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint && widget.painter is PortalDirectBusPainter,
+      );
+      expect(busPaint, findsOneWidget);
+      PortalDirectBusPainter busPainter() =>
+          tester.widget<CustomPaint>(busPaint).painter! as PortalDirectBusPainter;
+      final before = busPainter().geometry;
+      expect(before.hasDirectLane, isTrue);
+      expect(
+        before.width,
+        closeTo(tester.getRect(find.byType(PortalFilterCircuit)).width, 0.01),
+      );
+      tester.view.physicalSize = const Size(1000, 800);
+      container.read(viewSizeProvider.notifier).value = const Size(1000, 800);
+      await tester.pump();
+      await tester.pump();
+      final after = busPainter().geometry;
+      expect(after.width, isNot(closeTo(before.width, 0.01)),
+          reason: 'bus geometry must follow a visible resize');
+      expect(
+        after.width,
+        closeTo(tester.getRect(find.byType(PortalFilterCircuit)).width, 0.01),
+      );
+      expect(tester.binding.transientCallbackCount, 0);
+
+      // Fresh traffic, session bytes, live rate and badge all reach the
+      // visible controls while the animation gate stays closed.
+      clockNow = now.add(const Duration(seconds: 1));
+      flow.onTraffic({
+        'direct-a': (upload: 4096 + 8192, download: 2048 + 4096),
+      }, clockNow);
+      container.read(totalTrafficProvider.notifier).value = nextTotal;
+      container.read(portalConnectionsBadgeProvider.notifier).toggle();
+      container.read(requestsProvider.notifier).addRequest(
+        TrackerInfo(
+          id: 'direct-b',
+          start: clockNow,
+          metadata: const Metadata(),
+          chains: const ['DIRECT', 'Panel Filter'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+      );
+      container
+          .read(trafficsProvider.notifier)
+          .addTraffic(const Traffic(up: 6144, down: 2048));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: _directHub(),
+          matching: find.text('12.0 KB/s'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _directHub(), matching: find.text('2')),
+        findsOneWidget,
+      );
+      final badge = tester.widget<Badge>(
+        find.descendant(of: _directHub(), matching: find.byType(Badge)).first,
+      );
+      expect(badge.isLabelVisible, isTrue);
+      expect(find.text(sessionText(nextTotal)), findsOneWidget);
+      expect(find.text('2 · 8 KB/s'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      // Button taps still toggle the shared running state without motion.
+      final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
+      expect(find.byTooltip('Close portal'), findsOneWidget);
+      await tester.tap(connect);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byTooltip('Open portal'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+      await tester.tap(connect);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byTooltip('Close portal'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
   });
 
   testWidgets('the bus packet ticker stops when the direct flow goes idle', (tester) async {
@@ -471,6 +856,143 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('the header hub reads as a rounded button, not a bare label', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    final inkFinder = find.ancestor(
+      of: find.text('Direct'),
+      matching: find.byType(InkWell),
+    ).first;
+    final ink = tester.widget<InkWell>(inkFinder);
+    expect(ink.customBorder, isA<RoundedRectangleBorder>());
+    final material = tester.widget<Material>(
+      find.ancestor(of: inkFinder, matching: find.byType(Material)).first,
+    );
+    // A real button surface: an opaque fill and a visible rounded border.
+    expect(material.type, isNot(MaterialType.transparency));
+    expect(material.color, isNotNull);
+    expect(material.color!.a, greaterThan(0));
+    final shape = material.shape;
+    expect(shape, isA<RoundedRectangleBorder>());
+    final side = (shape as RoundedRectangleBorder).side;
+    expect(side.width, greaterThan(0));
+    expect(side.color.a, greaterThan(0));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the header hub exposes button semantics with its label', (tester) async {
+    final handle = tester.ensureSemantics();
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Panel Filter', ['Node A'], now: 'Node A'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    final data = tester.getSemantics(find.text('Direct')).getSemanticsData();
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.label, contains('Direct'));
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('selecting a strip filter and tapping a corner card keeps the filter icon out of the portal', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', ['Node 0'], now: 'Node 0'),
+      _group('Chat', ['Node 1'], now: 'Node 1', icon: _icon),
+      _group('Panel Filter', ['Node A'], now: 'Node A', icon: _icon),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    final now = DateTime.now();
+    final flow = container.read(portalFlowProvider.notifier);
+    flow.onRequest(TrackerInfo(
+      id: 'real', start: now, metadata: const Metadata(),
+      chains: const ['Node A', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
+    ), now.subtract(const Duration(seconds: 1)));
+    flow.onTraffic({'real': (upload: 4096, download: 0)}, now);
+    await pump(tester);
+    final portal = find.byType(PortalGatewayCore);
+    // Default: no filter icon sits in the portal centre.
+    expect(
+      find.descendant(of: portal, matching: find.byType(CommonTargetIcon)),
+      findsNothing,
+    );
+    // The owner taps a real strip chip: visual focus selects Chat. The
+    // dedicated PortalFilterStrip is the wide layout's strip; the test
+    // mirrors the owner's desktop window.
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    final chip = find.descendant(
+      of: find.byType(PortalFilterStrip),
+      matching: find.text('Chat'),
+    );
+    expect(chip, findsOneWidget);
+    await tester.ensureVisible(chip);
+    await tester.tapAt(tester.getCenter(chip));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(container.read(portalFilterFocusProvider), 'Chat');
+    expect(
+      find.descendant(of: portal, matching: find.byType(CommonTargetIcon)),
+      findsNothing,
+    );
+    // Then the owner taps a corner filter card (not a long press): the
+    // selected filter's icon must stay out of the portal centre.
+    final card = find.descendant(
+      of: find.byType(PortalFilterCircuit),
+      matching: find.text('Panel Filter'),
+    );
+    expect(card, findsOneWidget);
+    await tester.tap(card);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(container.read(portalFilterFocusProvider), 'Chat',
+        reason: 'a corner card tap must not clear the visual focus');
+    expect(
+      find.descendant(of: portal, matching: find.byType(CommonTargetIcon)),
+      findsNothing,
+      reason: 'the selected filter icon must never appear in the portal centre',
+    );
+    // The connected art stays: the gateway is still lit.
+    expect(tester.widget<PortalGatewayCore>(portal).isStart, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the simple-mode portal keeps its connected group mark', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', ['Node 0'], now: 'Node 0', icon: _icon),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    await pump(tester);
+    final portal = find.byType(PortalGatewayCore);
+    expect(tester.widget<PortalGatewayCore>(portal).isStart, isTrue);
+    expect(
+      find.descendant(of: portal, matching: find.byType(CommonTargetIcon)),
+      findsOneWidget,
+      reason: 'the simple-mode connected mark must stay',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('the lit portal shows the session transferred bytes on top, elapsed below', (tester) async {
     setUp_(profiles: [_profile()], running: true);
     container.read(totalTrafficProvider.notifier).value =
@@ -485,7 +1007,63 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('reduced motion keeps live hub data and filter focus working with no ticks', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    final now = DateTime.now();
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', ['Node 0'], now: 'Node 0'),
+      _group('Beta', ['Node 1'], now: 'Node 1'),
+    ], clock: () => now);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    try {
+      await pump(
+        tester,
+        child: const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: PortalVisualFocusScope(
+            child: Scaffold(body: HeroDashboard()),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.binding.transientCallbackCount, 0);
+
+      final flow = container.read(portalFlowProvider.notifier);
+      flow.onRequest(TrackerInfo(
+        id: 'real', start: now, metadata: const Metadata(),
+        chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
+      ), now.subtract(const Duration(seconds: 1)));
+      flow.onTraffic({'real': (upload: 8192, download: 4096)}, now);
+      await tester.pump();
+      expect(find.text('12.0 KB/s'), findsWidgets);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      final betaChip = find.text('Beta');
+      expect(betaChip, findsOneWidget);
+      await tester.tap(betaChip);
+      // onDoubleTap delays the single-tap recognizer until the double-tap timeout.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(container.read(portalFilterFocusProvider), 'Beta');
+      // Let one-shot selection transitions finish, then prove no endless
+      // decorative ticker is left running under reduced motion.
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
   testWidgets('the strip focus takes the group mark out of the portal centre', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
     setUp_(profiles: [_profile()], running: true, groups: [
       const Group(
         type: GroupType.Selector,
@@ -823,6 +1401,10 @@ void main() {
   testWidgets('the portal connect button toggles the shared running state', (
     tester,
   ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
     setUp_(profiles: [_profile()]);
     await pump(tester);
     final action =

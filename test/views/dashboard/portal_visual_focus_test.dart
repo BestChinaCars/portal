@@ -1,8 +1,11 @@
 import 'package:fl_clash/providers/portal_window_visual.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+import 'package:fl_clash/views/dashboard/widgets/auto_fastest_button.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart' show MaterialPageRoute;
+import 'package:flutter/material.dart' show MaterialApp, MaterialPageRoute, Scaffold;
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +59,10 @@ class _Probe {
 
   final ProviderContainer container;
   ValueListenable<bool>? listenable;
+  ValueListenable<bool>? dataListenable;
+  bool tickerEnabled = false;
+  bool dataVisible = false;
+  PortalVisualState visualState = PortalVisualState.held;
 
   Widget build({
     bool pageActive = true,
@@ -63,28 +70,160 @@ class _Probe {
     bool disableAnimations = false,
     bool withScope = true,
   }) {
-    Widget child = Builder(
+    final child = Builder(
       builder: (context) {
         listenable = PortalVisualFocusScope.activeListenableOf(context);
+        dataListenable = PortalVisualFocusScope.dataListenableOf(context);
+        this.tickerEnabled = TickerMode.valuesOf(context).enabled;
+        dataVisible = PortalVisualFocusScope.dataVisibleOf(context);
+        visualState = PortalVisualFocusScope.visualStateOf(context);
         return Text(
           PortalVisualFocusScope.isActiveOf(context) ? 'active' : 'inactive',
         );
       },
     );
-    if (!pageActive) child = PageActivityScope(isActive: false, child: child);
-    if (!tickerEnabled) child = TickerMode(enabled: false, child: child);
+    final scoped = withScope ? PortalVisualFocusScope(child: child) : child;
+    Widget rooted = Directionality(textDirection: TextDirection.ltr, child: scoped);
+    if (!pageActive) rooted = PageActivityScope(isActive: false, child: rooted);
+    if (!tickerEnabled) rooted = TickerMode(enabled: false, child: rooted);
     if (disableAnimations) {
-      child = MediaQuery(
+      rooted = MediaQuery(
         data: const MediaQueryData(disableAnimations: true),
-        child: child,
+        child: rooted,
       );
     }
-    final rooted = Directionality(
-      textDirection: TextDirection.ltr,
-      child: withScope ? PortalVisualFocusScope(child: child) : child,
-    );
     return UncontrolledProviderScope(container: container, child: rooted);
   }
+}
+
+/// A repeating animation, like the classic edit sway: it must follow the
+/// scope's TickerMode without knowing anything about the gate.
+class _Repeater extends StatefulWidget {
+  const _Repeater();
+
+  @override
+  State<_Repeater> createState() => _RepeaterState();
+}
+
+class _RepeaterState extends State<_Repeater>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) => const SizedBox(width: 8, height: 8),
+  );
+}
+
+/// A provider watcher like the bus/circuit traffic rows: under a closed gate
+/// Riverpod pauses its subscription, so traffic updates neither rebuild nor
+/// repaint it; reopening reads the latest value existing at that moment.
+class _TrafficProbe extends ConsumerWidget {
+  const _TrafficProbe();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final started = ref.watch(isStartProvider);
+    return Text('traffic=${started ? 'on' : 'off'}');
+  }
+}
+
+/// Mirrors the circuit/bus ticker ownership: a SingleTickerProviderStateMixin
+/// ticker started/stopped from the scope's active listenable, phase=elapsed.
+class _TickerPhaseProbe extends StatefulWidget {
+  const _TickerPhaseProbe();
+
+  @override
+  State<_TickerPhaseProbe> createState() => _TickerPhaseProbeState();
+}
+
+class _TickerPhaseProbeState extends State<_TickerPhaseProbe>
+    with SingleTickerProviderStateMixin {
+  final phase = ValueNotifier<double>(0);
+  Ticker? _ticker;
+  ValueListenable<bool>? _gate;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((elapsed) {
+      phase.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    PortalVisualFocusScope.isActiveOf(context);
+    final gate = PortalVisualFocusScope.activeListenableOf(context);
+    if (!identical(gate, _gate)) {
+      _gate?.removeListener(_sync);
+      _gate = gate;
+      _gate?.addListener(_sync);
+    }
+    _sync();
+  }
+
+  void _sync() {
+    final active = _gate?.value ?? false;
+    if (active) {
+      if (_ticker?.isActive == false) _ticker?.start();
+    } else {
+      _ticker?.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _gate?.removeListener(_sync);
+    _ticker?.dispose();
+    phase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: phase,
+    builder: (_, value, _) => Text('phase=${value.toStringAsFixed(2)}'),
+  );
+}
+
+class _CountingPainter extends CustomPainter {
+  _CountingPainter(this.count);
+
+  final ValueNotifier<int> count;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    count.value++;
+  }
+
+  @override
+  bool shouldRepaint(_CountingPainter oldDelegate) => false;
+}
+
+/// Records every paint of a visible subtree: hiding the window must skip it
+/// entirely, and going inactive must not repaint the held frame.
+class _PaintProbe extends StatelessWidget {
+  const _PaintProbe({required this.count});
+
+  final ValueNotifier<int> count;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _CountingPainter(count),
+    child: const SizedBox(width: 40, height: 40),
+  );
 }
 
 String _status(WidgetTester tester) => tester
@@ -456,6 +595,432 @@ void main() {
       expect(PortalOverlayPause.instance.activeCount, 0);
     } finally {
       token.release();
+    }
+  });
+
+  testWidgets('the scope turns TickerMode off whenever the gate closes', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      final probe = _Probe(container);
+      await _pump(tester, probe.build());
+      expect(_status(tester), 'active');
+      expect(probe.tickerEnabled, isTrue);
+      expect(probe.visualState, PortalVisualState.active);
+
+      // Visible but unfocused: static dim/blur, tickers off.
+      _blur(container);
+      await tester.pump();
+      expect(_status(tester), 'inactive');
+      expect(probe.tickerEnabled, isFalse);
+      expect(probe.visualState, PortalVisualState.dimmed);
+
+      _focus(container);
+      await tester.pump();
+      expect(probe.tickerEnabled, isTrue);
+      expect(probe.visualState, PortalVisualState.active);
+
+      // Android inactive: held, never dimmed.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(probe.listenable!.value, isFalse);
+      expect(probe.tickerEnabled, isFalse);
+      expect(probe.visualState, PortalVisualState.held);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(probe.tickerEnabled, isTrue);
+      expect(probe.visualState, PortalVisualState.active);
+
+      // Minimized window: no paint state at all.
+      _hide(container);
+      await tester.pump();
+      expect(probe.tickerEnabled, isFalse);
+      expect(probe.visualState, PortalVisualState.hidden);
+
+      _show(container);
+      await tester.pump();
+      expect(probe.tickerEnabled, isTrue);
+      expect(probe.visualState, PortalVisualState.active);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a repeating decoration stops on every closed gate and resumes', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(child: _Repeater()),
+          ),
+        ),
+      );
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      _blur(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _focus(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      _hide(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _show(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('the AUTO shimmer stops on every closed gate and resumes', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: PortalVisualFocusScope(
+              child: Scaffold(
+                body: Center(
+                  child: AutoFastestButton(
+                    primaryLabel: 'Auto',
+                    secondaryLabel: 'Fastest',
+                    enabled: true,
+                    onTap: () {},
+                    onLongPress: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(AutoFastestButton.shimmerKey), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      _blur(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _focus(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      _hide(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _show(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('an inactive app holds its last frame without repainting it', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    final paints = ValueNotifier<int>(0);
+    addTearDown(paints.dispose);
+    try {
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(child: _PaintProbe(count: paints)),
+          ),
+        ),
+      );
+      expect(paints.value, greaterThan(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      final held = paints.value;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(paints.value, held,
+          reason: 'Going inactive must not repaint the working screen.');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a hidden window paints nothing and restores the same picture', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    final paints = ValueNotifier<int>(0);
+    addTearDown(paints.dispose);
+    try {
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(child: _PaintProbe(count: paints)),
+          ),
+        ),
+      );
+      expect(paints.value, greaterThan(0));
+
+      _hide(container); // minimize
+      await tester.pump();
+      final hidden = paints.value;
+      await tester.pump(const Duration(seconds: 2));
+      expect(paints.value, hidden,
+          reason: 'A hidden/minimized window must not paint its visuals.');
+      expect(tester.binding.transientCallbackCount, 0);
+
+      _show(container); // restore
+      await tester.pump();
+      expect(paints.value, greaterThan(hidden));
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('data eligibility stays true under reduced motion/TickerMode while animation stops', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      // Reduced motion: motion gate closed, data gate open. A provider
+      // watcher under the scope still rebuilds with live data, with no ticker.
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: PortalVisualFocusScope(child: _TrafficProbe()),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('traffic=off'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+      container.read(runTimeProvider.notifier).value = 1;
+      await tester.pump();
+      expect(
+        find.text('traffic=on'),
+        findsOneWidget,
+        reason: 'Visible reduced motion must still receive data updates.',
+      );
+      expect(tester.binding.transientCallbackCount, 0);
+
+      // A probe under the same reduced-motion scope sees both gates.
+      final probe = _Probe(container);
+      await _pump(tester, probe.build(disableAnimations: true));
+      expect(_status(tester), 'inactive');
+      expect(probe.visualState, PortalVisualState.dimmed);
+      expect(probe.dataVisible, isTrue);
+      expect(probe.dataListenable!.value, isTrue);
+
+      // Outer TickerMode off (e.g. a legacy page wrapper) must not hide data.
+      await _pump(tester, probe.build(tickerEnabled: false));
+      expect(_status(tester), 'inactive');
+      expect(probe.dataVisible, isTrue);
+      expect(probe.dataListenable!.value, isTrue);
+
+      // Hidden/blurred/backgrounded/covered screens close the data gate too.
+      await _pump(tester, probe.build());
+      expect(probe.dataVisible, isTrue);
+      _blur(container);
+      await tester.pump();
+      expect(probe.dataVisible, isFalse);
+      expect(probe.dataListenable!.value, isFalse);
+
+      _focus(container);
+      await tester.pump();
+      expect(probe.dataVisible, isTrue);
+      _hide(container);
+      await tester.pump();
+      expect(probe.dataVisible, isFalse);
+      _show(container);
+      await tester.pump();
+      expect(probe.dataVisible, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(probe.dataVisible, isFalse);
+      expect(probe.dataListenable!.value, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(probe.dataVisible, isTrue);
+
+      final token = PortalOverlayPause.instance.acquire();
+      await tester.pump();
+      expect(probe.dataVisible, isFalse);
+      token.release();
+      await tester.pump();
+      expect(probe.dataVisible, isTrue);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a circuit-like ticker resumes its phase on the first 500ms frame after reopen', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(child: _TickerPhaseProbe()),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      // Close the gate (desktop minimize), then reopen it.
+      _hide(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      _show(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      // The first 500 ms after reopen must actually advance the phase:
+      // the scope's TickerMode must be effective before the resumed ticker's
+      // first frame, not one frame late.
+      await tester.pump(const Duration(milliseconds: 500));
+      final text = tester
+          .widget<Text>(find.byType(Text, skipOffstage: false))
+          .data!;
+      final phase = double.parse(text.split('=').last);
+      expect(phase, greaterThan(0.4), reason: text);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('traffic-like provider updates do not rebuild while the gate is closed and resume with the latest value', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    try {
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(child: _TrafficProbe()),
+          ),
+        ),
+      );
+      expect(find.text('traffic=off'), findsOneWidget);
+
+      // Android inactive: a traffic/provider update must not rebuild or
+      // repaint the working screen.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      container.read(runTimeProvider.notifier).value = 1;
+      await tester.pump();
+      expect(find.text('traffic=off'), findsOneWidget,
+          reason: 'An inactive screen must not rebuild on provider updates.');
+      expect(find.text('traffic=on'), findsNothing);
+
+      // Resume: the latest value is rendered immediately.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('traffic=on'), findsOneWidget);
+
+      // Minimized window: the same pause; restoring shows the latest value.
+      _hide(container);
+      await tester.pump();
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      expect(find.text('traffic=on', skipOffstage: false), findsOneWidget,
+          reason: 'A minimized window must not rebuild on provider updates.');
+      expect(find.text('traffic=off', skipOffstage: false), findsNothing);
+
+      _show(container);
+      await tester.pump();
+      expect(find.text('traffic=off'), findsOneWidget);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
     }
   });
 }

@@ -38,6 +38,15 @@ class _PortalChildDocument {
   final String config;
 }
 
+class _RuntimeVisibilityObserver with WidgetsBindingObserver {
+  _RuntimeVisibilityObserver(this.onChanged);
+
+  final VoidCallback onChanged;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => onChanged();
+}
+
 class _RunRequest {
   final bool running;
   final bool initialize;
@@ -220,7 +229,12 @@ class SetupAction extends _$SetupAction {
         }
       });
     }
-    ref.onDispose(_stopRuntimeTicker);
+    final lifecycleObserver = _RuntimeVisibilityObserver(_syncRuntimeTicker);
+    WidgetsBinding.instance.addObserver(lifecycleObserver);
+    ref.onDispose(() {
+      WidgetsBinding.instance.removeObserver(lifecycleObserver);
+      _stopRuntimeTicker();
+    });
     // The screen follows the record, whoever started the portal. A start from the tile is made
     // natively while this side is already running, and nothing here wrote a start time — so the
     // open screen kept saying "stopped" until the app was backgrounded and brought back, because
@@ -254,6 +268,7 @@ class SetupAction extends _$SetupAction {
       appSettingProvider.select((state) => state.showTrayTitle),
       (_, _) => _syncRuntimeTicker(),
     );
+    ref.listen(portalWindowVisualProvider, (_, _) => _syncRuntimeTicker());
     ref.listen(initProvider, (_, initialized) {
       if (initialized) {
         _initialized?.complete();
@@ -266,11 +281,30 @@ class SetupAction extends _$SetupAction {
     });
   }
 
-  bool get _isTrafficShown =>
-      ref.read(appVisibleProvider) ||
-      (system.isMacOS &&
-          !ref.read(safeModeProvider) &&
-          ref.read(appSettingProvider).showTrayTitle);
+  /// Whether the runtime and traffic UI can actually be seen right now.
+  ///
+  /// Android is gated on the Activity itself being resumed: the shared app
+  /// visibility flag also treats `inactive` as visible, which is true under
+  /// the notification shade or a system dialog covering the Activity. Desktop
+  /// is gated on the native window being visible (minimized/hidden is not) in
+  /// addition to the app's own visibility. The macOS tray title is native, but
+  /// refreshing it writes the same traffic providers the hidden dashboard
+  /// watches, so it must not keep the UI ticker alive while the window is out
+  /// of sight.
+  bool get _isUiShown {
+    if (system.isAndroid) {
+      return WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed &&
+          ref.read(appVisibleProvider);
+    }
+    if (system.isDesktop) {
+      return ref.read(appVisibleProvider) &&
+          ref.read(portalWindowVisualProvider).visible;
+    }
+    return ref.read(appVisibleProvider);
+  }
+
+  bool get _isTrafficShown => _isUiShown;
 
   SetupParams get _setupParams {
     final selectedMap = ref.read(selectedMapProvider);

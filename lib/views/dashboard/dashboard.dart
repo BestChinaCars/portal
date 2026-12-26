@@ -87,105 +87,107 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         ),
       );
     }
+    // The page shell mounts the one shared visual gate above DashboardView;
+    // classic cards and edit mode inherit it with the hero.
     return CommonScaffold(
       backgroundColor: DashboardColors.of(context).page,
-      // The hero screen carries its own header: a title bar with the page name,
-      // a mode toggle and the developer core-reset button is noise there.
-      title: editing
-          ? appLocalizations.editDashboard
-          : (hero ? '' : appLocalizations.dashboard),
-      actions: [if (!editing && !hero) const CoreStatusButton()],
-      confirmationAction: editing
-          ? IconButtonData(
-              glyph: AppGlyphs.check,
-              tooltip: appLocalizations.done,
-              onPressed: () => _setEditing(false, platform),
-            )
-          : null,
-      iconActions: [
-        // The original dashboard has no bottom island any more, and the island was where
-        // settings lived. A gear at the right edge of the bar, beside the core status and the
-        // mode toggle, keeps the way in where someone used to ClashX expects to find it.
-        if (!editing && !hero)
-          IconButtonData(
-            glyph: AppGlyphs.settings,
-            tooltip: appLocalizations.tools,
-            onPressed: () => openRootDestination(
-              context,
-              ref,
-              PageLabel.tools,
-              (_) => const ToolsView(),
+        // The hero screen carries its own header: a title bar with the page name,
+        // a mode toggle and the developer core-reset button is noise there.
+        title: editing
+            ? appLocalizations.editDashboard
+            : (hero ? '' : appLocalizations.dashboard),
+        actions: [if (!editing && !hero) const CoreStatusButton()],
+        confirmationAction: editing
+            ? IconButtonData(
+                glyph: AppGlyphs.check,
+                tooltip: appLocalizations.done,
+                onPressed: () => _setEditing(false, platform),
+              )
+            : null,
+        iconActions: [
+          // The original dashboard has no bottom island any more, and the island was where
+          // settings lived. A gear at the right edge of the bar, beside the core status and the
+          // mode toggle, keeps the way in where someone used to ClashX expects to find it.
+          if (!editing && !hero)
+            IconButtonData(
+              glyph: AppGlyphs.settings,
+              tooltip: appLocalizations.tools,
+              onPressed: () => openRootDestination(
+                context,
+                ref,
+                PageLabel.tools,
+                (_) => const ToolsView(),
+              ),
             ),
-          ),
-        if (mode != null && !hero && ref.watch(globalModeAllowedProvider))
-          IconButtonData(
-            glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
-            tooltip: '${appLocalizations.outboundMode}: ${mode.label}',
-            onPressed: () => ref
-                .read(setupActionProvider.notifier)
-                .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
-          ),
-        if (editable && !editing)
-          IconButtonData(
-            glyph: AppGlyphs.edit,
-            tooltip: appLocalizations.editDashboard,
-            onPressed: () => _setEditing(true, platform),
-          ),
-      ],
-      // The providers learn a resize a frame late, too late for the cards.
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final room = constraints.biggest / scale;
-          // A phone turned on its side is still a phone: the shorter side of the *layout*
-          // grows in landscape, which is what used to fool this into the wide layout. The
-          // density is decided by the physical shorter side instead, so the stacked cards
-          // stay stacked and fill the wide window — and a tablet or a desktop window, whose
-          // shorter side is already large, gets the columns it has room for.
-          // `MediaQuery.size` is already in logical points — dividing by the device pixel
-          // ratio again turned a phone's 389 pt into 250 and nothing was ever wide.
-          final view = MediaQuery.sizeOf(context);
-          final shortestSide = math.min(view.width, view.height);
-          final layout = DashboardDensity.of(room, shortest: shortestSide);
-          if (hero) {
+          if (mode != null && !hero && ref.watch(globalModeAllowedProvider))
+            IconButtonData(
+              glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
+              tooltip: '${appLocalizations.outboundMode}: ${mode.label}',
+              onPressed: () => ref
+                  .read(setupActionProvider.notifier)
+                  .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
+            ),
+          if (editable && !editing)
+            IconButtonData(
+              glyph: AppGlyphs.edit,
+              tooltip: appLocalizations.editDashboard,
+              onPressed: () => _setEditing(true, platform),
+            ),
+        ],
+        // The providers learn a resize a frame late, too late for the cards.
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final room = constraints.biggest / scale;
+            // A phone turned on its side is still a phone: the shorter side of the *layout*
+            // grows in landscape, which is what used to fool this into the wide layout. The
+            // density is decided by the physical shorter side instead, so the stacked cards
+            // stay stacked and fill the wide window — and a tablet or a desktop window, whose
+            // shorter side is already large, gets the columns it has room for.
+            // `MediaQuery.size` is already in logical points — dividing by the device pixel
+            // ratio again turned a phone's 389 pt into 250 and nothing was ever wide.
+            final view = MediaQuery.sizeOf(context);
+            final shortestSide = math.min(view.width, view.height);
+            final layout = DashboardDensity.of(room, shortest: shortestSide);
+            if (hero) {
+              return DashboardDensityScope(
+                density: DashboardDensity.mobile,
+                scale: scale,
+                child: const HeroDashboard(),
+              );
+            }
+            _wide = layout.isDesktop;
+            final arranged = editing
+                ? (chosen ? null : _editedArrangement)
+                : layout.isDesktop && !chosen
+                ? wideDashboardWidgetsOf(platform)
+                : null;
+            if (layout.isDesktop && !editing) {
+              return DashboardDensityScope(
+                density: layout,
+                scale: scale,
+                child: _WideCards(
+                  platform: platform,
+                  arranged: arranged,
+                  columns: dashboardColumnsOf(room.width),
+                  gap: gap,
+                ),
+              );
+            }
             return DashboardDensityScope(
               density: DashboardDensity.mobile,
               scale: scale,
-              child: const HeroDashboard(),
-            );
-          }
-          _wide = layout.isDesktop;
-          final arranged = editing
-              ? (chosen ? null : _editedArrangement)
-              : layout.isDesktop && !chosen
-              ? wideDashboardWidgetsOf(platform)
-              : null;
-          if (layout.isDesktop && !editing) {
-            return DashboardDensityScope(
-              density: layout,
-              scale: scale,
-              child: _WideCards(
+              child: _MobileDashboard(
                 platform: platform,
                 arranged: arranged,
-                columns: dashboardColumnsOf(room.width),
                 gap: gap,
+                editing: editing,
+                cardKeyOf: _cardKeyOf,
+                onDone: () => _setEditing(false, platform),
               ),
             );
-          }
-          return DashboardDensityScope(
-            density: DashboardDensity.mobile,
-            scale: scale,
-            child: _MobileDashboard(
-              platform: platform,
-              arranged: arranged,
-              gap: gap,
-              editing: editing,
-              cardKeyOf: _cardKeyOf,
-              onDone: () => _setEditing(false, platform),
-            ),
-          );
-        },
-      ),
-    );
+          },
+        ),
+      );
   }
 }
 

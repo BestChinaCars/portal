@@ -1,9 +1,85 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// How the dashboard's visuals may be painted right now.
+///
+/// The shared gate has three closed shapes besides stopping every ticker:
+///
+///  * [active] — every decorative clock runs at full speed.
+///  * [dimmed] — the window is visible but unfocused (desktop blur): the
+///    picture freezes and is drawn once through a static blur/dim.
+///  * [held] — the app is inactive/hidden/paused on Android, or has not
+///    reported `resumed` yet. The last painted frame is held untouched:
+///    no repaint, no visual-layer rebuild, no blur swap and no ticker.
+///  * [hidden] — the native window is hidden/minimized: the whole dashboard
+///    subtree keeps its state and layout but paints nothing at all, and no
+///    hidden blur layer is created.
+enum PortalVisualState { active, dimmed, held, hidden }
+
+/// Keeps UI-only event listeners and timers inside the shared visual gate.
+///
+/// Riverpod pauses `ref.watch` subscriptions under `TickerMode(false)`, but
+/// `ref.listen` and `ref.listenManual` callbacks keep firing. A widget that
+/// listens for visual updates (status holds, throttled counts, tutorial
+/// checks) mixes this in, skips work while [portalGateOpen] is false, and
+/// rehydrates from the latest provider value in [onPortalVisualResumed].
+/// The gate here is the data-eligibility gate ([PortalVisualFocusScope.dataListenableOf]):
+/// a visible reduced-motion screen still receives data updates; only hiding,
+/// backgrounding, blur, a covered route or an overlay pauses them.
+mixin PortalVisualGateAware<T extends StatefulWidget> on State<T> {
+  ValueListenable<bool>? _portalGate;
+  bool _portalGateOpen = true;
+
+  bool get portalGateOpen => _portalGateOpen;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final gate = PortalVisualFocusScope.dataListenableOf(context);
+    if (!identical(gate, _portalGate)) {
+      _portalGate?.removeListener(_onPortalGateChanged);
+      _portalGate = gate;
+      _portalGate?.addListener(_onPortalGateChanged);
+    }
+    _portalGateOpen = gate?.value ?? true;
+  }
+
+  void _onPortalGateChanged() {
+    final open = _portalGate?.value ?? true;
+    if (open == _portalGateOpen) return;
+    _portalGateOpen = open;
+    if (!mounted) return;
+    if (open) {
+      // Deferred: the gate can open from a build-phase dependency change, and
+      // rehydration may both setState and rehydrate provider caches.
+      scheduleMicrotask(() {
+        if (mounted && _portalGateOpen) onPortalVisualResumed();
+      });
+    } else {
+      onPortalVisualPaused();
+    }
+  }
+
+  /// Cancel UI-only timers here; never call setState while hidden.
+  void onPortalVisualPaused() {}
+
+  /// Read the latest provider state and repaint once here.
+  void onPortalVisualResumed() {}
+
+  @override
+  void dispose() {
+    _portalGate?.removeListener(_onPortalGateChanged);
+    _portalGate = null;
+    super.dispose();
+  }
+}
 
 /// A reference-counted lease for a covering overlay (tour, simple intro,
 /// exclusion editor) that hides the dashboard while it is on screen.
@@ -95,11 +171,11 @@ class _PortalOverlayPauseBoundaryState
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The one shared answer to "may the dashboard animate right now".
+/// The one shared answer to "may the dashboard animate right now" and,
+/// separately, "may the dashboard receive visual data right now".
 ///
-/// Both motion consumers — the cosmic porthole and the filter circuit — read
-/// the same condition, so one picture can never run while the other stops.
-/// The gate is open only when ALL of the following hold:
+/// The **animation** gate ([isActiveOf] / [activeListenableOf]) is open only
+/// when ALL of the following hold:
 ///
 ///  * the app is foreground: `AppLifecycleState.resumed`, strictly — the old
 ///    permissive `inactive` no longer counts;
@@ -111,7 +187,16 @@ class _PortalOverlayPauseBoundaryState
 ///    route (dialog, sheet) hides it on any enclosing navigator, and no
 ///    covering root overlay (tour, simple intro, exclusion editor) holds a
 ///    [PortalOverlayPause] token;
-///  * [TickerMode] is enabled and the reduced-motion preference is off.
+///  * the ambient [TickerMode] is enabled and the reduced-motion preference
+///    is off.
+///
+/// The **data** gate ([dataVisibleOf] / [dataListenableOf]) is the same
+/// lifecycle/window/page/route/overlay condition WITHOUT the ambient
+/// TickerMode and reduced-motion requirements: a visible reduced-motion
+/// screen keeps receiving live hub/connect/flow data while its animation
+/// clocks stay stopped. The subtree [TickerMode] follows this data gate (so
+/// Riverpod's `ref.watch` subscriptions are paused only when the screen is
+/// truly not visible), while motion consumers read the animation gate.
 ///
 /// Android and TV mount no window manager to publish into the provider, so
 /// it stays active there: lifecycle plus dashboard visibility gate them,
@@ -120,12 +205,11 @@ class _PortalOverlayPauseBoundaryState
 /// A connected portal that is visible stays alive at zero traffic: traffic
 /// intensity is a painting concern, never an eligibility one.
 ///
-/// Integration: mount ONE scope inside the dashboard page content — under the
-/// page's `PageActivityScope`/`TickerMode` wrappers and its `MaterialPage` —
-/// so the [activeListenableOf] value reflects dashboard-local state too. The
-/// filter circuit subscribes to [activeListenableOf] to pause/restart its
-/// expiry timer on every transition, and each of its callbacks should still
-/// re-check [isActiveOf] as a fail-safe. A widget mounted without any scope
+/// Integration: the page shell (`lib/pages/home.dart`) mounts ONE scope per
+/// dashboard page, above `DashboardView`/`HeroDashboard` and every
+/// provider-watching parent, under the page's
+/// `PageActivityScope`/`TickerMode` wrappers and its `MaterialPage`. No
+/// dashboard branch mounts its own scope. A widget mounted without any scope
 /// is treated as ineligible: a gate that defaults open is not a gate.
 class PortalVisualFocusScope extends ConsumerStatefulWidget {
   const PortalVisualFocusScope({super.key, required this.child});
@@ -163,6 +247,60 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
         ?.listenable;
   }
 
+  /// How the visuals should be painted right now (active, static dimmed,
+  /// held or hidden). Registers a dependency on the scope, so a widget that
+  /// paints differently per state rebuilds when the state changes. Without
+  /// a scope the dashboard is ineligible for animation (static dimmed).
+  static PortalVisualState visualStateOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<_PortalFocusScope>()
+            ?.visualState ??
+        PortalVisualState.dimmed;
+  }
+
+  /// The paint state as a [ValueListenable] for painters that must stop
+  /// without registering an inherited dependency (the gateway). Null when no
+  /// scope encloses the context.
+  static ValueListenable<PortalVisualState>? visualStateListenableOf(
+    BuildContext context,
+  ) {
+    return context
+        .getInheritedWidgetOfExactType<_PortalFocusScope>()
+        ?.visualListenable;
+  }
+
+  /// Visual **data** eligibility for dashboard lanes (hub rate, connect/flow
+  /// state, server rows). This deliberately excludes animation-disabling
+  /// conditions: a visible, focused dashboard with reduced motion still
+  /// receives data updates while its animation clocks stay stopped. It
+  /// requires the app resumed, the native window visible and focused, the
+  /// dashboard page active, no covering route and no overlay pause.
+  ///
+  /// Registers an inherited dependency on the scope and on the page/route
+  /// conditions, so a builder using it rebuilds when data eligibility flips;
+  /// it does **not** depend on `TickerMode` or reduced motion, so neither can
+  /// freeze data. Returns false when no [PortalVisualFocusScope] encloses
+  /// the context.
+  static bool dataVisibleOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
+    if (scope == null) return false;
+    return scope.dataListenable.value && _locallyDataVisible(context);
+  }
+
+  /// The same data-eligibility gate as a [ValueListenable] for lane timers
+  /// and non-building consumers. Establishes no build dependency; null when
+  /// no scope encloses the context.
+  static ValueListenable<bool>? dataListenableOf(BuildContext context) {
+    return context
+        .getInheritedWidgetOfExactType<_PortalFocusScope>()
+        ?.dataListenable;
+  }
+
+  static bool _locallyDataVisible(BuildContext context) =>
+      PageActivityScope.isActiveOf(context) &&
+      !_coveredByRoute(context) &&
+      !PortalOverlayPause.instance.isPaused;
+
   static bool _locallyActive(BuildContext context) =>
       _localConditionsOf(context) &&
       !_coveredByRoute(context) &&
@@ -197,37 +335,54 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
 class _PortalFocusScope extends InheritedWidget {
   const _PortalFocusScope({
     required this.active,
+    required this.dataActive,
+    required this.visualState,
     required this.listenable,
+    required this.dataListenable,
+    required this.visualListenable,
     required super.child,
   });
 
   /// Snapshot of the gate at this build; mutating [listenable] does not
   /// change it, which is what makes [updateShouldNotify] meaningful.
   final bool active;
+  final bool dataActive;
+  final PortalVisualState visualState;
   final ValueListenable<bool> listenable;
+  final ValueListenable<bool> dataListenable;
+  final ValueListenable<PortalVisualState> visualListenable;
 
   @override
   bool updateShouldNotify(_PortalFocusScope oldWidget) =>
-      active != oldWidget.active;
+      active != oldWidget.active ||
+      dataActive != oldWidget.dataActive ||
+      visualState != oldWidget.visualState;
 }
 
 class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
     with WidgetsBindingObserver {
   final ValueNotifier<bool> _active = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _dataActive = ValueNotifier<bool>(false);
+  final ValueNotifier<PortalVisualState> _visualState =
+      ValueNotifier<PortalVisualState>(PortalVisualState.held);
 
+  AppLifecycleState? _lifecycleState;
   bool _appResumed = false;
 
   /// Dashboard-local conditions at the scope's own position, re-read with
   /// dependency registration on every [didChangeDependencies].
   bool _localConditions = false;
+  bool _localDataConditions = false;
   bool _routeCovered = false;
+  bool _ambientTickerEnabled = true;
+  ValueListenable<TickerModeData>? _tickerModeValues;
   PortalWindowVisual _visual = (visible: true, focused: true);
 
   @override
   void initState() {
     super.initState();
-    _appResumed =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _appResumed = _lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     PortalOverlayPause.instance.listenable.addListener(_onOverlayPauseChanged);
     _reconcile();
@@ -277,31 +432,92 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
     _appResumed = state == AppLifecycleState.resumed;
     _reconcile();
+  }
+
+  /// What the closed gate looks like: visible-but-unfocused is a static
+  /// blur; a minimized window paints nothing; a lifecycle that is not
+  /// `resumed` while the window state is unchanged holds the last frame.
+  PortalVisualState _wantedVisualState(bool gateOpen) {
+    if (!_visual.visible) return PortalVisualState.hidden;
+    final lifecycle = _lifecycleState;
+    if (lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
+      return PortalVisualState.held;
+    }
+    if (!_visual.focused) return PortalVisualState.dimmed;
+    if (gateOpen) return PortalVisualState.active;
+    // A not-yet-reported or inactive lifecycle on a window that still
+    // claims focus is Android inactive/screen-off: hold the last frame.
+    if (!_appResumed) return PortalVisualState.held;
+    // Resumed, visible and focused, yet the local gate closed (covered
+    // route or overlay, inactive page, reduced motion): static blur.
+    return PortalVisualState.dimmed;
   }
 
   void _reconcile() {
     // A sibling overlay can release its pause lease during unmount, after
     // this scope's element is deactivated. Use the cached window snapshot
     // instead of an ancestor lookup so that notification stays safe.
-    final wanted = _appResumed &&
+    final base = _appResumed &&
         _visual.visible &&
         _visual.focused &&
-        _localConditions &&
         !_routeCovered &&
         !PortalOverlayPause.instance.isPaused;
-    if (_active.value == wanted) return;
-    _active.value = wanted;
+    final wanted = base && _localConditions;
+    final wantedData = base && _localDataConditions;
+    final wantedState = _wantedVisualState(wanted);
+    final visualChanged = _visualState.value != wantedState;
+    final activeChanged = _active.value != wanted;
+    final dataChanged = _dataActive.value != wantedData;
+    if (!visualChanged && !activeChanged && !dataChanged) return;
+    // Publish eligibility before the animation flag so listeners reacting to
+    // either gate already see the new paint state.
+    if (dataChanged) _dataActive.value = wantedData;
+    if (visualChanged) _visualState.value = wantedState;
+    // Make the subtree TickerMode effective BEFORE the animation notifier
+    // fires: otherwise a circuit/bus ticker started by that listener is still
+    // muted, schedules its first tick one frame late, and restarts its phase
+    // at zero on the first resumed frame. Outside the build phase we can
+    // update TickerMode's public notifiers synchronously; inside a build we
+    // defer to a microtask.
+    _syncTickerMode();
+    if (activeChanged) _active.value = wanted;
     if (!mounted) return;
     setState(() {});
+  }
+
+  void _syncTickerMode() {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      scheduleMicrotask(() {
+        if (mounted) _applyTickerModeNow();
+      });
+      return;
+    }
+    _applyTickerModeNow();
+  }
+
+  void _applyTickerModeNow() {
+    final enabled = _dataActive.value && _ambientTickerEnabled;
+    final valuesNotifier = _tickerModeValues;
+    final next = TickerModeData(enabled: enabled, forceFrames: false);
+    if (valuesNotifier is ValueNotifier<TickerModeData> &&
+        valuesNotifier.value != next) {
+      valuesNotifier.value = next;
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _visual = ref.read(portalWindowVisualProvider);
+    _ambientTickerEnabled = TickerMode.valuesOf(context).enabled;
     _localConditions = PortalVisualFocusScope._localConditionsOf(context);
+    _localDataConditions = PageActivityScope.isActiveOf(context);
     _syncRouteSubscriptions(context);
     _reconcile();
   }
@@ -316,10 +532,40 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
       _visual = next;
       _reconcile();
     });
+    final active = _active.value;
+    final dataActive = _dataActive.value;
+    final visualState = _visualState.value;
     return _PortalFocusScope(
-      active: _active.value,
+      active: active,
+      dataActive: dataActive,
+      visualState: visualState,
       listenable: _active,
-      child: widget.child,
+      dataListenable: _dataActive,
+      visualListenable: _visualState,
+      child: Visibility(
+        // Hidden/minimized window: keep state and layout, paint nothing.
+        // Visible states are a no-op fast path (no opacity layer).
+        visible: visualState != PortalVisualState.hidden,
+        maintainState: true,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainSemantics: false,
+        maintainInteractivity: false,
+        child: TickerMode(
+          // TickerMode also pauses Riverpod's ref.watch subscriptions, so it
+          // follows the DATA eligibility gate, not the animation gate:
+          // reduced motion must keep live data updating while every
+          // animation clock (gateway, circuit, bus, shimmer, sway) stops
+          // through the animation gate/its own reduced-motion branch.
+          enabled: dataActive,
+          child: Builder(
+            builder: (context) {
+              _tickerModeValues = TickerMode.getValuesNotifier(context);
+              return widget.child;
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -327,7 +573,10 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
   void dispose() {
     PortalOverlayPause.instance.listenable.removeListener(_onOverlayPauseChanged);
     WidgetsBinding.instance.removeObserver(this);
+    _tickerModeValues = null;
     _active.dispose();
+    _dataActive.dispose();
+    _visualState.dispose();
     super.dispose();
   }
 }
