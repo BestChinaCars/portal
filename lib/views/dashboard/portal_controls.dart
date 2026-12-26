@@ -663,7 +663,7 @@ final portalDisplayProvider = NotifierProvider<PortalDisplayNotifier, int>(
   PortalDisplayNotifier.new,
 );
 
-/// The strip's visual filter focus: the last chip the owner tapped.
+/// The strip's visual filter focus: the last chip or card the owner tapped.
 ///
 /// Purely visual — it frames the matching visible corner card even when its
 /// traffic is idle, switches the card's rate to the split ↑/↓ form and takes
@@ -682,6 +682,20 @@ class PortalFilterFocusNotifier extends Notifier<String?> {
 final portalFilterFocusProvider =
     NotifierProvider<PortalFilterFocusNotifier, String?>(
       PortalFilterFocusNotifier.new,
+    );
+
+/// Card taps request strip movement separately from visual focus so tapping
+/// the same focused card again can still reveal its chip after a manual drag.
+class PortalCardChipScrollNotifier extends Notifier<(String, int)?> {
+  @override
+  (String, int)? build() => null;
+
+  void request(String name) => state = (name, (state?.$2 ?? 0) + 1);
+}
+
+final portalCardChipScrollProvider =
+    NotifierProvider<PortalCardChipScrollNotifier, (String, int)?>(
+      PortalCardChipScrollNotifier.new,
     );
 
 /// Tap regions that belong to the filter-focus interaction: the strip, the
@@ -4167,6 +4181,8 @@ class _GroupStrip extends ConsumerStatefulWidget {
 
 class _GroupStripState extends ConsumerState<_GroupStrip> {
   final _controller = ScrollController();
+  final _viewportKey = GlobalKey();
+  final _chipKeys = <String, GlobalKey>{};
   var _canBack = false;
   var _canForward = false;
 
@@ -4229,8 +4245,41 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     }
   }
 
+  void _revealChip(String name) {
+    if (!mounted || !_controller.hasClients || system.isTV) return;
+    final chip = _chipKeys[name]?.currentContext?.findRenderObject();
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    if (chip is! RenderBox ||
+        viewport is! RenderBox ||
+        !chip.hasSize ||
+        !viewport.hasSize) {
+      return;
+    }
+    final center = chip.localToGlobal(
+      Offset(chip.size.width / 2, 0),
+      ancestor: viewport,
+    );
+    final position = _controller.position;
+    final offset = (position.pixels + center.dx - viewport.size.width / 2)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((offset - position.pixels).abs() < 1) return;
+    _controller.animateTo(
+      offset,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(portalCardChipScrollProvider, (previous, next) {
+      if (next == null || system.isTV) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(portalCardChipScrollProvider) == next) {
+          _revealChip(next.$1);
+        }
+      });
+    });
     final theme = Theme.of(context);
     // The strip picks which split-tunnel filter the network mode's list is drawn under, and
     // the filters come from the engine's own config. Without a usable engine format there are
@@ -4268,6 +4317,8 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
       filters.hidden,
       filters.order,
     );
+    final visibleNames = {for (final group in groups) group.name};
+    _chipKeys.removeWhere((name, _) => !visibleNames.contains(name));
     final display = ref.watch(portalDisplayProvider);
     final active = ref.watch(portalGroupProvider) ?? groups.firstOrNull?.name;
     final visualFocus = ref.watch(portalFilterFocusProvider);
@@ -4330,6 +4381,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
           ),
         Expanded(
           child: GestureDetector(
+            key: _viewportKey,
             onDoubleTap: system.isTV ? null : _cycleDisplay,
             // Tapping the strip's own blank space clears only the visual
             // filter focus; the group/server-list selection never moves.
@@ -4475,6 +4527,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                 ? tutorialKeys[TutorialTarget.chip]
                                 : null,
                             child: Padding(
+                              key: _chipKeys.putIfAbsent(item.name, GlobalKey.new),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 3,
                               ),

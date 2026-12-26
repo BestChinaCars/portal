@@ -464,19 +464,29 @@ class _GatewayPainter extends CustomPainter {
     final flow = turn * 0.5;
 
     // Depth layering: some of the sky passes in front of a planet, some behind it.
-    void paintStars(bool front) {
+    void paintStars(bool front, {bool outside = false}) {
       for (final star in space.stars.where((s) => s.front == front)) {
+        if (outside && (!star.escapes || closing)) continue;
         final phase = star.z + flow * star.speed;
         final epoch = phase.floorToDouble();
         final z = phase - epoch;
         final angle =
             star.angle + (_noise(star.seed + epoch * 17.31) - 0.5) * 0.9;
-        final distance = skyR * 0.98 * z * z;
+        final distance = PortalSkyGeometry.starRadius(
+          skyRadius: skyR,
+          depth: z,
+          escapes: star.escapes && !closing,
+        );
         final offset = Offset(
           center.dx + math.cos(angle) * distance,
           center.dy + math.sin(angle) * distance,
         );
-        final edge = math.min(1.0, (1.0 - z) / 0.08);
+        // Escaping stars keep their light through the rim; only fade near
+        // the end of their journey, already far out on the page.
+        final edge = math.min(
+          1.0,
+          (1.0 - z) / (star.escapes && !closing ? 0.035 : 0.08),
+        );
         final twinkle = 0.55 + 0.45 * math.sin(turn * 4.5 + angle * 9);
         final alpha = ((0.15 + 0.85 * z) * edge * twinkle).clamp(0.0, 1.0);
 
@@ -487,7 +497,12 @@ class _GatewayPainter extends CustomPainter {
         final beforePhase = star.z + (flow - 0.075) * star.speed;
         final zBefore = beforePhase - beforePhase.floorToDouble();
         if (beforePhase.floorToDouble() == epoch) {
-          final trail = skyR * 0.98 * (z * z - zBefore * zBefore);
+          final previousDistance = PortalSkyGeometry.starRadius(
+            skyRadius: skyR,
+            depth: zBefore,
+            escapes: star.escapes && !closing,
+          );
+          final trail = distance - previousDistance;
           if (trail > 0.6) {
             final tail = Offset(
               center.dx + math.cos(angle) * (distance - trail),
@@ -599,6 +614,8 @@ class _GatewayPainter extends CustomPainter {
       );
     }
 
+    paintStars(true);
+
     if (ignite < 1) {
       // Opening: a shock ring runs out from the core and the sky brightens, so the
       // moment of connection is visible instead of merely being "on".
@@ -649,6 +666,21 @@ class _GatewayPainter extends CustomPainter {
         ..strokeWidth = 1.4
         ..color = portal.withValues(alpha: 0.55),
     );
+
+    if (!closing) {
+      // Paint only the portion beyond the sky, keeping nebulae, planets,
+      // comets and the inner star depth order inside the original disc clip.
+      // The oversized outer rect includes the full 1.65-radius flight path.
+      final outside = Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Rect.fromCircle(center: center, radius: radius * 3))
+        ..addOval(skyRect);
+      canvas.save();
+      canvas.clipPath(outside);
+      paintStars(false, outside: true);
+      paintStars(true, outside: true);
+      canvas.restore();
+    }
   }
 
   void _paintHole(Canvas canvas, Offset center, double radius) {
@@ -689,6 +721,7 @@ typedef _Star = ({
   double size,
   double seed,
   bool front,
+  bool escapes,
 });
 typedef _Comet = ({
   double x,
@@ -747,6 +780,8 @@ class _SpaceField {
           size: 0.4 + random.nextDouble() * 1.2,
           seed: random.nextDouble() * 10000,
           front: random.nextDouble() < 0.28,
+          // Exactly half escape for every newly generated constellation.
+          escapes: i.isEven,
         ),
     ];
 
@@ -824,6 +859,14 @@ class _SpaceField {
 ///  * [nebulaSpot] sways a nebula slowly around its base spot — gentle
 ///    motion that never leaves the rim.
 abstract final class PortalSkyGeometry {
+  /// Quadratic perspective used by both the head and its motion-blur tail.
+  /// Escaping stars cross the rim around depth 0.79 and keep flying outward.
+  static double starRadius({
+    required double skyRadius,
+    required double depth,
+    required bool escapes,
+  }) => skyRadius * (escapes ? 1.65 : 0.98) * depth * depth;
+
   static const cometSectorCount = 8;
   static const cometSectorStride = 3;
   static const planetSectorCount = 8;

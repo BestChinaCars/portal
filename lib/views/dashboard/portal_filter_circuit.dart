@@ -765,6 +765,9 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                         ref
                             .read(portalFilterFocusProvider.notifier)
                             .select(flow.name);
+                        ref
+                            .read(portalCardChipScrollProvider.notifier)
+                            .request(flow.name);
                       }
                       if (_detailName == (flow.name, flow.target)) {
                         _closeDetails();

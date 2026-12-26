@@ -115,6 +115,7 @@ void main() {
     bool reduceMotion = false,
     bool betaDirect = false,
     DateTime Function()? clock,
+    List<String>? filterNames,
   }) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(() {
@@ -154,10 +155,17 @@ void main() {
     container.listen(currentProfileIdProvider, (_, _) {});
     container.read(currentProfileIdProvider.notifier).value = 1;
     container.listen(groupsProvider, (_, _) {});
-    container.read(groupsProvider.notifier).value = indexGroupMembers([
-      _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
-      _group('Beta', ['Node B'], now: betaDirect ? 'DIRECT' : 'Node B'),
-    ]);
+    container.read(groupsProvider.notifier).value = indexGroupMembers(
+      filterNames == null
+          ? [
+              _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
+              _group('Beta', ['Node B'], now: betaDirect ? 'DIRECT' : 'Node B'),
+            ]
+          : [
+              for (final (index, name) in filterNames.indexed)
+                _group(name, ['Node $index'], now: 'Node $index'),
+            ],
+    );
     container.read(appSettingProvider.notifier).update(
       (s) => s.copyWith(
         portalPingRulesEnabled: false,
@@ -170,22 +178,34 @@ void main() {
         .update((state) => state.copyWith(mode: Mode.rule));
     final now = clock?.call() ?? DateTime.now();
     final sink = container.read(portalFlowProvider.notifier);
-    sink.onRequest(
-      _connection('a', ['Node A', 'Auto']),
-      now.subtract(const Duration(seconds: 1)),
-    );
-    sink.onRequest(
-      _connection(
-        'b',
-        ['Node B', 'Beta'],
-        metadata: const Metadata(host: 'panel-host.example'),
-      ),
-      now.subtract(const Duration(seconds: 1)),
-    );
-    sink.onTraffic({
-      'a': (upload: 4096, download: 0),
-      'b': (upload: 0, download: 2048),
-    }, now);
+    if (filterNames == null) {
+      sink.onRequest(
+        _connection('a', ['Node A', 'Auto']),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      sink.onRequest(
+        _connection(
+          'b',
+          ['Node B', 'Beta'],
+          metadata: const Metadata(host: 'panel-host.example'),
+        ),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      sink.onTraffic({
+        'a': (upload: 4096, download: 0),
+        'b': (upload: 0, download: 2048),
+      }, now);
+    } else {
+      for (final (index, name) in filterNames.indexed) {
+        sink.onRequest(
+          _connection('$index', ['Node $index', name]),
+          now.subtract(const Duration(seconds: 1)),
+        );
+        sink.onTraffic({
+          '$index': (upload: 1024 * (index + 1), download: 0),
+        }, now);
+      }
+    }
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -237,6 +257,99 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 10));
   }
+
+  testWidgets('a card brings its off-screen chip into the filter strip', (
+    tester,
+  ) async {
+    final names = [for (var index = 0; index < 10; index++) 'Filter $index'];
+    final container = await pumpHero(
+      tester,
+      size: const Size(450, 900),
+      filterNames: names,
+    );
+    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+    final controller = tester.widget<SingleChildScrollView>(strip).controller!;
+    final viewport = tester.getRect(strip);
+    expect(controller.position.maxScrollExtent, greaterThan(0));
+    expect(tester.getRect(chip('Filter 9')).left, greaterThan(viewport.right));
+    final selection = container.read(portalSelectionProvider);
+    final pending = container.read(portalPendingProvider);
+    final bypass = container.read(portalBypassProvider);
+    final group = container.read(portalGroupProvider);
+
+    Future<void> tapCard(String name) async {
+      await tester.tapAt(
+        tester.getCenter(card(name)),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(container.read(portalFilterFocusProvider), name);
+      final rect = tester.getRect(chip(name));
+      expect(rect.left, greaterThanOrEqualTo(viewport.left - 1));
+      expect(rect.right, lessThanOrEqualTo(viewport.right + 1));
+      expect(container.read(portalSelectionProvider), selection);
+      expect(container.read(portalPendingProvider), pending);
+      expect(container.read(portalBypassProvider), bypass);
+      expect(container.read(portalGroupProvider), group);
+    }
+
+    await tapCard('Filter 9');
+    expect(controller.offset, greaterThan(0));
+    // Partially clipped chips must be fully brought back, not left at the edge.
+    final partialOffset = controller.offset +
+        tester.getRect(chip('Filter 4')).left - viewport.left + 40;
+    controller.jumpTo(partialOffset);
+    await tester.pump();
+    expect(tester.getRect(chip('Filter 4')).left, lessThan(viewport.left));
+    expect(tester.getRect(chip('Filter 4')).right, greaterThan(viewport.left));
+    await tapCard('Filter 4');
+    final centeredChip = find.ancestor(
+      of: chip('Filter 4'),
+      matching: find.byType(ChoiceChip),
+    ).first;
+    expect(tester.getRect(centeredChip).center.dx,
+        closeTo(viewport.center.dx, 2));
+    await tapCard('Filter 1');
+    expect(controller.offset, lessThan(350));
+    // Selecting the same card again must work after a manual strip scroll.
+    await tapCard('Filter 9');
+    controller.jumpTo(0);
+    await tester.pump();
+    expect(tester.getRect(chip('Filter 9')).left, greaterThan(viewport.right));
+    await tapCard('Filter 9');
+    // Direct chip taps continue to select the chip without a card request.
+    await tester.tapAt(tester.getCenter(chip('Filter 8')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(portalFilterFocusProvider), 'Filter 8');
+    expect(tester.takeException(), isNull);
+    await close(tester);
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('TV card taps never request a strip scroll', (tester) async {
+    system.setTVForTesting(true);
+    addTearDown(() => system.setTVForTesting(false));
+    final names = [for (var index = 0; index < 10; index++) 'Filter $index'];
+    final container = await pumpHero(
+      tester,
+      size: const Size(450, 900),
+      filterNames: names,
+    );
+    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+    expect(tester.widget<Wrap>(strip), isA<Wrap>());
+    expect(container.read(portalCardChipScrollProvider), isNull);
+    await tester.tapAt(tester.getCenter(card('Filter 9')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(portalFilterFocusProvider), isNull);
+    expect(container.read(portalCardChipScrollProvider), isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 
   testWidgets(
     'blank taps clear only the visual focus on narrow touch and wide desktop',

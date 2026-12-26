@@ -245,7 +245,12 @@ class SetupAction extends _$SetupAction {
       final status = record.value;
       if (status.active && _startTime == null) {
         unawaited(_adoptRunningPortal());
-      } else if (!status.active && !status.busy && _startTime != null) {
+      } else if (!status.active &&
+          !status.busy &&
+          _startTime != null &&
+          !ref.read(suspendProvider)) {
+        // A park on an excluded SSID closes the native listener; the run
+        // stays alive so leaving the SSID resumes automatically.
         _setLocalRunning(false);
       }
     }
@@ -376,7 +381,9 @@ class SetupAction extends _$SetupAction {
       return;
     }
     if (status.phase == 'Off' || status.phase == 'Failed') {
-      if (_startTime != null) _setLocalRunning(false);
+      if (_startTime != null && !ref.read(suspendProvider)) {
+        _setLocalRunning(false);
+      }
     }
   }
 
