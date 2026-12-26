@@ -281,3 +281,15 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-MAIN-046. `PATCH` advanced 322 -> 323, VERSION '0.8.01'; recomputed Android versionCode `2026127323`.
 - Verification: driver tests and main replay passed.
+
+
+## 105-polish-focus-suspend.patch
+
+- Requirement: R-MAIN-047. Product commit `9428f6fb` (8 product paths); patch SHA-256 `875e1ac4463acaa510614de1f8b668747ebb07351389c4b8e190155efd3cb4e6`, 31447 bytes.
+- Change: DIRECT aggregate card footer — Direct caption bottom-left and the single aggregate kB/s bottom-right, per-service rows carry no rates; two-way visual focus between a filter chip and its card (blank tap clears both; TV cards stay inert); rounded corners (~4 dp fillets) on the side-bus/portal tracks; heavier (w700 headline) session KB/MB counter on the portal; suspended tunnel blurs the portal behind the Wi-Fi off glyph and stops its clock.
+- Verification: dashboard suite 617 passed; analyzer clean; `git diff --check` clean; main replay passed.
+
+## Release driver patch 324 (pipeline-only)
+
+- Requirement: R-MAIN-048. `PATCH` advanced 323 -> 324; recomputed Android versionCode `2026127324`.
+- Verification: driver tests and main replay passed.

@@ -318,3 +318,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 
 - Source: owner freeze order for the 323 verification build.
 - Status: pipeline-only; recomputed Android versionCode 2026127323.
+
+
+## R-MAIN-047: Final 0.8.01 UI polish (DIRECT footer, two-way focus, rounded corners, counter font, suspended blur)
+
+- Source: owner messages 27 Dec 00:55-01:04.
+- Status: product commit `9428f6fb`, patch 105; dashboard 617 passed.
+
+## R-MAIN-048: Advance the release driver to patch 324
+
+- Status: pipeline-only; recomputed Android versionCode 2026127324.

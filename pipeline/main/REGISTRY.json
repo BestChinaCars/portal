@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "6dbb7c9cdb0289abef423ab66a705c9c01e82690",
+ "product_tree": "5d5e3d6ce1fdf520888b0a6087c4b927b87fc928",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2217,6 +2217,24 @@
    ],
    "sha256": "a77d784f66310454f7663926223644b36148c71bd0b995d20cc24f10f9736cd6",
    "bytes": 3098
+  },
+  {
+   "id": "polish-focus-suspend",
+   "file": "105-polish-focus-suspend.patch",
+   "title": "DIRECT footer, two-way card/chip focus, rounded wire corners, bolder session counter, suspended blur",
+   "requirement": "R-MAIN-047: owner final 0.8.01 edits of 27 Dec 00:55-01:04 \u2014 DIRECT card: Direct caption at the bottom with the sole aggregate kB/s opposite, no per-service rates; card tap selects its chip and a chip tap selects its card, blank tap clears both (TV cards stay inert); connection-line corners slightly rounded; the portal KB/MB session counter in a heavier, bolder face; a suspended tunnel blurs the portal over the Wi-Fi off glyph.",
+   "paths": [
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/portal_gateway.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_filter_circuit_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_hub_hidden_gate_test.dart"
+   ],
+   "sha256": "875e1ac4463acaa510614de1f8b668747ebb07351389c4b8e190155efd3cb4e6",
+   "bytes": 31447
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
