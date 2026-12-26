@@ -194,6 +194,12 @@ class AboutView extends ConsumerWidget {
                 url: 'https://github.com/$_upstreamRepository',
                 label: 'github.com/$_upstreamRepository',
               ),
+              _buildLinkItem(
+                glyph: AppGlyphs.code,
+                title: context.appLocalizations.aboutPortal,
+                url: 'https://github.com/$repository',
+                label: 'github.com/$repository',
+              ),
             ],
           ),
           generateSection(
