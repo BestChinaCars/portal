@@ -211,3 +211,16 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-034. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 316 → 317 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
 - Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 317 = 2026127317`, suffix 317, greater than patch 316's `2026127316` — monotonic.
 - Verification: `python3 pipeline/release/test_build_release.py` passed 43 tests; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `46fdcf44f19543390ad70b572f41fc5d5d334fe2`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
+
+
+## 99-visual-lifecycle-gates.patch
+
+- Requirement: R-MAIN-035. Product commit `12dc31cd` (36 product paths); patch SHA-256 `90c96ed8ea348d865d569c63d1518558fc49499af6e966224361edae12c57c68`, 367801 bytes.
+- Change: dashboard visual effects, active polling and the tutorial follow timer are gated on real foreground and window visibility — Android requires the Activity to be resumed, desktop requires the window to be visible (the tour also requires focus) — so hidden, minimized or blurred UI mounts no tickers and runs no polls; the two new dashboard view files (`portal_direct_bus.dart`, `portal_route_country.dart`) join the frozen lint baseline; tests and lint-baseline additions ride with the product change. This is a test-only candidate: no build, installation or publication.
+- Verification: parent ran the Flutter suite 740/740 and `flutter analyze` clean in this integrated tree, and the lint-baseline test 5/5; full main replay passed; `git diff --check` clean. No platform build or packaging was run; installed behavior was not tested.
+
+## Release driver patch 318 (pipeline-only)
+
+- Requirement: R-MAIN-036. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 317 → 318 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
+- Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 318 = 2026127318`, suffix 318, greater than patch 317's `2026127317` — monotonic.
+- Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports zero differing paths, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.

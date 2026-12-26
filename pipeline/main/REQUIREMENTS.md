@@ -240,3 +240,18 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set release driver `PATCH = 317` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003` and `VERSION` stays `0.8.01`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly.
 - Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
 - Status: pipeline-only commit on `fix/0.8.01-ui-integration` (registry commit, same pattern as `300c126b`); recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 317 = 2026127317`, suffix 317, greater than patch 316's `2026127316`. Driver tests and main replay passed. No platform build or packaging was run.
+
+
+## R-MAIN-035: Gate dashboard visuals, polling and the tour follow timer on real visibility
+
+- Source: owner freeze order for the integrated 0.8.01 UI+energy test-only candidate: UI A+B plus lifecycle poll/tour gates are frozen atop patch 98 as a test-only candidate; independent source reviews remain pending and no build, install or publication is authorized.
+- Requirement: dashboard visual effects, active polling and the tutorial follow timer run only while the UI can actually be seen — Android requires the Activity to be resumed, desktop requires the visible window (the tour also requires focus); a hidden, minimized or blurred screen mounts no tickers and runs no polls; register the two new dashboard view files in the lint baseline.
+- Acceptance: parent-run Flutter suite 740/740, `flutter analyze` clean, lint baseline 5/5, full main replay with zero differing paths and reverse pass, `git diff --check` clean.
+- Status: product commit `12dc31cd`, patch 99. Parent ran the integrated suite 740/740 and analyzer clean; main replay passed. Test-only candidate: no build, installation, publication or push; mixed subscription lane untouched and independent source reviews not yet complete.
+
+## R-MAIN-036: Advance the release driver to patch 318
+
+- Source: owner freeze order for the integrated 0.8.01 UI+energy test-only candidate: the freeze rides the same `0.8.01` version, and every release build needs a fresh monotonic Android versionCode.
+- Requirement: set release driver `PATCH = 318` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003` and `VERSION` stays `0.8.01`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly.
+- Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
+- Status: pipeline-only commit on `fix/0.8.01-ui-integration` (registry commit, same pattern as `7d45df1d`); recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 318 = 2026127318`, suffix 318, greater than patch 317's `2026127317`. Driver tests and main replay passed. No platform build or packaging was run.
