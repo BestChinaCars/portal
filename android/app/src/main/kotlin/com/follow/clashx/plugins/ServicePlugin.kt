@@ -185,9 +185,23 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         @Volatile
         var appChannel: MethodChannel? = null
 
+        // Test seam for the main-thread hop: a JVM unit test injects a recorder here because
+        // the mockable android.jar has no real Looper to observe. Null = production posting.
+        @Volatile
+        var mainThreadPoster: ((Runnable) -> Unit)? = null
+
         fun notifyPingRequested(): Boolean {
             val channel = appChannel ?: return false
-            channel.invokeMethod("pingRequested", null)
+            // The receiver's handlePingAction runs on a worker thread, and the channel must
+            // reach the main thread before invoking — the same hop as the ping events below.
+            val poster = mainThreadPoster
+            if (poster != null) {
+                poster(Runnable { channel.invokeMethod("pingRequested", null) })
+            } else {
+                Handler(Looper.getMainLooper()).post {
+                    channel.invokeMethod("pingRequested", null)
+                }
+            }
             return true
         }
 

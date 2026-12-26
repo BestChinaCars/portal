@@ -3,21 +3,27 @@ package com.follow.clashx
 import com.follow.clashx.plugins.ServicePlugin
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
 import java.nio.ByteBuffer
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-private class RecordingMessenger : BinaryMessenger {
+private class RecordingMessenger(
+    private val onSend: (() -> Unit)? = null,
+) : BinaryMessenger {
     val sent = mutableListOf<String>()
 
     override fun send(channel: String, message: ByteBuffer?) {
+        onSend?.invoke()
         sent += channel
     }
 
     override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {
+        onSend?.invoke()
         sent += channel
     }
 
@@ -42,6 +48,7 @@ class ServicePluginPingTest {
     @After
     fun reset() {
         ServicePlugin.appChannel = null
+        ServicePlugin.mainThreadPoster = null
     }
 
     private fun binding(): FlutterPlugin.FlutterPluginBinding {
@@ -75,5 +82,30 @@ class ServicePluginPingTest {
         ServicePlugin.appChannel = null
 
         assertFalse(ServicePlugin.notifyPingRequested())
+    }
+
+    @Test
+    fun `the shade ping posts the channel call to the main thread and delivers it there`() {
+        // The receiver's handlePingAction is a suspend worker: the request must hop to the
+        // main thread before the channel call, exactly like the neighboring ping events.
+        var posted: Runnable? = null
+        var deliveredOn: Thread? = null
+        val messenger = RecordingMessenger { deliveredOn = Thread.currentThread() }
+        ServicePlugin.appChannel = MethodChannel(messenger, ServicePlugin.SERVICE_CHANNEL)
+        ServicePlugin.mainThreadPoster = { runnable -> posted = runnable }
+
+        val worker = Thread { ServicePlugin.notifyPingRequested() }
+        worker.start()
+        worker.join()
+
+        assertNotNull("the call must be posted, never invoked on the worker thread", posted)
+        assertNull("nothing may reach the channel before the main-thread hop runs", deliveredOn)
+
+        val main = Thread { posted!!.run() }
+        main.start()
+        main.join()
+
+        assertEquals("the posted call must be delivered on the hopping thread", main, deliveredOn)
+        assertEquals(ServicePlugin.SERVICE_CHANNEL, messenger.sent.single())
     }
 }

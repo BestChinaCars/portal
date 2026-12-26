@@ -1,6 +1,9 @@
 package com.follow.clashx
 
 import com.follow.clashx.common.AccessControlMode
+import com.follow.clashx.common.PortalOwner
+import com.follow.clashx.common.PortalRuntime
+import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.models.SetupParams
 import com.follow.clashx.models.SharedState
 import com.follow.clashx.service.models.AccessControlProps
@@ -340,7 +343,66 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `a shade test that measured nothing leaves the latency alone`() = runTest {
+    fun `a deferred shade test clears the stale latency without a failure line`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(
+            latency = "⚡ 214 ms",
+            pingFailedText = "Сбой",
+        )
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(host.storedSharedState)
+
+        machine.reportPingResult(ok = true, deferred = true)
+
+        assertEquals("", host.notificationParams.last().latency)
+        assertEquals("", host.notificationParams.last().pingError)
+        assertFalse(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `the app report replaces the number a deferred test cleared`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+        machine.requestStart().await()
+
+        machine.reportPingResult(ok = true, deferred = true)
+        assertEquals("", host.notificationParams.last().latency)
+        PortalRuntimeState.publish(
+            PortalRuntime.Active(
+                PortalRuntimeState.nextGeneration(),
+                PortalOwner.Xray,
+                fdEpoch = 1L,
+            ),
+            "test",
+        )
+
+        machine.reportXrayProgress(77, "node-a")
+
+        assertEquals("⚡ 77 ms", host.notificationParams.last().latency)
+        assertEquals("", host.notificationParams.last().pingError)
+    }
+
+    @Test
+    fun `a deferred result after a freshness reset leaves the state alone`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+        machine.beginPing()
+        machine.resetNativeFreshness()
+
+        machine.reportPingResult(ok = true, deferred = true)
+
+        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
+        assertEquals("", host.notificationParams.last().pingError)
+        assertFalse(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `a completed Test without a measured number leaves the latency alone`() = runTest {
+        // A Mihomo group Test can complete ok while carrying no numeric delay
+        // (the core re-picked and reported no value): that is not the deferred
+        // Xray shape and must not clear the displayed number.
         val host = FakeHost(backgroundScope)
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
@@ -348,6 +410,62 @@ class ServiceStateMachineTest {
         machine.reportPingResult(ok = true)
 
         assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
+        assertEquals("", host.notificationParams.last().pingError)
+    }
+
+    @Test
+    fun `an Xray reading queued before a mode switch must not overwrite the Mihomo notification`() =
+        runTest {
+            val host = FakeHost(backgroundScope)
+            val machine = ServiceStateMachine(host)
+            machine.syncSharedState(
+                configuredState().copy(
+                    currentServer = "Mihomo node",
+                    latency = "⚡ 31 ms",
+                ),
+            )
+            machine.requestStart().await()
+            // The report was queued on the app's channel while Xray owned the
+            // run; by the time it lands the user has switched the tunnel to
+            // Mihomo. The stale Xray leaf and number must not repoint or
+            // overwrite the Mihomo notification.
+            PortalRuntimeState.publish(
+                PortalRuntime.Active(
+                    PortalRuntimeState.nextGeneration(),
+                    PortalOwner.Mihomo,
+                    fdEpoch = 1L,
+                ),
+                "test",
+            )
+
+            machine.reportXrayProgress(42, "node-a")
+
+            assertEquals("Mihomo node", host.notificationParams.last().filter)
+            assertEquals("⚡ 31 ms", host.notificationParams.last().latency)
+            assertEquals("", host.notificationParams.last().pingError)
+            PortalRuntimeState.revoke("test-reset")
+        }
+
+    @Test
+    fun `an Xray reading lands while the Xray portal owns the run`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.requestStart().await()
+        PortalRuntimeState.publish(
+            PortalRuntime.Active(
+                PortalRuntimeState.nextGeneration(),
+                PortalOwner.Xray,
+                fdEpoch = 1L,
+            ),
+            "test",
+        )
+
+        machine.reportXrayProgress(42, "node-a")
+
+        assertEquals("node-a", host.notificationParams.last().filter)
+        assertEquals("⚡ 42 ms", host.notificationParams.last().latency)
+        PortalRuntimeState.revoke("test-reset")
     }
 
     @Test
@@ -373,6 +491,14 @@ class ServiceStateMachineTest {
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(host.storedSharedState)
         machine.requestStart().await()
+        PortalRuntimeState.publish(
+            PortalRuntime.Active(
+                PortalRuntimeState.nextGeneration(),
+                PortalOwner.Xray,
+                fdEpoch = 1L,
+            ),
+            "test",
+        )
         machine.reportPingResult(ok = false)
         assertEquals("Сбой", host.notificationParams.last().pingError)
 
@@ -393,6 +519,14 @@ class ServiceStateMachineTest {
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(host.storedSharedState)
         machine.requestStart().await()
+        PortalRuntimeState.publish(
+            PortalRuntime.Active(
+                PortalRuntimeState.nextGeneration(),
+                PortalOwner.Xray,
+                fdEpoch = 1L,
+            ),
+            "test",
+        )
 
         machine.reportXrayProgress(17, "node-b")
 
@@ -411,6 +545,14 @@ class ServiceStateMachineTest {
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(host.storedSharedState)
         machine.requestStart().await()
+        PortalRuntimeState.publish(
+            PortalRuntime.Active(
+                PortalRuntimeState.nextGeneration(),
+                PortalOwner.Xray,
+                fdEpoch = 1L,
+            ),
+            "test",
+        )
 
         machine.reportXrayProgress(0, "node-b")
 

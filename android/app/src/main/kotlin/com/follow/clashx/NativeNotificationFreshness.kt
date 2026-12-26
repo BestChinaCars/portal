@@ -297,6 +297,16 @@ internal class NativeNotificationFreshness {
         return current.copy(latency = "")
     }
 
+    /// A Test handed to the app cleared its own old number: the reading that
+    /// was on display is no longer this run's answer, so it must not keep
+    /// looking fresh. This is not a failure — the caller sets no error line —
+    /// and the app's real number lands through [recordNativeLatency] when its
+    /// sweep reports.
+    fun clearPendingReading(current: SharedState): SharedState {
+        nativeMutatedSinceDart = true
+        return current.copy(latency = "")
+    }
+
     fun markRecordSeen(recordId: String?) {
         val record = recordId?.trim().orEmpty()
         if (record.isEmpty()) return

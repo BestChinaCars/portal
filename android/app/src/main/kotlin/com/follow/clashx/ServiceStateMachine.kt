@@ -1,6 +1,7 @@
 package com.follow.clashx
 
 import com.follow.clashx.common.GlobalState
+import com.follow.clashx.common.PortalOwner
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.RunIntentArbiter
 import com.follow.clashx.models.SharedState
@@ -329,6 +330,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         latency: Int? = null,
         recordId: String? = null,
         leaf: String? = null,
+        deferred: Boolean = false,
     ) {
         if (pendingPingIdentity == null && pingResultInvalidated) {
             pingResultInvalidated = false
@@ -349,6 +351,22 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         if (failed) {
             pingError = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
             sharedState = freshness.recordNativeFailure(sharedState)
+            host.persistNotificationState(latency = "")
+        } else if (deferred && latency == null) {
+            // The Test was handed to the app's own sweep (Xray with a live
+            // engine): the number on display is no longer this run's answer
+            // and must not keep looking fresh while the app's report is on its
+            // way — and with the app paused it may never arrive. Clearing the
+            // stale milliseconds is not a failure: no error line, no native
+            // failure record, and the app's real number lands through
+            // [reportXrayProgress] on the same channel.
+            //
+            // Only the explicit deferred flag clears: a Mihomo group Test can
+            // complete ok while carrying no numeric delay (the core re-picked
+            // and reported no value), and that is not the deferred shape —
+            // its displayed number must be left alone.
+            pingError = ""
+            sharedState = freshness.clearPendingReading(sharedState)
             host.persistNotificationState(latency = "")
         } else {
             pingError = ""
@@ -393,10 +411,17 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
      * holds for the named node, and a previous failed Test's line is cleared
      * by the same write. This is progress, not completion: the in-flight fence
      * stays up until [reportPingResult] finishes the run.
+     *
+     * The report travels on the app's channel, queued before a mode switch
+     * can be processed: when it lands the tunnel's owner may already be
+     * Mihomo. A number queued for the Xray sweep must never repoint or
+     * overwrite the other core's notification, so only a report arriving
+     * while the record still names Xray as the owner is accepted.
      */
     @Synchronized
     fun reportXrayProgress(latency: Int, leaf: String) {
         if (host.runtime == null && !isRunRequested) return
+        if (PortalRuntimeState.current().owner != PortalOwner.Xray) return
         if (latency <= 0) return
         val targetLeaf = leaf.trim()
         val beforeServer = sharedState.currentServer

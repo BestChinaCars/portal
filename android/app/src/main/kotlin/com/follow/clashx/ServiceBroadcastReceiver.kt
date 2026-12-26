@@ -91,13 +91,15 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
             }
             // Cancellation, a haptic failure or a native timeout must never leave
             // the notification spinning or prevent the next Test from starting. A run
-            // handed to the app is not a failure: the spinner clears here, and the
-            // measured number arrives through the app's own report.
+            // handed to the app is not a failure: the spinner clears here, the stale
+            // number is cleared without a failure line, and the measured number
+            // arrives through the app's own report.
             ServiceState.reportPingResult(
                 ok = deferredToApp || outcome?.ok == true,
                 latency = outcome?.latency,
                 recordId = outcome?.recordId,
                 leaf = outcome?.settledLeaf,
+                deferred = deferredToApp,
             )
         }
     }
