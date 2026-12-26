@@ -1,0 +1,159 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 4da7eb5dc2c3958efcd3c289bd842d556a82b1e2..cc9f70cc4310dcc8d540085b9ff99f1de5ead68d 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2812,6 +2812,26 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+     }
+     if (!current()) return;
+     final after = ref.read(tcpDelayProvider);
++    // The shade's number is the dashboard's number: a fresh reading this
++    // automatic interval produced for the node still selected is reported
++    // through the same native channel the manual path uses — the same
++    // measurement session, never a second probe. A cancelled, dead or
++    // unasked row reports nothing: no fresh number exists to write, and an
++    // automatic sweep is never a shade failure.
++    if (interval) {
++      final selectedName = ref.read(portalSelectionProvider).xray;
++      if (selectedName.isNotEmpty &&
++          !identical(before[selectedName], after[selectedName])) {
++        final selectedMs = newestDelay(after[selectedName]);
++        if (selectedMs != null && selectedMs > 0) {
++          await _reportShadeXrayLatency(
++            ref.read,
++            leaf: selectedName,
++            ms: selectedMs,
++          );
++        }
++      }
++    }
+     if (!ref.read(appSettingProvider).portalXrayAutoSelectEnabled) return;
+     await _pickBest(
+       candidates: interval
+diff --git a/test/views/dashboard/xray_progressive_auto_test.dart b/test/views/dashboard/xray_progressive_auto_test.dart
+index 3bc82e8c3cb9e832305163d05b46769e57f37daf..a7412fb0a7718eb014b2b07a984df8ba12dfcb96 100644
+--- a/test/views/dashboard/xray_progressive_auto_test.dart
++++ b/test/views/dashboard/xray_progressive_auto_test.dart
+@@ -464,4 +464,123 @@ void main() {
+       await tester.pumpWidget(const SizedBox.shrink());
+     },
+   );
++
++  testWidgets(
++    'an automatic interval sweep reports the selected node fresh reading '
++    'to the shade, through the same channel, with no failure line',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = 200;
++      }
++      channel.delays['node-0'] = 100;
++
++      final container = await mount(
++        tester,
++        autoSelect: false,
++        setup: setup,
++        initialPick: 'Node0',
++      );
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 1);
++      expect(
++        channel.latencyReports,
++        isEmpty,
++        reason: 'the automatic startup sweep reports nothing',
++      );
++
++      // The next automatic round measures the same selected node again: its
++      // fresh number must reach the shade, AUTO or not.
++      channel.delays['node-0'] = 55;
++      await tester.pump(const Duration(seconds: 600));
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 2);
++      await settle(tester);
++      expect(
++        channel.latencyReports,
++        contains(('Node0', 55)),
++        reason: 'the shade shows the same measurement the dashboard trail holds',
++      );
++      expect(channel.testFailedReports, isEmpty);
++      expect(
++        container.read(tcpDelayProvider)['Node0']?.first,
++        55,
++        reason: 'the shade number and the trail are one measurement',
++      );
++      await drainSweep(tester, channel, stops: 2);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'an automatic interval sweep with a dead selected row reports no number '
++    'and no failure',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = -1;
++      }
++
++      await mount(
++        tester,
++        autoSelect: false,
++        setup: setup,
++        initialPick: 'Node0',
++      );
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 1);
++      await tester.pump(const Duration(seconds: 600));
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 2);
++      await settle(tester);
++      expect(
++        channel.latencyReports,
++        isEmpty,
++        reason: 'a dead row has no number; none may be fabricated',
++      );
++      expect(
++        channel.testFailedReports,
++        isEmpty,
++        reason: 'an automatic sweep is never a shade failure',
++      );
++      await drainSweep(tester, channel, stops: 2);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'a mode switch cancels the interval report: nothing reaches the shade',
++    timeout: const Timeout(Duration(seconds: 60)),
++    (tester) async {
++      final setup = _RecordingSetup();
++      final channel = _FakePortalChannel(tester);
++      for (var i = 0; i < 8; i++) {
++        channel.delays['node-$i'] = 200;
++      }
++      channel.delays['node-0'] = 100;
++
++      final container = await mount(
++        tester,
++        autoSelect: false,
++        setup: setup,
++        initialPick: 'Node0',
++      );
++      await pumpUntil(tester, () => channel.stopMeasureCalls >= 1);
++      // The interval's first batch is held open while the mode switches: the
++      // cancelled run must not write the pre-switch node's number.
++      channel.holdBatch(2);
++      await tester.pump(const Duration(seconds: 600));
++      await pumpUntil(tester, () => channel.measureCalls >= 3);
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((s) => s.copyWith(mode: Mode.rule));
++      await settle(tester);
++      await channel.release();
++      await settle(tester);
++      expect(channel.latencyReports, isEmpty);
++      expect(channel.testFailedReports, isEmpty);
++      await drainSweep(tester, channel, stops: 2);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
+ }

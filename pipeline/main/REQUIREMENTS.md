@@ -197,3 +197,31 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: set `pubspec.yaml` to `0.8.01+2026122003`, keep the build base byte-for-byte compatible with the monotonic versionCode formula, set release driver `VERSION = '0.8.01'` and `PATCH = 315` with the matching module docstring, register the version bump as its own `pipeline/main` patch, and never normalize the literal silently.
 - Acceptance: driver tests including the versionCode suffix guard; publication of the version patch with exact hash; main replay with zero differing paths and reverse pass; any platform packaging rejection must be reported with exact output before changing the literal.
 - Status: product commit `39337576`, patch 94. Calculated Android versionCode is `2026127315` (suffix 315, greater than patch 314's `2026127314`). Driver tests and main replay passed. No platform build or packaging was run; installed behavior was not tested.
+
+## R-MAIN-029: Shade Test answers on the main thread; a deferred Test clears its stale number
+
+- Source: owner-approved 0.8.01 Samsung/Android shade lane. The Samsung device showed the shade Test path invoking the app channel from the receiver's worker thread, and a Test handed to the app's own sweep left the old number on display looking fresh.
+- Requirement: post the shade Test channel hops on the Android main thread (with a JVM test seam, production uses the main Looper); when a Test is deferred to the app's own sweep, clear the stale displayed number without a failure line and let the app's report land through the shared channel; accept that report only while the record still names Xray as the owner so a queued number can never repoint the other core's notification.
+- Acceptance: RED/GREEN Kotlin tests for the main-thread hop, the deferred clear and the owner gate; targeted analyzer and main replay.
+- Status: product commit `e57384f6`, patch 95; Kotlin JUnit and focused Dart suites passed in the lane; main replay passed. Installed Samsung behavior was cross-tested by the parent review.
+
+## R-MAIN-030: Engine start resumes the delay watch with the resumed checks
+
+- Source: owner-approved 0.8.01 Motorola watcher lane. After a stop/restart the resumed checks produced native history records that stayed in the core and the rows on screen froze, because the delay watch had been stopped and never restarted.
+- Requirement: resume the delay watch together with the resumed checks on engine start so history rows keep refreshing; a headless start (tile with no Flutter listener) still starts no watcher, preserving the background energy contract.
+- Acceptance: RED/GREEN Go tests for the resume gate, the headless no-watcher case (android tag) and the sink path (!cgo && !android), with a shared test-listener helper per build tag; targeted analyzer and main replay.
+- Status: product commit `dd1750df`, patch 96; parent reran `CGO_ENABLED=0` Go tests 2/2 in the lane; main replay passed. Installed Motorola behavior was cross-tested by the parent review.
+
+## R-MAIN-031: The automatic interval reports the selected node's fresh reading to the shade
+
+- Source: owner-approved 0.8.01 Xray freshness lane. The app's automatic sweep refreshed the dashboard rows but the shade kept the old number until a manual Test.
+- Requirement: when the automatic interval produces a fresh reading for the node still selected, report it to the shade through the same native channel the manual path uses — the same measurement session, never a second probe; a cancelled, dead or unasked row reports nothing, and an automatic sweep is never a shade failure.
+- Acceptance: RED/GREEN Dart tests for the interval-to-shade report and the silent paths; targeted analyzer and main replay.
+- Status: product commit `7a84be7c`, patch 97; parent reran the Flutter suite 32/32 in the lane; main replay passed. Installed Xray app/shade freshness was cross-tested by the parent review.
+
+## R-MAIN-032: Advance the release driver to patch 316
+
+- Source: owner freeze order for the ping-only 0.8.01 candidate: the three ping-integration patches ride the same `0.8.01` version, and every release build needs a fresh monotonic Android versionCode.
+- Requirement: set release driver `PATCH = 316` (pipeline file, no product patch; `pubspec.yaml` stays `0.8.01+2026122003` and `VERSION` stays `0.8.01`); preserve the monotonic versionCode invariant; report the recomputed versionCode exactly, and if the driver rejects the version with patch 316, report its exact error without normalizing user values.
+- Acceptance: driver tests including the versionCode suffix guard; main replay with zero differing paths and reverse pass.
+- Status: pipeline-only commit on `fix/0.8.01-ping-integration` (registry commit, same pattern as `d1dc0935`); recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 316 = 2026127316`, suffix 316, greater than patch 315's `2026127315`. Driver tests and main replay passed. No platform build or packaging was run.

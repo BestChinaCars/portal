@@ -1,0 +1,416 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt b/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
+index 1d134d7278bdfcef86e84a2ffde5064cfe48eade..5c79b00049b4e19b6c7399d47edf002449ce6283 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
+@@ -297,6 +297,16 @@ internal class NativeNotificationFreshness {
+         return current.copy(latency = "")
+     }
+ 
++    /// A Test handed to the app cleared its own old number: the reading that
++    /// was on display is no longer this run's answer, so it must not keep
++    /// looking fresh. This is not a failure — the caller sets no error line —
++    /// and the app's real number lands through [recordNativeLatency] when its
++    /// sweep reports.
++    fun clearPendingReading(current: SharedState): SharedState {
++        nativeMutatedSinceDart = true
++        return current.copy(latency = "")
++    }
++
+     fun markRecordSeen(recordId: String?) {
+         val record = recordId?.trim().orEmpty()
+         if (record.isEmpty()) return
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+index d2c5f02b0f0b7978e1ad7237eb6b3515c2e4f9d3..7325a8d194cc25d5bb1f31f475e113539ce3f50c 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+@@ -91,13 +91,15 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
+             }
+             // Cancellation, a haptic failure or a native timeout must never leave
+             // the notification spinning or prevent the next Test from starting. A run
+-            // handed to the app is not a failure: the spinner clears here, and the
+-            // measured number arrives through the app's own report.
++            // handed to the app is not a failure: the spinner clears here, the stale
++            // number is cleared without a failure line, and the measured number
++            // arrives through the app's own report.
+             ServiceState.reportPingResult(
+                 ok = deferredToApp || outcome?.ok == true,
+                 latency = outcome?.latency,
+                 recordId = outcome?.recordId,
+                 leaf = outcome?.settledLeaf,
++                deferred = deferredToApp,
+             )
+         }
+     }
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
+index cf89ec09a7ab4d1ee967c138ee8405b9e6b90023..6599f7f2d5621033b6489828871455bd91bc8797 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
+@@ -62,12 +62,16 @@ object ServiceState {
+ 
+     /// Surfaces a failed shade Test in the notification (or clears a pending one on success),
+     /// writing the measured number back on success so the shade shows a fresh latency.
++    /// [deferred] is true when the Test was handed to the app's own sweep: the stale
++    /// number is cleared without a failure line, and the app's report lands through
++    /// [reportXrayProgress].
+     fun reportPingResult(
+         ok: Boolean,
+         latency: Int? = null,
+         recordId: String? = null,
+         leaf: String? = null,
+-    ) = machine.reportPingResult(ok, latency, recordId, leaf)
++        deferred: Boolean = false,
++    ) = machine.reportPingResult(ok, latency, recordId, leaf, deferred)
+ 
+     /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
+     fun beginPing(): Boolean = machine.beginPing()
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+index 28958f3c32ab9daf705b8358fbf690d2e46fac42..dfbd5694de9d0abccd700e008c9449e0b596740b 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+@@ -1,6 +1,7 @@
+ package com.follow.clashx
+ 
+ import com.follow.clashx.common.GlobalState
++import com.follow.clashx.common.PortalOwner
+ import com.follow.clashx.common.PortalRuntimeState
+ import com.follow.clashx.common.RunIntentArbiter
+ import com.follow.clashx.models.SharedState
+@@ -329,6 +330,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+         latency: Int? = null,
+         recordId: String? = null,
+         leaf: String? = null,
++        deferred: Boolean = false,
+     ) {
+         if (pendingPingIdentity == null && pingResultInvalidated) {
+             pingResultInvalidated = false
+@@ -350,6 +352,22 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+             pingError = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
+             sharedState = freshness.recordNativeFailure(sharedState)
+             host.persistNotificationState(latency = "")
++        } else if (deferred && latency == null) {
++            // The Test was handed to the app's own sweep (Xray with a live
++            // engine): the number on display is no longer this run's answer
++            // and must not keep looking fresh while the app's report is on its
++            // way — and with the app paused it may never arrive. Clearing the
++            // stale milliseconds is not a failure: no error line, no native
++            // failure record, and the app's real number lands through
++            // [reportXrayProgress] on the same channel.
++            //
++            // Only the explicit deferred flag clears: a Mihomo group Test can
++            // complete ok while carrying no numeric delay (the core re-picked
++            // and reported no value), and that is not the deferred shape —
++            // its displayed number must be left alone.
++            pingError = ""
++            sharedState = freshness.clearPendingReading(sharedState)
++            host.persistNotificationState(latency = "")
+         } else {
+             pingError = ""
+         }
+@@ -393,10 +411,17 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+      * holds for the named node, and a previous failed Test's line is cleared
+      * by the same write. This is progress, not completion: the in-flight fence
+      * stays up until [reportPingResult] finishes the run.
++     *
++     * The report travels on the app's channel, queued before a mode switch
++     * can be processed: when it lands the tunnel's owner may already be
++     * Mihomo. A number queued for the Xray sweep must never repoint or
++     * overwrite the other core's notification, so only a report arriving
++     * while the record still names Xray as the owner is accepted.
+      */
+     @Synchronized
+     fun reportXrayProgress(latency: Int, leaf: String) {
+         if (host.runtime == null && !isRunRequested) return
++        if (PortalRuntimeState.current().owner != PortalOwner.Xray) return
+         if (latency <= 0) return
+         val targetLeaf = leaf.trim()
+         val beforeServer = sharedState.currentServer
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt
+index 6c0ef94d5a26219165a500c52ac6f15322cfe42c..77ec973d4d4533a2afb8af52f1c2aed0ec2cbe85 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt
+@@ -185,9 +185,23 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+         @Volatile
+         var appChannel: MethodChannel? = null
+ 
++        // Test seam for the main-thread hop: a JVM unit test injects a recorder here because
++        // the mockable android.jar has no real Looper to observe. Null = production posting.
++        @Volatile
++        var mainThreadPoster: ((Runnable) -> Unit)? = null
++
+         fun notifyPingRequested(): Boolean {
+             val channel = appChannel ?: return false
+-            channel.invokeMethod("pingRequested", null)
++            // The receiver's handlePingAction runs on a worker thread, and the channel must
++            // reach the main thread before invoking — the same hop as the ping events below.
++            val poster = mainThreadPoster
++            if (poster != null) {
++                poster(Runnable { channel.invokeMethod("pingRequested", null) })
++            } else {
++                Handler(Looper.getMainLooper()).post {
++                    channel.invokeMethod("pingRequested", null)
++                }
++            }
+             return true
+         }
+ 
+diff --git a/android/tests/app/ServicePluginPingTest.kt b/android/tests/app/ServicePluginPingTest.kt
+index d0996b57cddcaa5df2f45e4ee91392a76fbfcbe0..b31f8ccac66b2289fc37d1a514566ae9f82ac1d3 100644
+--- a/android/tests/app/ServicePluginPingTest.kt
++++ b/android/tests/app/ServicePluginPingTest.kt
+@@ -3,21 +3,27 @@ package com.follow.clashx
+ import com.follow.clashx.plugins.ServicePlugin
+ import io.flutter.embedding.engine.plugins.FlutterPlugin
+ import io.flutter.plugin.common.BinaryMessenger
++import io.flutter.plugin.common.MethodChannel
+ import java.nio.ByteBuffer
+ import org.junit.After
++import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertNotNull
+ import org.junit.Assert.assertNull
+ import org.junit.Test
+ 
+-private class RecordingMessenger : BinaryMessenger {
++private class RecordingMessenger(
++    private val onSend: (() -> Unit)? = null,
++) : BinaryMessenger {
+     val sent = mutableListOf<String>()
+ 
+     override fun send(channel: String, message: ByteBuffer?) {
++        onSend?.invoke()
+         sent += channel
+     }
+ 
+     override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {
++        onSend?.invoke()
+         sent += channel
+     }
+ 
+@@ -42,6 +48,7 @@ class ServicePluginPingTest {
+     @After
+     fun reset() {
+         ServicePlugin.appChannel = null
++        ServicePlugin.mainThreadPoster = null
+     }
+ 
+     private fun binding(): FlutterPlugin.FlutterPluginBinding {
+@@ -76,4 +83,29 @@ class ServicePluginPingTest {
+ 
+         assertFalse(ServicePlugin.notifyPingRequested())
+     }
++
++    @Test
++    fun `the shade ping posts the channel call to the main thread and delivers it there`() {
++        // The receiver's handlePingAction is a suspend worker: the request must hop to the
++        // main thread before the channel call, exactly like the neighboring ping events.
++        var posted: Runnable? = null
++        var deliveredOn: Thread? = null
++        val messenger = RecordingMessenger { deliveredOn = Thread.currentThread() }
++        ServicePlugin.appChannel = MethodChannel(messenger, ServicePlugin.SERVICE_CHANNEL)
++        ServicePlugin.mainThreadPoster = { runnable -> posted = runnable }
++
++        val worker = Thread { ServicePlugin.notifyPingRequested() }
++        worker.start()
++        worker.join()
++
++        assertNotNull("the call must be posted, never invoked on the worker thread", posted)
++        assertNull("nothing may reach the channel before the main-thread hop runs", deliveredOn)
++
++        val main = Thread { posted!!.run() }
++        main.start()
++        main.join()
++
++        assertEquals("the posted call must be delivered on the hopping thread", main, deliveredOn)
++        assertEquals(ServicePlugin.SERVICE_CHANNEL, messenger.sent.single())
++    }
+ }
+diff --git a/android/tests/app/ServiceStateMachineTest.kt b/android/tests/app/ServiceStateMachineTest.kt
+index 311d720eccdda14eb423613f1b6a1c89fc414895..58cefe219b21c5603a3a5f3f32216faf1ff501c7 100644
+--- a/android/tests/app/ServiceStateMachineTest.kt
++++ b/android/tests/app/ServiceStateMachineTest.kt
+@@ -1,6 +1,9 @@
+ package com.follow.clashx
+ 
+ import com.follow.clashx.common.AccessControlMode
++import com.follow.clashx.common.PortalOwner
++import com.follow.clashx.common.PortalRuntime
++import com.follow.clashx.common.PortalRuntimeState
+ import com.follow.clashx.models.SetupParams
+ import com.follow.clashx.models.SharedState
+ import com.follow.clashx.service.models.AccessControlProps
+@@ -340,7 +343,66 @@ class ServiceStateMachineTest {
+     }
+ 
+     @Test
+-    fun `a shade test that measured nothing leaves the latency alone`() = runTest {
++    fun `a deferred shade test clears the stale latency without a failure line`() = runTest {
++        val host = FakeHost(backgroundScope)
++        host.storedSharedState = configuredState().copy(
++            latency = "⚡ 214 ms",
++            pingFailedText = "Сбой",
++        )
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(host.storedSharedState)
++
++        machine.reportPingResult(ok = true, deferred = true)
++
++        assertEquals("", host.notificationParams.last().latency)
++        assertEquals("", host.notificationParams.last().pingError)
++        assertFalse(host.notificationParams.last().pingInFlight)
++    }
++
++    @Test
++    fun `the app report replaces the number a deferred test cleared`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
++        machine.requestStart().await()
++
++        machine.reportPingResult(ok = true, deferred = true)
++        assertEquals("", host.notificationParams.last().latency)
++        PortalRuntimeState.publish(
++            PortalRuntime.Active(
++                PortalRuntimeState.nextGeneration(),
++                PortalOwner.Xray,
++                fdEpoch = 1L,
++            ),
++            "test",
++        )
++
++        machine.reportXrayProgress(77, "node-a")
++
++        assertEquals("⚡ 77 ms", host.notificationParams.last().latency)
++        assertEquals("", host.notificationParams.last().pingError)
++    }
++
++    @Test
++    fun `a deferred result after a freshness reset leaves the state alone`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
++        machine.beginPing()
++        machine.resetNativeFreshness()
++
++        machine.reportPingResult(ok = true, deferred = true)
++
++        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
++        assertEquals("", host.notificationParams.last().pingError)
++        assertFalse(host.notificationParams.last().pingInFlight)
++    }
++
++    @Test
++    fun `a completed Test without a measured number leaves the latency alone`() = runTest {
++        // A Mihomo group Test can complete ok while carrying no numeric delay
++        // (the core re-picked and reported no value): that is not the deferred
++        // Xray shape and must not clear the displayed number.
+         val host = FakeHost(backgroundScope)
+         val machine = ServiceStateMachine(host)
+         machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+@@ -348,6 +410,62 @@ class ServiceStateMachineTest {
+         machine.reportPingResult(ok = true)
+ 
+         assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
++        assertEquals("", host.notificationParams.last().pingError)
++    }
++
++    @Test
++    fun `an Xray reading queued before a mode switch must not overwrite the Mihomo notification`() =
++        runTest {
++            val host = FakeHost(backgroundScope)
++            val machine = ServiceStateMachine(host)
++            machine.syncSharedState(
++                configuredState().copy(
++                    currentServer = "Mihomo node",
++                    latency = "⚡ 31 ms",
++                ),
++            )
++            machine.requestStart().await()
++            // The report was queued on the app's channel while Xray owned the
++            // run; by the time it lands the user has switched the tunnel to
++            // Mihomo. The stale Xray leaf and number must not repoint or
++            // overwrite the Mihomo notification.
++            PortalRuntimeState.publish(
++                PortalRuntime.Active(
++                    PortalRuntimeState.nextGeneration(),
++                    PortalOwner.Mihomo,
++                    fdEpoch = 1L,
++                ),
++                "test",
++            )
++
++            machine.reportXrayProgress(42, "node-a")
++
++            assertEquals("Mihomo node", host.notificationParams.last().filter)
++            assertEquals("⚡ 31 ms", host.notificationParams.last().latency)
++            assertEquals("", host.notificationParams.last().pingError)
++            PortalRuntimeState.revoke("test-reset")
++        }
++
++    @Test
++    fun `an Xray reading lands while the Xray portal owns the run`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(configuredState())
++        machine.requestStart().await()
++        PortalRuntimeState.publish(
++            PortalRuntime.Active(
++                PortalRuntimeState.nextGeneration(),
++                PortalOwner.Xray,
++                fdEpoch = 1L,
++            ),
++            "test",
++        )
++
++        machine.reportXrayProgress(42, "node-a")
++
++        assertEquals("node-a", host.notificationParams.last().filter)
++        assertEquals("⚡ 42 ms", host.notificationParams.last().latency)
++        PortalRuntimeState.revoke("test-reset")
+     }
+ 
+     @Test
+@@ -373,6 +491,14 @@ class ServiceStateMachineTest {
+         val machine = ServiceStateMachine(host)
+         machine.syncSharedState(host.storedSharedState)
+         machine.requestStart().await()
++        PortalRuntimeState.publish(
++            PortalRuntime.Active(
++                PortalRuntimeState.nextGeneration(),
++                PortalOwner.Xray,
++                fdEpoch = 1L,
++            ),
++            "test",
++        )
+         machine.reportPingResult(ok = false)
+         assertEquals("Сбой", host.notificationParams.last().pingError)
+ 
+@@ -393,6 +519,14 @@ class ServiceStateMachineTest {
+         val machine = ServiceStateMachine(host)
+         machine.syncSharedState(host.storedSharedState)
+         machine.requestStart().await()
++        PortalRuntimeState.publish(
++            PortalRuntime.Active(
++                PortalRuntimeState.nextGeneration(),
++                PortalOwner.Xray,
++                fdEpoch = 1L,
++            ),
++            "test",
++        )
+ 
+         machine.reportXrayProgress(17, "node-b")
+ 
+@@ -411,6 +545,14 @@ class ServiceStateMachineTest {
+         val machine = ServiceStateMachine(host)
+         machine.syncSharedState(host.storedSharedState)
+         machine.requestStart().await()
++        PortalRuntimeState.publish(
++            PortalRuntime.Active(
++                PortalRuntimeState.nextGeneration(),
++                PortalOwner.Xray,
++                fdEpoch = 1L,
++            ),
++            "test",
++        )
+ 
+         machine.reportXrayProgress(0, "node-b")
+ 

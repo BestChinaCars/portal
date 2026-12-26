@@ -1,0 +1,278 @@
+diff --git a/core/delay_watch_headless_android_test.go b/core/delay_watch_headless_android_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d086f8fdb4a6de200a272cf4a33047c87df4e0b3
+--- /dev/null
++++ b/core/delay_watch_headless_android_test.go
+@@ -0,0 +1,36 @@
++//go:build android
++
++package core
++
++import "testing"
++
++// A headless Android start — a tile tapped with no Flutter engine attached —
++// must not spin up the delay watch: every message it sent would be dropped,
++// so the scan would be paid for nothing. The engine start resumes the paused
++// checks and still leaves the watcher to the host that can receive events.
++func TestHeadlessAndroidEngineStartStartsNoDelayWatch(t *testing.T) {
++	oldListener := listening.Load()
++	listening.Store(false)
++	oldActive := hostActive.Swap(true)
++	t.Cleanup(func() {
++		listening.Store(oldListener)
++		hostActive.Store(oldActive)
++		stopDelayWatch()
++	})
++	withCurrentConfig(t, nil)
++	stopAfter(t)
++	stopDelayWatch()
++	waitForDelayWatches(t, 0, "before the headless start")
++
++	handleStartListener()
++
++	if runningDelayWatches() != 0 {
++		t.Fatal("the headless engine start spun up the delay watch")
++	}
++	delayWatcher.mu.Lock()
++	running := delayWatcher.cancel != nil
++	delayWatcher.mu.Unlock()
++	if running {
++		t.Fatal("the delay watch was left attached for a headless host")
++	}
++}
+diff --git a/core/delay_watch_sink_test.go b/core/delay_watch_sink_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..33a3dbcc37d134288aae0e0d5274d1f3aef7f41c
+--- /dev/null
++++ b/core/delay_watch_sink_test.go
+@@ -0,0 +1,96 @@
++//go:build !cgo && !android
++
++package core
++
++import (
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++	"time"
++
++	"github.com/metacubex/mihomo/constant"
++	cp "github.com/metacubex/mihomo/constant/provider"
++	"github.com/metacubex/mihomo/tunnel"
++)
++
++// A measurement that lands while the engine is stopped — a manual tap right
++// after the portal opened — must still reach the host's event sink once the
++// engine starts again: the stop ended the delay watch, the start restarts it,
++// and its next tick delivers the record the host never saw. This is the
++// device regression end to end on the transport the desktop host uses.
++func TestEngineRestartDeliversTheRecordMeasuredWhileStopped(t *testing.T) {
++	setTestListener(t)
++	oldActive := hostActive.Swap(true)
++	t.Cleanup(func() {
++		hostActive.Store(oldActive)
++		stopDelayWatch()
++	})
++	withCurrentConfig(t, nil)
++	stopAfter(t)
++
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("warm-node")
++	tunnel.UpdateProxies(
++		map[string]constant.Proxy{"warm-node": proxy},
++		map[string]cp.ProxyProvider{},
++	)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	fake := &fakeConn{}
++	previous := swapConn(fake)
++	defer swapConn(previous)
++
++	handleStopListener() // the warm stop: the watch dies, the checks pause
++	urlTest(t, proxy, server.URL)
++	handleStartListener() // the warm start: the checks resume, the watch restarts
++
++	deadline := time.Now().Add(3 * time.Second)
++	for {
++		if frame := findDelayFrame(t, fake, "warm-node"); frame != nil {
++			return // the record reached the sink
++		}
++		if time.Now().After(deadline) {
++			t.Fatal("the record measured while the engine was stopped never reached the event sink")
++		}
++		time.Sleep(25 * time.Millisecond)
++	}
++}
++
++// findDelayFrame parses every frame written so far for a delay message about
++// name, the same way the host decodes a batch.
++func findDelayFrame(t *testing.T, fake *fakeConn, name string) []byte {
++	t.Helper()
++	for _, frame := range fake.frames(t) {
++		var call struct {
++			Method    string            `json:"method"`
++			Arguments []json.RawMessage `json:"arguments"`
++		}
++		if err := json.Unmarshal(frame, &call); err != nil {
++			continue
++		}
++		for _, argument := range call.Arguments {
++			var message struct {
++				Type string          `json:"type"`
++				Data json.RawMessage `json:"data"`
++			}
++			if err := json.Unmarshal(argument, &message); err != nil {
++				continue
++			}
++			if message.Type != string(DelayMessage) {
++				continue
++			}
++			var delay struct {
++				Name string `json:"name"`
++			}
++			if err := json.Unmarshal(message.Data, &delay); err != nil {
++				continue
++			}
++			if delay.Name == name {
++				return frame
++			}
++		}
++	}
++	return nil
++}
+diff --git a/core/delay_watch_test.go b/core/delay_watch_test.go
+index eb299b74d6c4b29ed966061c74503b8d521bedab..57ad573bf03d876bc7aeadc4048fa43c4de1a6dc 100644
+--- a/core/delay_watch_test.go
++++ b/core/delay_watch_test.go
+@@ -258,3 +258,57 @@ func TestConcurrentStartsLeaveOneDelayWatchForTheStop(t *testing.T) {
+ 	stopDelayWatch()
+ 	waitForDelayWatches(t, 0, "after the stop")
+ }
++
++// The engine stop ends the delay watch (handleStopListener), and the start
++// resumes the paused checks — but the start must also resume the watch. The
++// portal-open transaction stops the warm engine listener and then starts the
++// tunnel; without the restart the checks keep producing fresh native history
++// records that no event ever carries to the UI again, which is the frozen
++// three-slot trail observed on the device.
++func TestEngineStartRestartsTheDelayWatchItsStopEnded(t *testing.T) {
++	setTestListener(t)
++	oldActive := hostActive.Swap(true)
++	t.Cleanup(func() {
++		hostActive.Store(oldActive)
++		stopDelayWatch()
++	})
++	withCurrentConfig(t, nil)
++	stopAfter(t)
++
++	stopDelayWatch()
++	waitForDelayWatches(t, 0, "before the engine start")
++	handleStartListener()
++	waitForDelayWatches(t, 1, "after the engine start")
++
++	handleStopListener()
++	waitForDelayWatches(t, 0, "after the engine stop")
++	handleStartListener()
++	waitForDelayWatches(t, 1, "after the second engine start")
++}
++
++// A start while the host is out of sight must not spin up the watcher: the
++// background energy contract says no timer for a host that cannot see the
++// events. The engine start still resumes the paused checks.
++func TestEngineStartOutOfTheHostsSightStartsNoDelayWatch(t *testing.T) {
++	oldActive := hostActive.Swap(false)
++	t.Cleanup(func() {
++		hostActive.Store(oldActive)
++		stopDelayWatch()
++	})
++	withCurrentConfig(t, nil)
++	stopAfter(t)
++	stopDelayWatch()
++	waitForDelayWatches(t, 0, "before the hidden start")
++
++	handleStartListener()
++
++	if runningDelayWatches() != 0 {
++		t.Fatal("the engine start spun up the delay watch while the host was out of sight")
++	}
++	delayWatcher.mu.Lock()
++	running := delayWatcher.cancel != nil
++	delayWatcher.mu.Unlock()
++	if running {
++		t.Fatal("the delay watch was left attached for a host that cannot see events")
++	}
++}
+diff --git a/core/lifecycle.go b/core/lifecycle.go
+index fbf48027553fd3a3c51444ffef9176057f181c8a..c3cf49f91ffb7c6fe4b5168e6260c13c4df1dc8a 100644
+--- a/core/lifecycle.go
++++ b/core/lifecycle.go
+@@ -60,6 +60,14 @@ func handleStartListener() bool {
+ 	// A probe already out left before the TUN routes and over the DNS
+ 	// connections just dropped, so its answer must not stand for this route.
+ 	bumpRouteEpoch()
++	// The stop that ended the previous run ended the delay watch with the
++	// checks; the checks just resumed, and the watch must resume with them,
++	// or every fresh native history record the resumed checks produce stays
++	// in the core and the rows on screen freeze. A headless start (a tile
++	// with no Flutter listener) still starts no watcher: startDelayWatch
++	// returns early when the host wants no events, so the background energy
++	// contract is unchanged.
++	startDelayWatch()
+ 	return true
+ }
+ 
+diff --git a/core/route_test.go b/core/route_test.go
+index bda49b3ecfc836df2289cfe005349f37c6fe2616..b5654bf3161f1dca76e9967d37cf5dfebfb2523d 100644
+--- a/core/route_test.go
++++ b/core/route_test.go
+@@ -191,7 +191,13 @@ func TestRouteChangesSplitResetsFromMoves(t *testing.T) {
+ func TestStartingTheListenersAdvancesTheEpoch(t *testing.T) {
+ 	recorder := recordRoutes(t)
+ 	withCurrentConfig(t, nil)
+-	t.Cleanup(func() { isRunning.Store(false) })
++	t.Cleanup(func() {
++		isRunning.Store(false)
++		// The start also restarts the delay watch (handleStartListener); a
++		// watcher left alive would keep ticking through every test after this
++		// one and race the watch-count assertions under -shuffle.
++		stopDelayWatch()
++	})
+ 	handleWatchRoute(true, 0)
+ 	before := routeState().CoreEpoch
+ 
+diff --git a/core/test_listener_android.go b/core/test_listener_android.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5629b94d73726e9cc3309f2cbfa79fa3edf8e4b8
+--- /dev/null
++++ b/core/test_listener_android.go
+@@ -0,0 +1,13 @@
++//go:build android
++
++package core
++
++import "testing"
++
++// setTestListener attaches the Flutter event listener for a test, the way
++// SetEventListener does when the engine attaches, and restores it after.
++func setTestListener(t *testing.T) {
++	old := listening.Load()
++	listening.Store(true)
++	t.Cleanup(func() { listening.Store(old) })
++}
+diff --git a/core/test_listener_desktop.go b/core/test_listener_desktop.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c1ded88832cd26861687839ad7854007c5a89d4
+--- /dev/null
++++ b/core/test_listener_desktop.go
+@@ -0,0 +1,9 @@
++//go:build !android
++
++package core
++
++import "testing"
++
++// setTestListener makes hostWantsEvents true for a test. A desktop host always
++// has its IPC host attached, so there is nothing to set.
++func setTestListener(*testing.T) {}

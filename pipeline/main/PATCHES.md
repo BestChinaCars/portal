@@ -174,3 +174,27 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-028. Product commit `39337576` (1 product path); patch SHA-256 `e0e8b37aeff2fd911ebf8e697c38067fc21dc03ee4ede34919ce22e57a5b58a3`, 439 bytes.
 - Change: `pubspec.yaml` now reads `version: 0.8.01+2026122003` (literal `0.8.01`, not normalized). Pipeline driver now uses `VERSION = '0.8.01'`, `PATCH = 315` with the matching module docstring; the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 315 = 2026127315`, suffix 315, greater than patch 314's `2026127314`.
 - Verification: `python3 pipeline/release/test_build_release.py` passed its tests; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `5ccd9aa9350edb812a23ee503f72ae049310c950`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
+
+## 95-samsung-shade-main-thread.patch
+
+- Requirement: R-MAIN-029. Product commit `e57384f6` (7 product paths); patch SHA-256 `84ce9c53fdf7066ce0cd733f1628c0e8bd4e3527022243037c2cd34f031212c5`, 19240 bytes.
+- Change: the shade Test channel hops (`notifyPingRequested`) now run on the Android main thread (a JVM test seam `mainThreadPoster` keeps the mockable android.jar testable); a Test deferred to the app's own sweep clears the stale displayed number without a failure line (`clearPendingReading`, `deferred` flag) and the app's report lands through `reportXrayProgress`, which now accepts a report only while the record still names Xray as the owner so a queued number can never repoint the other core's notification.
+- Verification: RED/GREEN Kotlin tests in `ServicePluginPingTest.kt` and `ServiceStateMachineTest.kt` passed in the lane; full main replay passed. Installed Samsung behavior was cross-tested by the parent review.
+
+## 96-core-delay-watch-resume.patch
+
+- Requirement: R-MAIN-030. Product commit `dd1750df` (7 product paths); patch SHA-256 `dc7d1efa3df4bf89513121562b31bea72f598702ae3df62ad533bcdf94528656`, 9496 bytes.
+- Change: the engine start that resumes the paused checks now restarts the delay watch too (`startDelayWatch` in `handleStartListener`), so fresh native history records reach the rows on screen instead of freezing them; a headless start (tile with no Flutter listener) still starts no watcher, keeping the background energy contract. New tests cover the headless android case (`delay_watch_headless_android_test.go`), the event sink (`delay_watch_sink_test.go`) and per-build-tag test-listener helpers; the epoch test now stops the watch in cleanup.
+- Verification: parent reran `CGO_ENABLED=0` Go tests 2/2 in the lane; full main replay passed. Installed Motorola behavior was cross-tested by the parent review.
+
+## 97-xray-shade-freshness.patch
+
+- Requirement: R-MAIN-031. Product commit `7a84be7c` (2 product paths); patch SHA-256 `d0ca9257206b64837be76f2035d02378777b2e6d892073585a753196b2421043`, 6069 bytes.
+- Change: when the automatic interval produces a fresh reading for the node still selected, the dashboard reports it to the shade through the same native channel as the manual path — the same measurement session, never a second probe; a cancelled, dead or unasked row reports nothing and an automatic sweep is never a shade failure.
+- Verification: parent reran the Flutter suite 32/32 in the lane; full main replay passed. Installed Xray app/shade freshness was cross-tested by the parent review.
+
+## Release driver patch 316 (pipeline-only)
+
+- Requirement: R-MAIN-032. No product patch: `pipeline/release/build_release.py` `PATCH` advanced 315 → 316 with `VERSION` still `'0.8.01'` and `pubspec.yaml` still `0.8.01+2026122003`.
+- Change: the recomputed Android versionCode is `(2026122003 + 5000) // 100 * 100 + 316 = 2026127316`, suffix 316, greater than patch 315's `2026127315` — monotonic.
+- Verification: `python3 pipeline/release/test_build_release.py` passed; `bash apply.sh main verify` reports `EXPECTED` = `REPLAYED` = `HEAD_PRODUCT` `628b3973e25d60810d647c8ebe921c475138bedf`, `DIFFERING_PATHS 0`, `MAIN REPLAY PASS` and reverse PASS. No platform packaging/build was run; installed behavior was not tested.
