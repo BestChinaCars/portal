@@ -9,11 +9,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-export 'portal_filter_circuit.dart' show pathPackets, cubicPolyline;
-
-/// Which long horizontal edge of a direct card its link leaves from.
-enum PortalCardEdge { top, bottom }
-
 /// Test-only counters for the energy contract: a hidden or minimized window
 /// must not keep building, measuring or painting the bus on traffic. The
 /// increments live inside asserts, so release builds compile them out.
@@ -34,290 +29,144 @@ class PortalDirectBusProbe {
 @visibleForTesting
 final portalDirectBusProbe = PortalDirectBusProbe();
 
-/// Immutable geometry for the DIRECT serial bus and the hub's outgoing
-/// channel, in the overlay's own coordinate space (the whole visible hero
-/// body: y == 0 is the top edge of the interface).
-///
-/// The layout the owner chose: the named DIRECT cards plug into one common
-/// rail that runs down their right side; each card's link leaves the exact
-/// centre of its long bottom horizontal edge (never the short right edge),
-/// bends softly and joins the rail. The rail's single branch enters the
-/// header hub button at the exact centre of its bottom edge; a separate
-/// outgoing channel leaves the button's left side, runs left, turns through
-/// a softened corner and rises straight up until it exits the top edge of
-/// the visible interface. Every elbow is a rounded fillet so the bus reads
-/// like the curved PCB traces of the circuit. Nothing here ever touches the
-/// portal disc.
+/// One individually routed trace from a visible card to its corner hub.
+class PortalSideBusLane {
+  const PortalSideBusLane({
+    required this.slot,
+    required this.hubRect,
+    required this.railX,
+    required this.cardCenter,
+    required this.path,
+  });
+  final PortalCardSlot slot;
+  final Rect hubRect;
+  final double railX;
+  final Offset cardCenter;
+
+  /// Card edge -> side rail -> horizontal knee -> hub bottom edge.
+  final List<Offset> path;
+}
+
+/// Geometry in the full hero viewport, measured from the real render boxes.
+/// Each card gets an independent trace; no common spine is drawn.
 class PortalDirectBusGeometry {
   PortalDirectBusGeometry({
+    required this.overlayWidth,
+    required this.overlayHeight,
     required this.width,
-    required this.hubRect,
     required this.circuitLeft,
     required this.circuitTop,
+    required this.circuitBottom,
+    required this.settingsRect,
+    required this.appsRect,
+    required this.connectionsRect,
+    required this.subscriptionsRect,
     required List<PortalFilterFlow> flows,
-    this.titleRight,
-    this.circuitBottom,
   }) : flows = List.of(flows);
 
-  /// The nominal horizontal run of the outgoing channel.
-  static const outletNominalRun = 12.0;
-
-  /// Minimum gap kept between the outgoing rise and the measured title text.
-  static const outletTitleClearance = 8.0;
-
-  /// How far below the hub's bottom edge the branch level sits.
-  static const branchDrop = 4.0;
-
-  /// Gap between the circuit's right edge and the bus rail.
-  static const busClearance = 2.0;
-
-  /// The long horizontal edge every direct card's link attaches to. Public so
-  /// the circuit's exit LEDs sit beside the exact same anchor.
-  static const directCardLinkEdge = PortalCardEdge.bottom;
-
-  /// Radius of the softened fillet at every bus and outlet corner. Each
-  /// corner clamps it to half of its adjacent straight runs, so the short
-  /// 4 px inlet stays exact at both end points.
-  static const cornerRadius = 10.0;
-
-  /// How far a card link leaves its bottom edge straight down (perpendicular
-  /// to the edge) before the soft bend toward the rail starts.
-  static const stubLead = 1.5;
-
-  /// Total drop from the card's bottom edge to the rail join: half of the
-  /// 6 px gap between stacked rows (rowPitch 42 - cardHeight 36).
-  static const stubDrop = 3.0;
-
-  /// Flattening steps for one softened corner or one card-link bend.
-  static const curveSteps = 12;
-
-  /// The circuit's width (the cards' local x space).
+  static const edgeInset = 2.0;
+  static const wirePitch = 3.0;
+  final double overlayWidth;
+  final double overlayHeight;
   final double width;
-
-  /// The hub button's rect, overlay coordinates.
-  final Rect hubRect;
-
-  /// The circuit widget's top-left, overlay coordinates.
   final double circuitLeft;
   final double circuitTop;
-
-  /// The same flows the circuit receives.
+  final double circuitBottom;
+  final Rect settingsRect;
+  final Rect appsRect;
+  final Rect connectionsRect;
+  final Rect subscriptionsRect;
   final List<PortalFilterFlow> flows;
-
-  /// Measured right edge of the header title's text, overlay coordinates.
-  /// Null when the title cannot be measured.
-  final double? titleRight;
-
-  /// Lowest allowed bus y (the circuit's bottom edge), overlay coordinates.
-  final double? circuitBottom;
 
   PortalCircuitLayout get layout =>
       PortalCircuitLayout(width: width, flows: flows);
-
-  List<PortalCardSlot> get directSlots =>
-      [for (final slot in layout.slots) if (slot.direct) slot];
-
-  /// True when at least one named DIRECT card is on screen: the painter has
-  /// a lane to draw.
-  bool get hasDirectLane => directSlots.isNotEmpty;
-
-  /// The rail's x, overlay coordinates: right of the direct column.
-  double get busX => circuitLeft + width - busClearance;
-
-  /// The branch level: just under the hub, above the circuit and the disc.
-  double get yBranch => hubRect.bottom + branchDrop;
-
-  /// Inlet: the hub's exact bottom-centre, down to the branch level.
-  Offset get inletFrom => Offset(hubRect.center.dx, hubRect.bottom);
-  Offset get inletTo => Offset(hubRect.center.dx, yBranch);
-
-  /// Branch: the rail's single tap into the hub, horizontal.
-  Offset get branchFrom => Offset(busX, yBranch);
-  Offset get branchTo => inletTo;
-
-  /// The rail: from the branch level down to the lowest direct card link.
-  Offset get busFrom => branchFrom;
-  Offset get busTo => Offset(busX, busBottomY);
-
-  double get busBottomY {
-    var bottom = yBranch;
-    for (final slot in connectedSlots) {
-      final y = railJoinY(slot);
-      if (y > bottom) bottom = y;
-    }
-    final floor = circuitBottom ?? double.infinity;
-    return math.min(bottom, floor);
-  }
-
-  /// Cards scrolled above the branch level disconnect instead of crossing
-  /// the header.
-  bool connects(PortalCardSlot slot) =>
-      circuitTop + slot.rect.center.dy >= yBranch;
-
-  /// The direct slots whose links still run into the rail.
-  List<PortalCardSlot> get connectedSlots => [
-    for (final slot in directSlots)
-      if (connects(slot)) slot,
+  List<PortalCardSlot> get visibleSlots => [
+    for (final slot in layout.slots)
+      if (circuitTop + slot.rect.bottom > 0 &&
+          circuitTop + slot.rect.top < overlayHeight &&
+          circuitTop + slot.rect.center.dy >
+              (slot.direct ? subscriptionsRect.bottom : settingsRect.bottom) +
+                  2)
+        slot,
   ];
 
-  /// Where this card's link meets the rail: half-way into the gap under its
-  /// bottom edge, clamped to the circuit's bottom floor.
-  double railJoinY(PortalCardSlot slot) {
-    final floor = circuitBottom ?? double.infinity;
-    return math.min(circuitTop + slot.rect.bottom + stubDrop, floor);
+  List<PortalSideBusLane> _lanes(bool right) {
+    final slots = [
+      for (final slot in visibleSlots)
+        if (slot.rect.center.dx > width / 2 == right) slot,
+    ]..sort((a, b) => a.rect.center.dy.compareTo(b.rect.center.dy));
+    final hub = right ? subscriptionsRect : settingsRect;
+    return [
+      for (var i = 0; i < slots.length; i++)
+        _lane(slots[i], hub, right, i, slots.length),
+    ];
   }
 
-  /// The exact link anchor on the card: the centre of the long horizontal
-  /// edge ([directCardLinkEdge]). For the bottom edge that is
-  /// `(circuitLeft + rect.center.dx, circuitTop + rect.bottom)`.
-  Offset stubStart(PortalCardSlot slot) => Offset(
-    circuitLeft + slot.rect.center.dx,
-    circuitTop +
-        (directCardLinkEdge == PortalCardEdge.bottom
-            ? slot.rect.bottom
-            : slot.rect.top),
-  );
-
-  /// The rail point this card's link joins.
-  Offset stubJoin(PortalCardSlot slot) => Offset(busX, railJoinY(slot));
-
-  /// One card link as a flattened polyline: a short straight lead leaving
-  /// the long horizontal edge perpendicular to it, then a soft bend arriving
-  /// horizontally at the rail. No 90-degree vertex exists on the path.
-  List<Offset> stubPath(PortalCardSlot slot) {
-    final from = stubStart(slot);
-    final to = stubJoin(slot);
-    const down = directCardLinkEdge == PortalCardEdge.bottom ? 1.0 : -1.0;
-    final drop = (to.dy - from.dy).abs();
-    final lead = math.min(stubLead, drop);
-    final leadEnd = from + Offset(0, down * lead);
-    final bend = drop - lead;
-    if (bend <= 0.05) return [from, to];
-    final control1 = leadEnd + Offset(0, down * bend);
-    final control2 = to - Offset(math.min(stubDrop, (to.dx - from.dx).abs()), 0);
-    final curve = cubicPolyline(
-      [leadEnd, control1, control2, to],
-      steps: curveSteps,
+  PortalSideBusLane _lane(
+    PortalCardSlot slot,
+    Rect hub,
+    bool right,
+    int index,
+    int count,
+  ) {
+    final railX = right
+        ? overlayWidth - edgeInset - wirePitch * (count - index - 1)
+        : edgeInset + wirePitch * (count - index - 1);
+    final card = Offset(
+      circuitLeft + (right ? slot.rect.right : slot.rect.left),
+      circuitTop + slot.rect.center.dy,
     );
-    return [from, ...curve];
-  }
-
-  /// Each connected card's link, paired with its own slot.
-  List<(PortalCardSlot, List<Offset>)> get stubLanes => [
-    for (final slot in connectedSlots) (slot, stubPath(slot)),
-  ];
-
-  /// Each connected card's link path, in slot order.
-  List<List<Offset>> get stubPaths => [
-    for (final slot in connectedSlots) stubPath(slot),
-  ];
-
-  /// Each connected card's link end points: the exact horizontal-edge
-  /// centre on the card and the join on the rail.
-  List<(Offset, Offset)> get stubs => [
-    for (final slot in connectedSlots) (stubStart(slot), stubJoin(slot)),
-  ];
-
-  /// The rail chain: from the lowest card join up the rail, across the
-  /// branch and into the hub's exact bottom-centre.
-  List<Offset> get railChain => [busTo, busFrom, branchTo, inletFrom];
-
-  /// The softened rail chain.
-  List<Offset> get busPath => roundedPolyline(
-    railChain,
-    radius: cornerRadius,
-  );
-
-  /// The outgoing channel: left side of the hub, horizontal run, one softened
-  /// corner, then straight up to the visible interface's top edge.
-  List<Offset> get outletPath => roundedPolyline(
-    [outletFrom, outletElbow, outletTop],
-    radius: cornerRadius,
-  );
-
-  /// The outgoing channel: left side of the hub, horizontal run, one softened
-  /// corner, then straight up to the visible interface's top edge.
-  double get outletRun {
-    final title = titleRight;
-    if (title == null) return outletNominalRun;
-    final clearance = hubRect.left - title - outletTitleClearance;
-    if (clearance >= outletNominalRun) return outletNominalRun;
-    if (clearance > 2) return clearance;
-    // The title fills its band: no leftward run can clear the glyphs.
-    return outletNominalRun;
-  }
-
-  Offset get outletFrom => Offset(hubRect.left, hubRect.center.dy);
-  Offset get outletElbow => Offset(hubRect.left - outletRun, hubRect.center.dy);
-  Offset get outletTop => Offset(hubRect.left - outletRun, 0);
-
-  Offset get portalCenter => Offset(
-    circuitLeft + width / 2,
-    circuitTop + PortalCircuitLayout.portalCenterYDefault,
-  );
-  double get portalRadius => PortalCircuitLayout.portalRadius;
-}
-
-/// Softens every interior corner of [points] into a cubic fillet of up to
-/// [radius], clamped to half of each adjacent straight run. Returns the
-/// flattened polyline: the first and last points stay exact, straight runs
-/// stay straight and no vertex turns by a sharp right angle.
-List<Offset> roundedPolyline(
-  List<Offset> points, {
-  double radius = PortalDirectBusGeometry.cornerRadius,
-  int steps = PortalDirectBusGeometry.curveSteps,
-}) {
-  if (points.length < 3 || radius <= 0) return List.of(points);
-  final result = <Offset>[points.first];
-  for (var i = 1; i < points.length - 1; i++) {
-    final corner = points[i];
-    final incoming = corner - points[i - 1];
-    final outgoing = points[i + 1] - corner;
-    final incomingLength = incoming.distance;
-    final outgoingLength = outgoing.distance;
-    if (incomingLength < 0.001 || outgoingLength < 0.001) {
-      result.add(corner);
-      continue;
-    }
-    final r = math.min(
-      radius,
-      math.min(incomingLength / 2, outgoingLength / 2),
+    // Stagger the short knees beneath the buttons; all long vertical runs
+    // remain distinct and stop precisely at their own card centre height.
+    final kneeY = hub.bottom + 2 + index.toDouble();
+    final fraction = (index + 1) / (count + 1);
+    final entryX = right
+        ? hub.right - 8 - (hub.width - 16) * fraction
+        : hub.left + 8 + (hub.width - 16) * fraction;
+    return PortalSideBusLane(
+      slot: slot,
+      hubRect: hub,
+      railX: railX,
+      cardCenter: card,
+      path: [
+        card,
+        Offset(railX, card.dy),
+        Offset(railX, kneeY),
+        Offset(entryX, kneeY),
+        Offset(entryX, hub.bottom),
+      ],
     );
-    if (r <= 0.001) {
-      result.add(corner);
-      continue;
-    }
-    final inDir = incoming / incomingLength;
-    final outDir = outgoing / outgoingLength;
-    final entry = corner - inDir * r;
-    final exit = corner + outDir * r;
-    final kappa = r * 0.5522847498307936;
-    final c1 = entry + inDir * kappa;
-    final c2 = exit - outDir * kappa;
-    result.add(entry);
-    for (var step = 1; step <= steps; step++) {
-      result.add(_cubicAt(entry, c1, c2, exit, step / steps));
-    }
   }
-  result.add(points.last);
-  return result;
+
+  List<PortalSideBusLane> get leftLanes => _lanes(false);
+  List<PortalSideBusLane> get rightLanes => _lanes(true);
+  bool get hasCards => leftLanes.isNotEmpty || rightLanes.isNotEmpty;
+
+  List<Offset> get settingsToApps => [
+    settingsRect.centerRight,
+    appsRect.centerLeft,
+  ];
+  List<Offset> get subscriptionsToConnections => [
+    subscriptionsRect.centerLeft,
+    connectionsRect.centerRight,
+  ];
+  List<Offset> get appsOutlet => [
+    Offset(appsRect.center.dx, appsRect.top),
+    Offset(appsRect.center.dx, 0),
+  ];
+  List<Offset> get connectionsOutlet {
+    final x = connectionsRect.center.dx;
+    final step = math.min(10.0, connectionsRect.top / 3);
+    return [
+      Offset(x, connectionsRect.top),
+      Offset(x, connectionsRect.top - step),
+      Offset(x - step, connectionsRect.top - 2 * step),
+      Offset(x - step, 0),
+    ];
+  }
 }
 
-Offset _cubicAt(Offset p0, Offset p1, Offset p2, Offset p3, double t) {
-  final u = 1 - t;
-  return Offset(
-    u * u * u * p0.dx +
-        3 * u * u * t * p1.dx +
-        3 * u * t * t * p2.dx +
-        t * t * t * p3.dx,
-    u * u * u * p0.dy +
-        3 * u * u * t * p1.dy +
-        3 * u * t * t * p2.dy +
-        t * t * t * p3.dy,
-  );
-}
-
-/// A canvas path through a flattened polyline.
+/// A canvas path through a polyline. All bends are angular, never rounded.
 Path polylinePath(List<Offset> points) {
   final path = Path();
   if (points.isEmpty) return path;
@@ -328,34 +177,18 @@ Path polylinePath(List<Offset> points) {
   return path;
 }
 
-/// A header-level painter for the DIRECT serial bus and the hub's outgoing
-/// channel, mounted over the whole visible hero body.
-///
-/// The Stack the overlay builds puts the painter above the page (so the bus
-/// and cable are visible over the portal and the cards) inside an
-/// [IgnorePointer], so nothing it draws can ever intercept a tap. The bus
-/// enters the header hub button at the exact centre of its bottom edge; the
-/// outgoing channel leaves the button's left side, rounds one softened
-/// corner and exits through the top edge of the visible interface. Nothing
-/// crosses the portal disc or the title.
-///
-/// Geometry is measured from the live render boxes of the hub, the circuit
-/// and the title on every active build plus a post-frame pass, so it follows
-/// resizes and scrolls. The packet ticker follows the same
-/// [PortalVisualFocusScope] gate as the gateway and the circuit, and only
-/// runs while a DIRECT card reports real movement. While the gate is closed
-/// the overlay drops its traffic watches and measure pass: it keeps painting
-/// the cached last active scene with a frozen packet phase, so a hidden or
-/// minimized window does no work on traffic and never shifts its packets.
-/// The overlay creates no periodic timer.
+/// Noninteractive overlay for both side buses. It shares the dashboard's
+/// visual focus gate and never adds its own periodic timer.
 class PortalDirectBusOverlay extends ConsumerStatefulWidget {
   const PortalDirectBusOverlay({
     super.key,
     required this.child,
-    required this.hubKey,
+    required this.settingsKey,
+    required this.appsKey,
+    required this.connectionsKey,
+    required this.subscriptionsKey,
     required this.circuitKey,
     required this.subscriptionFilters,
-    this.titleKey,
     this.onBlankTap,
     this.onBlankTapUp,
     this.clock = DateTime.now,
@@ -363,14 +196,13 @@ class PortalDirectBusOverlay extends ConsumerStatefulWidget {
 
   final Widget child;
 
-  /// The header hub button whose bottom edge the bus enters.
-  final GlobalKey hubKey;
+  final GlobalKey settingsKey;
+  final GlobalKey appsKey;
+  final GlobalKey connectionsKey;
+  final GlobalKey subscriptionsKey;
 
-  /// The circuit whose direct cards plug into the bus.
+  /// The circuit whose visible cards plug into the two side buses.
   final GlobalKey circuitKey;
-
-  /// The header title, measured so the outgoing rise never crosses it.
-  final GlobalKey? titleKey;
 
   /// Clears the strip's visual filter focus when the owner taps anywhere
   /// blank on the page; sits below every control, so interactive widgets
@@ -504,12 +336,16 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
             ? null
             : PortalDirectBusGeometry(
                 width: next.width,
-                hubRect: next.hubRect,
+                overlayWidth: next.overlayWidth,
+                overlayHeight: next.overlayHeight,
+                settingsRect: next.settingsRect,
+                appsRect: next.appsRect,
+                connectionsRect: next.connectionsRect,
+                subscriptionsRect: next.subscriptionsRect,
                 circuitLeft: next.circuitLeft,
                 circuitTop: next.circuitTop,
                 circuitBottom: next.circuitBottom,
                 flows: next.flows,
-                titleRight: next.titleRight,
               );
       });
     });
@@ -521,32 +357,40 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
       return true;
     }());
     final overlayBox = context.findRenderObject() as RenderBox?;
-    final hubBox = widget.hubKey.currentContext?.findRenderObject() as RenderBox?;
+    final settingsBox =
+        widget.settingsKey.currentContext?.findRenderObject() as RenderBox?;
+    final appsBox =
+        widget.appsKey.currentContext?.findRenderObject() as RenderBox?;
+    final connectionsBox =
+        widget.connectionsKey.currentContext?.findRenderObject() as RenderBox?;
+    final subscriptionsBox =
+        widget.subscriptionsKey.currentContext?.findRenderObject()
+            as RenderBox?;
     final circuitBox =
         widget.circuitKey.currentContext?.findRenderObject() as RenderBox?;
-    final titleBox =
-        widget.titleKey?.currentContext?.findRenderObject() as RenderBox?;
+    final buttons = [settingsBox, appsBox, connectionsBox, subscriptionsBox];
     if (overlayBox == null ||
-        hubBox == null ||
         circuitBox == null ||
-        !hubBox.attached ||
-        !circuitBox.attached) {
+        !overlayBox.attached ||
+        !circuitBox.attached ||
+        buttons.any((box) => box == null || !box.attached)) {
       return null;
     }
     Offset local(RenderBox box, Offset point) =>
         overlayBox.globalToLocal(box.localToGlobal(point));
-    final hubTopLeft = local(hubBox, Offset.zero);
+    Rect rect(RenderBox box) => local(box, Offset.zero) & box.size;
     final circuitTopLeft = local(circuitBox, Offset.zero);
-    final titleRight = titleBox == null || !titleBox.attached
-        ? null
-        : local(titleBox, titleBox.size.bottomRight(Offset.zero)).dx;
     return _DirectBusFrame(
+      overlayWidth: overlayBox.size.width,
+      overlayHeight: overlayBox.size.height,
       width: circuitBox.size.width,
-      hubRect: hubTopLeft & hubBox.size,
+      settingsRect: rect(settingsBox!),
+      appsRect: rect(appsBox!),
+      connectionsRect: rect(connectionsBox!),
+      subscriptionsRect: rect(subscriptionsBox!),
       circuitLeft: circuitTopLeft.dx,
       circuitTop: circuitTopLeft.dy,
       circuitBottom: circuitTopLeft.dy + circuitBox.size.height,
-      titleRight: titleRight,
       flows: flows,
     );
   }
@@ -575,7 +419,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
           .read(portalFlowProvider.notifier)
           .visible(widget.subscriptionFilters, widget.clock());
       _sceneFlows = flows;
-      final moving = flows.any((flow) => flow.isDirect && flow.active);
+      final moving = flows.any((flow) => flow.name != 'DIRECT' && flow.active);
       if (moving != _packetsActive) {
         _packetsActive = moving;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -614,7 +458,7 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
           },
           child: child,
         ),
-        if (geometry != null && geometry.hasDirectLane)
+        if (geometry != null && geometry.hasCards)
           Positioned.fill(
             child: RepaintBoundary(
               child: IgnorePointer(
@@ -637,22 +481,44 @@ class _PortalDirectBusOverlayState extends ConsumerState<PortalDirectBusOverlay>
 /// a rebuilt identical layout does not repaint the overlay state.
 class _DirectBusFrame {
   const _DirectBusFrame({
+    required this.overlayWidth,
+    required this.overlayHeight,
     required this.width,
-    required this.hubRect,
+    required this.settingsRect,
+    required this.appsRect,
+    required this.connectionsRect,
+    required this.subscriptionsRect,
     required this.circuitLeft,
     required this.circuitTop,
     required this.circuitBottom,
-    required this.titleRight,
     required this.flows,
   });
-
+  final double overlayWidth;
+  final double overlayHeight;
   final double width;
-  final Rect hubRect;
+  final Rect settingsRect;
+  final Rect appsRect;
+  final Rect connectionsRect;
+  final Rect subscriptionsRect;
   final double circuitLeft;
   final double circuitTop;
   final double circuitBottom;
-  final double? titleRight;
   final List<PortalFilterFlow> flows;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DirectBusFrame &&
+      other.overlayWidth == overlayWidth &&
+      other.overlayHeight == overlayHeight &&
+      other.width == width &&
+      other.settingsRect == settingsRect &&
+      other.appsRect == appsRect &&
+      other.connectionsRect == connectionsRect &&
+      other.subscriptionsRect == subscriptionsRect &&
+      other.circuitLeft == circuitLeft &&
+      other.circuitTop == circuitTop &&
+      other.circuitBottom == circuitBottom &&
+      _sameFlows(other.flows, flows);
 
   static bool _sameFlows(List<PortalFilterFlow> a, List<PortalFilterFlow> b) {
     if (identical(a, b)) return true;
@@ -675,38 +541,29 @@ class _DirectBusFrame {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is _DirectBusFrame &&
-      other.width == width &&
-      other.hubRect == hubRect &&
-      other.circuitLeft == circuitLeft &&
-      other.circuitTop == circuitTop &&
-      other.circuitBottom == circuitBottom &&
-      other.titleRight == titleRight &&
-      _sameFlows(other.flows, flows);
-
-  @override
   int get hashCode => Object.hash(
+    overlayWidth,
+    overlayHeight,
     width,
-    hubRect,
+    settingsRect,
+    appsRect,
+    connectionsRect,
+    subscriptionsRect,
     circuitLeft,
     circuitTop,
     circuitBottom,
-    titleRight,
     flows.length,
   );
 }
 
-/// Paints the DIRECT lane: card stubs into the rail, the rail up into the
-/// hub's bottom-centre, and the outgoing channel that leaves the hub's left
-/// side and exits through the interface top.
+/// Draws independent card traces and their two header chains. The parent
+/// [IgnorePointer] keeps all existing card and button gestures intact.
 class PortalDirectBusPainter extends CustomPainter {
   PortalDirectBusPainter({
     required this.geometry,
     required this.flows,
     required this.phase,
   }) : super(repaint: phase);
-
   final PortalDirectBusGeometry geometry;
   final List<PortalFilterFlow> flows;
   final ValueListenable<double> phase;
@@ -717,78 +574,44 @@ class PortalDirectBusPainter extends CustomPainter {
       portalDirectBusProbe.paints++;
       return true;
     }());
-    if (!geometry.hasDirectLane) return;
     final colorByIndex = {
       for (final (index, flow) in flows.indexed) flow.name: index,
     };
-    final directColor = laneColor(colorByIndex['DIRECT'] ?? 0);
-    PortalFilterFlow? direct;
-    for (final flow in flows) {
-      if (flow.name == 'DIRECT' && flow.isDirect) {
-        direct = flow;
-        break;
-      }
-    }
-    final reserved = direct == null || direct.reserved;
-    final active = !reserved && direct.bytesPerSecond > 0;
-    final railColor = reserved
-        ? const Color(0xFF58616D)
-        : directColor;
-
     Paint stroke(Color color, double alpha, double width) => Paint()
       ..color = color.withValues(alpha: alpha)
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // Each card's link: its own lane colour, from the horizontal-edge
-    // centre through the soft bend into the rail.
-    for (final (slot, path) in geometry.stubLanes) {
-      final flow = slot.flow;
-      final color = laneColor(colorByIndex[flow.name] ?? 0);
-      final stubColor = flow.reserved
+      ..strokeCap = StrokeCap.square
+      ..strokeJoin = StrokeJoin.miter;
+    for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
+      final flow = lane.slot.flow;
+      final color = flow.reserved
           ? const Color(0xFF58616D)
-          : color;
+          : laneColor(colorByIndex[flow.name] ?? 0);
       canvas.drawPath(
-        polylinePath(path),
-        stroke(stubColor, flow.active ? 0.85 : 0.45, 3.2),
+        polylinePath(lane.path),
+        stroke(color, flow.active ? 0.85 : 0.48, 1.4),
       );
-      if (flow.reserved || !flow.active) continue;
-      for (final p in pathPackets(
-        phase: phase.value,
-        bytesPerSecond: flow.bytesPerSecond,
-        index: colorByIndex[flow.name] ?? 0,
-        points: path,
-      )) {
-        canvas.drawCircle(p, 3.2, Paint()..color = color);
+      if (!flow.reserved && flow.active) {
+        for (final packet in pathPackets(
+          phase: phase.value,
+          bytesPerSecond: flow.bytesPerSecond,
+          index: colorByIndex[flow.name] ?? 0,
+          points: lane.path,
+        )) {
+          canvas.drawCircle(packet, 2, Paint()..color = color);
+        }
       }
     }
-
-    // The rail chain: bottom-centre inlet, branch, then the rail down the
-    // right side of the direct column, every elbow rounded. Packets travel
-    // the whole chain from the lowest card up into the hub.
-    canvas.drawPath(
-      polylinePath(geometry.busPath),
-      stroke(railColor, active ? 0.85 : 0.45, 2.6),
-    );
-    if (!reserved && direct.bytesPerSecond > 0) {
-      for (final p in pathPackets(
-        phase: phase.value,
-        bytesPerSecond: direct.bytesPerSecond,
-        index: colorByIndex['DIRECT'] ?? 0,
-        points: geometry.busPath,
-      )) {
-        canvas.drawCircle(p, 3.0, Paint()..color = directColor);
-      }
+    final ink = stroke(laneColor(0), 0.65, 1.5);
+    if (geometry.leftLanes.isNotEmpty) {
+      canvas.drawPath(polylinePath(geometry.settingsToApps), ink);
+      canvas.drawPath(polylinePath(geometry.appsOutlet), ink);
     }
-
-    // The outgoing channel: out of the hub's left side, one softened corner,
-    // straight up through the interface top.
-    canvas.drawPath(
-      polylinePath(geometry.outletPath),
-      stroke(railColor, reserved ? 0.4 : 0.6, 2.2),
-    );
+    if (geometry.rightLanes.isNotEmpty) {
+      canvas.drawPath(polylinePath(geometry.subscriptionsToConnections), ink);
+      canvas.drawPath(polylinePath(geometry.connectionsOutlet), ink);
+    }
   }
 
   @override

@@ -665,11 +665,11 @@ final portalDisplayProvider = NotifierProvider<PortalDisplayNotifier, int>(
 
 /// The strip's visual filter focus: the last chip the owner tapped.
 ///
-/// Purely visual — it highlights the matching visible corner card (only
-/// while that card has real movement), switches the card's rate to the
-/// split ↑/↓ form and takes the group icon out of the portal centre. It
-/// never moves the route or the server-list selection: that stays
-/// [portalGroupProvider]'s job. Tapping blank space clears only this.
+/// Purely visual — it frames the matching visible corner card even when its
+/// traffic is idle, switches the card's rate to the split ↑/↓ form and takes
+/// the group icon out of the portal centre. It never moves the route or the
+/// server-list selection: that stays [portalGroupProvider]'s job. Tapping
+/// blank space clears only this.
 class PortalFilterFocusNotifier extends Notifier<String?> {
   @override
   String? build() => null;

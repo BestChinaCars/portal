@@ -3,8 +3,10 @@ package com.follow.clashx.service.modules
 import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
+import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -22,8 +24,8 @@ import com.follow.clashx.service.R
 import com.follow.clashx.service.ServiceConfig
 import com.follow.clashx.service.models.NotificationParams
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
@@ -31,19 +33,45 @@ internal class NotificationModule(
     private val service: Service,
     private val scope: CoroutineScope,
 ) : ServiceModule {
+    private sealed interface RefreshEvent {
+        data object Params : RefreshEvent
+        data class Screen(val interactive: Boolean) : RefreshEvent
+        data object Unlock : RefreshEvent
+    }
+
     override fun start() {
         service.ensureNotificationChannel()
-        update(ServiceConfig.notificationParams.value)
+        val power = service.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val initial = ServiceConfig.notificationParams.value
+        val gate = NotificationRefreshGate(initial, power.isInteractive)
+        update(initial)
         scope.launch {
             // Some ROMs, vivo's among them, drop updates posted behind the
             // keyguard, so unlocking posts once more. SystemUI, an app, sends
             // USER_PRESENT, which a receiver that is not exported never gets;
-            // the action is protected.
+            // the action is protected. The screen actions are protected too.
             val unlocked = service.receiveBroadcastFlow(exported = true) {
                 addAction(Intent.ACTION_USER_PRESENT)
-            }.map { }.onStart { emit(Unit) }
-            combine(unlocked, ServiceConfig.notificationParams) { _, params -> params }
-                .collect(::update)
+            }.map { RefreshEvent.Unlock }
+            val screen = service.receiveBroadcastFlow(exported = true) {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }.map { it.action == Intent.ACTION_SCREEN_ON }
+                .onStart { emit(power.isInteractive) }
+                .map { RefreshEvent.Screen(it) }
+            val params = ServiceConfig.notificationParams.map { RefreshEvent.Params }
+            // The receiver flows unregister in awaitClose when this module's scope is cancelled.
+            merge(unlocked, screen, params).collect { event ->
+                val display = when (event) {
+                    RefreshEvent.Params -> gate.onParams(ServiceConfig.notificationParams.value)
+                    is RefreshEvent.Screen -> gate.onScreenChanged(
+                        event.interactive,
+                        ServiceConfig.notificationParams.value,
+                    )
+                    RefreshEvent.Unlock -> gate.onUnlock(ServiceConfig.notificationParams.value)
+                }
+                if (display != null) update(display)
+            }
         }
     }
 

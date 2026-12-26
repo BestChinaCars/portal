@@ -3,8 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/material.dart' as m
-    show Icon, Icons, ImageFiltered;
+import 'package:flutter/material.dart' as m show Icon, Icons, ImageFiltered;
 import 'package:flutter/services.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -109,7 +108,8 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
     // started while that wrapper is still disabled would lose a frame and
     // bunch the first tick at elapsed zero.
     _ticker = Ticker((elapsed) {
-      final runSeconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+      final runSeconds =
+          elapsed.inMicroseconds / Duration.microsecondsPerSecond;
       _runSeconds = runSeconds;
       _clock.value = _frozenSeconds + runSeconds;
       // The opening and closing transitions end on the wall clock, not on a
@@ -281,10 +281,11 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
         // The text sits on the dark sky, not on the page: on a light theme the
         // theme's own text colour would be black on black. The session line is
         // a compact caption so long byte totals stay inside the disc.
-        style: (widget.topText != null
-                ? AppTextStyle.caption1.of(context)
-                : AppTextStyle.title3.of(context))
-            .copyWith(color: Colors.white.withValues(alpha: 0.92)),
+        style:
+            (widget.topText != null
+                    ? AppTextStyle.caption1.of(context)
+                    : AppTextStyle.title3.of(context))
+                .copyWith(color: Colors.white.withValues(alpha: 0.92)),
       );
     }
     final Widget disc = AnimatedBuilder(
@@ -326,7 +327,8 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
     // stopped, so ImageFiltered keeps a single still image and is dropped
     // again the moment focus returns. Held and hidden never blur: an
     // inactive app holds its last frame, a minimized window paints nothing.
-    final blurred = _visualState == PortalVisualState.dimmed &&
+    final blurred =
+        _visualState == PortalVisualState.dimmed &&
         (widget.isStart || _igniting() || _collapse() < 1.0);
     return SizedBox.square(
       dimension: widget.size,
@@ -402,7 +404,9 @@ class _GatewayPainter extends CustomPainter {
     // While closing, the same sky is drawn inside an iris that shrinks to nothing, so
     // stopping is an animation rather than a picture swap.
     final closing = !active && collapse < 1;
-    final skyR = closing ? math.max(1.0, (radius - 1) * (1 - collapse)) : radius - 1;
+    final skyR = closing
+        ? math.max(1.0, (radius - 1) * (1 - collapse))
+        : radius - 1;
     final skyRect = Rect.fromCircle(center: center, radius: skyR);
     canvas.save();
     canvas.clipPath(Path()..addOval(skyRect));
@@ -533,10 +537,7 @@ class _GatewayPainter extends CustomPainter {
           head.dx - path.direction.dx * radius * 0.22,
           head.dy - path.direction.dy * radius * 0.22,
         );
-        final mid = Offset(
-          (tail.dx + head.dx) / 2,
-          (tail.dy + head.dy) / 2,
-        );
+        final mid = Offset((tail.dx + head.dx) / 2, (tail.dy + head.dy) / 2);
         final fade = math.sin(progress * math.pi);
         // A shader-free tapered tail: two stepped strokes, no gradient object.
         canvas.drawLine(
@@ -566,55 +567,26 @@ class _GatewayPainter extends CustomPainter {
     paintStars(false);
     paintComets(false);
 
-    // Flyby bookkeeping: each visible planet resolves its heading and its
-    // colour/size identity against the planets already flying, so two of
-    // them can never move near-parallel or wear the same look at once.
-    final flybys = <({_Planet planet, int epoch, double z, double visibility})>[];
-    for (final planet in space.planets) {
-      final phase = planet.z + flow * 0.27 * planet.speed;
-      final epoch = PortalSkyGeometry.epochOf(phase);
-      final z = phase - epoch;
-      // Each flyby receives its own heading, colour, size, surface and
-      // optional ring. Radius shrinks at both depth boundaries; no
-      // whole-field jump.
-      final fadeIn = (z / 0.12).clamp(0.0, 1.0);
-      final fadeOut = ((1.0 - z) / 0.12).clamp(0.0, 1.0);
-      final visibility = fadeIn * fadeOut;
-      if (visibility <= 0.01) continue;
-      flybys.add((planet: planet, epoch: epoch, z: z, visibility: visibility));
-    }
-    flybys.sort((a, b) => a.planet.seed.compareTo(b.planet.seed));
-    final takenHeadings = <double>[];
-    final takenIdentities = <({int color, int size})>[];
-    for (final flyby in flybys) {
-      final planet = flyby.planet;
-      final heading = PortalSkyGeometry.resolvePlanetHeading(
-        heading: planet.angle +
-            PortalSkyGeometry.planetHeadingRotation(planet.seed, flyby.epoch),
-        taken: takenHeadings,
+    // The full constellation, not just the visible subset, fixes each
+    // flyby's heading and identity. Another planet leaving cannot move it.
+    for (var index = 0; index < space.planets.length; index++) {
+      final planet = space.planets[index];
+      final flyby = PortalSkyGeometry.planetFlyby(
+        planets: space.planets,
+        index: index,
+        turn: turn,
+        skyRadius: skyR,
       );
-      takenHeadings.add(heading);
-      final identity = PortalSkyGeometry.resolvePlanetIdentity(
-        color: PortalSkyGeometry.planetColorIndex(planet.seed, flyby.epoch),
-        size: PortalSkyGeometry.planetSizeIndex(planet.seed, flyby.epoch),
-        taken: takenIdentities,
+      if (!flyby.visible) continue;
+      drawPortalPlanet(
+        canvas,
+        center: center + flyby.center,
+        radius: flyby.radius,
+        color: _SpaceField._palette[flyby.color],
+        ring: PortalSkyGeometry.planetHasRing(planet.seed, flyby.epoch),
+        rotation: -0.42 + flyby.heading + turn * planet.speed * 0.23,
+        craters: 1 + (_noise(planet.seed + flyby.epoch * 3.73) * 3).floor(),
       );
-      takenIdentities.add(identity);
-      final distance = skyR * 0.9 * flyby.z * flyby.z;
-      final planetCenter = Offset(
-        center.dx + math.cos(heading) * distance,
-        center.dy + math.sin(heading) * distance,
-      );
-      final planetRadius = skyR *
-          PortalSkyGeometry.planetBaseRadius(identity.size) *
-          (0.35 + flyby.z * 2.1);
-      drawPortalPlanet(canvas,
-          center: planetCenter,
-          radius: planetRadius * math.min(1, flyby.visibility * 2),
-          color: _SpaceField._palette[identity.color],
-          ring: PortalSkyGeometry.planetHasRing(planet.seed, flyby.epoch),
-          rotation: -0.42 + heading + turn * planet.speed * 0.23,
-          craters: 1 + (_noise(planet.seed + flyby.epoch * 3.73) * 3).floor());
     }
 
     if (ignite < 1) {
@@ -672,11 +644,7 @@ class _GatewayPainter extends CustomPainter {
   void _paintHole(Canvas canvas, Offset center, double radius) {
     final hole = Paint()
       ..shader = const RadialGradient(
-        colors: [
-          Color(0xFF000000),
-          Color(0xFF06070B),
-          Color(0xFF2A3038),
-        ],
+        colors: [Color(0xFF000000), Color(0xFF06070B), Color(0xFF2A3038)],
         stops: [0.0, 0.72, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
     canvas.drawCircle(center, radius, hole);
@@ -702,12 +670,8 @@ class _GatewayPainter extends CustomPainter {
       oldDelegate.collapse != collapse;
 }
 
-typedef _Planet = ({
-  double angle,
-  double z,
-  double speed,
-  double seed,
-});
+/// Immutable seed for one planet across all of its flybys.
+typedef PortalSkyPlanet = ({double angle, double z, double speed, double seed});
 typedef _Star = ({
   double angle,
   double z,
@@ -748,7 +712,7 @@ class _SpaceField {
   });
 
   final List<_Star> stars;
-  final List<_Planet> planets;
+  final List<PortalSkyPlanet> planets;
   final List<_Comet> comets;
   final List<_Nebula> nebulae;
 
@@ -778,7 +742,7 @@ class _SpaceField {
 
     // One planet, sometimes two — half a cycle apart. Never a parade.
     final planetCount = 1 + (random.nextDouble() < 0.5 ? 1 : 0);
-    final planets = <_Planet>[
+    final planets = <PortalSkyPlanet>[
       for (var i = 0; i < planetCount; i++)
         (
           angle: angle(),
@@ -814,8 +778,9 @@ class _SpaceField {
           radius: 0.35 + random.nextDouble() * 0.35,
           color: _palette[random.nextInt(_palette.length)],
           phase: random.nextDouble() * math.pi * 2,
-          speed: 0.04 + random.nextDouble() * 0.05,
-          amplitude: 0.03 + random.nextDouble() * 0.05,
+          speed: PortalSkyGeometry.nebulaMinSpeed + random.nextDouble() * 0.05,
+          amplitude:
+              PortalSkyGeometry.nebulaMinAmplitude + random.nextDouble() * 0.05,
         ),
     ];
 
@@ -838,13 +803,14 @@ class _SpaceField {
 ///    enters through a different edge every epoch and visits every sector
 ///    over one cycle;
 ///  * a planet's heading rotates the same way, so consecutive flybys cross
-///    the sky in clearly different directions, and [resolvePlanetHeading]
-///    keeps two simultaneously visible planets a quarter turn apart;
+///    the sky in clearly different directions; [resolvePlanetHeading] keeps
+///    the pair apart at the start of each flyby without moving either when
+///    its neighbour leaves;
 ///  * a planet's palette colour advances by [planetColorStride] (mod
 ///    [planetPaletteLength]) and its size by [planetSizeStride] (mod
 ///    [planetSizeCount]) per flyby, so a planet never repeats its own look
-///    on the next pass; [resolvePlanetIdentity] steps a flyby's identity
-///    forward until no simultaneously visible planet matches it;
+///    on the next pass; [resolvePlanetIdentity] separates the pair at flyby
+///    start without changing the survivor when its neighbour leaves;
 ///  * [nebulaSpot] sways a nebula slowly around its base spot — gentle
 ///    motion that never leaves the rim.
 abstract final class PortalSkyGeometry {
@@ -856,6 +822,77 @@ abstract final class PortalSkyGeometry {
   static const planetColorStride = 2;
   static const planetSizeCount = 4;
   static const planetSizeStride = 1;
+  static const nebulaMinSpeed = 0.13; // radians per second
+  static const nebulaMinAmplitude = 0.18; // portal-radius units
+
+  /// Geometry for one flyby, relative to the porthole centre. A planet's
+  /// heading and appearance resolve against the constellation as it stood
+  /// at the start of this planet's own epoch, never against a changing set
+  /// of currently visible neighbours. The sky generates at most two planets.
+  static ({
+    Offset center,
+    double radius,
+    double heading,
+    int color,
+    int size,
+    int epoch,
+    bool visible,
+  })
+  planetFlyby({
+    required List<PortalSkyPlanet> planets,
+    required int index,
+    required double turn,
+    required double skyRadius,
+  }) {
+    final planet = planets[index];
+    const depthRate = 0.135;
+    final phase = planet.z + turn * depthRate * planet.speed;
+    final epoch = epochOf(phase);
+    final depth = phase - epoch;
+    final startTurn = (epoch - planet.z) / (depthRate * planet.speed);
+    final takenHeadings = <double>[];
+    final takenIdentities = <({int color, int size})>[];
+    for (final other in planets) {
+      if (other.seed >= planet.seed) continue;
+      final otherEpoch = epochOf(other.z + startTurn * depthRate * other.speed);
+      takenHeadings.add(
+        other.angle + planetHeadingRotation(other.seed, otherEpoch),
+      );
+      takenIdentities.add((
+        color: planetColorIndex(other.seed, otherEpoch),
+        size: planetSizeIndex(other.seed, otherEpoch),
+      ));
+    }
+    final heading = resolvePlanetHeading(
+      heading: planet.angle + planetHeadingRotation(planet.seed, epoch),
+      taken: takenHeadings,
+    );
+    final identity = resolvePlanetIdentity(
+      color: planetColorIndex(planet.seed, epoch),
+      size: planetSizeIndex(planet.seed, epoch),
+      taken: takenIdentities,
+    );
+    // The full-size disc (including its optional ring) clears the rim before
+    // depth wraps. Only the distant entry is eased in; exit never shrinks.
+    final distance = skyRadius * 1.5 * depth * depth;
+    final radius =
+        skyRadius *
+        planetBaseRadius(identity.size) *
+        (0.35 + depth * 2.1) *
+        math.min(1.0, depth / 0.06);
+    return (
+      center: Offset(
+        math.cos(heading) * distance,
+        math.sin(heading) * distance,
+      ),
+      radius: radius,
+      heading: heading,
+      color: identity.color,
+      size: identity.size,
+      epoch: epoch,
+      visible: radius > 0.01,
+    );
+  }
 
   /// 0-based rotating sector for [epoch], advancing [stride] per epoch so
   /// consecutive epochs are far apart and a full cycle visits every sector.

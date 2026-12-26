@@ -20,14 +20,14 @@ PortalFilterFlow row(
   openConnections: 0,
 );
 
-/// The DIRECT aggregate row (hub display) plus [normals] portal cards.
+/// The DIRECT aggregate row (knee rate readout) plus [normals] portal cards.
 List<PortalFilterFlow> flowsWith(int normals) => [
   row('DIRECT', target: PortalFilterTarget.direct),
   for (var i = 1; i <= normals; i++) row('Filter$i'),
 ];
 
 void main() {
-  test('the DIRECT aggregate row feeds the hub and never becomes a card', () {
+  test('the DIRECT aggregate feeds the knee readout and never becomes a card', () {
     final layout = PortalCircuitLayout(
       width: 420,
       flows: [
@@ -40,7 +40,7 @@ void main() {
     expect(slots.map((slot) => slot.flow.name), ['Social', 'Work']);
     expect(slots.first.direct, isTrue);
     expect(slots.last.direct, isFalse);
-    // The hub row itself stays out of the card set.
+    // The aggregate itself stays out of the card set.
     expect(slots.where((slot) => slot.flow.name == 'DIRECT'), isEmpty);
   });
 
@@ -137,7 +137,7 @@ void main() {
     }
   });
 
-  test('portal tracks leave the card horizontally and arrive radially under the minimum pulse', () {
+  test('portal tracks leave horizontally, use angular knees, and end under the disc', () {
     for (final width in [320.0, 420.0, 1200.0]) {
       final layout = PortalCircuitLayout(width: width, flows: flowsWith(10));
       final portal = layout.portalCenter;
@@ -159,23 +159,22 @@ void main() {
         } else {
           expect(track[1].dx, lessThan(from.dx), reason: 'width $width');
         }
-        // The tip is the covered entry point under the pulsing disc.
-        final entry = track[3];
+        final entry = track.last;
         expect(entry, layout.portalHit(from), reason: 'width $width');
         expect(
           (entry - portal).distance,
           lessThanOrEqualTo(hiddenRadius),
           reason: 'width $width: ${slot.flow.name}',
         );
-        // The final approach points at the portal centre: the last stretch
-        // stays under the disc while it pulses.
-        final approach = track[3] - track[2];
-        final radial = portal - track[3];
-        expect(
-          approach.dx * radial.dx + approach.dy * radial.dy,
-          greaterThan(0),
-          reason: 'width $width: approach must follow the radial',
-        );
+        for (var i = 1; i < track.length; i++) {
+          final delta = track[i] - track[i - 1];
+          expect(
+            delta.dx.abs() < 0.001 || delta.dy.abs() < 0.001 ||
+                (delta.dx.abs() - delta.dy.abs()).abs() < 0.001,
+            isTrue,
+            reason: 'width $width: no curves or arbitrary-angle chords',
+          );
+        }
       }
     }
   });

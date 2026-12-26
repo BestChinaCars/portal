@@ -720,7 +720,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the strip focus shows split rates and highlights only real movement', (tester) async {
+  testWidgets('the strip focus shows split rates and frames idle cards', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -756,12 +756,12 @@ void main() {
     expect(find.text('5.0 KB/s'), findsNothing);
     expect(border(), laneColor(1));
 
-    // Three seconds later the row is stale: split rates stay honest at zero,
-    // but the highlight leaves — no movement, no highlight.
+    // Three seconds later the row is stale: split rates show zero, but
+    // the focused filter keeps its full-colour frame without movement.
     now = now.add(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('↑ 0.0 · ↓ 0.0 KB/s'), findsOneWidget);
-    expect(border(), laneColor(1).withValues(alpha: 0.65));
+    expect(border(), laneColor(1));
 
     // A focus without a matching visible card changes nothing.
     container.read(portalFilterFocusProvider.notifier).select('Missing');
@@ -776,10 +776,127 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('cards use the live selected node, not mixed connection countries', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final now = DateTime.now();
+    final groups = [
+      const Group(type: GroupType.Selector, name: 'Work', now: 'Auto'),
+      const Group(type: GroupType.Selector, name: 'Auto', now: '🇰🇷 Seoul'),
+      const Group(type: GroupType.Selector, name: 'Chat', now: '🇫🇮 Helsinki'),
+      const Group(type: GroupType.Selector, name: 'Bypass Work', now: 'DIRECT'),
+      const Group(type: GroupType.Selector, name: 'Overflow', now: '🇭🇰 Hong Kong'),
+    ];
+    final container = ProviderContainer();
+    container.read(groupsProvider.notifier).value = groups;
+    addTearDown(container.dispose);
+    final sink = container.read(portalFlowProvider.notifier);
+    sink.onRequest(connection('a', ['🇺🇸 old', 'Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onRequest(connection('b', ['🇷🇺 older', 'Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onRequest(connection('c', ['🇺🇸 old', 'Chat']), now.subtract(const Duration(seconds: 1)));
+    sink.onRequest(connection('d', ['DIRECT', 'Bypass Work']), now.subtract(const Duration(seconds: 1)));
+    for (var i = 1; i <= 4; i++) {
+      sink.onRequest(connection('n$i', ['node', 'Normal $i']), now.subtract(const Duration(seconds: 1)));
+    }
+    sink.onRequest(connection('overflow', ['node', 'Overflow']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({
+      'a': (upload: 4096, download: 0),
+      'b': (upload: 4096, download: 0),
+      'c': (upload: 4096, download: 0),
+      'd': (upload: 4096, download: 0),
+      for (var i = 1; i <= 4; i++) 'n$i': (upload: 4096, download: 0),
+      'overflow': (upload: 4096, download: 0),
+    }, now);
+    Widget circuit() => host(container, SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: const [
+          'Work', 'Chat', 'Bypass Work',
+          'Normal 1', 'Normal 2', 'Normal 3', 'Normal 4', 'Overflow',
+        ],
+        clock: () => now,
+        child: const SizedBox(width: 168, height: 204),
+      ),
+    ));
+    await tester.pumpWidget(circuit());
+    expect(find.text('🇰🇷 South Korea'), findsOneWidget);
+    expect(find.text('🇫🇮 Finland'), findsOneWidget);
+    expect(find.text('🇭🇰 Hong Kong'), findsOneWidget);
+    final circuitCenter = tester.getRect(find.byType(PortalFilterCircuit)).center.dx;
+    expect(tester.getRect(find.text('Overflow')).center.dx, greaterThan(circuitCenter));
+    expect(find.text('🇺🇸 United States'), findsNothing);
+    expect(find.text('🇷🇺 Russia'), findsNothing);
+    // The DIRECT-target card uses the header's label; unflagged proxies stay neutral.
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('·'), findsNWidgets(4));
+    // Route changes must update the card even when no new request moves.
+    container.read(groupsProvider.notifier).value = [
+      groups[0],
+      groups[1].copyWith(now: '🇯🇵 Tokyo'),
+      groups[2],
+      groups[3],
+      groups[4],
+    ];
+    await tester.pump();
+    expect(find.text('🇯🇵 Japan'), findsOneWidget);
+    expect(find.text('🇰🇷 South Korea'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a live DIRECT selection shows the localized label, not a dot or flag', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(groupsProvider.notifier).value = const [
+      Group(type: GroupType.Selector, name: 'Panel Work', now: 'Auto'),
+      Group(type: GroupType.Selector, name: 'Auto', now: 'DIRECT 🇷🇺'),
+    ];
+    final now = DateTime.now();
+    final sink = container.read(portalFlowProvider.notifier);
+    // The historical proxy exit puts this card on the left; only Group.now is DIRECT.
+    sink.onRequest(connection('a', ['node', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
+    sink.onTraffic({'a': (upload: 4096, download: 0)}, now);
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    )));
+    expect(find.text('Direct'), findsOneWidget);
+    expect(find.text('·'), findsNothing);
+    expect(find.textContaining('🇷🇺'), findsNothing);
+    // A REJECT exit is not DIRECT; it remains a neutral route.
+    container.read(groupsProvider.notifier).value = const [
+      Group(type: GroupType.Selector, name: 'Panel Work', now: 'REJECT'),
+    ];
+    await tester.pump();
+    expect(find.text('Direct'), findsNothing);
+    expect(find.text('·'), findsOneWidget);
+    container.read(groupsProvider.notifier).value = const [
+      Group(type: GroupType.Selector, name: 'Panel Work', now: 'DIRECT'),
+    ];
+    await tester.pumpWidget(host(container, const SizedBox(
+      width: 420,
+      child: PortalFilterCircuit(
+        subscriptionFilters: ['Panel Work'],
+        child: SizedBox(width: 168, height: 204),
+      ),
+    ), locale: 'ru'));
+    expect(find.text('Прямо'), findsOneWidget);
+    expect(find.text('·'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('the second line leads with the flag and the real route country name', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    // The card reads the current selector, not this connection's chain.
+    container.read(groupsProvider.notifier).value = [
+      const Group(type: GroupType.Selector, name: 'Panel Work', now: '🇭🇰 Hong Kong'),
+    ];
     final now = DateTime.now();
     final sink = container.read(portalFlowProvider.notifier);
     sink.onRequest(connection('a', ['🇭🇰 Hong Kong', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
@@ -800,6 +917,9 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    container.read(groupsProvider.notifier).value = [
+      const Group(type: GroupType.Selector, name: 'Panel Work', now: '🇨🇺 Havana'),
+    ];
     final now = DateTime.now();
     final sink = container.read(portalFlowProvider.notifier);
     // Cuba is a real flag but not in the label map: the code itself shows.
@@ -821,6 +941,9 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    container.read(groupsProvider.notifier).value = [
+      const Group(type: GroupType.Selector, name: 'Panel Work', now: '🇦🇪 Dubai'),
+    ];
     final now = DateTime.now();
     final sink = container.read(portalFlowProvider.notifier);
     sink.onRequest(connection('a', ['🇦🇪 Dubai', 'Panel Work']), now.subtract(const Duration(seconds: 1)));
@@ -1263,7 +1386,7 @@ void main() {
   });
 
   testWidgets(
-    'a focused moving card paints a substantially thicker contour without resizing its content',
+    'a focused card paints a thick contour even when traffic stops without resizing its content',
     (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       addTearDown(() {
@@ -1271,7 +1394,7 @@ void main() {
       });
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final now = DateTime.now();
+      var now = DateTime.now();
       final sink = container.read(portalFlowProvider.notifier);
       sink.onRequest(
         connection('a', ['node', 'Panel Work']),
@@ -1346,6 +1469,16 @@ void main() {
       );
       expect(tester.getRect(card), cardRect);
       expect(tester.getRect(find.text('Panel Work')), nameRect);
+      now = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('↑ 0.0 · ↓ 0.0 KB/s'), findsOneWidget);
+      final idle = await strokePixels();
+      expect(
+        idle,
+        greaterThanOrEqualTo(4),
+        reason: 'a focused idle card must still paint its thick outer rim',
+      );
+      expect(tester.getRect(card), cardRect);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();

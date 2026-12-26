@@ -166,10 +166,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      final hub = find
-          .ancestor(of: find.text('Direct'), matching: find.byType(InkWell))
-          .first;
-      expect(find.text('Direct'), findsOneWidget);
+      final hub = find.ancestor(
+        of: find.text('Direct'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is SizedBox && widget.width == 52 && widget.height == 48,
+        ),
+      );
+      expect(find.descendant(of: hub, matching: find.text('Direct')), findsOneWidget);
       expect(
         find.descendant(of: hub, matching: find.text('6.0 KB/s')),
         findsOneWidget,

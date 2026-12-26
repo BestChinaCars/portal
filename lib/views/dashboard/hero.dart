@@ -75,11 +75,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     with PortalVisualGateAware<HeroDashboard> {
   late final OutboundIpProbe _probe;
 
-  /// Anchors the header bus overlay measures: the «Прямо» hub button, the
-  /// corner-row circuit and the header title.
+  /// Measured button edges anchor the two independent side buses.
   final _hubKey = GlobalKey();
+  final _settingsKey = GlobalKey();
+  final _appsKey = GlobalKey();
+  final _connectionsKey = GlobalKey();
+  final _subscriptionsKey = GlobalKey();
   final _circuitKey = GlobalKey();
-  final _titleKey = GlobalKey();
   final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
 
   /// Guards against the tour being pushed twice when the profile list and the first frame
@@ -291,11 +293,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     final header = Stack(
       alignment: Alignment.center,
       children: [
-        // The name is centred on the screen itself, not on the space the
-        // buttons leave: two entry points on the left and up to two on the
-        // right made it drift every time one of them appeared or went away.
+        // Leave the DIRECT knee readout clear of the title on narrow
+        // screens. In simple mode the original centred title remains.
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 112),
+          padding: EdgeInsets.only(
+            left: mode == Mode.global ? 112 : 96,
+            right: mode == Mode.global ? 112 : 168,
+          ),
           child: Consumer(
             // The working screen says the same two facts the list does:
             // name, then traffic, then expiry, in one column.
@@ -305,7 +309,6 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               // person looks for them.
               return EmojiText(
                 headers.displayName ?? headers.serviceName ?? 'portal-connect',
-                key: _titleKey,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyle.title3.of(context, emphasized: true),
@@ -321,6 +324,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
+                    key: _settingsKey,
                     tooltip: context.appLocalizations.tools,
                     // Desktop shortcuts reuse their tab; phones keep route history.
 
@@ -332,27 +336,30 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                     ),
                     icon: const GlyphIcon(AppGlyphs.settings, size: 22),
                   ),
-                  IconButton(
-                    // Shortcut to the per-app bypass list: the one setting a
-                    // user reaches for while looking at the server list.
-                    tooltip: context.appLocalizations.accessControl,
-                    key: tutorialKeys[TutorialTarget.accessControl],
-                    onPressed: () {
-                      // The tour hides while the apps list is up and advances only
-                      // when the owner closes that screen.
-                      tutorialScreenPushed(
-                        closeRootDestination(context, ref, PageLabel.access),
-                      );
-                      unawaited(
-                        openRootDestination(
-                          context,
-                          ref,
-                          PageLabel.access,
-                          (_) => const AccessView(),
-                        ).whenComplete(tutorialScreenPopped),
-                      );
-                    },
-                    icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
+                  KeyedSubtree(
+                    key: _appsKey,
+                    child: IconButton(
+                      // Shortcut to the per-app bypass list: the one setting a
+                      // user reaches for while looking at the server list.
+                      tooltip: context.appLocalizations.accessControl,
+                      key: tutorialKeys[TutorialTarget.accessControl],
+                      onPressed: () {
+                        // The tour hides while the apps list is up and advances only
+                        // when the owner closes that screen.
+                        tutorialScreenPushed(
+                          closeRootDestination(context, ref, PageLabel.access),
+                        );
+                        unawaited(
+                          openRootDestination(
+                            context,
+                            ref,
+                            PageLabel.access,
+                            (_) => const AccessView(),
+                          ).whenComplete(tutorialScreenPopped),
+                        );
+                      },
+                      icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
+                    ),
                   ),
                 ],
               ),
@@ -361,12 +368,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             // The connections list is the engine's answer, and in the simple
             // portal no engine runs: the page could only ever be empty. The
             // button exists exactly where its data exists — in the network.
-            // It doubles as the «Прямо» hub: the label and the DIRECT
-            // aggregate rate live on it, the serial bus enters its bottom
-            // edge, and the outgoing channel leaves its left side.
+            // The connections icon keeps its original button and destination.
+            // DIRECT's live rate sits beside the Connections outlet knee;
+            // the side bus itself enters the Subscriptions button from below.
             if (mode != Mode.global)
               _DirectHubButton(
-                key: _hubKey,
+                readoutKey: _hubKey,
+                connectionsKey: _connectionsKey,
                 subscriptionFilters: subscriptionNames,
                 onPressed: () => openRootDestination(
                   context,
@@ -382,6 +390,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               onDoubleTap: () =>
                   ref.read(portalProfilesBadgeProvider.notifier).toggle(),
               child: IconButton(
+                key: _subscriptionsKey,
                 tooltip: context.appLocalizations.profiles,
                 onPressed: () => openRootDestination(
                   context,
@@ -488,12 +497,15 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // One shared gate for the whole dashboard motion: the gateway, the
     // circuit and the header bus overlay follow the exact same condition,
     // mounted by the page shell above DashboardView.
-    // The overlay spans the full visible body, so the bus enters the hub's
-    // bottom edge and the outgoing cable exits at the interface top.
+    // The overlay spans the full visible body: independent edge traces
+    // enter Settings/Subscriptions from below; their header chains leave
+    // Apps/Connections toward the top of the interface.
     return PortalDirectBusOverlay(
-        hubKey: _hubKey,
+        settingsKey: _settingsKey,
+        appsKey: _appsKey,
+        connectionsKey: _connectionsKey,
+        subscriptionsKey: _subscriptionsKey,
         circuitKey: _circuitKey,
-        titleKey: _titleKey,
         subscriptionFilters: subscriptionNames,
         // Tapping anywhere blank clears only the visual filter focus; the
         // underlying group/server-list selection never moves. A tap that
@@ -869,19 +881,20 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
   }
 }
 
-/// The compact «Прямо» hub occupying the header's connections button: the
-/// hub label over the DIRECT aggregate rate. A tap still opens the
-/// connections page and the double-tap badge trick stays; on TV the hub is
-/// display-only and excluded from the D-pad traversal, so the portal button
-/// keeps the focus path.
+/// The DIRECT readout and the original connections icon button share a header
+/// row, but are separate surfaces: the passive readout labels the outlet knee;
+/// the icon opens connections and keeps its double-tap badge shortcut.
 class _DirectHubButton extends ConsumerStatefulWidget {
   const _DirectHubButton({
-    super.key,
+    required this.readoutKey,
+    required this.connectionsKey,
     required this.subscriptionFilters,
     required this.onPressed,
     required this.onDoubleTap,
   });
 
+  final GlobalKey readoutKey;
+  final GlobalKey connectionsKey;
   final List<String> subscriptionFilters;
   final VoidCallback onPressed;
   final VoidCallback onDoubleTap;
@@ -892,7 +905,7 @@ class _DirectHubButton extends ConsumerStatefulWidget {
 
 class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
   bool _hasSnapshot = false;
-  String _rate = '—';
+  String _rate = '0.0 KB/s';
   bool _directActive = false;
   bool _badgeVisible = false;
   int _requestCount = 0;
@@ -932,7 +945,7 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
       }
     }
     _rate = direct == null || direct.reserved
-        ? '—'
+        ? '0.0 KB/s'
         : '${(direct.bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
     _directActive = direct != null && direct.active;
     _hasSnapshot = true;
@@ -954,78 +967,64 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
     final appLocalizations = context.appLocalizations;
     final rate = _rate;
     final theme = Theme.of(context);
-    final radius = AppRadius.all(10);
-    final shape = RoundedRectangleBorder(borderRadius: radius);
-    return ExcludeFocus(
-      excluding: system.isTV,
-      child: GestureDetector(
-        onDoubleTap: system.isTV ? null : widget.onDoubleTap,
-        child: Tooltip(
-          message: appLocalizations.connections,
-          child: Semantics(
-            button: true,
-            label: '${appLocalizations.portalDirectHub}, $rate',
-            child: Material(
-              color: theme.colorScheme.surfaceContainerHighest,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: theme.colorScheme.outline, width: 1),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: shape,
-                onTap: system.isTV ? null : widget.onPressed,
-                child: ExcludeSemantics(
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Badge(
-                      backgroundColor: const Color(0xFF00F5A0),
-                      textColor: const Color(0xFF07110C),
-                      isLabelVisible: _badgeVisible,
-                      label: Text('$_requestCount'),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              appLocalizations.portalDirectHub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyle.custom(
-                                context,
-                                size: 10,
-                                leading: 13,
-                                weight: FontWeight.w600,
-                              ).copyWith(color: theme.colorScheme.onSurface),
-                            ),
-                            Text(
-                              rate,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyle.custom(
-                                context,
-                                size: 8,
-                                leading: 11,
-                              ).copyWith(
-                                color: _directActive
-                                    ? (theme.brightness == Brightness.dark
-                                          ? laneColor(0)
-                                          : const Color(0xFF007A52))
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Transform.translate(
+          offset: const Offset(0, -8),
+          child: SizedBox(
+            key: widget.readoutKey,
+            width: 52,
+            height: 48,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    appLocalizations.portalDirectHub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 10,
+                      leading: 13,
+                      weight: FontWeight.w600,
+                    ).copyWith(color: theme.colorScheme.onSurface),
                   ),
-                ),
+                  Text(
+                    rate,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.custom(context, size: 8, leading: 11)
+                        .copyWith(
+                          color: _directActive
+                              ? (theme.brightness == Brightness.dark
+                                    ? laneColor(0)
+                                    : const Color(0xFF007A52))
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ),
+        GestureDetector(
+          onDoubleTap: widget.onDoubleTap,
+          child: IconButton(
+            key: widget.connectionsKey,
+            tooltip: appLocalizations.connections,
+            onPressed: widget.onPressed,
+            icon: Badge(
+              backgroundColor: const Color(0xFF00F5A0),
+              textColor: const Color(0xFF07110C),
+              isLabelVisible: _badgeVisible,
+              label: Text('$_requestCount'),
+              child: const GlyphIcon(AppGlyphs.connections, size: 22),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

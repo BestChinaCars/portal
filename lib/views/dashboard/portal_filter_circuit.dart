@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_route_country.dart';
@@ -14,12 +16,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The selected Corner Rows layout: subscription filters whose chains exit
-/// through the Portal connect into the Portal disc along PCB-style tracks
-/// that leave the card horizontally, bend smoothly and arrive under the
-/// pulsing disc; every chain whose real exit is DIRECT plugs into the
-/// «Прямо» hub in the header through the serial bus the header overlay
-/// paints (portal_direct_bus.dart), so DIRECT bytes are never drawn into
-/// the Portal picture.
+/// through the Portal connect along PCB-style tracks: horizontal leads and
+/// 45/90-degree knees, never arcs. Every visible card also owns an independent
+/// edge wire entering its side's corner button from below (portal_direct_bus.dart).
+/// DIRECT bytes stay out of the Portal picture.
 ///
 /// Corner Rows consumes the same [PortalVisualFocusScope] as the gateway:
 /// foreground/resumed app, focused visible desktop window, active uncovered
@@ -64,8 +64,8 @@ class PortalCardSlot {
   final PortalFilterFlow flow;
   final Rect rect;
 
-  /// True when the card's stub plugs into the «Прямо» bus instead of the
-  /// Portal disc.
+  /// True when this card's traffic exits DIRECT rather than the Portal disc.
+  /// Its independent edge wire still goes to the Subscriptions hub.
   final bool direct;
 }
 
@@ -84,9 +84,8 @@ PortalCardLamps portalCardLamps(PortalFilterFlow flow) => PortalCardLamps(
 );
 
 /// The two lamps' centres inside a card. Ordinary cards sit at their track
-/// exit (the edge facing the Portal disc); DIRECT cards hang from the top edge
-/// to the header hub, so their lamps sit on the bottom horizontal edge near
-/// the centre, clear of the bus stub's anchor.
+/// exit (the edge facing the Portal disc); DIRECT cards keep their lamps
+/// on the bottom horizontal edge, clear of the new side-centre wire.
 class PortalCardLampPositions {
   const PortalCardLampPositions({
     required this.download,
@@ -195,10 +194,8 @@ class PortalCircuitLayout {
   /// nominal radius: below [minPulse], so the line never peeks out.
   static const trackUnder = 0.94;
 
-  /// Horizontal PCB lead before a portal track bends, and how far the final
-  /// control point extends past the entry so the curve arrives radially.
+  /// Horizontal PCB lead before the angled/orthogonal knee into the disc.
   static const pcbRun = 16.0;
-  static const pcbLead = 14.0;
 
   static const rowTop = 5.0;
   static const rowPitch = 42.0;
@@ -229,31 +226,25 @@ class PortalCircuitLayout {
     return portalCenter - direction / distance * (trackUnder * portalRadius);
   }
 
-  /// The PCB-style track for one portal-bound card, as four cubic control
-  /// points: the card edge, the end of a horizontal lead, a point beyond
-  /// the entry on the radial line, and the entry itself. The track leaves
-  /// the card horizontally, bends smoothly and arrives with a radial final
-  /// tangent, so the minimum-pulse disc always covers its tip.
+  /// Straight PCB segments: horizontal lead, optional 45-degree diagonal,
+  /// then a horizontal or vertical leg under the smallest pulse of the disc.
+  /// Every segment stays axis-aligned or at exactly 45 degrees.
   List<Offset> portalTrack(Offset from) {
     final to = portalHit(from);
     final delta = to - from;
     if (delta.distance < 1) return [from, to];
-    final out = delta.dx >= 0 ? 1.0 : -1.0;
     final run = math.min(pcbRun, delta.dx.abs() * 0.45);
-    final p1 = from + Offset(out * run, 0);
-    // The lead point sits beyond the entry, away from the centre, so the
-    // curve arrives at the tip moving toward the centre: the last stretch
-    // runs along the radial line and stays under the pulsing disc.
-    final outward = to - portalCenter;
-    final p2 = to + outward / outward.distance * pcbLead;
-    return [from, p1, p2, to];
+    final lead = from + Offset(delta.dx.sign * run, 0);
+    final rest = to - lead;
+    final diagonal = math.min(rest.dx.abs(), rest.dy.abs());
+    final knee = lead + Offset(rest.dx.sign * diagonal, rest.dy.sign * diagonal);
+    return [from, lead, knee, to];
   }
 
-  /// The DIRECT aggregate row (`name == 'DIRECT'`) feeds the header hub and
-  /// never becomes a card. Named rows whose [PortalFilterFlow.target] is
-  /// direct keep their own card in the upper-right cluster; ordinary portal
-  /// rows fill the left column first and overflow into the lower-right rows
-  /// below the direct cluster. At most ten named cards.
+  /// The DIRECT aggregate (`name == 'DIRECT'`) supplies the live rate beside
+  /// the Connections outlet knee and never becomes a card. Named DIRECT rows
+  /// keep their upper-right cards; ordinary rows fill the left column first
+  /// and overflow into the lower-right rows. At most ten named cards.
   List<PortalCardSlot> get slots {
     final result = <PortalCardSlot>[];
     final directs = <PortalFilterFlow>[];
@@ -383,27 +374,6 @@ List<Offset> pathPackets({
   ];
 }
 
-/// Flattens a cubic Bezier (four control points) into a polyline of
-/// [steps] + 1 points for path sampling.
-List<Offset> cubicPolyline(List<Offset> controls, {int steps = 12}) {
-  if (controls.length != 4) return List.of(controls);
-  final p0 = controls[0];
-  final p1 = controls[1];
-  final p2 = controls[2];
-  final p3 = controls[3];
-  return [
-    for (var i = 0; i <= steps; i++) _cubicAt(p0, p1, p2, p3, i / steps),
-  ];
-}
-
-Offset _cubicAt(Offset p0, Offset p1, Offset p2, Offset p3, double t) {
-  final u = 1 - t;
-  return Offset(
-    u * u * u * p0.dx + 3 * u * u * t * p1.dx + 3 * u * t * t * p2.dx + t * t * t * p3.dx,
-    u * u * u * p0.dy + 3 * u * u * t * p1.dy + 3 * u * t * t * p2.dy + t * t * t * p3.dy,
-  );
-}
-
 /// The wall clock the corner rows age against; overridable in tests so the
 /// hub, the circuit and the bus overlay share one controllable clock.
 final portalFilterClockProvider = Provider<DateTime Function()>(
@@ -456,6 +426,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
   /// gate reuses this snapshot so background ledger updates (traffic) do not
   /// rebuild or repaint the hidden circuit; reopening reads the providers anew.
   List<PortalFilterFlow> _cachedFlows = const [];
+  List<Group> _cardGroups = const [];
   String? _cachedFocus;
   bool _hasCachedScene = false;
 
@@ -647,6 +618,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
       // screen is hidden or inactive neither provider is watched, so the
       // ledger keeps recording in the background without waking this layer.
       focus = ref.watch(portalFilterFocusProvider);
+      _cardGroups = ref.watch(groupsProvider);
       ref.watch(portalFlowProvider);
       flows = ref
           .read(portalFlowProvider.notifier)
@@ -659,6 +631,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
       // state once; it is read without subscribing, so later traffic cannot
       // wake this inactive layer either.
       focus = ref.read(portalFilterFocusProvider);
+      _cardGroups = ref.read(groupsProvider);
       flows = ref
           .read(portalFlowProvider.notifier)
           .visible(widget.subscriptionFilters, widget.clock());
@@ -740,8 +713,10 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
   ) {
     final flow = slot.flow;
     final color = laneColor(colorByIndex[flow.name] ?? 0);
+    // The chip and card share the filter name; rank and live speed can change
+    // without changing which filter owns the visual focus.
     final focused = focus == flow.name;
-    final highlighted = focused && flow.active;
+    final highlighted = focused;
     final rate = _rateText(flow, appLocalizations, split: focused);
     final exitsRight = slot.rect.center.dx < layout.portalCenter.dx;
     final lamps = portalCardLamps(flow);
@@ -852,7 +827,7 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     Color color,
     AppLocalizations appLocalizations,
   ) {
-    final country = _countryLine(flow);
+    final country = _countryLine(flow, appLocalizations);
     return SizedBox(
       height: 13,
       child: Stack(
@@ -892,10 +867,16 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
     );
   }
 
-  String _countryLine(PortalFilterFlow flow) {
-    final mark = _routeMark(flow.countryCode);
+  String _countryLine(PortalFilterFlow flow, AppLocalizations appLocalizations) {
+    // The card describes the selector's current exit, not the ledger's
+    // historical mixture of connection chains. DIRECT never has a country.
+    if (flow.isDirect || selectedRouteIsDirect(flow.name, _cardGroups)) {
+      return appLocalizations.portalDirectHub;
+    }
+    final code = selectedRouteCountryCode(flow.name, _cardGroups);
+    final mark = _routeMark(code);
     final russian = Localizations.localeOf(context).languageCode == 'ru';
-    final label = routeCountryLabel(flow.countryCode, russian: russian);
+    final label = routeCountryLabel(code, russian: russian);
     if (label.isEmpty) return mark;
     return '$mark $label';
   }
@@ -1165,38 +1146,35 @@ class _CircuitPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final portal = layout.portalCenter;
     for (final slot in slots) {
-      if (slot.direct) continue; // The direct lane paints in the header bus.
+      if (slot.direct) continue; // DIRECT cards use the right edge bus, not the disc.
       final flow = slot.flow;
       final from = Offset(
         slot.rect.center.dx < portal.dx ? slot.rect.right : slot.rect.left,
         slot.rect.center.dy,
       );
       final color = laneColor(colorByIndex[flow.name] ?? 0);
-      // PCB style: horizontal lead, one smooth bend, radial arrival under
-      // the pulsing disc. Packets travel the exact same curve.
+      // PCB style: a horizontal lead, an angled knee, then an orthogonal
+      // segment into the pulsing disc. Packets follow the same polyline.
       final track = layout.portalTrack(from);
-      final path = Path()
-        ..moveTo(track[0].dx, track[0].dy)
-        ..cubicTo(
-          track[1].dx, track[1].dy,
-          track[2].dx, track[2].dy,
-          track[3].dx, track[3].dy,
-        );
+      final path = Path()..moveTo(track.first.dx, track.first.dy);
+      for (final point in track.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
       canvas.drawPath(
         path,
         Paint()
           ..color = color.withValues(alpha: flow.active ? 0.75 : 0.28)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.8
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
+          ..strokeCap = StrokeCap.square
+          ..strokeJoin = StrokeJoin.miter,
       );
       if (!flow.active) continue;
       for (final p in pathPackets(
         phase: phase.value,
         bytesPerSecond: flow.bytesPerSecond,
         index: colorByIndex[flow.name] ?? 0,
-        points: cubicPolyline(track),
+        points: track,
       )) {
         canvas.drawCircle(p, 2.4, Paint()..color = color);
       }

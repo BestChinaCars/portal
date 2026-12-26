@@ -364,6 +364,59 @@ void main() {
   );
 
   testWidgets(
+    'a tapped filter keeps its card framed across rank changes and idle traffic',
+    (tester) async {
+      var now = DateTime.now();
+      final container = await pumpHero(
+        tester,
+        size: const Size(450, 900),
+        clock: () => now,
+      );
+      Color borderOf(String name) {
+        final cardContainer = tester.widget<Container>(
+          find.ancestor(of: card(name), matching: find.byType(Container)).first,
+        );
+        final decoration = cardContainer.decoration! as ShapeDecoration;
+        return (decoration.shape as RoundedSuperellipseBorder).side.color;
+      }
+
+      await tester.tapAt(
+        tester.getCenter(chip('Beta')),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(container.read(portalFilterFocusProvider), 'Beta');
+      expect(borderOf('Beta').a, closeTo(1, 0.01));
+      final originalPosition = tester.getRect(card('Beta')).topLeft;
+
+      // Beta overtakes Auto; the circuit rebuilds with Beta in a new slot.
+      now = now.add(const Duration(seconds: 1));
+      container.read(portalFlowProvider.notifier).onTraffic({
+        'b': (upload: 0, download: 8192),
+      }, now);
+      await tester.pump();
+      expect(tester.getRect(card('Beta')).topLeft, isNot(originalPosition));
+      expect(borderOf('Beta').a, closeTo(1, 0.01));
+
+      // Auto overtakes Beta again; then Beta's live rate expires in its slot.
+      now = now.add(const Duration(seconds: 1));
+      container.read(portalFlowProvider.notifier).onTraffic({
+        'a': (upload: 16384, download: 0),
+      }, now);
+      await tester.pump();
+      expect(tester.getRect(card('Beta')).topLeft, originalPosition);
+      expect(borderOf('Beta').a, closeTo(1, 0.01));
+      now = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 1));
+      expect(card('Beta'), findsOneWidget);
+      expect(borderOf('Beta').a, closeTo(1, 0.01));
+      expect(container.read(portalFilterFocusProvider), 'Beta');
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    },
+  );
+
+  testWidgets(
     'repeating a selected DIRECT chip clears focus while enabling its route',
     (tester) async {
       for (final (size, kind) in [

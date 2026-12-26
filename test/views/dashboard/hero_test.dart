@@ -106,16 +106,18 @@ Group _group(
   all: [for (final proxy in proxies) Proxy(name: proxy, type: 'ss')],
 );
 
-/// The header hub button specifically: its semantics label names the DIRECT
-/// aggregate rate, so it stays distinguishable from a circuit card showing
-/// the same rate.
-Finder _directHub() => find.ancestor(
+/// The noninteractive DIRECT readout is the bus anchor, not part of the
+/// connections button's semantics or gesture target.
+Finder _directReadout() => find.ancestor(
   of: find.text('Direct'),
   matching: find.byWidgetPredicate(
-    (widget) =>
-        widget is Semantics &&
-        (widget.properties.label ?? '').startsWith('Direct, '),
+    (widget) => widget is SizedBox && widget.width == 52 && widget.height == 48,
   ),
+);
+
+Finder _connectionsButton() => find.ancestor(
+  of: find.byGlyph(AppGlyphs.connections),
+  matching: find.byType(IconButton),
 );
 
 /// A real one-pixel PNG icon a panel ships for a group.
@@ -263,6 +265,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('network header shows zero DIRECT traffic before a flow starts', (tester) async {
+    setUp_(profiles: [_profile()]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await pump(tester);
+    expect(find.descendant(of: _directReadout(), matching: find.text('0.0 KB/s')),
+        findsOneWidget);
+    expect(_connectionsButton(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('network gateway uses actual subscription filter names in corner rows', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [
       _group('Panel Filter', ['Node A'], now: 'Node A'),
@@ -290,6 +305,83 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets(
+    'connections icon stays a separate button beside the DIRECT readout',
+    (tester) async {
+      setUp_(
+        profiles: [_profile()],
+        running: true,
+        groups: [
+          _group('Panel Filter', ['Node A'], now: 'Node A'),
+        ],
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      final now = DateTime.now();
+      final flow = container.read(portalFlowProvider.notifier);
+      flow.onRequest(
+        TrackerInfo(
+          id: 'real',
+          start: now,
+          metadata: const Metadata(),
+          chains: const ['DIRECT', 'Panel Filter'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+        now.subtract(const Duration(seconds: 1)),
+      );
+      flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
+      await pump(tester);
+
+      final button = _connectionsButton();
+      expect(button, findsOneWidget);
+      expect(tester.widget<IconButton>(button).tooltip, 'Connections');
+      expect(
+        find.descendant(of: button, matching: find.text('Direct')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: button, matching: find.text('6.0 KB/s')),
+        findsNothing,
+      );
+      expect(tester.getSemantics(button).label, isNot(contains('Direct')));
+      expect(find.descendant(of: _directReadout(), matching: find.text('Direct')), findsOneWidget);
+      expect(find.text('6.0 KB/s'), findsNWidgets(2));
+      final readoutRect = tester.getRect(_directReadout());
+      expect(tester.getRect(find.text('portal-connect')).right,
+          lessThanOrEqualTo(readoutRect.left));
+      expect(readoutRect.top, lessThan(tester.getRect(button).top),
+          reason: 'Direct + live rate sit beside the outlet knee');
+      expect(
+        tester.getRect(find.descendant(of: _directReadout(), matching: find.text('Direct'))).right,
+        lessThanOrEqualTo(tester.getRect(button).left),
+      );
+      final busPaint = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint && widget.painter is PortalDirectBusPainter,
+      );
+      expect(busPaint, findsOneWidget);
+      final geometry =
+          (tester.widget<CustomPaint>(busPaint).painter! as PortalDirectBusPainter)
+              .geometry;
+      final overlayRect = tester.getRect(find.byType(PortalDirectBusOverlay));
+      expect(geometry.connectionsRect,
+          tester.getRect(button).shift(-overlayRect.topLeft));
+      expect(geometry.connectionsOutlet.first.dy, geometry.connectionsRect.top);
+      expect(geometry.connectionsOutlet.last.dy, 0);
+      final knee = geometry.connectionsOutlet[1] + overlayRect.topLeft;
+      expect(knee.dx - readoutRect.right, inInclusiveRange(0, 30));
+      expect(knee.dy, inInclusiveRange(readoutRect.top, readoutRect.bottom));
+      expect(geometry.rightLanes.single.path.last.dy,
+          geometry.subscriptionsRect.bottom);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
   testWidgets('the header hub shows the DIRECT aggregate rate and still opens connections', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [
       _group('Panel Filter', ['Node A'], now: 'Node A'),
@@ -307,11 +399,11 @@ void main() {
     // The hub occupies the old connections button: label plus aggregate.
     // The rate appears twice: on the hub and on the named direct card that
     // feeds it.
-    expect(find.text('Direct'), findsOneWidget);
+    expect(find.descendant(of: _directReadout(), matching: find.text('Direct')), findsOneWidget);
     expect(find.text('6.0 KB/s'), findsNWidgets(2));
     // A tap still opens the connections destination: the pushed page on a
     // phone, the root page switch on a desktop.
-    await tester.tap(find.text('Direct'));
+    await tester.tap(_connectionsButton());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     // The double-tap deadline delays the tap by 300 ms, so the push lands at
@@ -480,7 +572,7 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
       expect(
         find.descendant(
-          of: _directHub(),
+          of: _directReadout(),
           matching: find.text('6.0 KB/s'),
         ),
         findsOneWidget,
@@ -617,7 +709,7 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
       expect(
         find.descendant(
-          of: _directHub(),
+          of: _directReadout(),
           matching: find.text('6.0 KB/s'),
         ),
         findsOneWidget,
@@ -634,7 +726,7 @@ void main() {
       PortalDirectBusPainter busPainter() =>
           tester.widget<CustomPaint>(busPaint).painter! as PortalDirectBusPainter;
       final before = busPainter().geometry;
-      expect(before.hasDirectLane, isTrue);
+      expect(before.hasCards, isTrue);
       expect(
         before.width,
         closeTo(tester.getRect(find.byType(PortalFilterCircuit)).width, 0.01),
@@ -677,17 +769,17 @@ void main() {
       await tester.pump();
       expect(
         find.descendant(
-          of: _directHub(),
+          of: _directReadout(),
           matching: find.text('12.0 KB/s'),
         ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: _directHub(), matching: find.text('2')),
+        find.descendant(of: _connectionsButton(), matching: find.text('2')),
         findsOneWidget,
       );
       final badge = tester.widget<Badge>(
-        find.descendant(of: _directHub(), matching: find.byType(Badge)).first,
+        find.descendant(of: _connectionsButton(), matching: find.byType(Badge)).first,
       );
       expect(badge.isLabelVisible, isTrue);
       expect(find.text(sessionText(nextTotal)), findsOneWidget);
@@ -729,18 +821,30 @@ void main() {
       chains: const ['DIRECT', 'Panel Filter'], rule: 'MATCH', rulePayload: '',
     ), now.subtract(const Duration(seconds: 1)));
     flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
-    final hubKey = GlobalKey();
+    final settingsKey = GlobalKey();
+    final appsKey = GlobalKey();
+    final connectionsKey = GlobalKey();
+    final subscriptionsKey = GlobalKey();
     final circuitKey = GlobalKey();
     try {
       await pump(tester, child: PortalVisualFocusScope(
         child: PortalDirectBusOverlay(
-          hubKey: hubKey,
+          settingsKey: settingsKey,
+          appsKey: appsKey,
+          connectionsKey: connectionsKey,
+          subscriptionsKey: subscriptionsKey,
           circuitKey: circuitKey,
           subscriptionFilters: const ['Panel Filter'],
           clock: () => now,
           child: Column(
             children: [
-              SizedBox(key: hubKey, width: 48, height: 48),
+              Row(children: [
+                SizedBox(key: settingsKey, width: 48, height: 48),
+                SizedBox(key: appsKey, width: 48, height: 48),
+                const Spacer(),
+                SizedBox(key: connectionsKey, width: 48, height: 48),
+                SizedBox(key: subscriptionsKey, width: 48, height: 48),
+              ]),
               const SizedBox(height: 8),
               PortalFilterCircuit(
                 key: circuitKey,
@@ -841,16 +945,22 @@ void main() {
   });
 
   testWidgets('the hub keeps the double-tap badge trick', (tester) async {
-    setUp_(profiles: [_profile()], running: true, groups: [
-      _group('Panel Filter', ['Node A'], now: 'Node A'),
-    ]);
-    container.read(patchClashConfigProvider.notifier)
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Panel Filter', ['Node A'], now: 'Node A'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester);
     expect(container.read(portalConnectionsBadgeProvider), isFalse);
-    await tester.tap(find.text('Direct'));
+    final button = _connectionsButton();
+    await tester.tap(button);
     await tester.pump(const Duration(milliseconds: 60));
-    await tester.tap(find.text('Direct'));
+    await tester.tap(button);
     await tester.pump(const Duration(milliseconds: 400));
     expect(container.read(portalConnectionsBadgeProvider), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -858,49 +968,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the header hub reads as a rounded button, not a bare label', (tester) async {
-    setUp_(profiles: [_profile()], running: true, groups: [
-      _group('Panel Filter', ['Node A'], now: 'Node A'),
-    ]);
-    container.read(patchClashConfigProvider.notifier)
+  testWidgets('the DIRECT readout has no button surface or tap action', (
+    tester,
+  ) async {
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Panel Filter', ['Node A'], now: 'Node A'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester);
-    final inkFinder = find.ancestor(
-      of: find.text('Direct'),
-      matching: find.byType(InkWell),
-    ).first;
-    final ink = tester.widget<InkWell>(inkFinder);
-    expect(ink.customBorder, isA<RoundedRectangleBorder>());
-    final material = tester.widget<Material>(
-      find.ancestor(of: inkFinder, matching: find.byType(Material)).first,
-    );
-    // A real button surface: an opaque fill and a visible rounded border.
-    expect(material.type, isNot(MaterialType.transparency));
-    expect(material.color, isNotNull);
-    expect(material.color!.a, greaterThan(0));
-    final shape = material.shape;
-    expect(shape, isA<RoundedRectangleBorder>());
-    final side = (shape as RoundedRectangleBorder).side;
-    expect(side.width, greaterThan(0));
-    expect(side.color.a, greaterThan(0));
+    expect(_directReadout(), findsOneWidget);
+    expect(find.descendant(of: _directReadout(), matching: find.byType(InkWell)), findsNothing);
+    expect(_connectionsButton(), findsOneWidget);
+    expect(tester.widget<IconButton>(_connectionsButton()).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the header hub exposes button semantics with its label', (tester) async {
+  testWidgets('the DIRECT readout and connections button have separate semantics', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
-    setUp_(profiles: [_profile()], running: true, groups: [
-      _group('Panel Filter', ['Node A'], now: 'Node A'),
-    ]);
-    container.read(patchClashConfigProvider.notifier)
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Panel Filter', ['Node A'], now: 'Node A'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester);
     final data = tester.getSemantics(find.text('Direct')).getSemanticsData();
-    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.flagsCollection.isButton, isFalse);
     expect(data.label, contains('Direct'));
-    expect(data.hasAction(SemanticsAction.tap), isTrue);
+    expect(data.hasAction(SemanticsAction.tap), isFalse);
+    final button = tester.getSemantics(_connectionsButton()).getSemanticsData();
+    expect(button.flagsCollection.isButton, isTrue);
+    expect(tester.widget<IconButton>(_connectionsButton()).tooltip, 'Connections');
+    expect(button.label, isNot(contains('Direct')));
+    expect(button.hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1141,58 +1256,79 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('on TV the hub stays out of focus traversal and the portal stays reachable', (tester) async {
-    system.setTVForTesting(true);
-    addTearDown(() => system.setTVForTesting(false));
-    setUp_(profiles: [_profile()], groups: [
-      _group('Auto', ['Node 0'], now: 'Node 0'),
-    ]);
-    container.read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith(mode: Mode.rule));
-    await pump(tester);
-    // The hub button is excluded from D-pad traversal on TV.
-    expect(
-      find.ancestor(
-        of: find.text('Direct'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is ExcludeFocus && widget.excluding,
+  testWidgets(
+    'on TV the DIRECT readout stays passive and the connections icon is pressable',
+    (tester) async {
+      system.setTVForTesting(true);
+      addTearDown(() => system.setTVForTesting(false));
+      setUp_(
+        profiles: [_profile()],
+        groups: [
+          _group('Auto', ['Node 0'], now: 'Node 0'),
+        ],
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      await pump(tester);
+      // The label has no focus target; the original connections icon is
+      // available to the TV remote as well as touch.
+      expect(_directReadout(), findsOneWidget);
+      expect(find.descendant(of: _directReadout(), matching: find.byType(InkWell)), findsNothing);
+      expect(tester.widget<IconButton>(_connectionsButton()).onPressed, isNotNull);
+      final connectionsInk = tester.widget<InkWell>(
+        find.descendant(of: _connectionsButton(), matching: find.byType(InkWell)).first,
+      );
+      expect(connectionsInk.canRequestFocus, isTrue);
+      expect(connectionsInk.onTap, isNotNull);
+      expect(
+        find.ancestor(
+          of: _connectionsButton(),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ExcludeFocus && widget.excluding,
+          ),
         ),
-      ),
-      findsWidgets,
-    );
-    // The portal connect button is still reachable and interactive: no
-    // exclusion above it, and a press still starts the portal.
-    final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
-    expect(connect, findsOneWidget);
-    expect(
-      find.ancestor(
-        of: connect,
-        matching: find.byWidgetPredicate(
-          (widget) => widget is ExcludeFocus && widget.excluding,
+        findsNothing,
+      );
+      // The portal connect button is still reachable and interactive: no
+      // exclusion above it, and a press still starts the portal.
+      final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
+      expect(connect, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: connect,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ExcludeFocus && widget.excluding,
+          ),
         ),
-      ),
-      findsNothing,
-    );
-    // D-pad traversal: the portal button stays in the focus graph (its ink
-    // well can request focus and nothing above it excludes it) and Select
-    // still starts the portal.
-    final ink = find.descendant(of: connect, matching: find.byType(InkWell)).first;
-    final inkWell = tester.widget<InkWell>(ink);
-    expect(inkWell.canRequestFocus, isTrue,
-        reason: 'the portal button must stay in the D-pad traversal graph');
-    expect(inkWell.onTap, isNotNull);
-    await tester.tap(connect);
-    await tester.pump();
-    final action =
-        container.read(setupActionProvider.notifier) as _RecordingSetupAction;
-    expect(action.requests, [true]);
-    await tester.pumpWidget(const SizedBox.shrink());
-    container.dispose();
-    await tester.pump(const Duration(milliseconds: 1));
-  });
+        findsNothing,
+      );
+      // D-pad traversal: the portal button stays in the focus graph (its ink
+      // well can request focus and nothing above it excludes it) and Select
+      // still starts the portal.
+      final ink = find
+          .descendant(of: connect, matching: find.byType(InkWell))
+          .first;
+      final inkWell = tester.widget<InkWell>(ink);
+      expect(
+        inkWell.canRequestFocus,
+        isTrue,
+        reason: 'the portal button must stay in the D-pad traversal graph',
+      );
+      expect(inkWell.onTap, isNotNull);
+      await tester.tap(connect);
+      await tester.pump();
+      final action =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      expect(action.requests, [true]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
 
   testWidgets(
-    'TV D-pad skips corner cards and DIRECT hub but reaches ordered server rows',
+    'TV D-pad skips corner cards and DIRECT readout but reaches ordered server rows',
     (tester) async {
       system.setTVForTesting(true);
       addTearDown(() => system.setTVForTesting(false));
@@ -1252,7 +1388,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Direct'), findsOneWidget);
+      expect(find.descendant(of: _directReadout(), matching: find.text('Direct')), findsOneWidget);
       final circuit = find.byType(PortalFilterCircuit);
       expect(
         find.descendant(of: circuit, matching: find.text('Alpha')),
@@ -1266,13 +1402,17 @@ void main() {
         (widget) => widget is ExcludeFocus && widget.excluding,
       );
       for (final label in ['Alpha', 'Beta']) {
-        expect(find.ancestor(
-          of: find.descendant(of: circuit, matching: find.text(label)),
-          matching: excluded,
-        ), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.descendant(of: circuit, matching: find.text(label)),
+            matching: excluded,
+          ),
+          findsOneWidget,
+        );
       }
-      expect(find.ancestor(of: find.text('Direct'), matching: excluded),
-          findsOneWidget);
+      expect(_directReadout(), findsOneWidget);
+      expect(find.descendant(of: _directReadout(), matching: find.byType(InkWell)), findsNothing);
+      expect(tester.widget<IconButton>(_connectionsButton()).onPressed, isNotNull);
       final gateway = find.byType(PortalGatewayCore);
       Focus.of(tester.element(gateway)).requestFocus();
       await tester.pump();
@@ -1318,13 +1458,18 @@ void main() {
       for (var step = 0; step < 12 && !gatewayReached; step++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
         await tester.pump(const Duration(milliseconds: 100));
-        final focused = find.byElementPredicate((element) =>
-            identical(element, FocusManager.instance.primaryFocus?.context));
+        final focused = find.byElementPredicate(
+          (element) =>
+              identical(element, FocusManager.instance.primaryFocus?.context),
+        );
         expect(find.ancestor(of: focused, matching: excluded), findsNothing);
         gatewayReached = Focus.of(tester.element(gateway)).hasFocus;
       }
-      expect(gatewayReached, isTrue,
-          reason: 'the gateway must remain reachable by D-pad from server rows');
+      expect(
+        gatewayReached,
+        isTrue,
+        reason: 'the gateway must remain reachable by D-pad from server rows',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pump();
       final action =

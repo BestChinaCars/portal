@@ -11,7 +11,6 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
-import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
@@ -29,71 +28,6 @@ import '../../helpers/test_profiles.dart';
 
 const _icon =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-
-PortalFilterFlow _flow(
-  String name, {
-  int bps = 0,
-  bool active = false,
-  bool reserved = false,
-  PortalFilterTarget target = PortalFilterTarget.portal,
-}) => PortalFilterFlow(
-  name: name,
-  bytesPerSecond: bps,
-  uploadBytesPerSecond: bps,
-  downloadBytesPerSecond: 0,
-  active: active,
-  reserved: reserved,
-  target: target,
-  openConnections: 0,
-);
-
-List<PortalFilterFlow> _directFlows() => [
-  _flow('DIRECT', bps: 6144, active: true, target: PortalFilterTarget.direct),
-  for (var i = 1; i <= 2; i++)
-    _flow(
-      'Direct$i',
-      bps: 1024 * i,
-      active: true,
-      target: PortalFilterTarget.direct,
-    ),
-  for (var i = 1; i <= 2; i++) _flow('Portal$i', bps: 512, active: true),
-];
-
-/// Mirrors the production overlay frame: 16 px page margin, 8 px top inset,
-/// a 48 px header row and an 8 px gap above the circuit.
-PortalDirectBusGeometry _geometryAt(double bodyWidth) {
-  const circuitLeft = 16.0;
-  const circuitTop = 64.0;
-  final width = bodyWidth - circuitLeft * 2;
-  final hubLeft = bodyWidth - 16 - 48 - 48;
-  return PortalDirectBusGeometry(
-    width: width,
-    circuitLeft: circuitLeft,
-    circuitTop: circuitTop,
-    circuitBottom: circuitTop + PortalCircuitLayout.height,
-    flows: _directFlows(),
-    hubRect: Rect.fromLTWH(hubLeft, 8, 48, 48),
-  );
-}
-
-double _distanceToPolyline(List<Offset> polyline, Offset point) {
-  var best = double.infinity;
-  for (var i = 0; i < polyline.length - 1; i++) {
-    final a = polyline[i];
-    final b = polyline[i + 1];
-    final ab = b - a;
-    final lengthSquared = ab.dx * ab.dx + ab.dy * ab.dy;
-    final t = lengthSquared < 1e-9
-        ? 0.0
-        : (((point.dx - a.dx) * ab.dx + (point.dy - a.dy) * ab.dy) /
-                  lengthSquared)
-              .clamp(0.0, 1.0);
-    final closest = a + ab * t;
-    final distance = (point - closest).distance;
-    if (distance < best) best = distance;
-  }
-  return best;
-}
 
 class _RecordingSetupAction extends SetupAction {
   @override
@@ -148,119 +82,9 @@ void main() {
     await useAppPaths(home);
   });
 
-  test('the DIRECT bus anchor and the router lamps share the seam cleanly', () {
-    // A's public seam contract and B's bottom-centre lamp cluster must agree.
-    expect(PortalDirectBusGeometry.directCardLinkEdge, PortalCardEdge.bottom);
-    // Half of the 3.2 px stub stroke painted by PortalDirectBusPainter.
-    const stubHalfWidth = 3.2 / 2;
-    for (final bodyWidth in [320.0, 420.0, 1200.0]) {
-      final geometry = _geometryAt(bodyWidth);
-      final slots = geometry.directSlots;
-      expect(slots, isNotEmpty, reason: 'width $bodyWidth');
-      for (final slot in slots) {
-        expect(slot.direct, isTrue, reason: 'width $bodyWidth');
-        final cardSize = Size(slot.rect.width, slot.rect.height);
-        final lamps = portalCardLampPositions(
-          cardSize: cardSize,
-          direct: true,
-          exitRight: false,
-        );
-        Offset overlay(Offset local) => Offset(
-          geometry.circuitLeft + slot.rect.left + local.dx,
-          geometry.circuitTop + slot.rect.top + local.dy,
-        );
-        final download = overlay(lamps.download);
-        final upload = overlay(lamps.upload);
-        final anchor = geometry.stubStart(slot);
-        // The anchor is the exact centre of the card's long bottom edge.
-        expect(
-          anchor.dx,
-          closeTo(geometry.circuitLeft + slot.rect.center.dx, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        expect(
-          anchor.dy,
-          closeTo(geometry.circuitTop + slot.rect.bottom, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        // B's lamp pair straddles the anchor symmetrically, inset above the
-        // bottom edge, both wholly inside the card.
-        expect(
-          (download.dx + upload.dx) / 2,
-          closeTo(anchor.dx, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        expect(download.dy, closeTo(upload.dy, 0.001), reason: 'width $bodyWidth');
-        expect(
-          anchor.dy - download.dy,
-          closeTo(portalLampCenterInset, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        expect(
-          anchor.dx - download.dx,
-          closeTo(portalLampPairOffset, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        expect(
-          upload.dx - anchor.dx,
-          closeTo(portalLampPairOffset, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        expect(
-          (download - upload).distance,
-          closeTo(2 * portalLampPairOffset, 0.001),
-          reason: 'width $bodyWidth',
-        );
-        expect(
-          (download - upload).distance,
-          greaterThan(2 * portalLampBezelRadius),
-          reason: 'width $bodyWidth: the two bezels never touch',
-        );
-        final cardTop = geometry.circuitTop + slot.rect.top;
-        final cardBottom = geometry.circuitTop + slot.rect.bottom;
-        for (final lamp in [download, upload]) {
-          expect(
-            lamp.dy - portalLampBezelRadius,
-            greaterThan(cardTop),
-            reason: 'width $bodyWidth',
-          );
-          expect(
-            lamp.dy + portalLampBezelRadius,
-            lessThanOrEqualTo(cardBottom),
-            reason: 'width $bodyWidth: lamp bezel stays inside the card',
-          );
-        }
-        // Neither the painted stub stroke nor its entry cap may overlap or
-        // occlude either lamp bezel: positive clearance on the whole path.
-        final path = geometry.stubPath(slot);
-        expect(path.first, anchor, reason: 'width $bodyWidth');
-        expect(
-          path.every((point) => point.dy >= anchor.dy - 0.001),
-          isTrue,
-          reason: 'width $bodyWidth: the stub never climbs into the lamps',
-        );
-        for (final lamp in [download, upload]) {
-          final clearance =
-              _distanceToPolyline(path, lamp) -
-              portalLampBezelRadius -
-              stubHalfWidth;
-          expect(
-            clearance,
-            greaterThan(1.0),
-            reason:
-                'width $bodyWidth: lamp at $lamp must stay clear of the stub '
-                '(clearance $clearance px)',
-          );
-        }
-        // The stub drops into the row gap before bending to the rail.
-        expect(
-          path.last.dy,
-          closeTo(anchor.dy + PortalDirectBusGeometry.stubDrop, 0.001),
-          reason: 'width $bodyWidth',
-        );
-      }
-    }
-  });
+  // The superseded bottom-centre DIRECT spine is exercised as independent
+  // side-edge traces in portal_side_bus_contract_test.dart. This integration
+  // suite continues to cover card focus, detail panels and portal gestures.
 
   testWidgets(
     'full hero sequence keeps focus through a card tap, clears on blank and closes the pinned panel',
@@ -320,12 +144,14 @@ void main() {
           _group('Auto', ['Node A'], now: 'Node A', icon: _icon),
           _group('Beta', ['Node B'], now: 'Node B', icon: _icon),
         ]);
-        container.read(appSettingProvider.notifier).update(
-          (s) => s.copyWith(
-            portalPingRulesEnabled: false,
-            portalPingXrayEnabled: false,
-          ),
-        );
+        container
+            .read(appSettingProvider.notifier)
+            .update(
+              (s) => s.copyWith(
+                portalPingRulesEnabled: false,
+                portalPingXrayEnabled: false,
+              ),
+            );
         container.read(runTimeProvider.notifier).value = 1;
         container
             .read(patchClashConfigProvider.notifier)
@@ -446,7 +272,8 @@ void main() {
         expect(
           centerIcon(),
           findsNothing,
-          reason: '$size $kind: the centre icon must stay absent after a card tap',
+          reason:
+              '$size $kind: the centre icon must stay absent after a card tap',
         );
 
         // 3. Tap outside blank space: only visual focus clears; routing
@@ -469,7 +296,8 @@ void main() {
         expect(
           centerIcon(),
           findsNothing,
-          reason: '$size $kind: clearing focus never restores a network filter icon',
+          reason:
+              '$size $kind: clearing focus never restores a network filter icon',
         );
 
         // 4. Select Beta again and open its pinned detail panel by long press.
@@ -477,10 +305,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(container.read(portalFilterFocusProvider), 'Beta');
         expect(centerIcon(), findsNothing);
-        await tester.longPressAt(
-          tester.getCenter(card('Beta')),
-          kind: kind,
-        );
+        await tester.longPressAt(tester.getCenter(card('Beta')), kind: kind);
         await tester.pump();
         await tester.pump();
         expect(
