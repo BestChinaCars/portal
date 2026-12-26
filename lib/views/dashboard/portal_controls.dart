@@ -4270,6 +4270,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     );
     final display = ref.watch(portalDisplayProvider);
     final active = ref.watch(portalGroupProvider) ?? groups.firstOrNull?.name;
+    final visualFocus = ref.watch(portalFilterFocusProvider);
     final bypassedNames = ref.watch(portalBypassProvider).keys.toSet();
     final pendingByGroup = ref.watch(portalPendingProvider);
     final hint = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
@@ -4593,7 +4594,8 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                           );
                                         },
                                       ),
-                                      selected: item.name == active,
+                                      selected: item.name ==
+                                          (system.isTV ? active : visualFocus),
                                       onSelected: (_) => onTileTap(),
                                     ),
                                   ),

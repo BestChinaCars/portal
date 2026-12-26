@@ -756,15 +756,17 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
             behavior: HitTestBehavior.opaque,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              // The card is an interactive region, not blank space: a plain
-              // tap keeps the strip's visual filter focus (closing its own
-              // open panel, if any) instead of letting the page's blank-tap
-              // handler clear the highlight.
+              // A normal card selects the same visual focus as its chip,
+              // without activating a route. The DIRECT aggregate has no chip.
               onTap: system.isTV
                   ? null
                   : () {
-                      final detail = _detailName;
-                      if (detail == (flow.name, flow.target)) {
+                      if (!slot.direct) {
+                        ref
+                            .read(portalFilterFocusProvider.notifier)
+                            .select(flow.name);
+                      }
+                      if (_detailName == (flow.name, flow.target)) {
                         _closeDetails();
                       }
                     },
@@ -804,52 +806,37 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(
-                        height: 14,
-                        child: Text(
-                          slot.direct
-                              ? appLocalizations.portalDirectHub
-                              : flow.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.caption2
-                              .of(context, emphasized: true)
-                              .copyWith(
-                                color: flow.reserved
-                                    ? const Color(0xFFADB4BD)
-                                    : Colors.white,
-                              ),
+                      if (!slot.direct) ...[
+                        SizedBox(
+                          height: 14,
+                          child: Text(
+                            flow.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.caption2
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  color: flow.reserved
+                                      ? const Color(0xFFADB4BD)
+                                      : Colors.white,
+                                ),
+                          ),
                         ),
-                      ),
-                      _secondLine(flow, rate, color, appLocalizations),
-                      if (slot.services.isNotEmpty)
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              children: [
-                                for (final service in slot.services)
-                                  SizedBox(
-                                    height: 14,
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          '${_routeMark(service.countryCode)} ',
-                                          style:
-                                              AppTextStyle.custom(
-                                                context,
-                                                size: 10,
-                                                leading: 13,
-                                              ).copyWith(
-                                                color: const Color(0xFFADB4BD),
-                                              ),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            service.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                        _secondLine(flow, rate, color, appLocalizations),
+                      ] else ...[
+                        if (slot.services.isNotEmpty)
+                          Expanded(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                children: [
+                                  for (final service in slot.services)
+                                    SizedBox(
+                                      height: 14,
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            '${_routeMark(service.countryCode)} ',
                                             style:
                                                 AppTextStyle.custom(
                                                   context,
@@ -861,41 +848,74 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
                                                   ),
                                                 ),
                                           ),
-                                        ),
-                                        SizedBox(
-                                          width: slot.rect.width * 0.5,
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            alignment: Alignment.centerRight,
+                                          Expanded(
                                             child: Text(
-                                              _rateText(
-                                                service,
-                                                appLocalizations,
-                                                split: false,
-                                              ),
+                                              service.name,
                                               maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style:
                                                   AppTextStyle.custom(
                                                     context,
                                                     size: 10,
                                                     leading: 13,
                                                   ).copyWith(
-                                                    color: service.active
-                                                        ? color
-                                                        : const Color(
-                                                            0xFF88929F,
-                                                          ),
+                                                    color: const Color(
+                                                      0xFFADB4BD,
+                                                    ),
                                                   ),
                                             ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
+                          )
+                        else
+                          const Spacer(),
+                        SizedBox(
+                          height: 14,
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    appLocalizations.portalDirectHub,
+                                    maxLines: 1,
+                                    style: AppTextStyle.caption2
+                                        .of(context, emphasized: true)
+                                        .copyWith(color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    rate,
+                                    maxLines: 1,
+                                    style:
+                                        AppTextStyle.custom(
+                                          context,
+                                          size: 10,
+                                          leading: 13,
+                                        ).copyWith(
+                                          color: flow.active
+                                              ? color
+                                              : const Color(0xFF88929F),
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -1272,10 +1292,7 @@ class _CircuitPainter extends CustomPainter {
       // PCB style: a horizontal lead, an angled knee, then an orthogonal
       // segment into the pulsing disc. Packets follow the same polyline.
       final track = layout.portalTrack(from);
-      final path = Path()..moveTo(track.first.dx, track.first.dy);
-      for (final point in track.skip(1)) {
-        path.lineTo(point.dx, point.dy);
-      }
+      final path = _roundedTrack(track);
       canvas.drawPath(
         path,
         Paint()
@@ -1300,4 +1317,32 @@ class _CircuitPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CircuitPainter old) =>
       old.slots != slots || old.layout != layout;
+}
+
+
+/// Angular PCB track with slightly rounded corners (the design is rounded).
+Path _roundedTrack(List<Offset> points, {double cornerRadius = 4}) {
+  final path = Path();
+  if (points.isEmpty) return path;
+  path.moveTo(points.first.dx, points.first.dy);
+  for (var i = 1; i < points.length - 1; i++) {
+    final prev = points[i - 1];
+    final corner = points[i];
+    final next = points[i + 1];
+    final inVec = corner - prev;
+    final outVec = next - corner;
+    final inLen = inVec.distance;
+    final outLen = outVec.distance;
+    if (inLen == 0 || outLen == 0) {
+      path.lineTo(corner.dx, corner.dy);
+      continue;
+    }
+    final r = math.min(cornerRadius, math.min(inLen, outLen) / 2);
+    final enter = corner - inVec / inLen * r;
+    final exit = corner + outVec / outLen * r;
+    path.lineTo(enter.dx, enter.dy);
+    path.quadraticBezierTo(corner.dx, corner.dy, exit.dx, exit.dy);
+  }
+  path.lineTo(points.last.dx, points.last.dy);
+  return path;
 }

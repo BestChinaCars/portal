@@ -173,7 +173,7 @@ void main() {
       expect(find.descendant(of: card, matching: find.text('Direct')), findsOneWidget);
       expect(
         find.descendant(of: card, matching: find.text('6.0 KB/s')),
-        findsNWidgets(2),
+        findsOneWidget,
       );
 
       // Minimize the window: the shared gate closes (TickerMode off).
@@ -204,7 +204,7 @@ void main() {
       );
       expect(
         find.descendant(of: card, matching: find.text('6.0 KB/s')),
-        findsNWidgets(2),
+        findsOneWidget,
         reason: 'the hidden card keeps its last painted rate',
       );
 
@@ -216,7 +216,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(
         find.descendant(of: card, matching: find.text('12.0 KB/s')),
-        findsNWidgets(2),
+        findsOneWidget,
         reason: 'a restored window reads the latest DIRECT rate',
       );
       final visibleBefore = tester.element(card).widget;

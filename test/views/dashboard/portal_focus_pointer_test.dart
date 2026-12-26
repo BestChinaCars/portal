@@ -302,19 +302,44 @@ void main() {
         expect(container.read(portalFilterFocusProvider), 'Beta');
         expect(container.read(portalGroupProvider), 'Beta');
         expect(centerIcon(), findsNothing);
-        await tester.tapAt(tester.getCenter(card('Beta')), kind: kind);
+        bool selectedChip(String name) => tester
+            .widget<ChoiceChip>(
+              find
+                  .ancestor(of: chip(name), matching: find.byType(ChoiceChip))
+                  .first,
+            )
+            .selected;
+        expect(selectedChip('Beta'), isTrue);
+        await tester.tapAt(tester.getCenter(card('Auto')), kind: kind);
         await tester.pump();
         expect(
           container.read(portalFilterFocusProvider),
-          'Beta',
-          reason: '$size $kind: card tap is not blank and must not clear focus',
+          'Auto',
+          reason: '$size $kind: card tap focuses its matching filter',
         );
-        expect(container.read(portalGroupProvider), 'Beta');
+        expect(selectedChip('Auto'), isTrue);
+        expect(selectedChip('Beta'), isFalse);
         expect(
-          centerIcon(),
-          findsNothing,
-          reason: 'the center group mark must not return after a card tap',
+          container.read(portalGroupProvider),
+          'Beta',
+          reason: 'card focus must not change routing/list selection',
         );
+        await tester.tapAt(tester.getCenter(card('Beta')), kind: kind);
+        await tester.pump();
+        expect(container.read(portalFilterFocusProvider), 'Beta');
+        expect(selectedChip('Beta'), isTrue);
+        expect(container.read(portalGroupProvider), 'Beta');
+        expect(centerIcon(), findsNothing);
+        final title = tester.getRect(find.text('portal-connect'));
+        await tester.tapAt(
+          Offset(title.right + 10, title.center.dy),
+          kind: kind,
+        );
+        await tester.pump();
+        expect(container.read(portalFilterFocusProvider), isNull);
+        expect(selectedChip('Auto'), isFalse);
+        expect(selectedChip('Beta'), isFalse);
+        expect(container.read(portalGroupProvider), 'Beta');
         await close(tester);
         container.dispose();
         await tester.pump(const Duration(milliseconds: 1));

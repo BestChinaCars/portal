@@ -407,8 +407,19 @@ void main() {
       // rate); Chat shows its own rate.
       expect(
         find.descendant(of: direct, matching: find.text('4.0 KB/s')),
-        findsNWidgets(2),
+        findsOneWidget,
       );
+      final caption = tester.getRect(find.text('Direct'));
+      final total = tester.getRect(
+        find.descendant(of: direct, matching: find.text('4.0 KB/s')),
+      );
+      final service = tester.getRect(
+        find.descendant(of: direct, matching: find.text('Panel Work')),
+      );
+      expect(caption.top, greaterThan(service.bottom));
+      expect(total.center.dy, closeTo(caption.center.dy, 2));
+      expect(total.left, greaterThan(caption.right));
+      expect(caption.bottom, lessThanOrEqualTo(directRect.bottom));
       expect(find.text('2.0 KB/s'), findsOneWidget);
       // The raw DIRECT name is never rendered.
       expect(find.text('DIRECT'), findsNothing);
@@ -546,6 +557,14 @@ void main() {
         tester.getRect(direct).height,
         lessThanOrEqualTo(PortalCircuitLayout.height),
       );
+      expect(
+        find.descendant(of: direct, matching: find.text('12.0 KB/s')),
+        findsOneWidget,
+      );
+      expect(find.text('1.0 KB/s'), findsNothing);
+      final caption = tester.getRect(find.text('Direct'));
+      expect(caption.bottom, lessThanOrEqualTo(tester.getRect(direct).bottom));
+      expect(caption.top, greaterThan(tester.getRect(direct).center.dy));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -1467,6 +1486,9 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('No connection data yet'), findsNothing);
+    await tester.tap(find.text('Panel Work'));
+    await tester.pump();
+    expect(container.read(portalFilterFocusProvider), isNull);
     // The cards are excluded from D-pad focus traversal.
     expect(
       find.ancestor(

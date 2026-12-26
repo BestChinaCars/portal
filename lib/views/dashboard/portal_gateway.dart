@@ -184,6 +184,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
   /// Whether the gate plus the widget's own phase demand a running clock.
   bool _wantsTicks() =>
       (_focusListenable?.value ?? false) &&
+      !widget.suspended &&
       (widget.isStart || _igniting() || _collapse() < 1.0);
 
   /// Runs the endless clock only while there is something to animate: a lit
@@ -259,9 +260,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
           if (widget.topText != null) ...[
             Text(
               widget.topText!,
-              style: AppTextStyle.caption1
-                  .of(context)
-                  .copyWith(color: Colors.white.withValues(alpha: 0.92)),
+              style: AppTextStyle.headline
+                  .of(context, emphasized: true)
+                  .copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.96),
+                  ),
             ),
             const SizedBox(height: 4),
           ],
@@ -283,11 +287,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
         // The text sits on the dark sky, not on the page: on a light theme the
         // theme's own text colour would be black on black. The session line is
         // a compact caption so long byte totals stay inside the disc.
-        style:
-            (widget.topText != null
-                    ? AppTextStyle.caption1.of(context)
-                    : AppTextStyle.title3.of(context))
-                .copyWith(color: Colors.white.withValues(alpha: 0.92)),
+        style: (widget.topText != null
+                ? AppTextStyle.headline
+                    .of(context, emphasized: true)
+                    .copyWith(fontWeight: FontWeight.w700)
+                : AppTextStyle.title3.of(context))
+            .copyWith(color: Colors.white.withValues(alpha: 0.96)),
       );
     }
     final Widget disc = AnimatedBuilder(
@@ -329,9 +334,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
     // stopped, so ImageFiltered keeps a single still image and is dropped
     // again the moment focus returns. Held and hidden never blur: an
     // inactive app holds its last frame, a minimized window paints nothing.
+    // A tunnel suspended by an excluded Wi-Fi network keeps its portal
+    // running behind a blur, with the Wi-Fi off glyph on top (as before).
     final blurred =
-        _visualState == PortalVisualState.dimmed &&
-        (widget.isStart || _igniting() || _collapse() < 1.0);
+        widget.suspended ||
+        (_visualState == PortalVisualState.dimmed &&
+            (widget.isStart || _igniting() || _collapse() < 1.0));
     return SizedBox.square(
       dimension: widget.size,
       child: blurred

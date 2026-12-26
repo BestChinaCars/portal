@@ -376,7 +376,7 @@ void main() {
       final directRect = tester.getRect(_directCard());
       expect(directRect.center.dx, greaterThan(circuitRect.center.dx));
       expect(directRect.center.dy, greaterThan(circuitRect.center.dy));
-      expect(find.text('6.0 KB/s'), findsNWidgets(2));
+      expect(find.text('6.0 KB/s'), findsOneWidget);
       final busPaint = find.byWidgetPredicate(
         (widget) =>
             widget is CustomPaint && widget.painter is PortalDirectBusPainter,
@@ -423,10 +423,10 @@ void main() {
     ), now.subtract(const Duration(seconds: 1)));
     flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
     await pump(tester);
-    // The bottom-right DIRECT card shows the aggregate; the rate appears
-    // twice: on the aggregate and on the service row feeding it.
+    // The bottom-right DIRECT card shows one aggregate rate; the service
+    // row contributes to it without displaying a separate rate.
     expect(_directLabel(), findsOneWidget);
-    expect(find.text('6.0 KB/s'), findsNWidgets(2));
+    expect(find.text('6.0 KB/s'), findsOneWidget);
     final circuitRect = tester.getRect(find.byType(PortalFilterCircuit));
     final directRect = tester.getRect(_directCard());
     expect(directRect.center.dx, greaterThan(circuitRect.center.dx));
@@ -474,15 +474,15 @@ void main() {
     ), now.subtract(const Duration(seconds: 1)));
     flow.onTraffic({'real': (upload: 4096, download: 2048)}, now);
     await pump(tester);
-    // Live: the aggregate card and the service row both show the rate.
-    expect(find.text('6.0 KB/s'), findsNWidgets(2));
+    // Live: only the aggregate card footer shows the rate.
+    expect(find.text('6.0 KB/s'), findsOneWidget);
 
     // The wire goes silent. After the live window expires, the existing
     // one-second circuit refresh must bring the DIRECT card to an honest
     // zero — no new traffic event, no new timer.
     now = now.add(const Duration(seconds: 4));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('0.0 KB/s'), findsNWidgets(2));
+    expect(find.text('0.0 KB/s'), findsOneWidget);
     expect(find.text('6.0 KB/s'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -549,7 +549,7 @@ void main() {
       // Full wide hero: dedicated strip, DIRECT card and connect live with
       // real data.
       expect(find.byType(PortalFilterStrip), findsOneWidget);
-      expect(find.text('6.0 KB/s'), findsNWidgets(2));
+      expect(find.text('6.0 KB/s'), findsOneWidget);
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
       expect(find.text('1 · 6 KB/s'), findsOneWidget);
       expect(tester.binding.transientCallbackCount, greaterThan(0));
@@ -561,7 +561,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.binding.transientCallbackCount, 0);
-      expect(find.text('6.0 KB/s'), findsNWidgets(2));
+      expect(find.text('6.0 KB/s'), findsOneWidget);
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
       expect(find.text('1 · 6 KB/s'), findsOneWidget);
       portalHeroProbe.reset();
@@ -604,7 +604,7 @@ void main() {
           of: find.byType(PortalFilterCircuit),
           matching: find.text('6.0 KB/s'),
         ),
-        findsNWidgets(2),
+        findsOneWidget,
         reason: 'the DIRECT card keeps its frozen last-active rate while hidden',
       );
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
@@ -619,7 +619,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(portalHeroProbe.connectBuilds, greaterThan(0));
       expect(portalDirectBusProbe.builds, greaterThan(0));
-      expect(find.text('12.0 KB/s'), findsNWidgets(2));
+      expect(find.text('12.0 KB/s'), findsOneWidget);
       expect(find.text(sessionText(nextTotal)), findsOneWidget);
       expect(find.text('2 · 30 KB/s'), findsOneWidget);
       expect(tester.binding.transientCallbackCount, greaterThan(0));
@@ -657,7 +657,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('24.0 KB/s'), findsNWidgets(2));
+      expect(find.text('24.0 KB/s'), findsOneWidget);
       expect(
         find.text(
           sessionText(const Traffic(up: 4200000, down: 900000)),
@@ -738,7 +738,7 @@ void main() {
           of: find.byType(PortalFilterCircuit),
           matching: find.text('6.0 KB/s'),
         ),
-        findsNWidgets(2),
+        findsOneWidget,
       );
       expect(find.text(sessionText(initialTotal)), findsOneWidget);
       expect(find.text('1 · 6 KB/s'), findsOneWidget);
@@ -798,7 +798,7 @@ void main() {
           of: find.byType(PortalFilterCircuit),
           matching: find.text('12.0 KB/s'),
         ),
-        findsNWidgets(2),
+        findsOneWidget,
       );
       expect(
         find.descendant(of: _connectionsButton(), matching: find.text('2')),
@@ -1097,8 +1097,9 @@ void main() {
       find.descendant(of: portal, matching: find.byType(CommonTargetIcon)),
       findsNothing,
     );
-    // Then the owner taps a corner filter card (not a long press): the
-    // selected filter's icon must stay out of the portal centre.
+    // Then the owner taps a different corner filter card: visual focus
+    // moves to that card's chip, without moving the routing selection.
+    final selectedGroup = container.read(portalGroupProvider);
     final card = find.descendant(
       of: find.byType(PortalFilterCircuit),
       matching: find.text('Panel Filter'),
@@ -1107,8 +1108,9 @@ void main() {
     await tester.tap(card);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    expect(container.read(portalFilterFocusProvider), 'Chat',
-        reason: 'a corner card tap must not clear the visual focus');
+    expect(container.read(portalFilterFocusProvider), 'Panel Filter',
+        reason: 'a corner card tap must select its matching chip');
+    expect(container.read(portalGroupProvider), selectedGroup);
     expect(
       find.descendant(of: portal, matching: find.byType(CommonTargetIcon)),
       findsNothing,

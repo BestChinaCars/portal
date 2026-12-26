@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
@@ -121,13 +123,30 @@ class PortalDirectBusGeometry {
 }
 
 /// A canvas path through a polyline. All bends are angular, never rounded.
-Path polylinePath(List<Offset> points) {
+Path polylinePath(List<Offset> points, {double cornerRadius = 4}) {
+  // Rounded design: every bend is a small fillet instead of a hard angle.
   final path = Path();
   if (points.isEmpty) return path;
   path.moveTo(points.first.dx, points.first.dy);
-  for (var i = 1; i < points.length; i++) {
-    path.lineTo(points[i].dx, points[i].dy);
+  for (var i = 1; i < points.length - 1; i++) {
+    final prev = points[i - 1];
+    final corner = points[i];
+    final next = points[i + 1];
+    final inVec = corner - prev;
+    final outVec = next - corner;
+    final inLen = inVec.distance;
+    final outLen = outVec.distance;
+    if (inLen == 0 || outLen == 0) {
+      path.lineTo(corner.dx, corner.dy);
+      continue;
+    }
+    final r = math.min(cornerRadius, math.min(inLen, outLen) / 2);
+    final enter = corner - inVec / inLen * r;
+    final exit = corner + outVec / outLen * r;
+    path.lineTo(enter.dx, enter.dy);
+    path.quadraticBezierTo(corner.dx, corner.dy, exit.dx, exit.dy);
   }
+  path.lineTo(points.last.dx, points.last.dy);
   return path;
 }
 
