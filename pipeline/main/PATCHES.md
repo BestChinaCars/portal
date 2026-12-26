@@ -256,3 +256,16 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-041. Product commit `28d1e661` (7 paths); patch SHA-256 `c52c4ac75ade76367be617181f5d3f12fe1943cb95e252b1247cd0166b48be44`, 20403 bytes.
 - Change: header full-bleed (corner buttons flush at screen edges in narrow and wide layouts; body keeps 16 px side inset); side-bus lane shortened to card -> rail -> vertical rise into the hub bottom at its own railX inside the hub width (no stagger knee); appsOutlet and connectionsOutlet removed from geometry and painter; bus packets run button -> card; portal track packets follow the heavier of download/upload only.
 - Verification: `flutter test --no-pub test/views/dashboard` 612 passed; tutorial/home/access suites 102 passed; touched-file analyzer clean; `git diff --check` clean. No platform build in this step.
+
+
+## 103-cards-direct-edge-wires.patch
+
+- Requirement: R-MAIN-043. Product commit `0f5901ca` (11 product paths); patch SHA-256 `1915b21cde871eb904572d80fe202d4187ceadc95701d3711a821dea1506c2fa`, 245202 bytes.
+- Change: circuit shortened to five rows (max five ordinary cards left, overflow on the right above one aggregated DIRECT card bottom-right with a row per DIRECT service and the DIRECT-only total); ordinary wires plug horizontally into the screen border, the single DIRECT wire goes down and right into the border; no header-button chains and nothing at the top; packets follow the dominant direction (download portal->card->wall, upload wall->card->portal); plan card follows the shorter circuit.
+- Verification: dashboard suite 616 passed; analyzer clean; `git diff --check` clean; main replay passed. No platform build in this step.
+
+## Release driver patch 322 (pipeline-only)
+
+- Requirement: R-MAIN-044. `pipeline/release/build_release.py` `PATCH` advanced 321 -> 322 with `VERSION` still `'0.8.01'`.
+- Change: recomputed Android versionCode `(2026122003 + 5000) // 100 * 100 + 322 = 2026127322`.
+- Verification: driver tests and main replay passed. No platform build in this step.

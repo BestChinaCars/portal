@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "f9358a7f04d5b1178cf916d242662d4934c75b5b",
+ "product_tree": "9f5e951d00656e577fce1b138c31df380210cc8b",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2169,21 +2169,42 @@
    "bytes": 213162
   },
   {
-    "id": "corner-bus-direction",
-    "file": "102-corner-bus-direction.patch",
-    "title": "Corner buttons flush at screen edges, vertical bus entry, no top sprouts, traffic-driven ball direction",
-    "requirement": "R-MAIN-041: owner 0.8.01 correction — gear and subscriptions buttons strictly in the screen corners, every bus wire enters its corner button vertically from below, upward sprouts from apps and connections buttons removed, packets roll only with the heavier direction.",
-    "paths": [
-      "lib/views/dashboard/hero.dart",
-      "lib/views/dashboard/portal_direct_bus.dart",
-      "lib/views/dashboard/portal_filter_circuit.dart",
-      "test/views/dashboard/hero_test.dart",
-      "test/views/dashboard/portal_bus_screenshot_test.dart",
-      "test/views/dashboard/portal_filter_circuit_layout_test.dart",
-      "test/views/dashboard/portal_side_bus_contract_test.dart"
-    ],
-    "sha256": "c52c4ac75ade76367be617181f5d3f12fe1943cb95e252b1247cd0166b48be44",
-    "bytes": 20403
+   "id": "corner-bus-direction",
+   "file": "102-corner-bus-direction.patch",
+   "title": "Corner buttons flush at screen edges, vertical bus entry, no top sprouts, traffic-driven ball direction",
+   "requirement": "R-MAIN-041: owner 0.8.01 correction \u2014 gear and subscriptions buttons strictly in the screen corners, every bus wire enters its corner button vertically from below, upward sprouts from apps and connections buttons removed, packets roll only with the heavier direction.",
+   "paths": [
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_filter_circuit_layout_test.dart",
+    "test/views/dashboard/portal_side_bus_contract_test.dart"
+   ],
+   "sha256": "c52c4ac75ade76367be617181f5d3f12fe1943cb95e252b1247cd0166b48be44",
+   "bytes": 20403
+  },
+  {
+   "id": "cards-direct-edge-wires",
+   "file": "103-cards-direct-edge-wires.patch",
+   "title": "5-card budget, single aggregated DIRECT card bottom-right, edge wires, common flow direction",
+   "requirement": "R-MAIN-043: owner correction 26 Dec 23:56/23:57 \u2014 at most five cards in the left column with overflow on the right above one aggregated DIRECT card bottom-right (a row per DIRECT service, total DIRECT rate); wires plug straight into the screen border, none into the header buttons and none at the top; download runs portal->card->wall, upload wall->card->portal; the plan card follows the shorter circuit.",
+   "paths": [
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_direct_bus.dart",
+    "lib/views/dashboard/portal_filter_circuit.dart",
+    "lib/views/dashboard/portal_filter_flow.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_direct_bus_test.dart",
+    "test/views/dashboard/portal_filter_circuit_layout_test.dart",
+    "test/views/dashboard/portal_filter_circuit_test.dart",
+    "test/views/dashboard/portal_hub_hidden_gate_test.dart",
+    "test/views/dashboard/portal_side_bus_contract_test.dart"
+   ],
+   "sha256": "1915b21cde871eb904572d80fe202d4187ceadc95701d3711a821dea1506c2fa",
+   "bytes": 245202
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

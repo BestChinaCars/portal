@@ -292,3 +292,17 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: header full-bleed so settings left edge and subscriptions right edge sit at the screen edge; each side-bus wire keeps its own x inside the hub width and enters the hub bottom edge with a vertical final leg; appsOutlet/connectionsOutlet removed; bus packets sampled button -> card; portal track packets sampled per heavier of download/upload.
 - Acceptance: widget/pixel tests for flush corner rects, vertical entry, absence of outlets, packet direction; dashboard suite 612 passed; analyzer clean; diff --check clean.
 - Status: product commit `28d1e661`, patch 102. Written and tested; Android Vivo build/install pending in this step.
+
+
+## R-MAIN-043: Card budget, single DIRECT card, edge wires, common flow direction
+
+- Source: owner messages of 26 Dec 23:56-23:57.
+- Requirement: max five ordinary cards in the left column, overflow on the right above one aggregated DIRECT card bottom-right (row per DIRECT service, DIRECT-only total); wires plug into the screen border (no header-button chains, nothing at the top); dominant-direction packets (download portal->card->wall, upload wall->card->portal); plan card follows the shorter circuit.
+- Acceptance: widget/layout/pixel tests updated and GREEN (dashboard 616), analyzer clean, diff check clean, main replay pass.
+- Status: product commit `0f5901ca`, patch 103.
+
+## R-MAIN-044: Advance the release driver to patch 322
+
+- Source: owner freeze order for the 322 verification build.
+- Requirement: `PATCH = 322` pipeline-only; versionCode invariant.
+- Status: pipeline-only commit; recomputed Android versionCode `2026127322`.
