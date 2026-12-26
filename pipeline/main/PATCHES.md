@@ -371,3 +371,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 331 (pipeline-only)
 
 - Requirement: R-MAIN-062. PATCH 330 -> 331; Android versionCode 2026127331.
+
+
+## 113-space-styles.patch
+
+- Requirement: R-MAIN-063. Product commit ced6581c; patch SHA-256 \`2b6c91d92f0392e34f939e8383901ad05ebb5d87a219e5e8c22174d2460fc02a\`, 20899 bytes.
+- Change: owner-supplied Portal-Space.patch — PortalPalette.dashboard + build-time style table, theme/hero/controls/stage/auto-fastest/shader updates.
+- Verification: flutter analyze on touched files clean (lane), applied cleanly on d4f293de.
+
+## Release driver patch 332 (pipeline-only)
+
+- Requirement: R-MAIN-064. PATCH 331 -> 332; Android versionCode 2026127332.

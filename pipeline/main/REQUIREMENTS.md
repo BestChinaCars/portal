@@ -401,3 +401,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-062: Advance the release driver to patch 331
 
 - Status: pipeline-only; Android versionCode 2026127331.
+
+
+## R-MAIN-063: Portal-Space.patch styles in 0.8.01
+
+- Source: owner 27 Dec 04:44 «сделай мне чисто на вивас сборку с этим патчем» then 04:51 «Делай сразу 8.01 на все платформы с этой темой».
+- Status: product commit ced6581c, patch 113.
+
+## R-MAIN-064: Advance the release driver to patch 332
+
+- Status: pipeline-only; Android versionCode 2026127332.

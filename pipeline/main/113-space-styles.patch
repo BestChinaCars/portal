@@ -1,0 +1,541 @@
+diff --git a/lib/manager/theme_manager.dart b/lib/manager/theme_manager.dart
+index 29a5d079b404323b3667921d935c1728ca7c667c..7b9d437dff915bd0bcea73b852f380661ed840cc 100644
+--- a/lib/manager/theme_manager.dart
++++ b/lib/manager/theme_manager.dart
+@@ -53,7 +53,7 @@ ThemeData watchAppTheme(
+   );
+   // The hero always has a dark sky, including with a light system theme.
+   final colorScheme = spaceDashboard
+-      ? PortalPalette.dark
++      ? PortalPalette.dashboard
+       : ref.watch(genColorSchemeProvider(brightness));
+   final locales = [
+     ?getLocaleForString(locale),
+diff --git a/lib/ui/portal_palette.dart b/lib/ui/portal_palette.dart
+index 0f8642d6230365d436e4fdcfd6205c6b724d5203..e0ace42474f700097fa8a25bc6588ac48045fd4f 100644
+--- a/lib/ui/portal_palette.dart
++++ b/lib/ui/portal_palette.dart
+@@ -3,6 +3,77 @@ import 'package:material_ui/material_ui.dart';
+ /// Portal Space colours. Surface steps stay ordered for menus, sheets and the
+ /// raised surfaces used by settings. Bright accents always take dark ink.
+ abstract final class PortalPalette {
++  // Space dashboard only. Choose 1..5 at build time; no runtime configuration.
++  static const styles = [
++    (
++      sky: 0xFF100933,
++      haze: 0xFF291665,
++      panel: 0xFF21194B,
++      active: 0xFF39338C,
++      ice: 0xFF9BBFFF,
++      cable: 0xFF563EB2,
++    ),
++    (
++      sky: 0xFF080B29,
++      haze: 0xFF1E1656,
++      panel: 0xFF151B43,
++      active: 0xFF253F99,
++      ice: 0xFF65DAFF,
++      cable: 0xFF5040AF,
++    ),
++    (
++      sky: 0xFF13082F,
++      haze: 0xFF341574,
++      panel: 0xFF271855,
++      active: 0xFF532DAC,
++      ice: 0xFFCEADFF,
++      cable: 0xFF754AD6,
++    ),
++    (
++      sky: 0xFF080F33,
++      haze: 0xFF152A66,
++      panel: 0xFF122453,
++      active: 0xFF214BA5,
++      ice: 0xFF93C9FF,
++      cable: 0xFF6559DE,
++    ),
++    (
++      sky: 0xFF080520,
++      haze: 0xFF20104A,
++      panel: 0xFF161036,
++      active: 0xFF332569,
++      ice: 0xFF87F1FF,
++      cable: 0xFF49328E,
++    ),
++  ];
++  static const variant = int.fromEnvironment('PORTAL_WALL', defaultValue: 2);
++  static final wall = styles[variant >= 1 && variant <= 5 ? variant - 1 : 1];
++  static ColorScheme dashboardScheme(int index) {
++    final s = styles[index];
++    final base = Color(s.sky),
++        panelColor = Color(s.panel),
++        accent = Color(s.ice);
++    return dark.copyWith(
++      surface: base,
++      surfaceDim: base,
++      surfaceContainerLowest: base,
++      surfaceContainerLow: Color.lerp(base, panelColor, .62),
++      surfaceContainer: panelColor,
++      surfaceContainerHigh: Color.lerp(panelColor, accent, .085),
++      surfaceContainerHighest: Color.lerp(panelColor, accent, .16),
++      surfaceBright: Color.lerp(panelColor, accent, .22),
++      primary: accent,
++      onPrimary: base,
++      primaryContainer: Color(s.active),
++      onPrimaryContainer: const Color(0xFFE7EEFF),
++      onSurfaceVariant: const Color(0xFFC4C9F5),
++      outlineVariant: Color.lerp(panelColor, accent, .29),
++      surfaceTint: accent,
++      tertiary: const Color(0xFFA8A4FF),
++    );
++  }
++
++  static final dashboard = dashboardScheme(styles.indexOf(wall));
+   static const page = Color(0xFF160337);
+   static const panel = Color(0xFF29164E);
+   static const muted = Color(0xFFD8C6FB);
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 704fd3c4b95616a375242cbe053a084121ed6135..d2a99ac1726f11f4a97fdfde9aea18372d0f8250 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -263,13 +263,16 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+         child: Theme(
+           data: watchAppTheme(ref, Brightness.dark, spaceDashboard: true),
+           child: Material(
+-            color: PortalPalette.page,
++            color: Color(PortalPalette.wall.sky),
+             child: DecoratedBox(
+-              decoration: const BoxDecoration(
++              decoration: BoxDecoration(
+                 gradient: RadialGradient(
+-                  center: Alignment(0, -.2),
++                  center: const Alignment(0, -.68),
+                   radius: 1.15,
+-                  colors: [Color(0xff290961), PortalPalette.page],
++                  colors: [
++                    Color(PortalPalette.wall.haze),
++                    Color(PortalPalette.wall.sky),
++                  ],
+                 ),
+               ),
+               child: body,
+@@ -351,7 +354,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+           (_) => const ProfilesView(),
+         ),
+         icon: Badge(
+-          backgroundColor: space ? PortalPalette.cyan : const Color(0xFF00F5A0),
++          backgroundColor: space
++              ? PortalPalette.dashboard.primary
++              : const Color(0xFF00F5A0),
+           textColor: space ? PortalPalette.page : const Color(0xFF07110C),
+           isLabelVisible: ref.watch(portalProfilesBadgeProvider),
+           label: Text('${ref.watch(profilesProvider).length}'),
+@@ -571,6 +576,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+           final panel = widget.space
+               ? PortalStage(
+                   gateSize: Size(gateWidth, _gatewaySide),
++                  wallInset: _heroSide,
+                   powered: running,
+                   suspended: suspended,
+                   child: controls,
+@@ -1003,7 +1009,9 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
+         tooltip: appLocalizations.connections,
+         onPressed: widget.onPressed,
+         icon: Badge(
+-          backgroundColor: space ? PortalPalette.cyan : const Color(0xFF00F5A0),
++          backgroundColor: space
++              ? PortalPalette.dashboard.primary
++              : const Color(0xFF00F5A0),
+           textColor: space ? PortalPalette.page : const Color(0xFF07110C),
+           isLabelVisible: _badgeVisible,
+           label: Text('$_requestCount'),
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 14824358b971e29b99e5baef9db1c7e7ba93b984..b22e9e16340c4c881d600c1aed1e8519bf20aabb 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1808,6 +1808,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+             child: AutoFastestButton(
+               key: const ValueKey('portal-xray-auto'),
+               width: 48,
++              activeColor: space ? theme.colorScheme.primary : null,
+               inactiveColor: space ? theme.colorScheme.onSurfaceVariant : null,
+               primaryLabel: context.appLocalizations.portalAutoFastest
+                   .split('\n')
+@@ -1916,7 +1917,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+                       // there: it opens the period menu, it is not an off switch.
+                       color: (autoPing.enabled || mode != Mode.global)
+                           ? (space
+-                                ? PortalPalette.cyan
++                                ? theme.colorScheme.primary
+                                 : const Color(0xFF00F5A0))
+                           : theme.colorScheme.onSurfaceVariant.withValues(
+                               alpha: space ? 1 : 0.4,
+@@ -4967,7 +4968,20 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+           margin: const EdgeInsets.symmetric(vertical: 1),
+           decoration: BoxDecoration(
+             borderRadius: BorderRadius.circular(10),
+-            color: scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
++            color: space
++                ? Color.lerp(
++                    scheme.surfaceContainer,
++                    scheme.primaryContainer,
++                    t,
++                  )
++                : scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
++            border: space
++                ? Border.all(
++                    color: scheme.primary.withValues(alpha: .07 + .56 * t),
++                    width: .8,
++                    strokeAlign: BorderSide.strokeAlignOutside,
++                  )
++                : null,
+             gradient: sweep <= 0
+                 ? null
+                 : LinearGradient(
+diff --git a/lib/views/dashboard/portal_stage.dart b/lib/views/dashboard/portal_stage.dart
+index 945300a36f8b3ca5435f33d773a9b88b6ba99040..123966178ca87fffbced3003918bafbd6c31cee4 100644
+--- a/lib/views/dashboard/portal_stage.dart
++++ b/lib/views/dashboard/portal_stage.dart
+@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
+ import 'package:flutter/widgets.dart';
+ 
+ import 'portal_visual_focus.dart';
++import '../../ui/portal_palette.dart';
+ 
+ /// Only descendants of the Space hero use its dark palette. Dialogs and other
+ /// routes keep the app's selected brightness and ordinary controls.
+@@ -52,12 +53,14 @@ class PortalStage extends StatefulWidget {
+   const PortalStage({
+     super.key,
+     required this.gateSize,
++    this.wallInset = 0,
+     required this.powered,
+     required this.suspended,
+     required this.child,
+   });
+ 
+   final Size gateSize;
++  final double wallInset;
+   final bool powered;
+   final bool suspended;
+   final Widget child;
+@@ -217,6 +220,24 @@ class _PortalStageState extends State<PortalStage>
+       clipBehavior: Clip.none,
+       alignment: Alignment.topCenter,
+       children: [
++        if (visual != PortalVisualState.hidden)
++          Positioned(
++            top: 0,
++            left: -widget.wallInset,
++            right: -widget.wallInset,
++            height: gate.height,
++            child: IgnorePointer(
++              child: RepaintBoundary(
++                child: CustomPaint(
++                  painter: PortalWallPainter(
++                    gate,
++                    Color(PortalPalette.wall.cable),
++                    PortalPalette.dashboard.primary,
++                  ),
++                ),
++              ),
++            ),
++          ),
+         if (visual != PortalVisualState.hidden)
+           Positioned(
+             top: -gate.height * 127 / 368,
+@@ -267,11 +288,11 @@ class PortalStagePainter extends CustomPainter {
+         ..setFloat(2, time)
+         ..setFloat(3, power);
+       canvas.drawRect(Offset.zero & size, Paint()..shader = effect);
+-      return;
+     }
+     canvas.save();
+     canvas.scale(size.width / 600, size.height / 600);
+-    _paintFallback(canvas);
++    if (effect == null) _paintFallback(canvas);
++    _signals(canvas);
+     canvas.restore();
+   }
+ 
+@@ -281,6 +302,51 @@ class PortalStagePainter extends CustomPainter {
+       oldDelegate.clock != clock ||
+       oldDelegate.power != power;
+ 
++  // Reuse the gated stage clock, including slow standby and reduced motion.
++  void _signals(Canvas canvas) {
++    final paint = Paint();
++    void pair(
++      double x,
++      double y,
++      Color hue,
++      int index, {
++      bool vertical = false,
++    }) {
++      final ramp = ((power - .055 * index) * 6).clamp(0.0, 1.0);
++      final wave = .5 + .5 * math.sin(time * 1.65 - index * 1.8);
++      final strength = .48 + .19 * wave + .33 * ramp;
++      canvas.save();
++      canvas.translate(x, y);
++      if (vertical) canvas.rotate(math.pi / 2);
++      final socket = RRect.fromRectAndRadius(
++        const Rect.fromLTWH(-17, -8, 34, 16),
++        const Radius.circular(4),
++      );
++      canvas.drawRRect(socket, paint..color = const Color(0xFF110F3B));
++      canvas.drawCircle(
++        Offset.zero,
++        31,
++        paint
++          ..shader = ui.Gradient.radial(Offset.zero, 31, [
++            hue.withValues(alpha: .5 * strength),
++            hue.withValues(alpha: 0),
++          ]),
++      );
++      paint.shader = null;
++      for (final dx in [-7.0, 7.0]) {
++        canvas.drawRect(
++          Rect.fromCenter(center: Offset(dx, 0), width: 9, height: 8),
++          paint..color = Color.lerp(const Color(0xff302956), hue, strength)!,
++        );
++      }
++      canvas.restore();
++    }
++
++    pair(56, 169, const Color(0xFFFF4777), 0, vertical: true);
++    pair(86, 259, const Color(0xFFFFBF55), 1);
++    pair(531, 365, const Color(0xFF70FFA7), 2, vertical: true);
++  }
++
+   // The fallback follows the same housing, red fade, travelling light and
+   // bottom-up blue field, including during a reversal.
+   void _paintFallback(Canvas canvas) {
+@@ -398,3 +464,125 @@ class PortalStagePainter extends CustomPainter {
+     canvas.restore();
+   }
+ }
++
++// Static wall. Horizontal units follow gate width, vertical units follow height.
++// Edge glands deliberately terminate at the viewport, including desktop widths.
++class PortalWallPainter extends CustomPainter {
++  const PortalWallPainter(this.gate, this.cable, this.accent);
++  final Size gate;
++  final Color cable, accent;
++  @override
++  bool shouldRepaint(PortalWallPainter oldDelegate) =>
++      oldDelegate.gate != gate ||
++      oldDelegate.cable != cable ||
++      oldDelegate.accent != accent;
++  @override
++  void paint(Canvas canvas, Size size) {
++    if (size.isEmpty || gate.isEmpty) return;
++    final sx = gate.width / 332, sy = gate.height / 368;
++    final left = 300 - size.width / (2 * sx), right = 600 - left;
++    canvas.save();
++    canvas.clipRect(Offset.zero & size);
++    canvas.translate(size.width / 2, -127 * sy);
++    canvas.scale(sx, sy);
++    canvas.translate(-300, 0);
++    final ink = Paint();
++    void plate(
++      double x,
++      double y,
++      double w,
++      double h,
++      Color color, {
++      double radius = 3,
++    }) {
++      canvas.drawRRect(
++        RRect.fromRectAndRadius(
++          Rect.fromLTWH(x, y, w, h),
++          Radius.circular(radius),
++        ),
++        ink..color = color,
++      );
++    }
++
++    final dim = cable.withValues(alpha: .26);
++    for (final flip in [false, true]) {
++      canvas.save();
++      if (flip) {
++        canvas.translate(600, 0);
++        canvas.scale(-1, 1);
++      }
++      final level = flip ? 210.0 : 385.0;
++      if (left < -85) {
++        plate(left, level - 45, -left + 42, 2, dim);
++        plate(40, level - 45, 2, 90, dim);
++        plate(left, level + 44, -left + 42, 2, dim);
++        plate(-68, level - 22, 84, 44, cable.withValues(alpha: .18), radius: 7);
++        for (int i = 0; i < 5; i++) {
++          plate(
++            -55 + i * 13,
++            level - 10,
++            6,
++            20,
++            i < 2
++                ? accent.withValues(alpha: .55)
++                : cable.withValues(alpha: .72),
++          );
++        }
++        for (int i = 0; i < 3; i++) {
++          plate(left + 14 + i * 11, level - 15, 4, 30, dim);
++        }
++      }
++      canvas.restore();
++    }
++    final lines = Path()
++      ..moveTo(left - 12, 143)
++      ..lineTo(30, 143)
++      ..quadraticBezierTo(56, 143, 56, 169)
++      ..quadraticBezierTo(56, 205, 94, 205)
++      ..lineTo(150, 205)
++      ..moveTo(left - 12, 233)
++      ..lineTo(-18, 233)
++      ..cubicTo(16, 233, 10, 259, 47, 259)
++      ..lineTo(150, 259)
++      ..moveTo(450, 430)
++      ..lineTo(496, 430)
++      ..quadraticBezierTo(531, 430, 531, 395)
++      ..lineTo(531, 351)
++      ..quadraticBezierTo(531, 318, 565, 318)
++      ..lineTo(right + 12, 318);
++    ink.style = PaintingStyle.stroke;
++    ink.strokeJoin = StrokeJoin.round;
++    canvas.drawPath(
++      lines,
++      ink
++        ..strokeWidth = 26
++        ..color = const Color(0x66060321),
++    );
++    canvas.drawPath(
++      lines,
++      ink
++        ..strokeWidth = 21
++        ..color = Color.lerp(cable, const Color(0xFF100B36), .37)!,
++    );
++    canvas.drawPath(
++      lines,
++      ink
++        ..strokeWidth = 10
++        ..color = cable.withValues(alpha: .42),
++    );
++    ink.style = PaintingStyle.fill;
++    for (final y in [143.0, 233.0, 318.0]) {
++      final x = y == 318 ? right - 32 : left;
++      plate(x, y - 16, 32, 32, const Color(0xFF151039));
++      plate(x + (y == 318 ? 0 : 24), y - 17, 8, 34, cable);
++      plate(
++        x + (y == 318 ? 13 : 8),
++        y - 8,
++        4,
++        16,
++        accent.withValues(alpha: .72),
++      );
++    }
++    canvas.restore();
++  }
++}
+diff --git a/lib/views/dashboard/widgets/auto_fastest_button.dart b/lib/views/dashboard/widgets/auto_fastest_button.dart
+index dc1ab0db41892aa1f521e0259f4c6fa055aa6701..784fe6010b98231df3e758431360ed7351d40d75 100644
+--- a/lib/views/dashboard/widgets/auto_fastest_button.dart
++++ b/lib/views/dashboard/widgets/auto_fastest_button.dart
+@@ -29,6 +29,7 @@ class AutoFastestButton extends StatefulWidget {
+     this.onLongPressStart,
+     this.semanticLabel,
+     this.inactiveColor,
++    this.activeColor,
+     this.width = 56,
+     this.height = 48,
+   }) : assert(
+@@ -46,6 +47,7 @@ class AutoFastestButton extends StatefulWidget {
+   final bool enabled;
+ 
+   /// Optional ink for surfaces where the default dimmed label loses contrast.
++  final Color? activeColor;
+   final Color? inactiveColor;
+ 
+   /// The tap: toggle the automatic selection.
+@@ -119,7 +121,7 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+     final animate = enabled && !reduceMotion;
+     _syncPulse(animate);
+ 
+-    const onColor = AutoFastestButton.onColor;
++    final onColor = widget.activeColor ?? AutoFastestButton.onColor;
+     final offColor =
+         widget.inactiveColor ??
+         colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
+@@ -137,7 +139,7 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+             color: enabled ? onColor : offColor,
+             // The classic static glow stays for reduced motion.
+             shadows: enabled && reduceMotion
+-                ? const [Shadow(color: Color(0x9900F5A0), blurRadius: 8)]
++                ? [Shadow(color: onColor.withValues(alpha: .6), blurRadius: 8)]
+                 : const [],
+           ),
+         ),
+@@ -173,10 +175,12 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+             key: AutoFastestButton.shimmerKey,
+             blendMode: BlendMode.srcIn,
+             shaderCallback: (bounds) => LinearGradient(
+-              colors: const [
+-                Color(0xFF00F5A0),
+-                Color(0xFFB9FFE4),
+-                Color(0xFF00F5A0),
++              colors: [
++                onColor,
++                widget.activeColor == null
++                    ? const Color(0xFFB9FFE4)
++                    : const Color(0xFFE4F6FF),
++                onColor,
+               ],
+               stops: [head, center, tail],
+             ).createShader(bounds),
+diff --git a/shaders/portal_space.frag b/shaders/portal_space.frag
+index c622d593dda13b0aaa64b00ea158ef0b9d03ddf8..1082d7d953ad7050cf1262bb87a35f25f7eae83e 100644
+--- a/shaders/portal_space.frag
++++ b/shaders/portal_space.frag
+@@ -19,14 +19,6 @@ float hash(vec2 p){
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+ }
+-float wire(vec2 p,float r){
+- if(p.x<0. && p.y>0.) return abs(length(p)-r);
+- return min(length(vec2(p.x+r,max(p.y,0.))),length(vec2(min(p.x,0.),p.y-r)));
+-}
+-vec3 lamp(vec2 p,vec3 color,float a){
+- float d=box(vec2(p.x,abs(p.y)-7.),vec2(4.,4.));
+- return color*(.035*mask(d)+a*(mask(d)+.44*exp(-max(d,0.)*.095)));
+-}
+ float orbit(vec2 p,float r,float n){
+  float a=atan(p.y,p.x+.0001)/6.2831853;
+  return mask(abs(length(p)-r)-2.8)*smoothstep(.42,.55,abs(fract(a*n+.25)-.5)*2.);
+@@ -61,15 +53,8 @@ void main(){
+  float on=smoothstep(.03,.24,power), gate=smoothstep(.54,.96,power);
+  float red=1.-smoothstep(.24,.62,power);
+  float pulse=.93+.07*sin(time*2.7);
+- vec3 c=vec3(.070,.015,.199);
+- float w=min(max(p.x-160.,wire(p-vec2(91,156),41.)),max(440.-p.x,wire(vec2(497.-p.x,y-397.),34.)));
+- if(p.x>420. && y<380.) w=wire(vec2(p.x-565.,363.-y),34.);
+- vec2 q=p-vec2(42,245);
+- w=min(w,max(p.x-160.,min(length(vec2(min(q.x,0.),q.y)),length(q-vec2(1)*min(0.,(q.x+q.y)*.5)))));
+- c=mix(c,vec3(.160,.066,.352),mask(w-10.5));
+- c+=lamp(p-vec2(55,131),vec3(1.,.01,.26),on);
+- c+=lamp(p.yx-vec2(240,62),vec3(1.,.73,.11),smoothstep(.07,.22,power));
+- c+=lamp(p-vec2(531,369),vec3(.43,1.,.08),smoothstep(.11,.26,power));
++ // The dashboard draws the static wall and cables underneath this layer.
++ vec3 c=vec3(0.);
+  // Distance along both rails from floor to centre of lintel
+  float path=clamp(495.-y,0.,333.)+max(134.-x,0.)* (1.-smoothstep(198.,220.,y));
+  float front=605.*smoothstep(.16,.76,power)-65.;
+@@ -155,5 +140,10 @@ void main(){
+  // The housing and field are fully opaque. Flutter expects premultiplied RGBA.
+  float alpha=smoothstep(0.,38.,min(p.x,600.-p.x))
+             *smoothstep(74.,127.,y)*(1.-smoothstep(557.,600.,y));
+- frag=vec4(clamp(c,0.,1.)*alpha,alpha);
++ // Premultiply only once. Light spills over the native background without
++ // introducing a rectangular, separately coloured patch behind the gateway.
++ float solid=step(127.,y)*step(y,494.999)*step(x,166.);
++ vec3 rgb=clamp(c,0.,1.);
++ float coverage=max(solid,max(rgb.r,max(rgb.g,rgb.b)));
++ frag=vec4(rgb,coverage)*alpha;
+ }
