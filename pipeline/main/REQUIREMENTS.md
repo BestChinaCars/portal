@@ -306,3 +306,15 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Source: owner freeze order for the 322 verification build.
 - Requirement: `PATCH = 322` pipeline-only; versionCode invariant.
 - Status: pipeline-only commit; recomputed Android versionCode `2026127322`.
+
+
+## R-MAIN-045: Wi-Fi off glyph while suspended on an excluded network
+
+- Source: owner regression report of 27 Dec 00:48.
+- Requirement: while `suspended` (current Wi-Fi SSID in exceptions) the portal shows the Wi-Fi off glyph over it, not the route mark.
+- Status: product commit `0e43fa2c`, patch 104; dashboard 617 passed.
+
+## R-MAIN-046: Advance the release driver to patch 323
+
+- Source: owner freeze order for the 323 verification build.
+- Status: pipeline-only; recomputed Android versionCode 2026127323.

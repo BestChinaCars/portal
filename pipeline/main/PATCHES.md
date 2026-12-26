@@ -269,3 +269,15 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-044. `pipeline/release/build_release.py` `PATCH` advanced 321 -> 322 with `VERSION` still `'0.8.01'`.
 - Change: recomputed Android versionCode `(2026122003 + 5000) // 100 * 100 + 322 = 2026127322`.
 - Verification: driver tests and main replay passed. No platform build in this step.
+
+
+## 104-wifi-suspended-glyph.patch
+
+- Requirement: R-MAIN-045. Product commit `0e43fa2c` (2 product paths); patch SHA-256 `a77d784f66310454f7663926223644b36148c71bd0b995d20cc24f10f9736cd6`, 3098 bytes.
+- Change: the portal gateway core checks `suspended` (current Wi-Fi SSID is in the exception list) before the connected-route-mark branch, so the Wi-Fi off glyph is shown over the portal while the tunnel is suspended; regression test added.
+- Verification: dashboard suite 617 passed; analyzer clean; `git diff --check` clean; main replay passed.
+
+## Release driver patch 323 (pipeline-only)
+
+- Requirement: R-MAIN-046. `PATCH` advanced 322 -> 323, VERSION '0.8.01'; recomputed Android versionCode `2026127323`.
+- Verification: driver tests and main replay passed.

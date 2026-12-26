@@ -1,0 +1,73 @@
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index 1b3bcf7d0d97acc73b2fcb1534dcda761ee281e7..fec99c641e8fd6165922862d874c785e2a7e7158 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -246,6 +246,10 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+         size: 38,
+         color: Color(0xFFFF687A),
+       );
++    } else if (widget.suspended) {
++      // An excluded Wi-Fi network suspends the tunnel: the Wi-Fi off glyph
++      // must sit over the portal instead of the route mark.
++      core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
+     } else if (widget.center != null) {
+       core = Column(
+         mainAxisSize: MainAxisSize.min,
+@@ -273,8 +277,6 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+           ],
+         ],
+       );
+-    } else if (widget.suspended) {
+-      core = const GlyphIcon(AppGlyphs.wifiOff, size: 34, fill: 1);
+     } else {
+       core = Text(
+         widget.topText ?? getTimeText(widget.runTime),
+diff --git a/test/views/dashboard/portal_gateway_ticker_test.dart b/test/views/dashboard/portal_gateway_ticker_test.dart
+index a5f75798ce9f8e0c2384126381714048d530b16c..df064f77824eabaa617759e2aa9e858d8a58f857 100644
+--- a/test/views/dashboard/portal_gateway_ticker_test.dart
++++ b/test/views/dashboard/portal_gateway_ticker_test.dart
+@@ -10,6 +10,8 @@ import 'package:flutter/material.dart'
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:fl_clash/ui/icons/icons.dart';
++import '../../helpers/glyph_finders.dart';
+ 
+ /// The gateway runs its endless clock only while the shared visual gate is
+ /// open: foreground/resumed app, a window visual provider reporting a
+@@ -900,4 +902,35 @@ void main() {
+       await tester.pumpWidget(const SizedBox.shrink());
+     }
+   });
++
++  testWidgets(
++    'a suspended portal shows the Wi-Fi off glyph instead of the route mark',
++    (tester) async {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      final container = _newContainer();
++      try {
++        await tester.pumpWidget(UncontrolledProviderScope(
++          container: container,
++          child: const Directionality(
++            textDirection: TextDirection.ltr,
++            child: PortalVisualFocusScope(
++              child: PortalGatewayCore(
++                isStart: true,
++                suspended: true,
++                runTime: 0,
++                center: SizedBox.square(dimension: 24),
++                connections: 0,
++                intensity: 0,
++              ),
++            ),
++          ),
++        ));
++        await tester.pump(const Duration(milliseconds: 16));
++        expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
++      } finally {
++        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++        await tester.pumpWidget(const SizedBox.shrink());
++      }
++    },
++  );
+ }
