@@ -179,6 +179,30 @@ void main() {
     }
   });
 
+  test('portal balls run only with the heavier direction', () {
+    const track = <Offset>[Offset(0, 0), Offset(10, 0), Offset(10, 10)];
+    PortalFilterFlow flowWith({required int up, required int down}) =>
+        PortalFilterFlow(
+          name: 'F',
+          bytesPerSecond: up + down,
+          uploadBytesPerSecond: up,
+          downloadBytesPerSecond: down,
+          active: true,
+          reserved: false,
+          target: PortalFilterTarget.portal,
+          openConnections: 0,
+        );
+    // Download from the portal wins -> balls come from the disc into the card.
+    expect(
+      portalTrackPoints(track, flowWith(up: 100, down: 900)),
+      track.reversed.toList(),
+    );
+    // Upload to the portal wins -> balls leave the card toward the disc.
+    expect(portalTrackPoints(track, flowWith(up: 900, down: 100)), track);
+    // A tie keeps the upload direction; never both directions at once.
+    expect(portalTrackPoints(track, flowWith(up: 500, down: 500)), track);
+  });
+
   test('normal track endpoints stay hidden at the minimum pulse scale', () {
     for (final width in [320.0, 420.0, 1200.0]) {
       final layout = PortalCircuitLayout(width: width, flows: flowsWith(10));

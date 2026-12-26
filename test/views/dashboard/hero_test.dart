@@ -352,7 +352,7 @@ void main() {
       expect(tester.getRect(find.text('portal-connect')).right,
           lessThanOrEqualTo(readoutRect.left));
       expect(readoutRect.top, lessThan(tester.getRect(button).top),
-          reason: 'Direct + live rate sit beside the outlet knee');
+          reason: 'Direct + live rate sit slightly above the button row');
       expect(
         tester.getRect(find.descendant(of: _directReadout(), matching: find.text('Direct'))).right,
         lessThanOrEqualTo(tester.getRect(button).left),
@@ -368,13 +368,18 @@ void main() {
       final overlayRect = tester.getRect(find.byType(PortalDirectBusOverlay));
       expect(geometry.connectionsRect,
           tester.getRect(button).shift(-overlayRect.topLeft));
-      expect(geometry.connectionsOutlet.first.dy, geometry.connectionsRect.top);
-      expect(geometry.connectionsOutlet.last.dy, 0);
-      final knee = geometry.connectionsOutlet[1] + overlayRect.topLeft;
-      expect(knee.dx - readoutRect.right, inInclusiveRange(0, 30));
-      expect(knee.dy, inInclusiveRange(readoutRect.top, readoutRect.bottom));
-      expect(geometry.rightLanes.single.path.last.dy,
-          geometry.subscriptionsRect.bottom);
+      // The side-bus wire enters the Subscriptions button vertically: its
+      // last leg shares the rail's x and ends on the button's bottom edge.
+      final lane = geometry.rightLanes.single;
+      expect(lane.path.last.dy, geometry.subscriptionsRect.bottom);
+      expect(lane.path.last.dx, lane.railX);
+      expect(
+        lane.railX,
+        inInclusiveRange(
+          geometry.subscriptionsRect.left,
+          geometry.subscriptionsRect.right,
+        ),
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();

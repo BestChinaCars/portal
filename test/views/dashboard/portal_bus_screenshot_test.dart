@@ -229,6 +229,10 @@ void main() {
         return false;
       }
 
+      // The corner buttons sit flush with the screen's own edges.
+      expect(geometry.settingsRect.left, 0);
+      expect(geometry.subscriptionsRect.right, closeTo(size.width, 0.01));
+
       for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
         expect(lane.path.first, lane.cardCenter);
         expect(lane.path.last.dy, lane.hubRect.bottom);
@@ -244,17 +248,20 @@ void main() {
           reason: 'width ${size.width}: knee meets its own card',
         );
         expect(
-          laneInkNear(lane.path.last.dx, lane.hubRect.bottom + 1),
+          lane.path.last.dx,
+          lane.railX,
+          reason: 'width ${size.width}: trace enters the button vertically',
+        );
+        expect(
+          laneInkNear(lane.railX, lane.hubRect.bottom + 1),
           isTrue,
           reason: 'width ${size.width}: trace enters corner button below',
         );
       }
-      for (final outlet in [geometry.appsOutlet, geometry.connectionsOutlet]) {
-        expect(
-          laneInkNear(outlet.last.dx, 1),
-          isTrue,
-          reason: 'width ${size.width}: header bus exits the top edge',
-        );
+      // The owner removed the upward sprouts from Apps and Connections:
+      // every drawn bus point stays at or below its corner button.
+      for (final lane in [...geometry.leftLanes, ...geometry.rightLanes]) {
+        expect(lane.path.every((p) => p.dy >= lane.hubRect.bottom), isTrue);
       }
 
       await tester.pumpWidget(const SizedBox.shrink());

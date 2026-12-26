@@ -26,10 +26,10 @@ PortalDirectBusGeometry geometry(double width, {int left = 2, int right = 3}) =>
       circuitLeft: 16,
       circuitTop: 96,
       circuitBottom: 96 + PortalCircuitLayout.height,
-      settingsRect: const Rect.fromLTWH(16, 32, 48, 48),
-      appsRect: const Rect.fromLTWH(64, 32, 48, 48),
-      connectionsRect: Rect.fromLTWH(width - 112, 32, 48, 48),
-      subscriptionsRect: Rect.fromLTWH(width - 64, 32, 48, 48),
+      settingsRect: const Rect.fromLTWH(0, 32, 48, 48),
+      appsRect: const Rect.fromLTWH(48, 32, 48, 48),
+      connectionsRect: Rect.fromLTWH(width - 96, 32, 48, 48),
+      subscriptionsRect: Rect.fromLTWH(width - 48, 32, 48, 48),
       flows: [
         flow('DIRECT', direct: true),
         for (var i = 0; i < right; i++) flow('D$i', direct: true),
@@ -60,9 +60,14 @@ void main() {
                 (lane.slot.direct ? lane.slot.rect.right : lane.slot.rect.left),
           );
           expect(lane.path.first, lane.cardCenter);
+          expect(lane.path, hasLength(3));
           expect(lane.path.last.dy, lane.hubRect.bottom);
+          // The wire rises straight up into the corner button at its own x:
+          // the rail column never bends again before the button's bottom.
+          expect(lane.path.last.dx, lane.railX);
+          expect(lane.path[1].dx, lane.railX);
           expect(
-            lane.path.last.dx,
+            lane.railX,
             inInclusiveRange(lane.hubRect.left, lane.hubRect.right),
           );
           final after = lane.cardCenter.dy + 1;
@@ -85,7 +90,7 @@ void main() {
   });
 
   test(
-    'both header chains are connected to the corner buttons and leave the top',
+    'both header chains link the corner pair and no wire leaves the top',
     () {
       final bus = geometry(420);
       expect(bus.settingsToApps.first, bus.settingsRect.centerRight);
@@ -98,19 +103,42 @@ void main() {
         bus.subscriptionsToConnections.last,
         bus.connectionsRect.centerRight,
       );
-      expect(
-        bus.appsOutlet.first,
-        Offset(bus.appsRect.center.dx, bus.appsRect.top),
-      );
-      expect(bus.appsOutlet.last.dy, 0);
-      expect(
-        bus.connectionsOutlet.first,
-        Offset(bus.connectionsRect.center.dx, bus.connectionsRect.top),
-      );
-      expect(bus.connectionsOutlet.last.dy, 0);
-      expect(bus.connectionsOutlet.length, greaterThan(2));
+      // The owner removed the upward sprouts from Apps and Connections:
+      // nothing in the bus geometry may rise above its button anymore.
+      for (final lane in [...bus.leftLanes, ...bus.rightLanes]) {
+        expect(lane.path.last.dy, lane.hubRect.bottom);
+        expect(
+          lane.path.every((point) => point.dy >= lane.hubRect.bottom),
+          isTrue,
+        );
+      }
     },
   );
+
+  test('bus packets run from the corner button into the card', () {
+    final bus = geometry(420);
+    final lane = bus.leftLanes.first;
+    final start = busPackets(
+      phase: 0,
+      bytesPerSecond: 1024,
+      index: 0,
+      lane: lane,
+    );
+    expect(start, isNotEmpty);
+    // Phase 0, index 0 sits on the button end of the lane, not on the card.
+    expect(start.first, lane.path.last);
+    expect((start.first - lane.cardCenter).distance, greaterThan(1));
+    final later = busPackets(
+      phase: 0.05,
+      bytesPerSecond: 1024,
+      index: 0,
+      lane: lane,
+    );
+    expect(
+      (later.first - lane.path.last).distance,
+      greaterThan((start.first - lane.path.last).distance),
+    );
+  });
 
   test('card count and wire count follow traffic and side overflow', () {
     expect(geometry(420, left: 0, right: 0).hasCards, isFalse);

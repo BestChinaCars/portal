@@ -374,6 +374,14 @@ List<Offset> pathPackets({
   ];
 }
 
+/// Which way the balls roll along a card's portal track: download arrives
+/// from the portal, upload leaves toward it. Only the heavier direction is
+/// animated — the track never carries packets both ways at once.
+List<Offset> portalTrackPoints(List<Offset> track, PortalFilterFlow flow) =>
+    flow.downloadBytesPerSecond > flow.uploadBytesPerSecond
+        ? track.reversed.toList()
+        : track;
+
 /// The wall clock the corner rows age against; overridable in tests so the
 /// hub, the circuit and the bus overlay share one controllable clock.
 final portalFilterClockProvider = Provider<DateTime Function()>(
@@ -1174,7 +1182,7 @@ class _CircuitPainter extends CustomPainter {
         phase: phase.value,
         bytesPerSecond: flow.bytesPerSecond,
         index: colorByIndex[flow.name] ?? 0,
-        points: track,
+        points: portalTrackPoints(track, flow),
       )) {
         canvas.drawCircle(p, 2.4, Paint()..color = color);
       }

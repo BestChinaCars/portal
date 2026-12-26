@@ -43,7 +43,8 @@ class PortalSideBusLane {
   final double railX;
   final Offset cardCenter;
 
-  /// Card edge -> side rail -> horizontal knee -> hub bottom edge.
+  /// Card edge -> side rail -> straight vertical run into the hub bottom
+  /// edge. The wire enters the corner button vertically, at its own [railX].
   final List<Offset> path;
 }
 
@@ -109,20 +110,20 @@ class PortalDirectBusGeometry {
     int index,
     int count,
   ) {
+    // Every wire lives inside the hub's own width, so its vertical run
+    // enters the corner button's bottom edge straight up at the same x.
+    final span = math.max(1.0, hub.width - 2 * edgeInset);
+    final pitch = count > 1
+        ? math.min(wirePitch, span / (count - 1))
+        : wirePitch;
     final railX = right
-        ? overlayWidth - edgeInset - wirePitch * (count - index - 1)
-        : edgeInset + wirePitch * (count - index - 1);
+        ? hub.right - edgeInset - pitch * (count - index - 1)
+        : hub.left + edgeInset + pitch * (count - index - 1);
     final card = Offset(
       circuitLeft + (right ? slot.rect.right : slot.rect.left),
       circuitTop + slot.rect.center.dy,
     );
-    // Stagger the short knees beneath the buttons; all long vertical runs
-    // remain distinct and stop precisely at their own card centre height.
-    final kneeY = hub.bottom + 2 + index.toDouble();
-    final fraction = (index + 1) / (count + 1);
-    final entryX = right
-        ? hub.right - 8 - (hub.width - 16) * fraction
-        : hub.left + 8 + (hub.width - 16) * fraction;
+    // No extra knee: the side rail rises vertically into the button bottom.
     return PortalSideBusLane(
       slot: slot,
       hubRect: hub,
@@ -131,9 +132,7 @@ class PortalDirectBusGeometry {
       path: [
         card,
         Offset(railX, card.dy),
-        Offset(railX, kneeY),
-        Offset(entryX, kneeY),
-        Offset(entryX, hub.bottom),
+        Offset(railX, hub.bottom),
       ],
     );
   }
@@ -150,20 +149,6 @@ class PortalDirectBusGeometry {
     subscriptionsRect.centerLeft,
     connectionsRect.centerRight,
   ];
-  List<Offset> get appsOutlet => [
-    Offset(appsRect.center.dx, appsRect.top),
-    Offset(appsRect.center.dx, 0),
-  ];
-  List<Offset> get connectionsOutlet {
-    final x = connectionsRect.center.dx;
-    final step = math.min(10.0, connectionsRect.top / 3);
-    return [
-      Offset(x, connectionsRect.top),
-      Offset(x, connectionsRect.top - step),
-      Offset(x - step, connectionsRect.top - 2 * step),
-      Offset(x - step, 0),
-    ];
-  }
 }
 
 /// A canvas path through a polyline. All bends are angular, never rounded.
@@ -176,6 +161,20 @@ Path polylinePath(List<Offset> points) {
   }
   return path;
 }
+
+/// Packets on a side-bus lane travel from the corner button into the card:
+/// the lane path is written card-first, so the sampler gets it reversed.
+List<Offset> busPackets({
+  required double phase,
+  required int bytesPerSecond,
+  required int index,
+  required PortalSideBusLane lane,
+}) => pathPackets(
+  phase: phase,
+  bytesPerSecond: bytesPerSecond,
+  index: index,
+  points: lane.path.reversed.toList(),
+);
 
 /// Noninteractive overlay for both side buses. It shares the dashboard's
 /// visual focus gate and never adds its own periodic timer.
@@ -593,11 +592,12 @@ class PortalDirectBusPainter extends CustomPainter {
         stroke(color, flow.active ? 0.85 : 0.48, 1.4),
       );
       if (!flow.reserved && flow.active) {
-        for (final packet in pathPackets(
+        // The owner's direction: from the corner button into the card.
+        for (final packet in busPackets(
           phase: phase.value,
           bytesPerSecond: flow.bytesPerSecond,
           index: colorByIndex[flow.name] ?? 0,
-          points: lane.path,
+          lane: lane,
         )) {
           canvas.drawCircle(packet, 2, Paint()..color = color);
         }
@@ -606,11 +606,9 @@ class PortalDirectBusPainter extends CustomPainter {
     final ink = stroke(laneColor(0), 0.65, 1.5);
     if (geometry.leftLanes.isNotEmpty) {
       canvas.drawPath(polylinePath(geometry.settingsToApps), ink);
-      canvas.drawPath(polylinePath(geometry.appsOutlet), ink);
     }
     if (geometry.rightLanes.isNotEmpty) {
       canvas.drawPath(polylinePath(geometry.subscriptionsToConnections), ink);
-      canvas.drawPath(polylinePath(geometry.connectionsOutlet), ink);
     }
   }
 

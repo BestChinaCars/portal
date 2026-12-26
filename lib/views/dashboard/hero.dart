@@ -55,6 +55,10 @@ const heroMaxWidth = 520.0;
 
 const _gap = 12.0;
 
+/// Horizontal inset of the dashboard body. The header is exempt: its corner
+/// buttons sit flush at the screen's own edges.
+const _heroSide = 16.0;
+
 /// The hero home page: the service's logo and name over the plan, the
 /// server and one connect button, the way the fork drew it.
 /// True while the tour is up: the working screen does not scroll under it.
@@ -259,9 +263,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         : slots.networkProfileId;
     final profile = profiles.getProfile(selectedId) ?? profiles.firstOrNull;
     final padding = EdgeInsets.fromLTRB(
-      16,
+      _heroSide,
       MediaQuery.paddingOf(context).top + 8,
-      16,
+      _heroSide,
       16 + context.bottomInset,
     );
     if (profile == null) {
@@ -547,22 +551,40 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             );
             if (wide) {
               // The connection, plan, mode and horizontal filter tiles remain fixed.
-              // Only server rows have a vertical scroll position.
+              // Only server rows have a vertical scroll position. The header is
+              // full-bleed: the Settings and Subscriptions buttons sit in the
+              // screen's own corners, so the side-bus wires below can enter
+              // them vertically at their own x.
               return Padding(
-                padding: padding,
+                padding: EdgeInsets.only(top: padding.top),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     header,
-                    const SizedBox(height: 8),
-                    controls,
-                    const SizedBox(height: 4),
-                    const PortalFilterStrip(),
                     Expanded(
-                      child: SingleChildScrollView(
-                        controller: heroScroll,
-                        physics: physics,
-                        child: servers,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          _heroSide,
+                          0,
+                          _heroSide,
+                          padding.bottom,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 8),
+                            controls,
+                            const SizedBox(height: 4),
+                            const PortalFilterStrip(),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                controller: heroScroll,
+                                physics: physics,
+                                child: servers,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -571,18 +593,27 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             }
             // The narrow layout still scrolls as one page, but it must fill the window
             // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
+            // Header again stays full-bleed for the corner buttons.
             return SingleChildScrollView(
               controller: heroScroll,
               physics: physics,
-              padding: padding.copyWith(bottom: _gap),
+              padding: EdgeInsets.only(top: padding.top, bottom: _gap),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   header,
-                  const SizedBox(height: 8),
-                  controls,
-                  const SizedBox(height: 4),
-                  servers,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: _heroSide),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 8),
+                        controls,
+                        const SizedBox(height: 4),
+                        servers,
+                      ],
+                    ),
+                  ),
                 ],
               ),
             );
