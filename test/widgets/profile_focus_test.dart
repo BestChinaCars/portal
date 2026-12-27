@@ -132,7 +132,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CommonPopupMenu),
-          matching: find.text(currentAppLocalizations.delete),
+          // URL tickets keep deletion in the gear; the keyboard menu
+          // still exposes the extension. Local files keep their delete item.
+          matching: find.text(
+            profiles[profileIndex].url.isNotEmpty
+                ? currentAppLocalizations.extend
+                : currentAppLocalizations.delete,
+          ),
         ),
         findsOneWidget,
       );
@@ -155,13 +161,16 @@ void main() {
       find.text(currentAppLocalizations.trafficLine('3KB / 4KB')),
       findsOneWidget,
     );
-    expect(find.text(currentAppLocalizations.minutesAgo(5)), findsOneWidget);
+    expect(
+      find.text(currentAppLocalizations.minutesAgoShort(5)),
+      findsOneWidget,
+    );
 
     container.read(updatingKeysProvider.notifier).start(url.updatingKey);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text(currentAppLocalizations.minutesAgo(5)), findsNothing);
+    expect(find.text(currentAppLocalizations.minutesAgoShort(5)), findsNothing);
     expect(
       find.descendant(
         of: find.ancestor(
@@ -307,8 +316,9 @@ void main() {
       overrides: [profilesActionProvider.overrideWith(() => action)],
     );
 
-    await openProfileMenu(tester, 'Home');
-    await tester.tap(find.text(currentAppLocalizations.delete));
+    await tester.tap(find.byKey(Key('profile-settings-${home.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('profile-delete-${home.id}')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Home is still used'), findsOneWidget);

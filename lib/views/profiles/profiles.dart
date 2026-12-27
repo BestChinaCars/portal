@@ -499,6 +499,18 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
 
   bool _qrVisible = false;
   bool _editMode = false;
+  final _actions = OverlayPortalController();
+
+  void _closeEdit() {
+    _actions.hide();
+    setState(() => _editMode = false);
+  }
+
+  void _toggleEdit() {
+    if (_editMode) return _closeEdit();
+    setState(() => _editMode = true);
+    _actions.show();
+  }
 
   @override
   void didUpdateWidget(ProfileItem oldWidget) {
@@ -507,6 +519,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         oldWidget.profile.url != profile.url) {
       _qrVisible = false;
       _editMode = false;
+      if (_actions.isShowing) _actions.hide();
     }
   }
 
@@ -771,12 +784,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
-  Widget _ticket(
-    BuildContext context,
-    WidgetRef ref,
-    bool isUpdating,
-    bool refreshFailed,
-  ) {
+  Widget _ticketMenu(BuildContext context, bool isUpdating, double width) {
+    final compact = width < 152;
     final l10n = context.appLocalizations;
     Widget action(
       String name,
@@ -785,156 +794,296 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
       VoidCallback callback,
     ) => TextButton(
       key: Key('profile-$name-${profile.id}'),
-      onPressed: isUpdating ? null : callback,
+      onPressed: isUpdating
+          ? null
+          : () {
+              _closeEdit();
+              callback();
+            },
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 4 : 10,
+          vertical: 8,
+        ),
+        shape: AppShape.md,
+        textStyle: AppTextStyle.footnote.of(context, emphasized: true),
+        foregroundColor: name == 'delete' ? context.colorScheme.error : null,
         alignment: AlignmentDirectional.centerStart,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           GlyphIcon(glyph, size: 18),
-          const SizedBox(width: 8),
+          SizedBox(width: compact ? 4 : 8),
           Flexible(child: Text(label, softWrap: true)),
         ],
       ),
     );
 
-    return Padding(
-      key: Key(profile.id.toString()),
-      padding: const EdgeInsets.fromLTRB(8, 8, 12, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 84,
-            constraints: const BoxConstraints(minHeight: 120),
-            decoration: BoxDecoration(
-              border: Border(
-                right: BorderSide(color: context.colorScheme.outlineVariant),
+    final glass = LiquidGlassScope.of(context);
+    final surface = Material(
+      color: glass
+          ? Colors.transparent
+          : context.colorScheme.surfaceContainerHigh,
+      shape: AppShape.md,
+      clipBehavior: Clip.antiAlias,
+      elevation: glass ? 0 : 6,
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            action(
+              'details',
+              AppGlyphs.info,
+              l10n.profileDetails,
+              () => _showTicketDetails(context),
+            ),
+            action(
+              'extend',
+              AppGlyphs.puzzle,
+              l10n.extend,
+              () => _handlePushGenProfilePage(context, profile.id),
+            ),
+            action(
+              'delete',
+              AppGlyphs.delete,
+              l10n.delete,
+              () => _handleDeleteProfile(context, ref),
+            ),
+            action(
+              'edit',
+              AppGlyphs.edit,
+              l10n.edit,
+              () => _handleEdit(context),
+            ),
+          ],
+        ),
+      ),
+    );
+    return glass
+        ? LiquidGlass(
+            style: LiquidGlassStyle.menu(context.colorScheme),
+            borderRadius: AppRadius.md,
+            child: surface,
+          )
+        : surface;
+  }
+
+  Widget _ticketGear(BuildContext context, bool isUpdating, double menuWidth) {
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _actions,
+      overlayChildBuilder: (overlayContext, info) {
+        final gear = MatrixUtils.transformRect(
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
+        );
+        final insets = MediaQuery.paddingOf(overlayContext);
+        final below = info.overlaySize.height - insets.bottom - gear.bottom;
+        // A partly scrolled-off ticket may not have even one reachable row
+        // below the gear. Otherwise always drop down, scrolling inside the menu.
+        final above = below < 48 && gear.top - insets.top > below;
+        final space = above ? gear.top - insets.top : below;
+        return Positioned(
+          top: above ? null : gear.bottom,
+          bottom: above ? info.overlaySize.height - gear.top : null,
+          right: info.overlaySize.width - gear.right,
+          width: menuWidth,
+          child: TapRegion(
+            groupId: _actions,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: math.max(0, space)),
+              child: ClipRect(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 1, end: 0),
+                  curve: Curves.easeOutCubic,
+                  duration: context.motionDuration(commonDuration),
+                  builder: (context, offset, child) => FractionalTranslation(
+                    translation: Offset(0, above ? offset : -offset),
+                    child: child,
+                  ),
+                  child: _ticketMenu(context, isUpdating, menuWidth),
+                ),
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(
-                child: InkWell(
-                  key: Key('profile-qr-${profile.id}'),
-                  onTap: isUpdating
-                      ? null
-                      : () => setState(() => _qrVisible = !_qrVisible),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Semantics(
-                    button: true,
-                    label:
-                        '${_qrVisible ? l10n.close : l10n.show} ${l10n.qrcode}',
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      child: Center(
-                        child: _qrVisible && QrCodeView.fits(profile.url)
-                            ? TweenAnimationBuilder<double>(
-                                key: const ValueKey('revealed-qr'),
-                                tween: Tween(begin: 0, end: 1),
-                                duration: context.motionDuration(
-                                  commonDuration,
-                                ),
-                                builder: (context, opacity, child) =>
-                                    Opacity(opacity: opacity, child: child),
-                                child: QrCodeView(data: profile.url, size: 76),
-                              )
-                            : const GlyphIcon(AppGlyphs.eye, size: 26),
-                      ),
+          ),
+        );
+      },
+      child: IconButton(
+        key: Key('profile-settings-${profile.id}'),
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        tooltip: context.appLocalizations.settings,
+        isSelected: _editMode,
+        style: _editMode
+            ? IconButton.styleFrom(
+                backgroundColor: context.colorScheme.primaryContainer,
+              )
+            : null,
+        onPressed: isUpdating ? null : _toggleEdit,
+        icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+      ),
+    );
+  }
+
+  Widget _ticket(
+    BuildContext context,
+    WidgetRef ref,
+    bool isUpdating,
+    bool refreshFailed,
+  ) {
+    final l10n = context.appLocalizations;
+    final title = _ProfileCardTitle(
+      profile: profile,
+      statusMark: _statusMark(),
+      lines: _subtitle(context),
+      refreshFailed: refreshFailed,
+    );
+    Widget tools(double menuWidth) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: Key('profile-refresh-${profile.id}'),
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          tooltip: l10n.sync,
+          onPressed: isUpdating ? null : () => updateProfile(ref),
+          icon: const GlyphIcon(AppGlyphs.sync, size: 18),
+        ),
+        _ticketGear(context, isUpdating, menuWidth),
+      ],
+    );
+    // Dismiss the popup without leaving edit mode when inspecting or
+    // restoring a format. The leading restore icons remain uncovered.
+    final formats = Listener(
+      onPointerDown: _editMode ? (_) => _actions.hide() : null,
+      child: SubscriptionFormatsLights(
+        profile: profile,
+        readHealth: readHealth,
+        ticketMode: true,
+        editMode: _editMode,
+      ),
+    );
+    final updated = _buildTrailing(context, isUpdating: isUpdating);
+    return Padding(
+      key: Key(profile.id.toString()),
+      padding: const EdgeInsets.all(10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          // Give the stub a square of its own. On phones the assignment rows
+          // use the full ticket width, rather than wrapping beside the QR.
+          const gap = 16.0;
+          const toolsWidth = 2 * kMinInteractiveDimension;
+          final side = math.min(
+            width - toolsWidth - gap,
+            (width * .42).clamp(128.0, 184.0),
+          );
+          final bodyWidth = width - side - gap;
+          // Let the menu use the gutter, but leave the QR and eye clear.
+          final controls = tools(math.min(200, width - side - 4));
+          final wide = bodyWidth >= 320 * scale;
+          final stackTitle = bodyWidth < 120 * scale;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _qrStub(context, side, isUpdating),
+                  const SizedBox(width: gap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (wide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: title),
+                              controls,
+                            ],
+                          )
+                        else ...[
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: controls,
+                          ),
+                          if (!stackTitle) title,
+                        ],
+                        if (wide) formats,
+                        if (!stackTitle) updated,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (stackTitle) ...[title, updated],
+              if (!wide) formats,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _qrStub(BuildContext context, double side, bool isUpdating) {
+    final l10n = context.appLocalizations;
+    final colors = context.colorScheme;
+    // Never generate the credential for the placeholder, or let the QR's
+    // raw data replace the accessible toggle label.
+    return InkWell(
+      key: Key('profile-qr-${profile.id}'),
+      onTap: isUpdating
+          ? null
+          : () => setState(() {
+              _qrVisible = !_qrVisible && QrCodeView.fits(profile.url);
+            }),
+      borderRadius: AppRadius.md,
+      child: Semantics(
+        button: true,
+        enabled: !isUpdating,
+        label: '${_qrVisible ? l10n.close : l10n.show} ${l10n.qrcode}',
+        child: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: AppShape.md,
+              color: colors.primary.withValues(alpha: .08),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: side,
+                  child: _qrVisible
+                      ? QrCodeView(data: profile.url, size: side)
+                      : GlyphIcon(
+                          AppGlyphs.qrCode,
+                          key: const Key('profile-qr-placeholder'),
+                          size: side,
+                          color: colors.primary.withValues(alpha: .46),
+                        ),
+                ),
+                SizedBox.square(
+                  key: const Key('profile-qr-toggle'),
+                  dimension: 48,
+                  child: Center(
+                    child: GlyphIcon(
+                      _qrVisible ? AppGlyphs.eyeOff : AppGlyphs.eye,
+                      size: 26,
+                      color: isUpdating
+                          ? Theme.of(context).disabledColor
+                          : colors.primary,
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _ProfileCardTitle(
-                        profile: profile,
-                        statusMark: _statusMark(),
-                        lines: _subtitle(context),
-                        refreshFailed: refreshFailed,
-                      ),
-                    ),
-                    IconButton(
-                      key: Key('profile-refresh-${profile.id}'),
-                      tooltip: l10n.sync,
-                      onPressed: isUpdating ? null : () => updateProfile(ref),
-                      icon: const GlyphIcon(AppGlyphs.sync, size: 18),
-                    ),
-                    IconButton(
-                      key: Key('profile-settings-${profile.id}'),
-                      tooltip: l10n.settings,
-                      onPressed: isUpdating
-                          ? null
-                          : () => setState(() => _editMode = !_editMode),
-                      icon: const GlyphIcon(AppGlyphs.settings, size: 18),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SubscriptionFormatsLights(
-                  profile: profile,
-                  readHealth: readHealth,
-                  ticketMode: true,
-                  editMode: _editMode,
-                ),
-                AnimatedSize(
-                  duration: context.motionDuration(commonDuration),
-                  alignment: Alignment.topCenter,
-                  child: _editMode
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            action(
-                              'details',
-                              AppGlyphs.info,
-                              l10n.profileDetails,
-                              () => _showTicketDetails(context),
-                            ),
-                            action(
-                              'extend',
-                              AppGlyphs.puzzle,
-                              l10n.extend,
-                              () => _handlePushGenProfilePage(
-                                context,
-                                profile.id,
-                              ),
-                            ),
-                            action(
-                              'delete',
-                              AppGlyphs.delete,
-                              l10n.delete,
-                              () => _handleDeleteProfile(context, ref),
-                            ),
-                            action(
-                              'edit',
-                              AppGlyphs.edit,
-                              l10n.edit,
-                              () => _handleEdit(context),
-                            ),
-                          ],
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-                _buildTrailing(context, isUpdating: isUpdating),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -963,7 +1112,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (profile.type == ProfileType.url)
-              _ticket(context, ref, isUpdating, refreshFailed)
+              TapRegion(
+                groupId: _actions,
+                enabled: _editMode,
+                onTapOutside: (_) => _closeEdit(),
+                child: _ticket(context, ref, isUpdating, refreshFailed),
+              )
             else
               ListItem(
                 key: Key(profile.id.toString()),

@@ -187,11 +187,11 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 20));
         if (ticketRestore.evaluate().isNotEmpty &&
-            tester.widget<TextButton>(ticketRestore).onPressed != null) {
+            tester.widget<IconButton>(ticketRestore).onPressed != null) {
           break;
         }
       }
-      expect(tester.widget<TextButton>(ticketRestore).onPressed, isNotNull);
+      expect(tester.widget<IconButton>(ticketRestore).onPressed, isNotNull);
       await tester.tap(ticketRestore);
       await tester.pumpAndSettle();
       expect(

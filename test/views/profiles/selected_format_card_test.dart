@@ -93,9 +93,19 @@ void main() {
       await tester.pump();
 
       expect(find.text('Dual subscription'), findsOneWidget);
-      expect(find.text('Portal network'), findsOneWidget);
+      expect(find.textContaining('Portal network / Mihomo / '), findsOneWidget);
+      expect(
+        find.text('Portal network'),
+        findsNothing,
+        reason: 'do not repeat the mode name',
+      );
       expect(find.textContaining(' / Mihomo / '), findsOneWidget);
-      expect(find.text('Simple mode'), findsOneWidget);
+      expect(find.textContaining('Simple mode / Xray / '), findsOneWidget);
+      expect(
+        find.text('Simple mode'),
+        findsNothing,
+        reason: 'do not repeat the mode name',
+      );
       expect(find.textContaining(' / Xray / '), findsOneWidget);
       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
@@ -144,8 +154,18 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Сеть порталов'), findsOneWidget);
-    expect(find.text('Простой режим'), findsOneWidget);
+    expect(find.textContaining('Сеть порталов / Mihomo / '), findsOneWidget);
+    expect(
+      find.text('Сеть порталов'),
+      findsNothing,
+      reason: 'do not repeat the mode name',
+    );
+    expect(find.textContaining('Простой режим / Xray / '), findsOneWidget);
+    expect(
+      find.text('Простой режим'),
+      findsNothing,
+      reason: 'do not repeat the mode name',
+    );
     // The cores keep their own names in every language.
     expect(find.textContaining(' / Mihomo / '), findsOneWidget);
     expect(find.textContaining(' / Xray / '), findsOneWidget);

@@ -11,6 +11,7 @@ import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/models/provider_headers.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -406,139 +407,93 @@ class _SubscriptionFormatsLightsState
       kind,
     );
     final canToggle = !busy && (formatReady(health, verdict) || selected);
-    final description = widget.editMode
-        ? FutureBuilder<DateTime?>(
-            future: _lastConnected(restoreKey, restoreMember),
-            builder: (context, snapshot) => Text(
-              '$modeLabel / ${l10n.subscriptionLastConnected} / '
-              '${snapshot.data == null ? '—' : DateFormat.yMMMMd(Localizations.localeOf(context).toString()).add_Hm().format(snapshot.data!.toLocal())}',
-              softWrap: true,
-              style: AppTextStyle.caption2
-                  .of(context)
-                  .copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          )
-        : Text(
-            '$modeLabel / $coreLabel / ${_ticketFormatDescription(health, coreLabel)}',
-            softWrap: true,
-            style: AppTextStyle.caption2
-                .of(context)
-                .copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          );
-    final restoreButton = FutureBuilder<ConfigRestoreTarget?>(
-      future: widget.editMode
-          ? _ticketRestoreFutures.putIfAbsent(
+    final onTap = !widget.editMode && canToggle
+        ? () => onToggle(!selected)
+        : null;
+    final labelStyle = AppTextStyle.footnote.of(context, emphasized: selected);
+    final secondary = AppTextStyle.caption1
+        .of(context)
+        .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final leading = widget.editMode
+        ? FutureBuilder<ConfigRestoreTarget?>(
+            future: _ticketRestoreFutures.putIfAbsent(
               '$restoreKey/$restoreMember',
               () => _restoreTarget(restoreKey, restoreMember),
-            )
-          : null,
-      builder: (context, result) => TextButton(
-        key: Key('format-restore-$keySuffix'),
-        onPressed: busy || result.data == null
-            ? null
-            : () => unawaited(
-                _restoreConfig(
-                  restoreKey,
-                  restoreMember,
-                  coreLabel,
-                  result.data!,
-                ),
-              ),
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-        child: Text(l10n.restore, softWrap: true),
-      ),
-    );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          modeLabel,
-          softWrap: true,
-          style: AppTextStyle.caption1.of(context, emphasized: selected),
-        ),
-        description,
-        if (variantLabel != null)
-          Text(
-            variantLabel,
-            softWrap: true,
-            style: AppTextStyle.caption2
-                .of(context)
-                .copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final stackRestore =
-            widget.editMode &&
-            constraints.maxWidth < 300 &&
-            MediaQuery.textScalerOf(context).scale(14) > 22;
-        return Semantics(
-          key: Key('format-option-$keySuffix'),
-          container: true,
-          button: !widget.editMode,
-          enabled: widget.editMode ? false : canToggle,
-          selected: selected,
-          checked: widget.editMode ? null : selected,
-          inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
-          label: modeLabel,
-          value: coreLabel,
-          onTap: !widget.editMode && canToggle
-              ? () => onToggle(!selected)
-              : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: InkWell(
-              key: Key('format-select-$keySuffix'),
-              onTap: !widget.editMode && canToggle
-                  ? () => onToggle(!selected)
-                  : null,
-              borderRadius: BorderRadius.circular(12),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: stackRestore
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          details,
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: restoreButton,
-                          ),
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Expanded(child: details),
-                          const SizedBox(width: 4),
-                          if (widget.editMode)
-                            Flexible(child: restoreButton)
-                          else ...[
-                            Checkbox(
-                              value: selected,
-                              onChanged: canToggle
-                                  ? (checked) => onToggle(checked ?? false)
-                                  : null,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.padded,
-                              activeColor: verdict == LaunchVerdict.failed
-                                  ? _failedModeColor
-                                  : _selectedModeColor,
+            ),
+            builder: (context, result) => IconButton(
+              key: Key('format-restore-$keySuffix'),
+              tooltip: result.data == null
+                  ? l10n.subscriptionRestoreUnavailable
+                  : l10n.restore,
+              icon: const GlyphIcon(AppGlyphs.undo, size: 18),
+              onPressed: busy || result.data == null
+                  ? null
+                  : () => unawaited(
+                      _restoreConfig(
+                        restoreKey,
+                        restoreMember,
+                        coreLabel,
+                        result.data!,
+                      ),
+                    ),
+            ),
+          )
+        : Checkbox(
+            value: selected,
+            onChanged: canToggle
+                ? (checked) => onToggle(checked ?? false)
+                : null,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            activeColor: verdict == LaunchVerdict.failed
+                ? _failedModeColor
+                : _selectedModeColor,
+          );
+    return Semantics(
+      key: Key('format-option-$keySuffix'),
+      container: true,
+      button: !widget.editMode,
+      enabled: widget.editMode ? null : canToggle,
+      selected: selected,
+      checked: widget.editMode ? null : selected,
+      inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
+      label: modeLabel,
+      value: coreLabel,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: InkWell(
+          key: Key('format-select-$keySuffix'),
+          onTap: onTap,
+          borderRadius: AppRadius.md,
+          child: Row(
+            children: [
+              SizedBox.square(dimension: 48, child: leading),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Measure both wrapping labels, but paint and expose only
+                    // the active one. Toggling edit never shifts other rows.
+                    IndexedStack(
+                      index: widget.editMode ? 1 : 0,
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '$modeLabel / $coreLabel / ${_ticketFormatDescription(health, coreLabel)}',
+                                softWrap: true,
+                                style: labelStyle,
+                              ),
                             ),
                             IconButton(
                               key: Key('format-info-$keySuffix'),
                               tooltip: l10n.details(coreLabel),
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 48,
+                                height: 48,
                               ),
                               icon: const GlyphIcon(AppGlyphs.info, size: 16),
                               onPressed: () => unawaited(
@@ -546,13 +501,37 @@ class _SubscriptionFormatsLightsState
                               ),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
+                        FutureBuilder<DateTime?>(
+                          future: _lastConnected(restoreKey, restoreMember),
+                          builder: (context, snapshot) {
+                            final date = snapshot.data?.toLocal();
+                            final locale = Localizations.localeOf(
+                              context,
+                            ).toString();
+                            final time = date == null
+                                ? '—'
+                                : DateFormat.yMMMMd(
+                                    locale,
+                                  ).add_Hm().format(date);
+                            return Text(
+                              '$modeLabel / ${l10n.subscriptionLastConnected} / $time',
+                              softWrap: true,
+                              style: secondary,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    if (variantLabel != null)
+                      Text(variantLabel, softWrap: true, style: secondary),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
