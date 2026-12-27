@@ -67,6 +67,22 @@ pub fn same_sid(left: &str, right: &str) -> bool {
     left.eq_ignore_ascii_case(right)
 }
 
+/// Preserve the service's existing ACL while allowing only its registered
+/// account to start and query it after a clean app shutdown. RP is SERVICE_START
+/// and LC is SERVICE_QUERY_STATUS in a service SDDL.
+pub fn service_start_descriptor(sddl: &str, owner_sid: &str) -> Result<String> {
+    if !is_sid_string(owner_sid) || !sddl.starts_with("D:") {
+        bail!("invalid service descriptor or owner SID");
+    }
+    // sc sdset needs only the DACL; an SACL requires a separate security
+    // privilege and is left unchanged when it is not supplied.
+    let dacl = sddl.split("S:").next().unwrap_or(sddl);
+    if !dacl.contains('(') || !dacl.ends_with(')') {
+        bail!("invalid service DACL");
+    }
+    Ok(format!("{dacl}(A;;LCRP;;;{owner_sid})"))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TcpConnection {
     pub local: SocketAddrV4,
@@ -102,6 +118,16 @@ mod tests {
 
     fn address(port: u16) -> SocketAddrV4 {
         SocketAddrV4::new(Ipv4Addr::LOCALHOST, port)
+    }
+
+    #[test]
+    fn grants_only_the_owner_start_and_query_on_the_existing_service_acl() {
+        let original = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWLOCRRC;;;BA)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)";
+        let expected =
+            format!("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWLOCRRC;;;BA)(A;;LCRP;;;{SID})");
+        assert_eq!(service_start_descriptor(original, SID).unwrap(), expected);
+        assert!(service_start_descriptor("garbage", SID).is_err());
+        assert!(service_start_descriptor("D:(A;;RP;;;WD)", "bad)").is_err());
     }
 
     #[test]

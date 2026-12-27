@@ -25,6 +25,7 @@ class TestSystemAction extends SystemAction {
   final List<bool> cleanupNeedSave = [];
   Completer<void>? closeCoreGate;
   Object? cleanupError;
+  bool recordHelperStop = false;
   Duration watchdog = const Duration(hours: 1);
 
   @override
@@ -53,6 +54,11 @@ class TestSystemAction extends SystemAction {
     if (gate != null) {
       await gate.future;
     }
+  }
+
+  @override
+  Future<void> stopHelperService() async {
+    if (recordHelperStop) calls.add('helper');
   }
 
   @override
@@ -137,6 +143,39 @@ void main() {
     expect(calls, ['cleanup', 'window', 'core', 'exit']);
   });
 
+  test('full exit stops the Helper after Core, before the app exits', () async {
+    final calls = <String>[];
+    final coordinator = SystemExitCoordinator(
+      watchdogDuration: const Duration(hours: 1),
+      closeWindow: () async => calls.add('window'),
+      closeCore: () async => calls.add('core'),
+      stopHelperService: () async => calls.add('helper'),
+      exitApplication: () async => calls.add('exit'),
+    );
+
+    await coordinator.exit(cleanup: () async => calls.add('cleanup'));
+    expect(calls, ['cleanup', 'window', 'core', 'helper', 'exit']);
+  });
+
+  test('Core close failure still stops the Helper before exiting', () async {
+    final calls = <String>[];
+    final coordinator = SystemExitCoordinator(
+      watchdogDuration: const Duration(hours: 1),
+      closeWindow: () async => calls.add('window'),
+      closeCore: () async {
+        calls.add('core');
+        throw StateError('core failed');
+      },
+      stopHelperService: () async => calls.add('helper'),
+      exitApplication: () async => calls.add('exit'),
+    );
+    await expectLater(
+      coordinator.exit(cleanup: () async => calls.add('cleanup')),
+      throwsStateError,
+    );
+    expect(calls, ['cleanup', 'window', 'core', 'helper', 'exit']);
+  });
+
   test('watchdog and normal completion share one application exit', () async {
     final closeCoreCompleter = Completer<void>();
     var exitCount = 0;
@@ -154,6 +193,24 @@ void main() {
     closeCoreCompleter.complete();
     await operation;
     expect(exitCount, 1);
+  });
+
+  test('watchdog stops the Helper when Core shutdown hangs', () async {
+    final coreGate = Completer<void>();
+    final calls = <String>[];
+    final coordinator = SystemExitCoordinator(
+      watchdogDuration: const Duration(milliseconds: 1),
+      closeWindow: () async {},
+      closeCore: () => coreGate.future,
+      stopHelperService: () async => calls.add('helper'),
+      exitApplication: () async => calls.add('exit'),
+    );
+    final operation = coordinator.exit(cleanup: () async {});
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, ['helper', 'exit']);
+    coreGate.complete();
+    await operation;
+    expect(calls, ['helper', 'exit']);
   });
 
   test('cleanup failure does not skip window or Core shutdown', () async {
@@ -208,6 +265,12 @@ void main() {
       expect(action.cleanupNeedSave, [true]);
     });
 
+    test('full exit invokes Helper shutdown before application exit', () async {
+      action.recordHelperStop = true;
+      await notifier().handleExit();
+      expect(action.calls, ['cleanup', 'window', 'core', 'helper', 'exit']);
+    });
+
     test(
       'a minimize request keeps the Core running even with exit enabled',
       () async {
@@ -222,6 +285,16 @@ void main() {
         expect(action.cleanupNeedSave, isEmpty);
       },
     );
+
+    test('close-to-tray leaves the Helper running', () async {
+      action.recordHelperStop = true;
+      container
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(minimizeOnExit: true));
+      await notifier().handleClose();
+      expect(action.calls, isNot(contains('helper')));
+      expect(action.calls, isNot(contains('exit')));
+    });
 
     test('forwards an explicit save opt-out to resource cleanup', () async {
       await notifier().handleExit(false);

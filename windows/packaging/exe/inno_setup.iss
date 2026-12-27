@@ -47,6 +47,7 @@ var
   IsUpgrade: Boolean;
   PreviousVersion: String;
   HelperHeld: Boolean;
+  HelperStartMode: Cardinal;
   LegacyRoot: Integer;
   LegacyDir: String;
   SnapshotVault: String;
@@ -201,6 +202,9 @@ begin
   KillProcess('{{EXECUTABLE_NAME}}');
   if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) then
   begin
+    HelperStartMode := 3;
+    RegQueryDWordValue(HKEY_LOCAL_MACHINE,
+      'SYSTEM\CurrentControlSet\Services\' + HelperService, 'Start', HelperStartMode);
     HelperHeld := RunHidden('sc.exe', 'config "' + HelperService + '" start= disabled') = 0;
     if not StopOwnedService(HelperService, 30, NetCode) then
       Log('Portal Helper ' + HelperService + ' not stopped; net stop exit ' + IntToStr(NetCode));
@@ -243,8 +247,14 @@ begin
   if not HelperHeld then
     Exit;
   HelperHeld := False;
-  RunHidden('sc.exe', 'config "' + HelperService + '" start= auto');
-  RunHidden('sc.exe', 'start "' + HelperService + '"');
+  if InstallSucceeded then
+    RunHidden('sc.exe', 'config "' + HelperService + '" start= demand')
+  else if HelperStartMode = 2 then
+    RunHidden('sc.exe', 'config "' + HelperService + '" start= auto')
+  else
+    RunHidden('sc.exe', 'config "' + HelperService + '" start= demand');
+  if not InstallSucceeded then
+    RunHidden('sc.exe', 'start "' + HelperService + '"');
 end;
 
 function IsAppInstalled(): Boolean;
@@ -650,8 +660,8 @@ begin
     ClearStaleProxy;
     NoteHelperPayload;
     RetireLegacyInstall;
-    ReleaseHelper;
     InstallSucceeded := True;
+    ReleaseHelper;
   end;
 end;
 

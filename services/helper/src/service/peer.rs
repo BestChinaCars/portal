@@ -1,6 +1,6 @@
 use crate::service::hub::{
     bounded_shutdown, ensure_core_sha256_configured, log_message, release_managed_core_on_shutdown,
-    routes,
+    routes_with_shutdown,
 };
 use crate::service::owner::{client_pid, same_sid, TcpConnection};
 
@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
 use tokio::time::Sleep;
 use tokio_stream::Stream;
 use windows_sys::Win32::Foundation::{
@@ -261,6 +262,7 @@ impl Drop for PublishedPort {
 
 pub(super) async fn serve_until<F, S>(
     owner_sid: String,
+    shutdown_signal: watch::Sender<bool>,
     shutdown: F,
     on_started: S,
 ) -> anyhow::Result<()>
@@ -287,7 +289,10 @@ where
     };
     let (shutdown, drain) = bounded_shutdown(shutdown);
     drain
-        .serve(warp::serve(routes()).serve_incoming_with_graceful_shutdown(incoming, shutdown))
+        .serve(
+            warp::serve(routes_with_shutdown(Some(shutdown_signal)))
+                .serve_incoming_with_graceful_shutdown(incoming, shutdown),
+        )
         .await;
     drop(published);
     release_managed_core_on_shutdown();

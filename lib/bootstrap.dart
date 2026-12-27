@@ -32,6 +32,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_color_utilities/palettes/tonal_palette.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+Future<void> startCoreWithWindowsHelper({
+  required bool isWindows,
+  bool hasInstalledService = true,
+  required Future<void> Function() ensureHelper,
+  required Future<void> Function() startCore,
+}) async {
+  if (isWindows && hasInstalledService) await ensureHelper();
+  await startCore();
+}
+
 class Bootstrap {
   static Bootstrap? _instance;
 
@@ -243,13 +253,17 @@ class Bootstrap {
     }
     await _showCrashRecoveryTip();
     await _showPreChannelTip();
-    // Windows asks for its rights once, at the first launch: the Helper service is what makes a
-    // TUN possible, and asking at the moment the owner presses the portal turns a startup
-    // question into a failed connection with two red lines under it.
-    if (system.isWindows && !system.hasHelperService) {
-      await system.authorizeCore();
-    }
-    await _container.read(coreActionProvider.notifier).startCore();
+    // A clean quit stops the demand-start Windows service. Start it with the
+    // registered owner's SCM permission before the Core resolves its launcher;
+    // only a missing or outdated install needs the original elevation path.
+    await startCoreWithWindowsHelper(
+      isWindows: system.isWindows,
+      hasInstalledService: windows?.serviceRegistered ?? false,
+      ensureHelper: () async {
+        await system.authorizeCore();
+      },
+      startCore: () => _container.read(coreActionProvider.notifier).startCore(),
+    );
     if (!_bootDecision.isDegraded) {
       await _container.read(setupActionProvider.notifier).initStatus();
     }

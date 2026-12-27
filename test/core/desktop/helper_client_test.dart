@@ -720,6 +720,18 @@ void main() {
     expect(readyCalls, 0);
   });
 
+  test('requests Windows Helper shutdown on full application exit', () async {
+    final adapter = _ResponseAdapter((request) {
+      expect(request.method, 'POST');
+      expect(request.uri.path, '/shutdown');
+      return _jsonResponse({'stopping': true});
+    });
+    final client = _client(adapter);
+
+    await client.shutdownService();
+    expect(adapter.requestCount, 1);
+  });
+
   group('FallbackCoreLauncher', () {
     test('returns the Helper lease when the Helper starts the Core', () async {
       final helper = FakeLauncher(owner: CoreProcessOwner.helper, pid: 2);

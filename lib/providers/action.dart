@@ -10,6 +10,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/subscription_reminders.dart';
 import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/desktop/helper_client.dart';
 import 'package:fl_clash/core/desktop/xray_child.dart';
 import 'package:fl_clash/core/auto_ping_interval.dart';
 import 'package:fl_clash/core/auto_country_filter.dart';

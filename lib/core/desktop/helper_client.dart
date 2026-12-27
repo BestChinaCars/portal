@@ -313,6 +313,28 @@ final class HelperClient {
     }
   }
 
+  /// Ask the installed Windows service to stop after the Core has closed.
+  /// Only the registered owner's loopback connection can reach this endpoint.
+  Future<void> shutdownService() async {
+    try {
+      final response = await _dio.post<Object?>(
+        '$baseUrl/shutdown',
+        options: _options(ResponseType.json),
+      );
+      final data = _responseMap(response, operation: 'shutdown');
+      if (data['stopping'] != true) {
+        throw const HelperException(
+          code: 'invalidResponse',
+          message: 'Helper did not acknowledge service shutdown',
+        );
+      }
+    } on HelperException {
+      rethrow;
+    } on DioException catch (error) {
+      throw _mapDioException(error, operation: 'shutdown');
+    }
+  }
+
   Future<HelperStopResponse> stop(String sessionId) async {
     _validateSessionId(sessionId);
     try {
