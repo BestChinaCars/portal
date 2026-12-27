@@ -1,0 +1,2270 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index cc99deaa..82a48130 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1185,6 +1185,12 @@
+   "subscriptionRestoreUnavailable": "No previous working subscription is available to restore.",
+   "formatModeNetwork": "Portal network",
+   "formatModeSimple": "Simple mode",
++  "ticketSimple": "Simple mode",
++  "ticketNetwork": "Portal network (Mihomo)",
++  "ticketInformation": "Information",
++  "ticketExtend": "Extend",
++  "ticketGB": "GB",
++  "ticketXray": "x-ray",
+   "subscriptionLastConnected": "Last connected",
+   "subscriptionTicketNodes": "{count} nodes",
+   "@subscriptionTicketNodes": {
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 6fd31e2c..a8b554e2 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1193,6 +1193,12 @@
+   "filtersTitle": "Filtros",
+   "formatModeNetwork": "Red de portales",
+   "formatModeSimple": "Modo simple",
++  "ticketSimple": "Modo simple",
++  "ticketNetwork": "Red de portales (Mihomo)",
++  "ticketInformation": "Información",
++  "ticketExtend": "Ampliar",
++  "ticketGB": "GB",
++  "ticketXray": "x-ray",
+   "subscriptionLastConnected": "Última conexión",
+   "subscriptionTicketNodes": "{count} nodos",
+   "@subscriptionTicketNodes": {
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 5fe80b60..40df3602 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1193,6 +1193,12 @@
+   "filtersTitle": "Filtres",
+   "formatModeNetwork": "Réseau des portails",
+   "formatModeSimple": "Mode simple",
++  "ticketSimple": "Mode simple",
++  "ticketNetwork": "Réseau de portails (Mihomo)",
++  "ticketInformation": "Informations",
++  "ticketExtend": "Étendre",
++  "ticketGB": "Go",
++  "ticketXray": "x-ray",
+   "subscriptionLastConnected": "Dernière connexion",
+   "subscriptionTicketNodes": "{count} nœuds",
+   "@subscriptionTicketNodes": {
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index e356fd17..03b4ea36 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1193,6 +1193,12 @@
+   "filtersTitle": "フィルター",
+   "formatModeNetwork": "ポータルネットワーク",
+   "formatModeSimple": "シンプルモード",
++  "ticketSimple": "シンプルモード",
++  "ticketNetwork": "ポータルネットワーク (Mihomo)",
++  "ticketInformation": "情報",
++  "ticketExtend": "拡張",
++  "ticketGB": "GB",
++  "ticketXray": "x-ray",
+   "subscriptionLastConnected": "最終接続",
+   "subscriptionTicketNodes": "{count} ノード",
+   "@subscriptionTicketNodes": {
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 9478a58b..1f6298b2 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1193,6 +1193,12 @@
+   "filtersTitle": "필터",
+   "formatModeNetwork": "포털 네트워크",
+   "formatModeSimple": "간편 모드",
++  "ticketSimple": "간편 모드",
++  "ticketNetwork": "포털 네트워크 (Mihomo)",
++  "ticketInformation": "정보",
++  "ticketExtend": "확장",
++  "ticketGB": "GB",
++  "ticketXray": "x-ray",
+   "subscriptionLastConnected": "마지막 연결",
+   "subscriptionTicketNodes": "{count}개 노드",
+   "@subscriptionTicketNodes": {
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 159a94a6..d2d1077c 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1213,7 +1213,13 @@
+   "subscriptionRestoreUnavailable": "Нет предыдущей рабочей подписки для восстановления.",
+   "formatModeNetwork": "Сеть порталов",
+   "formatModeSimple": "Простой режим",
+-  "subscriptionLastConnected": "последнее время подключения",
++  "ticketSimple": "простой режим",
++  "ticketNetwork": "сеть порталов (михомо)",
++  "ticketInformation": "информация",
++  "ticketExtend": "расширить",
++  "ticketGB": "гб",
++  "ticketXray": "x-ray",
++  "subscriptionLastConnected": "последнее подключение",
+   "subscriptionTicketNodes": "{count} нод",
+   "@subscriptionTicketNodes": {
+     "placeholders": {
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 178586df..e5603ae4 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1248,6 +1248,12 @@
+   "site": "网站",
+   "formatModeNetwork": "门户网络",
+   "formatModeSimple": "简单模式",
++  "ticketSimple": "简单模式",
++  "ticketNetwork": "门户网络 (Mihomo)",
++  "ticketInformation": "信息",
++  "ticketExtend": "扩展",
++  "ticketGB": "GB",
++  "ticketXray": "x-ray",
+   "subscriptionLastConnected": "上次连接时间",
+   "subscriptionTicketNodes": "{count} 个节点",
+   "@subscriptionTicketNodes": {
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index cd2df9ce..42189469 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2273,6 +2273,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("Extend"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("GB"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("Information"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage(
++      "Portal network (Mihomo)",
++    ),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("Simple mode"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("Tight"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Time"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index e94d89cc..58eaab98 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2433,6 +2433,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("Ampliar"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("GB"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("Información"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage(
++      "Red de portales (Mihomo)",
++    ),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("Modo simple"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("Ajustado"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Hora"),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index f27a9300..54664788 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2437,6 +2437,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("Étendre"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("Go"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("Informations"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage(
++      "Réseau de portails (Mihomo)",
++    ),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("Mode simple"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
+     "time": MessageLookupByLibrary.simpleMessage("Heure"),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 4e1bc091..041ba4ad 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1967,6 +1967,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("拡張"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("GB"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("情報"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage(
++      "ポータルネットワーク (Mihomo)",
++    ),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("シンプルモード"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
+     "time": MessageLookupByLibrary.simpleMessage("時刻"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index b9227cf7..0dd4a69d 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1934,6 +1934,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("확장"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("GB"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("정보"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage("포털 네트워크 (Mihomo)"),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("간편 모드"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
+     "time": MessageLookupByLibrary.simpleMessage("시간"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 0974c67a..5fb84e1e 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2286,7 +2286,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Информация о подписке",
+     ),
+     "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
+-      "последнее время подключения",
++      "последнее подключение",
+     ),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / призрак: формат не отдаётся",
+@@ -2367,6 +2367,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("расширить"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("гб"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("информация"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage(
++      "сеть порталов (михомо)",
++    ),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("простой режим"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
+     "time": MessageLookupByLibrary.simpleMessage("Время"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index c3033955..65d5a30b 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1777,6 +1777,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketExtend": MessageLookupByLibrary.simpleMessage("扩展"),
++    "ticketGB": MessageLookupByLibrary.simpleMessage("GB"),
++    "ticketInformation": MessageLookupByLibrary.simpleMessage("信息"),
++    "ticketNetwork": MessageLookupByLibrary.simpleMessage("门户网络 (Mihomo)"),
++    "ticketSimple": MessageLookupByLibrary.simpleMessage("简单模式"),
++    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
+     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
+     "time": MessageLookupByLibrary.simpleMessage("时间"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index dfc84731..e47a11de 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9916,6 +9916,51 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Simple mode`
++  String get ticketSimple {
++    return Intl.message(
++      'Simple mode',
++      name: 'ticketSimple',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Portal network (Mihomo)`
++  String get ticketNetwork {
++    return Intl.message(
++      'Portal network (Mihomo)',
++      name: 'ticketNetwork',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Information`
++  String get ticketInformation {
++    return Intl.message(
++      'Information',
++      name: 'ticketInformation',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Extend`
++  String get ticketExtend {
++    return Intl.message('Extend', name: 'ticketExtend', desc: '', args: []);
++  }
++
++  /// `GB`
++  String get ticketGB {
++    return Intl.message('GB', name: 'ticketGB', desc: '', args: []);
++  }
++
++  /// `x-ray`
++  String get ticketXray {
++    return Intl.message('x-ray', name: 'ticketXray', desc: '', args: []);
++  }
++
+   /// `Last connected`
+   String get subscriptionLastConnected {
+     return Intl.message(
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 85574eb2..b24ed530 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -478,6 +478,9 @@ class ProfileItem extends ConsumerStatefulWidget {
+   final int? groupValue;
+   final void Function(int? value) onChanged;
+   final SubscriptionHealthReader readHealth;
++  final DateTime Function() clock;
++  final TicketConnectionReader readConnectedAt;
++  final VariantBodyReader readVariantBody;
+ 
+   const ProfileItem({
+     super.key,
+@@ -485,6 +488,9 @@ class ProfileItem extends ConsumerStatefulWidget {
+     required this.groupValue,
+     required this.onChanged,
+     this.readHealth = readSubscriptionHealth,
++    this.clock = DateTime.now,
++    this.readConnectedAt = readTicketConnection,
++    this.readVariantBody = readProfileVariantBody,
+   });
+ 
+   @override
+@@ -784,42 +790,29 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+     );
+   }
+ 
+-  Widget _ticketMenu(BuildContext context, bool isUpdating, double width) {
+-    final compact = width < 152;
++  Widget _ticketMenu(BuildContext context, bool isUpdating) {
+     final l10n = context.appLocalizations;
+-    Widget action(
+-      String name,
+-      Glyph glyph,
+-      String label,
+-      VoidCallback callback,
+-    ) => TextButton(
+-      key: Key('profile-$name-${profile.id}'),
+-      onPressed: isUpdating
+-          ? null
+-          : () {
+-              _closeEdit();
+-              callback();
+-            },
+-      style: TextButton.styleFrom(
+-        minimumSize: const Size(48, 48),
+-        padding: EdgeInsets.symmetric(
+-          horizontal: compact ? 4 : 10,
+-          vertical: 8,
+-        ),
+-        shape: AppShape.md,
+-        textStyle: AppTextStyle.footnote.of(context, emphasized: true),
+-        foregroundColor: name == 'delete' ? context.colorScheme.error : null,
+-        alignment: AlignmentDirectional.centerStart,
+-      ),
+-      child: Row(
+-        mainAxisSize: MainAxisSize.min,
+-        children: [
+-          GlyphIcon(glyph, size: 18),
+-          SizedBox(width: compact ? 4 : 8),
+-          Flexible(child: Text(label, softWrap: true)),
+-        ],
+-      ),
+-    );
++    Widget action(String name, String label, VoidCallback callback) =>
++        TextButton(
++          key: Key('profile-$name-${profile.id}'),
++          onPressed: isUpdating
++              ? null
++              : () {
++                  _closeEdit();
++                  callback();
++                },
++          style: TextButton.styleFrom(
++            minimumSize: const Size(48, 48),
++            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
++            shape: AppShape.md,
++            textStyle: AppTextStyle.caption2.of(context, emphasized: true),
++            foregroundColor: name == 'delete'
++                ? context.colorScheme.error
++                : null,
++            alignment: Alignment.centerRight,
++          ),
++          child: Text(label, textAlign: TextAlign.right),
++        );
+ 
+     final glass = LiquidGlassScope.of(context);
+     final surface = Material(
+@@ -831,33 +824,25 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+       elevation: glass ? 0 : 6,
+       child: SingleChildScrollView(
+         primary: false,
+-        padding: const EdgeInsets.all(4),
++        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+         child: Column(
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+           children: [
+             action(
+               'details',
+-              AppGlyphs.info,
+-              l10n.profileDetails,
++              l10n.ticketInformation,
+               () => _showTicketDetails(context),
+             ),
+-            action(
+-              'extend',
+-              AppGlyphs.puzzle,
+-              l10n.extend,
+-              () => _handlePushGenProfilePage(context, profile.id),
+-            ),
++            action('edit', l10n.edit.toLowerCase(), () => _handleEdit(context)),
+             action(
+               'delete',
+-              AppGlyphs.delete,
+-              l10n.delete,
++              l10n.delete.toLowerCase(),
+               () => _handleDeleteProfile(context, ref),
+             ),
+             action(
+-              'edit',
+-              AppGlyphs.edit,
+-              l10n.edit,
+-              () => _handleEdit(context),
++              'extend',
++              l10n.ticketExtend,
++              () => _handlePushGenProfilePage(context, profile.id),
+             ),
+           ],
+         ),
+@@ -872,29 +857,44 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+         : surface;
+   }
+ 
+-  Widget _ticketGear(BuildContext context, bool isUpdating, double menuWidth) {
++  Widget _ticketOverlay(
++    BuildContext context,
++    bool isUpdating,
++    double width,
++    double menuWidth,
++    double? maxHeight,
++    Widget summary,
++  ) {
+     return OverlayPortal.overlayChildLayoutBuilder(
+       controller: _actions,
+       overlayChildBuilder: (overlayContext, info) {
+-        final gear = MatrixUtils.transformRect(
++        final anchor = MatrixUtils.transformRect(
+           info.childPaintTransform,
+           Offset.zero & info.childSize,
+         );
+         final insets = MediaQuery.paddingOf(overlayContext);
+-        final below = info.overlaySize.height - insets.bottom - gear.bottom;
++        // The centered summary's actual painted width tells us whether the
++        // first action can share its line without covering the expiry.
++        final right = anchor.center.dx + width / 2;
++        final top = anchor.right + 4 <= right - menuWidth
++            ? anchor.top
++            : anchor.bottom;
++        final below = info.overlaySize.height - insets.bottom - top;
+         // A partly scrolled-off ticket may not have even one reachable row
+-        // below the gear. Otherwise always drop down, scrolling inside the menu.
+-        final above = below < 48 && gear.top - insets.top > below;
+-        final space = above ? gear.top - insets.top : below;
++        // below the anchor. Otherwise always drop down, scrolling inside the menu.
++        final above = below < 48 && anchor.top - insets.top > below;
++        final space = above ? anchor.top - insets.top : below;
+         return Positioned(
+-          top: above ? null : gear.bottom,
+-          bottom: above ? info.overlaySize.height - gear.top : null,
+-          right: info.overlaySize.width - gear.right,
++          top: above ? null : top,
++          bottom: above ? info.overlaySize.height - anchor.top : null,
++          right: info.overlaySize.width - right,
+           width: menuWidth,
+           child: TapRegion(
+             groupId: _actions,
+             child: ConstrainedBox(
+-              constraints: BoxConstraints(maxHeight: math.max(0, space)),
++              constraints: BoxConstraints(
++                maxHeight: math.max(0, math.min(space, maxHeight ?? space)),
++              ),
+               child: ClipRect(
+                 child: TweenAnimationBuilder<double>(
+                   tween: Tween(begin: 1, end: 0),
+@@ -904,135 +904,285 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                     translation: Offset(0, above ? offset : -offset),
+                     child: child,
+                   ),
+-                  child: _ticketMenu(context, isUpdating, menuWidth),
++                  child: _ticketMenu(context, isUpdating),
+                 ),
+               ),
+             ),
+           ),
+         );
+       },
+-      child: IconButton(
+-        key: Key('profile-settings-${profile.id}'),
+-        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+-        tooltip: context.appLocalizations.settings,
+-        isSelected: _editMode,
+-        style: _editMode
+-            ? IconButton.styleFrom(
+-                backgroundColor: context.colorScheme.primaryContainer,
+-              )
+-            : null,
+-        onPressed: isUpdating ? null : _toggleEdit,
+-        icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+-      ),
++      child: summary,
+     );
+   }
+ 
+-  Widget _ticket(
++  String _ticketSummary(BuildContext context) {
++    final l10n = context.appLocalizations;
++    final info = _subscriptionInfo;
++    final used = (info?.upload ?? 0) + (info?.download ?? 0);
++    final limit = info?.total ?? 0;
++    final facts = SubscriptionFacts.of(profile);
++    String withUnit(TrafficShow value) =>
++        '${value.value}${value.unit == TrafficUnit.GB.name ? l10n.ticketGB : value.unit}';
++    final parts = <String>[];
++    if (limit > 0) {
++      final amount = used.traffic;
++      final total = limit.traffic;
++      final sameUnit = amount.unit == total.unit || used == 0;
++      parts.add(
++        '${sameUnit ? amount.value : withUnit(amount)}/${withUnit(total)}',
++      );
++    } else if (used > 0 || profile.headers.trafficText != null) {
++      parts.add(facts.traffic);
++    }
++    if (info?.expireDate case final date?) {
++      final now = widget.clock();
++      // Count local calendar boundaries, including across DST changes.
++      final days = DateTime.utc(
++        date.year,
++        date.month,
++        date.day,
++      ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
++      final left = date.difference(now);
++      final remaining = !date.isAfter(now)
++          ? l10n.profileExpired
++          : days > 0
++          ? l10n.profileDaysFigure(days)
++          : left.inHours > 0
++          ? l10n.profileHoursFigure(left.inHours)
++          : l10n.profileMinutesFigure(math.max(1, left.inMinutes));
++      parts.add('${l10n.profileUntil(facts.expiry)} ($remaining)');
++    }
++    return parts.isEmpty ? l10n.profileTypeSubscription : parts.join(', ');
++  }
++
++  Widget _ticketHeader(
+     BuildContext context,
+-    WidgetRef ref,
+-    bool isUpdating,
+-    bool refreshFailed,
++    bool busy,
++    bool failed,
++    double width,
++    double menuWidth,
++    double? menuHeight,
+   ) {
++    final moveTitleBelow =
++        width - 176 < MediaQuery.textScalerOf(context).scale(80);
+     final l10n = context.appLocalizations;
+-    final title = _ProfileCardTitle(
+-      profile: profile,
+-      statusMark: _statusMark(),
+-      lines: _subtitle(context),
+-      refreshFailed: refreshFailed,
+-    );
+-    Widget tools(double menuWidth) => Row(
+-      mainAxisSize: MainAxisSize.min,
++    return Stack(
++      alignment: Alignment.topCenter,
+       children: [
+-        IconButton(
+-          key: Key('profile-refresh-${profile.id}'),
+-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+-          tooltip: l10n.sync,
+-          onPressed: isUpdating ? null : () => updateProfile(ref),
+-          icon: const GlyphIcon(AppGlyphs.sync, size: 18),
++        Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            // Mirror the trailing icon strip so the name is centered on the
++            // ticket, not the space left over after the two controls.
++            ConstrainedBox(
++              constraints: const BoxConstraints(minHeight: 48),
++              child: Padding(
++                padding: moveTitleBelow
++                    ? const EdgeInsets.fromLTRB(12, 48, 12, 8)
++                    : const EdgeInsets.symmetric(horizontal: 88),
++                child: Center(
++                  child: Text(
++                    profile.headers.displayName ?? profile.realLabel,
++                    style: AppTextStyle.subheadline.of(
++                      context,
++                      emphasized: true,
++                    ),
++                    textAlign: TextAlign.center,
++                  ),
++                ),
++              ),
++            ),
++            Padding(
++              padding: const EdgeInsets.symmetric(horizontal: 10),
++              child: Center(
++                child: _ticketOverlay(
++                  context,
++                  busy,
++                  width,
++                  menuWidth,
++                  menuHeight,
++                  Text(
++                    _ticketSummary(context),
++                    key: Key('profile-summary-${profile.id}'),
++                    style: AppTextStyle.caption1
++                        .of(context)
++                        .copyWith(color: context.colorScheme.onSurfaceVariant),
++                    textAlign: TextAlign.center,
++                  ),
++                ),
++              ),
++            ),
++          ],
++        ),
++        if (failed)
++          Positioned(
++            left: 16,
++            top: 16,
++            child: Tooltip(
++              message: l10n.subscriptionUpdateFailed,
++              child: GlyphIcon(
++                AppGlyphs.warning,
++                size: 16,
++                color: context.colorScheme.error,
++              ),
++            ),
++          ),
++        Align(
++          alignment: Alignment.topRight,
++          child: Row(
++            mainAxisSize: MainAxisSize.min,
++            children: [
++              if (!_editMode)
++                IconButton(
++                  key: Key('profile-refresh-${profile.id}'),
++                  constraints: const BoxConstraints.tightFor(
++                    width: 48,
++                    height: 48,
++                  ),
++                  tooltip: l10n.sync,
++                  onPressed: busy ? null : () => updateProfile(ref),
++                  icon: busy
++                      ? const CommonCircleLoading(
++                          key: ValueKey('updating'),
++                          size: 22,
++                        )
++                      : const GlyphIcon(AppGlyphs.sync, size: 19),
++                ),
++              IconButton(
++                key: Key('profile-settings-${profile.id}'),
++                constraints: const BoxConstraints.tightFor(
++                  width: 48,
++                  height: 48,
++                ),
++                tooltip: context.appLocalizations.settings,
++                isSelected: _editMode,
++                style: _editMode
++                    ? IconButton.styleFrom(
++                        backgroundColor: context.colorScheme.primaryContainer,
++                      )
++                    : null,
++                onPressed: busy ? null : _toggleEdit,
++                icon: const GlyphIcon(AppGlyphs.settings, size: 18),
++              ),
++            ],
++          ),
+         ),
+-        _ticketGear(context, isUpdating, menuWidth),
+       ],
+     );
+-    // Dismiss the popup without leaving edit mode when inspecting or
+-    // restoring a format. The leading restore icons remain uncovered.
+-    final formats = Listener(
+-      onPointerDown: _editMode ? (_) => _actions.hide() : null,
+-      child: SubscriptionFormatsLights(
+-        profile: profile,
+-        readHealth: readHealth,
+-        ticketMode: true,
+-        editMode: _editMode,
+-      ),
+-    );
+-    final updated = _buildTrailing(context, isUpdating: isUpdating);
+-    return Padding(
++  }
++
++  Widget _ticket(BuildContext context, bool isUpdating, bool refreshFailed) {
++    return LayoutBuilder(
+       key: Key(profile.id.toString()),
+-      padding: const EdgeInsets.all(10),
+-      child: LayoutBuilder(
+-        builder: (context, constraints) {
+-          final width = constraints.maxWidth;
+-          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+-          // Give the stub a square of its own. On phones the assignment rows
+-          // use the full ticket width, rather than wrapping beside the QR.
+-          const gap = 16.0;
+-          const toolsWidth = 2 * kMinInteractiveDimension;
+-          final side = math.min(
+-            width - toolsWidth - gap,
+-            (width * .42).clamp(128.0, 184.0),
++      builder: (context, constraints) {
++        final width = constraints.maxWidth;
++        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
++        final side = (width * .40).clamp(128.0, 184.0);
++        final menuWidth = (width * .242).clamp(92.0, 136.0);
++        // The QR owns the full left edge, even when a panel has many
++        // variants. Give the open menu a separate lane on the right.
++        final rail = menuWidth - 6;
++        final editSide = (width - 20 - rail - 144).clamp(84.0, side);
++        final stacked = width - 24 - rail - editSide < 84 * scale;
++        final stub = _editMode ? editSide : side;
++        Widget body(bool editing, Widget formats) {
++          final gap = editing ? 4.0 : 8.0;
++          return Padding(
++            padding: EdgeInsets.only(
++              left: stacked ? 0 : (editing ? editSide : side) + gap,
++              right: editing && !stacked ? rail : 0,
++            ),
++            child: formats,
+           );
+-          final bodyWidth = width - side - gap;
+-          // Let the menu use the gutter, but leave the QR and eye clear.
+-          final controls = tools(math.min(200, width - side - 4));
+-          final wide = bodyWidth >= 320 * scale;
+-          final stackTitle = bodyWidth < 120 * scale;
+-          return Column(
+-            mainAxisSize: MainAxisSize.min,
+-            crossAxisAlignment: CrossAxisAlignment.stretch,
+-            children: [
+-              Row(
+-                crossAxisAlignment: CrossAxisAlignment.start,
+-                children: [
+-                  _qrStub(context, side, isUpdating),
+-                  const SizedBox(width: gap),
+-                  Expanded(
+-                    child: Column(
+-                      crossAxisAlignment: CrossAxisAlignment.stretch,
++        }
++
++        final rows = SubscriptionFormatsLights(
++          profile: profile,
++          readHealth: readHealth,
++          readConnectedAt: widget.readConnectedAt,
++          readVariantBody: widget.readVariantBody,
++          ticketMode: true,
++          editMode: _editMode,
++          ticketLayout: body,
++        );
++        final qr = _qrStub(context, stub, isUpdating);
++        return Column(
++          mainAxisSize: MainAxisSize.min,
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            _ticketHeader(
++              context,
++              isUpdating,
++              refreshFailed,
++              width,
++              stacked ? width - editSide - 18 : menuWidth,
++              stacked ? side + 48 : null,
++            ),
++            Padding(
++              padding: const EdgeInsets.all(10),
++              child: stacked
++                  ? Column(
+                       mainAxisSize: MainAxisSize.min,
+                       children: [
+-                        if (wide)
+-                          Row(
+-                            crossAxisAlignment: CrossAxisAlignment.start,
+-                            children: [
+-                              Expanded(child: title),
+-                              controls,
+-                            ],
+-                          )
+-                        else ...[
+-                          Align(
+-                            alignment: Alignment.centerRight,
+-                            child: controls,
++                        Align(
++                          alignment: Alignment.centerLeft,
++                          child: SizedBox(
++                            width: stub,
++                            height: side + 48,
++                            child: qr,
+                           ),
+-                          if (!stackTitle) title,
+-                        ],
+-                        if (wide) formats,
+-                        if (!stackTitle) updated,
++                        ),
++                        rows,
++                      ],
++                    )
++                  : Stack(
++                      alignment: Alignment.centerLeft,
++                      children: [
++                        ConstrainedBox(
++                          constraints: BoxConstraints(minHeight: side + 48),
++                          child: Center(child: rows),
++                        ),
++                        Positioned(
++                          left: 0,
++                          top: 0,
++                          bottom: 0,
++                          width: stub,
++                          child: qr,
++                        ),
+                       ],
+                     ),
+-                  ),
+-                ],
+-              ),
+-              if (stackTitle) ...[title, updated],
+-              if (!wide) formats,
+-            ],
+-          );
+-        },
+-      ),
++            ),
++          ],
++        );
++      },
+     );
+   }
+ 
+   Widget _qrStub(BuildContext context, double side, bool isUpdating) {
+     final l10n = context.appLocalizations;
+     final colors = context.colorScheme;
++    final eye = SizedBox.square(
++      key: const Key('profile-qr-toggle'),
++      dimension: 48,
++      child: DecoratedBox(
++        decoration: BoxDecoration(
++          shape: BoxShape.circle,
++          color: _qrVisible ? Colors.transparent : colors.primaryContainer,
++        ),
++        child: Center(
++          child: GlyphIcon(
++            _qrVisible ? AppGlyphs.eyeOff : AppGlyphs.eye,
++            size: 26,
++            color: isUpdating
++                ? Theme.of(context).disabledColor
++                : _qrVisible
++                ? colors.primary
++                : colors.onPrimaryContainer,
++          ),
++        ),
++      ),
++    );
+     // Never generate the credential for the placeholder, or let the QR's
+     // raw data replace the accessible toggle label.
+     return InkWell(
+@@ -1053,35 +1203,29 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+               shape: AppShape.md,
+               color: colors.primary.withValues(alpha: .08),
+             ),
+-            child: Column(
+-              mainAxisSize: MainAxisSize.min,
+-              children: [
+-                SizedBox.square(
+-                  dimension: side,
+-                  child: _qrVisible
+-                      ? QrCodeView(data: profile.url, size: side)
+-                      : GlyphIcon(
+-                          AppGlyphs.qrCode,
+-                          key: const Key('profile-qr-placeholder'),
+-                          size: side,
+-                          color: colors.primary.withValues(alpha: .46),
+-                        ),
+-                ),
+-                SizedBox.square(
+-                  key: const Key('profile-qr-toggle'),
+-                  dimension: 48,
+-                  child: Center(
+-                    child: GlyphIcon(
+-                      _qrVisible ? AppGlyphs.eyeOff : AppGlyphs.eye,
+-                      size: 26,
+-                      color: isUpdating
+-                          ? Theme.of(context).disabledColor
+-                          : colors.primary,
+-                    ),
++            child: _qrVisible
++                ? Column(
++                    mainAxisAlignment: MainAxisAlignment.center,
++                    children: [
++                      SizedBox.square(
++                        dimension: side,
++                        child: QrCodeView(data: profile.url, size: side),
++                      ),
++                      eye,
++                    ],
++                  )
++                : Stack(
++                    alignment: Alignment.center,
++                    children: [
++                      GlyphIcon(
++                        AppGlyphs.qrCode,
++                        key: const Key('profile-qr-placeholder'),
++                        size: side,
++                        color: colors.primary.withValues(alpha: .46),
++                      ),
++                      eye,
++                    ],
+                   ),
+-                ),
+-              ],
+-            ),
+           ),
+         ),
+       ),
+@@ -1116,7 +1260,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                 groupId: _actions,
+                 enabled: _editMode,
+                 onTapOutside: (_) => _closeEdit(),
+-                child: _ticket(context, ref, isUpdating, refreshFailed),
++                child: _ticket(context, isUpdating, refreshFailed),
+               )
+             else
+               ListItem(
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index e16ca751..c910c7ae 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -93,6 +93,7 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
+     this.readHealth = readSubscriptionHealth,
+     this.readVariantBody = readProfileVariantBody,
+     this.ticketMode = false,
++    this.ticketLayout,
+     this.editMode = false,
+     this.readConnectedAt = readTicketConnection,
+   });
+@@ -100,6 +101,9 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
+   final SubscriptionHealthReader readHealth;
+   final VariantBodyReader readVariantBody;
+   final bool ticketMode;
++
++  /// The card supplies the QR stub and leaves a lane for the open gear menu.
++  final Widget Function(bool editing, Widget formats)? ticketLayout;
+   final bool editMode;
+   final TicketConnectionReader readConnectedAt;
+ 
+@@ -359,11 +363,17 @@ class _SubscriptionFormatsLightsState
+   /// client name that produced this answer, then the persisted server count.
+   /// The agent string is sanitized and length-limited; it is the panel's own
+   /// value, never rendered raw or unbounded.
+-  String _variantClientLabel(SubscriptionVariant variant) {
++  String? _variantClientLabel(SubscriptionVariant variant) {
+     final ua = variant.userAgent
+         .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
+         .trim();
+     final uaText = ua.length > 32 ? '${ua.substring(0, 32)}…' : ua;
++    if (widget.ticketMode) {
++      // A ticket already shows the count verified from this variant's file.
++      return uaText.isEmpty
++          ? null
++          : uaText.replaceFirst(RegExp(r'/(?=\d)'), ' ');
++    }
+     final count = context.appLocalizations.subscriptionFormatCount(
+       variant.serverCount,
+     );
+@@ -388,6 +398,7 @@ class _SubscriptionFormatsLightsState
+   }
+ 
+   Widget _ticketOption({
++    required bool editing,
+     required String keySuffix,
+     required String modeLabel,
+     required String coreLabel,
+@@ -407,21 +418,22 @@ class _SubscriptionFormatsLightsState
+       kind,
+     );
+     final canToggle = !busy && (formatReady(health, verdict) || selected);
+-    final onTap = !widget.editMode && canToggle
+-        ? () => onToggle(!selected)
+-        : null;
+-    final labelStyle = AppTextStyle.footnote.of(context, emphasized: selected);
++    final onTap = canToggle ? () => onToggle(!selected) : null;
+     final secondary = AppTextStyle.caption1
+         .of(context)
+         .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+-    final leading = widget.editMode
++    final leading = editing
+         ? FutureBuilder<ConfigRestoreTarget?>(
+-            future: _ticketRestoreFutures.putIfAbsent(
+-              '$restoreKey/$restoreMember',
+-              () => _restoreTarget(restoreKey, restoreMember),
+-            ),
++            future: !widget.editMode
++                ? null
++                : _ticketRestoreFutures.putIfAbsent(
++                    '$restoreKey/$restoreMember',
++                    () => _restoreTarget(restoreKey, restoreMember),
++                  ),
+             builder: (context, result) => IconButton(
+               key: Key('format-restore-$keySuffix'),
++              alignment: Alignment.centerLeft,
++              padding: const EdgeInsets.only(left: 4),
+               tooltip: result.data == null
+                   ? l10n.subscriptionRestoreUnavailable
+                   : l10n.restore,
+@@ -448,88 +460,111 @@ class _SubscriptionFormatsLightsState
+                 ? _failedModeColor
+                 : _selectedModeColor,
+           );
++    final control = SizedBox.square(dimension: 48, child: leading);
++    if (editing) {
++      return LayoutBuilder(
++        key: Key('format-option-$keySuffix'),
++        builder: (context, constraints) {
++          final compact = constraints.maxWidth < 126;
++          final timestamp = FutureBuilder<DateTime?>(
++            future: _lastConnected(restoreKey, restoreMember),
++            builder: (context, snapshot) {
++              final date = snapshot.data?.toLocal();
++              final time = date == null
++                  ? '—'
++                  : DateFormat('dd.MM.yyyy HH:mm').format(date);
++              return Text(
++                '${l10n.subscriptionLastConnected}:\n$time',
++                style: compact
++                    ? AppTextStyle.caption2
++                          .of(context)
++                          .copyWith(color: secondary.color)
++                    : secondary,
++              );
++            },
++          );
++          final description = Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            mainAxisSize: MainAxisSize.min,
++            children: [
++              if (variantLabel != null &&
++                  widget.profile.subscriptionVariants.length > 1)
++                Text(
++                  variantLabel,
++                  style: secondary.copyWith(fontWeight: FontWeight.w600),
++                ),
++              timestamp,
++            ],
++          );
++          // A 48 dp button with a small leading glyph. Let the non-interactive
++          // text use the empty part of its padding on narrow tickets.
++          final inset = compact ? 26.0 : 36.0;
++          return Stack(
++            alignment: Alignment.centerLeft,
++            children: [
++              ConstrainedBox(
++                constraints: const BoxConstraints(minHeight: 48),
++                child: Padding(
++                  padding: EdgeInsets.only(left: inset),
++                  child: Align(
++                    alignment: Alignment.centerLeft,
++                    child: description,
++                  ),
++                ),
++              ),
++              control,
++            ],
++          );
++        },
++      );
++    }
++    final protocol = kind == FormatKind.xray ? l10n.ticketXray : coreLabel;
++    final count = _ticketFormatDescription(health, coreLabel);
++    final label = kind == FormatKind.mihomo || health.serverCount == 0
++        ? count
++        : '$count $protocol';
+     return Semantics(
+       key: Key('format-option-$keySuffix'),
+       container: true,
+-      button: !widget.editMode,
+-      enabled: widget.editMode ? null : canToggle,
++      button: true,
++      enabled: canToggle,
+       selected: selected,
+-      checked: widget.editMode ? null : selected,
++      checked: selected,
+       inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
+       label: modeLabel,
+       value: coreLabel,
+       onTap: onTap,
+-      child: Padding(
+-        padding: const EdgeInsets.symmetric(vertical: 3),
+-        child: InkWell(
+-          key: Key('format-select-$keySuffix'),
+-          onTap: onTap,
+-          borderRadius: AppRadius.md,
+-          child: Row(
+-            children: [
+-              SizedBox.square(dimension: 48, child: leading),
+-              Expanded(
+-                child: Column(
+-                  mainAxisSize: MainAxisSize.min,
+-                  crossAxisAlignment: CrossAxisAlignment.start,
+-                  children: [
+-                    // Measure both wrapping labels, but paint and expose only
+-                    // the active one. Toggling edit never shifts other rows.
+-                    IndexedStack(
+-                      index: widget.editMode ? 1 : 0,
+-                      alignment: AlignmentDirectional.centerStart,
+-                      children: [
+-                        Row(
+-                          children: [
+-                            Expanded(
+-                              child: Text(
+-                                '$modeLabel / $coreLabel / ${_ticketFormatDescription(health, coreLabel)}',
+-                                softWrap: true,
+-                                style: labelStyle,
+-                              ),
+-                            ),
+-                            IconButton(
+-                              key: Key('format-info-$keySuffix'),
+-                              tooltip: l10n.details(coreLabel),
+-                              constraints: const BoxConstraints.tightFor(
+-                                width: 48,
+-                                height: 48,
+-                              ),
+-                              icon: const GlyphIcon(AppGlyphs.info, size: 16),
+-                              onPressed: () => unawaited(
+-                                _showDetails(coreLabel, health, kind),
+-                              ),
+-                            ),
+-                          ],
+-                        ),
+-                        FutureBuilder<DateTime?>(
+-                          future: _lastConnected(restoreKey, restoreMember),
+-                          builder: (context, snapshot) {
+-                            final date = snapshot.data?.toLocal();
+-                            final locale = Localizations.localeOf(
+-                              context,
+-                            ).toString();
+-                            final time = date == null
+-                                ? '—'
+-                                : DateFormat.yMMMMd(
+-                                    locale,
+-                                  ).add_Hm().format(date);
+-                            return Text(
+-                              '$modeLabel / ${l10n.subscriptionLastConnected} / $time',
+-                              softWrap: true,
+-                              style: secondary,
+-                            );
+-                          },
++      child: InkWell(
++        key: Key('format-select-$keySuffix'),
++        onTap: onTap,
++        onLongPress: busy
++            ? null
++            : () => unawaited(_showDetails(coreLabel, health, kind)),
++        borderRadius: AppRadius.md,
++        child: Row(
++          children: [
++            control,
++            Expanded(
++              child: Column(
++                mainAxisSize: MainAxisSize.min,
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  Text(
++                    label,
++                    style: AppTextStyle.footnote
++                        .of(context, emphasized: selected)
++                        .copyWith(
++                          color: verdict == LaunchVerdict.failed
++                              ? _failedModeColor
++                              : null,
+                         ),
+-                      ],
+-                    ),
+-                    if (variantLabel != null)
+-                      Text(variantLabel, softWrap: true, style: secondary),
+-                  ],
+-                ),
++                  ),
++                  if (variantLabel != null)
++                    Text(variantLabel, style: secondary),
++                ],
+               ),
+-            ],
+-          ),
++            ),
++          ],
+         ),
+       ),
+     );
+@@ -539,6 +574,7 @@ class _SubscriptionFormatsLightsState
+   /// A discovered subscription carries one row per Simple variant, so two
+   /// Xray answers from the same panel are two distinct choices.
+   Widget _formatOption({
++    required bool editing,
+     required String keySuffix,
+     required FormatKind kind,
+     required String modeLabel,
+@@ -552,6 +588,7 @@ class _SubscriptionFormatsLightsState
+   }) {
+     if (widget.ticketMode) {
+       return _ticketOption(
++        editing: editing,
+         keySuffix: keySuffix,
+         modeLabel: modeLabel,
+         coreLabel: coreLabel,
+@@ -747,7 +784,8 @@ class _SubscriptionFormatsLightsState
+         !hasLegacyXray &&
+         simpleVariants.isEmpty &&
+         !hasLegacyWireGuard) {
+-      return const SizedBox.shrink();
++      const empty = SizedBox.shrink();
++      return widget.ticketLayout?.call(widget.editMode, empty) ?? empty;
+     }
+ 
+     void toggleSimple({
+@@ -763,31 +801,32 @@ class _SubscriptionFormatsLightsState
+       }
+     }
+ 
+-    return Column(
+-      mainAxisSize: MainAxisSize.min,
+-      crossAxisAlignment: CrossAxisAlignment.stretch,
+-      children: [
+-        if (hasMihomo)
+-          _formatOption(
+-            keySuffix: FormatKind.mihomo.name,
+-            restoreKey: 'network:mihomo',
+-            restoreMember: 'main',
+-            kind: FormatKind.mihomo,
+-            modeLabel: l10n.formatModeNetwork,
+-            coreLabel: 'Mihomo',
+-            health: _mihomo,
+-            selected: slots.networkProfileId == widget.profile.id,
+-            onToggle: (checked) {
+-              final notifier = ref.read(portalProfileSlotsProvider.notifier);
+-              if (checked) {
+-                notifier.selectNetwork(widget.profile.id);
+-              } else {
+-                notifier.clearNetwork(widget.profile.id);
+-              }
+-            },
+-          ),
++    Widget rows(bool editing) {
++      final network = !hasMihomo
++          ? null
++          : _formatOption(
++              editing: editing,
++              keySuffix: FormatKind.mihomo.name,
++              restoreKey: 'network:mihomo',
++              restoreMember: 'main',
++              kind: FormatKind.mihomo,
++              modeLabel: l10n.formatModeNetwork,
++              coreLabel: 'Mihomo',
++              health: _mihomo,
++              selected: slots.networkProfileId == widget.profile.id,
++              onToggle: (checked) {
++                final notifier = ref.read(portalProfileSlotsProvider.notifier);
++                if (checked) {
++                  notifier.selectNetwork(widget.profile.id);
++                } else {
++                  notifier.clearNetwork(widget.profile.id);
++                }
++              },
++            );
++      final simple = <Widget>[
+         if (hasLegacyXray)
+           _formatOption(
++            editing: editing,
+             keySuffix: FormatKind.xray.name,
+             restoreKey: 'simple:xray:legacy',
+             restoreMember: 'xray',
+@@ -804,6 +843,7 @@ class _SubscriptionFormatsLightsState
+           ),
+         for (final variant in simpleVariants)
+           _formatOption(
++            editing: editing,
+             keySuffix: variant.id,
+             restoreKey: 'simple:${variant.format.name}:${variant.id}',
+             restoreMember: variant.id == ProfileExtension.primaryXrayVariantId
+@@ -834,6 +874,7 @@ class _SubscriptionFormatsLightsState
+           ),
+         if (hasLegacyWireGuard)
+           _formatOption(
++            editing: editing,
+             keySuffix: FormatKind.wireguard.name,
+             restoreKey: 'simple:${_amnezia ? 'amneziawg' : 'wireguard'}:legacy',
+             restoreMember: 'main',
+@@ -852,7 +893,52 @@ class _SubscriptionFormatsLightsState
+               checked: checked,
+             ),
+           ),
+-      ],
++      ];
++      Widget heading(String text) => LayoutBuilder(
++        builder: (context, constraints) {
++          final indent = editing ? 36.0 : 48.0;
++          final small = constraints.maxWidth < 126;
++          final style = small ? AppTextStyle.caption2 : AppTextStyle.caption1;
++          return Padding(
++            padding: EdgeInsets.only(
++              left: constraints.maxWidth >= indent + 92 ? indent : 0,
++            ),
++            child: Text(
++              text,
++              style: style
++                  .of(context, emphasized: true)
++                  .copyWith(color: Theme.of(context).colorScheme.primary),
++            ),
++          );
++        },
++      );
++      final formats = Column(
++        mainAxisSize: MainAxisSize.min,
++        crossAxisAlignment: CrossAxisAlignment.stretch,
++        children: [
++          if (!widget.ticketMode) ?network,
++          if (widget.ticketMode && simple.isNotEmpty)
++            heading(l10n.ticketSimple),
++          ...simple,
++          if (widget.ticketMode && network != null) ...[
++            if (simple.isNotEmpty) const SizedBox(height: 8),
++            heading(l10n.ticketNetwork),
++            network,
++          ],
++        ],
++      );
++      return widget.ticketLayout?.call(editing, formats) ?? formats;
++    }
++
++    if (!widget.ticketMode || widget.ticketLayout == null) {
++      return rows(widget.editMode);
++    }
++    // Both sets of labels must wrap at their real available widths. Only the
++    // selected set is painted, focusable and exposed to accessibility.
++    return IndexedStack(
++      index: widget.editMode ? 1 : 0,
++      alignment: Alignment.center,
++      children: [rows(false), rows(true)],
+     );
+   }
+ }
+diff --git a/test/views/profiles/loopback_selection_test.dart b/test/views/profiles/loopback_selection_test.dart
+index 7ca8eff3..0eb7e071 100644
+--- a/test/views/profiles/loopback_selection_test.dart
++++ b/test/views/profiles/loopback_selection_test.dart
+@@ -115,7 +115,7 @@ void main() {
+     );
+     expect(checkbox.onChanged, isNotNull);
+ 
+-    await tester.tap(find.byKey(const Key('format-info-xray')));
++    await tester.longPress(find.byKey(const Key('format-select-xray')));
+     await tester.pumpAndSettle();
+     expect(find.text('Servers in the saved file: 1'), findsOneWidget);
+     expect(
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index 335c056a..48411a38 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -270,7 +270,15 @@ void main() {
+     expect(tester.getRect(gear), anchor);
+     expect(tester.getRect(find.byType(SubscriptionFormatsLights)), formats);
+     expect(sliding.top, lessThan(tester.getRect(details).top));
+-    expect(tester.getRect(details).top, closeTo(anchor.bottom, 8));
++    final summary = tester.getRect(
++      find.byKey(Key('profile-summary-${profile.id}')),
++    );
++    final first = tester.getRect(details);
++    expect(first.overlaps(summary), isFalse);
++    expect(
++      first.top,
++      closeTo(first.left >= summary.right ? anchor.bottom : summary.bottom, 8),
++    );
+     for (final action in ['details', 'extend', 'delete', 'edit']) {
+       final button = find.byKey(Key('profile-$action-${profile.id}'));
+       expect(button.hitTestable(), findsOneWidget);
+@@ -348,6 +356,18 @@ void main() {
+       expect(tester.getRect(button).overlaps(qr), isFalse);
+       expect(button.hitTestable(), findsOneWidget);
+     }
++    final editingQR = tester.getRect(find.byType(QrCodeView));
++    final restore = tester.getRect(
++      find.byKey(const Key('format-restore-xray')),
++    );
++    expect(restore.left, greaterThanOrEqualTo(editingQR.right));
++    final times = find.textContaining('Last connected:');
++    final column = tester.getRect(find.byKey(Key('profile-qr-${profile.id}')));
++    expect(column.top, lessThanOrEqualTo(tester.getRect(times.first).top));
++    expect(
++      column.bottom,
++      greaterThanOrEqualTo(tester.getRect(times.last).bottom),
++    );
+     await tester.tap(find.byKey(const Key('profile-qr-toggle')));
+     await tester.pump();
+     expect(find.byType(QrCodeView), findsNothing);
+@@ -557,13 +577,14 @@ void main() {
+     final xray = tester.getRect(
+       find.byKey(const Key('format-option-xray')).first,
+     );
+-    final xrayInfo = tester.getRect(
+-      find.byKey(const Key('format-info-xray')).first,
++    final qr = tester.getRect(
++      find.byKey(Key('profile-qr-${profiles.first.id}')),
+     );
+ 
+     expect(mihomo.top, greaterThanOrEqualTo(card.top));
+-    expect(xray.top, greaterThanOrEqualTo(mihomo.bottom));
+-    expect(xrayInfo.bottom, lessThanOrEqualTo(card.bottom));
++    expect(mihomo.top, greaterThanOrEqualTo(xray.bottom));
++    expect(xray.left, greaterThanOrEqualTo(qr.right));
++    expect(mihomo.bottom, lessThanOrEqualTo(card.bottom));
+     expect(tester.takeException(), isNull);
+   });
+ }
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index f3cb1e78..db60cd87 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -93,20 +93,10 @@ void main() {
+       await tester.pump();
+ 
+       expect(find.text('Dual subscription'), findsOneWidget);
+-      expect(find.textContaining('Portal network / Mihomo / '), findsOneWidget);
+-      expect(
+-        find.text('Portal network'),
+-        findsNothing,
+-        reason: 'do not repeat the mode name',
+-      );
+-      expect(find.textContaining(' / Mihomo / '), findsOneWidget);
+-      expect(find.textContaining('Simple mode / Xray / '), findsOneWidget);
+-      expect(
+-        find.text('Simple mode'),
+-        findsNothing,
+-        reason: 'do not repeat the mode name',
+-      );
+-      expect(find.textContaining(' / Xray / '), findsOneWidget);
++      expect(find.text('Portal network (Mihomo)'), findsOneWidget);
++      expect(find.text('Simple mode'), findsOneWidget);
++      expect(find.text('3 nodes x-ray'), findsOneWidget);
++      expect(find.text('4 nodes'), findsOneWidget);
+       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
+       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
+       // The checkbox rows stay inside the card: nothing spills over its edge.
+@@ -154,21 +144,26 @@ void main() {
+     );
+     await tester.pump();
+ 
+-    expect(find.textContaining('Сеть порталов / Mihomo / '), findsOneWidget);
+-    expect(
+-      find.text('Сеть порталов'),
+-      findsNothing,
+-      reason: 'do not repeat the mode name',
+-    );
+-    expect(find.textContaining('Простой режим / Xray / '), findsOneWidget);
+-    expect(
+-      find.text('Простой режим'),
+-      findsNothing,
+-      reason: 'do not repeat the mode name',
+-    );
+-    // The cores keep their own names in every language.
+-    expect(find.textContaining(' / Mihomo / '), findsOneWidget);
+-    expect(find.textContaining(' / Xray / '), findsOneWidget);
++    expect(find.text('сеть порталов (михомо)'), findsOneWidget);
++    expect(find.text('простой режим'), findsOneWidget);
++    expect(find.text('3 нод x-ray'), findsOneWidget);
++    expect(find.text('4 нод'), findsOneWidget);
++    await tester.tap(find.byKey(const Key('profile-settings-3')));
++    await tester.pumpAndSettle();
++    for (final (key, label) in [
++      ('details', 'информация'),
++      ('edit', 'редактировать'),
++      ('delete', 'удалить'),
++      ('extend', 'расширить'),
++    ]) {
++      expect(
++        find.descendant(
++          of: find.byKey(Key('profile-$key-3')),
++          matching: find.text(label),
++        ),
++        findsOneWidget,
++      );
++    }
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+diff --git a/test/views/profiles/subscription_card_layout_test.dart b/test/views/profiles/subscription_card_layout_test.dart
+index 61de2932..cf76e93b 100644
+--- a/test/views/profiles/subscription_card_layout_test.dart
++++ b/test/views/profiles/subscription_card_layout_test.dart
+@@ -64,13 +64,17 @@ Future<ProviderContainer> _pumpCard(
+ 
+ void main() {
+   testWidgets(
+-    'format options are full-width tap targets under the heading',
++    'format options fill the right column under the centered heading',
+     (tester) async {
+-      await _pumpCard(tester, profile: _subscription(1), readHealth: (_) async => _dual());
++      await _pumpCard(
++        tester,
++        profile: _subscription(1),
++        readHealth: (_) async => _dual(),
++      );
+ 
+-      // The title, the trailing timestamp and both options are all on screen.
++      // Metadata is centered under the name, not a trailing time label.
+       expect(find.text('Subscription 1'), findsOneWidget);
+-      expect(find.byKey(const ValueKey('lastUpdate')), findsOneWidget);
++      expect(find.byKey(const Key('profile-summary-1')), findsOneWidget);
+       expect(find.byKey(const Key('format-select-mihomo')), findsOneWidget);
+       expect(find.byKey(const Key('format-select-xray')), findsOneWidget);
+ 
+@@ -79,71 +83,74 @@ void main() {
+         final row = tester.getSize(find.byKey(Key(key)));
+         // A usable tap target, not the old 20 dp strip.
+         expect(row.height, greaterThanOrEqualTo(48), reason: '$key height');
+-        // Full width: the selectable row spans the card, not a cramped trailing.
++        final qr = tester.getRect(find.byKey(const Key('profile-qr-1')));
+         expect(
+-          row.width,
+-          greaterThanOrEqualTo(card.width * 0.6),
+-          reason: '$key width',
++          tester.getRect(find.byKey(Key(key))).left,
++          greaterThanOrEqualTo(qr.right),
+         );
++        expect(row.width, greaterThanOrEqualTo(card.right - qr.right - 20));
+         final rect = tester.getRect(find.byKey(Key(key)));
+         expect(rect.right, lessThanOrEqualTo(card.right), reason: '$key right');
+-        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: '$key bottom');
++        expect(
++          rect.bottom,
++          lessThanOrEqualTo(card.bottom),
++          reason: '$key bottom',
++        );
+       }
+       expect(tester.takeException(), isNull);
+       await tester.pumpWidget(const SizedBox.shrink());
+     },
+   );
+ 
+-  testWidgets(
+-    'both mode checkboxes have independent checked semantics',
+-    (tester) async {
+-      final handle = tester.ensureSemantics();
+-      final container = ProviderContainer();
+-      addTearDown(container.dispose);
+-      addTearDown(() => tester.binding.setSurfaceSize(null));
+-      await tester.binding.setSurfaceSize(const Size(411, 900));
+-      container.read(portalProfileSlotsProvider.notifier).restore((
+-        networkProfileId: 1,
+-        simpleProfileId: 1,
+-        simpleProfileFormat: SimplePortalFormat.xray,
+-        simpleProfileVariantId: null,
+-      ));
+-      await tester.pumpWidget(
+-        UncontrolledProviderScope(
+-          container: container,
+-          child: TestApp(
+-            locale: const Locale('en'),
+-            child: Scaffold(
+-              body: ProfileItem(
+-                profile: _subscription(1),
+-                groupValue: null,
+-                onChanged: (_) {},
+-                readHealth: (_) async => _dual(),
+-              ),
++  testWidgets('both mode checkboxes have independent checked semantics', (
++    tester,
++  ) async {
++    final handle = tester.ensureSemantics();
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    addTearDown(() => tester.binding.setSurfaceSize(null));
++    await tester.binding.setSurfaceSize(const Size(411, 900));
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: 1,
++      simpleProfileId: 1,
++      simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
++    ));
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: TestApp(
++          locale: const Locale('en'),
++          child: Scaffold(
++            body: ProfileItem(
++              profile: _subscription(1),
++              groupValue: null,
++              onChanged: (_) {},
++              readHealth: (_) async => _dual(),
+             ),
+           ),
+         ),
+-      );
+-      await tester.pump();
++      ),
++    );
++    await tester.pump();
+ 
+-      final network = tester
+-          .getSemantics(find.byKey(const Key('format-option-mihomo')))
+-          .getSemanticsData();
+-      final simple = tester
+-          .getSemantics(find.byKey(const Key('format-option-xray')))
+-          .getSemanticsData();
++    final network = tester
++        .getSemantics(find.byKey(const Key('format-option-mihomo')))
++        .getSemanticsData();
++    final simple = tester
++        .getSemantics(find.byKey(const Key('format-option-xray')))
++        .getSemanticsData();
+ 
+-      // Network is independent; Xray shares the Simple-mode slot with WireGuard.
+-      expect(network.flagsCollection.isSelected, Tristate.isTrue);
+-      expect(network.flagsCollection.isChecked, CheckedState.isTrue);
+-      expect(network.flagsCollection.isInMutuallyExclusiveGroup, isFalse);
+-      expect(simple.flagsCollection.isSelected, Tristate.isTrue);
+-      expect(simple.flagsCollection.isChecked, CheckedState.isTrue);
+-      expect(simple.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+-      handle.dispose();
+-      await tester.pumpWidget(const SizedBox.shrink());
+-    },
+-  );
++    // Network is independent; Xray shares the Simple-mode slot with WireGuard.
++    expect(network.flagsCollection.isSelected, Tristate.isTrue);
++    expect(network.flagsCollection.isChecked, CheckedState.isTrue);
++    expect(network.flagsCollection.isInMutuallyExclusiveGroup, isFalse);
++    expect(simple.flagsCollection.isSelected, Tristate.isTrue);
++    expect(simple.flagsCollection.isChecked, CheckedState.isTrue);
++    expect(simple.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
++    handle.dispose();
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
+ 
+   testWidgets('the card grows to fit its format rows', (tester) async {
+     final dualHeight = await _measureCard(
+@@ -154,10 +161,19 @@ void main() {
+       tester,
+       readHealth: (_) async => _none(),
+     );
+-    expect(dualHeight, greaterThan(bareHeight));
++    // A short list fits next to the QR. More variants extend both columns.
++    expect(dualHeight, bareHeight);
++    final manyHeight = await _measureCard(
++      tester,
++      readHealth: (_) async => _dual(),
++      variants: 5,
++    );
++    expect(manyHeight, greaterThan(dualHeight));
+   });
+ 
+-  testWidgets('both options stay inside the card at every width', (tester) async {
++  testWidgets('both options stay inside the card at every width', (
++    tester,
++  ) async {
+     for (final width in const [320.0, 411.0, 1400.0]) {
+       await _pumpCard(
+         tester,
+@@ -166,16 +182,23 @@ void main() {
+         width: width,
+       );
+       final card = tester.getRect(find.byType(CommonCard));
+-      for (final key in const [
+-        'format-select-mihomo',
+-        'format-select-xray',
+-        'format-info-mihomo',
+-        'format-info-xray',
+-      ]) {
++      for (final key in const ['format-select-mihomo', 'format-select-xray']) {
+         final rect = tester.getRect(find.byKey(Key(key)));
+-        expect(rect.left, greaterThanOrEqualTo(card.left), reason: '$key@$width');
+-        expect(rect.right, lessThanOrEqualTo(card.right), reason: '$key@$width');
+-        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: '$key@$width');
++        expect(
++          rect.left,
++          greaterThanOrEqualTo(card.left),
++          reason: '$key@$width',
++        );
++        expect(
++          rect.right,
++          lessThanOrEqualTo(card.right),
++          reason: '$key@$width',
++        );
++        expect(
++          rect.bottom,
++          lessThanOrEqualTo(card.bottom),
++          reason: '$key@$width',
++        );
+       }
+       expect(tester.takeException(), isNull, reason: 'width=$width');
+     }
+@@ -192,7 +215,9 @@ void main() {
+     addTearDown(container.dispose);
+     addTearDown(() => tester.binding.setSurfaceSize(null));
+     await tester.binding.setSurfaceSize(const Size(411, 600));
+-    final profiles = [for (var index = 0; index < 30; index++) _subscription(index)];
++    final profiles = [
++      for (var index = 0; index < 30; index++) _subscription(index),
++    ];
+     await tester.pumpWidget(
+       UncontrolledProviderScope(
+         container: container,
+@@ -235,6 +260,7 @@ void main() {
+ Future<double> _measureCard(
+   WidgetTester tester, {
+   required SubscriptionHealthReader readHealth,
++  int variants = 0,
+ }) async {
+   await tester.binding.setSurfaceSize(const Size(411, 900));
+   addTearDown(() => tester.binding.setSurfaceSize(null));
+@@ -247,9 +273,20 @@ Future<double> _measureCard(
+         locale: const Locale('en'),
+         child: Scaffold(
+           body: ProfileItem(
+-            profile: _subscription(1),
++            profile: _subscription(1).copyWith(
++              subscriptionVariants: [
++                for (var i = 0; i < variants; i++)
++                  SubscriptionVariant(
++                    id: 'xray-$i',
++                    format: SimplePortalFormat.xray,
++                    userAgent: 'Example/$i',
++                    serverCount: 1,
++                  ),
++              ],
++            ),
+             groupValue: null,
+             onChanged: (_) {},
++            readVariantBody: (_, _) async => null,
+             readHealth: readHealth,
+           ),
+         ),
+@@ -257,7 +294,16 @@ Future<double> _measureCard(
+     ),
+   );
+   await tester.pump();
+-  final height = tester.getSize(find.byType(CommonCard)).height;
++  final card = tester.getRect(find.byType(CommonCard));
++  final height = card.height;
++  if (variants > 0) {
++    final last = tester.getRect(find.byKey(const Key('format-select-mihomo')));
++    final stub = tester.getRect(find.byKey(const Key('profile-qr-1')));
++    expect(last.bottom, lessThanOrEqualTo(stub.bottom));
++    expect(stub.bottom, lessThanOrEqualTo(card.bottom));
++    expect(find.byType(Checkbox), findsNWidgets(variants + 1));
++    expect(find.text('Simple mode'), findsOneWidget);
++  }
+   await tester.pumpWidget(const SizedBox.shrink());
+   return height;
+ }
+diff --git a/test/views/profiles/subscription_format_truthfulness_test.dart b/test/views/profiles/subscription_format_truthfulness_test.dart
+index c2a5e387..f13bea93 100644
+--- a/test/views/profiles/subscription_format_truthfulness_test.dart
++++ b/test/views/profiles/subscription_format_truthfulness_test.dart
+@@ -58,12 +58,8 @@ void main() {
+       ),
+     );
+ 
+-    expect(find.textContaining('Simple mode / WireGuard / '), findsOneWidget);
+-    expect(
+-      find.text('Simple mode'),
+-      findsNothing,
+-      reason: 'do not repeat the mode name',
+-    );
++    expect(find.text('Simple mode'), findsOneWidget);
++    expect(find.text('3 nodes WireGuard'), findsOneWidget);
+     expect(find.textContaining('WireGuard'), findsOneWidget);
+     expect(find.byKey(const Key('format-option-wireguard')), findsOneWidget);
+     // The Network slot must not be offered from a WireGuard document.
+@@ -158,7 +154,7 @@ void main() {
+       ),
+     );
+ 
+-    await tester.tap(find.byKey(const Key('format-info-mihomo')));
++    await tester.longPress(find.byKey(const Key('format-select-mihomo')));
+     await tester.pumpAndSettle();
+ 
+     expect(find.byType(AlertDialog), findsOneWidget);
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index 44e3901e..12b03406 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -38,7 +38,10 @@ Future<ProviderContainer> _pumpCard(
+   WidgetTester tester,
+   double width, {
+   double scale = 1,
++  Locale locale = const Locale('en'),
+   Profile? profile,
++  TicketConnectionReader readConnectedAt = readTicketConnection,
++  VariantBodyReader readVariantBody = readProfileVariantBody,
+ }) async {
+   await tester.binding.setSurfaceSize(Size(width, 900));
+   addTearDown(() => tester.binding.setSurfaceSize(null));
+@@ -48,7 +51,7 @@ Future<ProviderContainer> _pumpCard(
+     UncontrolledProviderScope(
+       container: container,
+       child: TestApp(
+-        locale: const Locale('en'),
++        locale: locale,
+         child: Scaffold(
+           body: Builder(
+             builder: (context) => MediaQuery(
+@@ -60,7 +63,10 @@ Future<ProviderContainer> _pumpCard(
+                   profile: profile ?? _profile(),
+                   groupValue: null,
+                   onChanged: (_) {},
++                  clock: () => DateTime(2027, 1, 12, 12),
+                   readHealth: _dual,
++                  readConnectedAt: readConnectedAt,
++                  readVariantBody: readVariantBody,
+                 ),
+               ),
+             ),
+@@ -74,26 +80,104 @@ Future<ProviderContainer> _pumpCard(
+ }
+ 
+ void main() {
+-  testWidgets('subscription row renders a fetched expiry, not an hourglass', (
++  testWidgets(
++    'ticket centers its name and single usage and expiry line above the QR',
++    (tester) async {
++      final date = DateTime(2027, 6, 15, 19);
++      final profile = _profile().copyWith(
++        label: 'portal-connect',
++        subscriptionInfo: SubscriptionInfo(
++          upload: 1 << 30,
++          download: 4 << 30,
++          total: 100 << 30,
++          expire: date.millisecondsSinceEpoch ~/ 1000,
++        ),
++      );
++      await _pumpCard(
++        tester,
++        411,
++        locale: const Locale('ru'),
++        profile: profile,
++      );
++      final summary = find.text('5/100гб, до 15.06.2027 (154 дня)');
++      expect(summary, findsOneWidget);
++      final card = tester.getRect(find.byType(CommonCard));
++      final title = tester.getRect(find.text('portal-connect'));
++      final traffic = tester.getRect(summary);
++      final qr = tester.getRect(find.byKey(const Key('profile-qr-42')));
++      final refresh = tester.getRect(
++        find.byKey(const Key('profile-refresh-42')),
++      );
++      final gear = tester.getRect(find.byKey(const Key('profile-settings-42')));
++      expect(title.center.dx, closeTo(card.center.dx, 1));
++      expect(traffic.center.dx, closeTo(card.center.dx, 1));
++      expect(title.bottom, lessThanOrEqualTo(traffic.top));
++      expect(traffic.bottom, lessThanOrEqualTo(qr.top));
++      expect(title.right, lessThanOrEqualTo(refresh.left));
++      expect(refresh.right, lessThanOrEqualTo(gear.left));
++      expect(refresh.center.dy, closeTo(gear.center.dy, 1));
++      expect(find.byType(LastUpdateTimeText), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets('each restore timestamp belongs to its own saved format', (
+     tester,
+   ) async {
+-    final seconds =
+-        DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/
+-        1000;
+     final profile = _profile().copyWith(
+-      subscriptionInfo: SubscriptionInfo.formHString(
+-        'upload=1; download=2; total=100; expire=$seconds',
+-      ),
++      subscriptionVariants: const [
++        SubscriptionVariant(
++          id: 'xray-0',
++          format: SimplePortalFormat.xray,
++          userAgent: 'happ/3.99',
++          serverCount: 7,
++        ),
++      ],
+     );
+-    await _pumpCard(tester, 411, profile: profile);
+-
+-    final date = profile.subscriptionInfo!.expireDate!;
+-    final printed =
+-        '${date.day.toString().padLeft(2, '0')}.'
+-        '${date.month.toString().padLeft(2, '0')}.${date.year}';
+-    expect(find.textContaining('Expires: $printed'), findsOneWidget);
+-    expect(find.textContaining('✅'), findsOneWidget);
+-    expect(find.textContaining('⏳'), findsNothing);
++    await _pumpCard(
++      tester,
++      411,
++      profile: profile,
++      locale: const Locale('ru'),
++      readVariantBody: (_, _) async => null,
++      readConnectedAt: (_, key, member) async => switch (key) {
++        'network:mihomo' => DateTime(2026, 12, 26, 16, 53),
++        'simple:xray:xray-0' => DateTime(2026, 12, 25, 19, 12),
++        _ => null,
++      },
++    );
++    final gear = find.byKey(const Key('profile-settings-42'));
++    await tester.pumpAndSettle();
++    expect(find.text('happ 3.99'), findsOneWidget);
++    expect(
++      find.textContaining('7 нод'),
++      findsNothing,
++      reason: 'Do not repeat a stale count from the UA record.',
++    );
++    final card = tester.getRect(find.byType(CommonCard));
++    await tester.tap(gear);
++    await tester.pumpAndSettle();
++    final rail = tester.getRect(find.byKey(const Key('profile-details-42')));
++    final qr = tester.getRect(find.byKey(const Key('profile-qr-42')));
++    expect(tester.getRect(find.byType(CommonCard)), card);
++    for (final (key, stamp) in [
++      ('xray-0', '25.12.2026 19:12'),
++      ('mihomo', '26.12.2026 16:53'),
++    ]) {
++      final target = find.byKey(Key('format-option-$key'));
++      final label = find.descendant(
++        of: target,
++        matching: find.text('последнее подключение:\n$stamp'),
++      );
++      final icon = tester.getRect(find.byKey(Key('format-restore-$key')));
++      final time = tester.getRect(label);
++      expect(icon.shortestSide, greaterThanOrEqualTo(48));
++      expect(icon.left, greaterThanOrEqualTo(qr.right));
++      expect(time.left, greaterThan(icon.center.dx));
++      expect(time.right, lessThanOrEqualTo(rail.left));
++      expect(qr.top, lessThanOrEqualTo(time.top));
++      expect(time.bottom, lessThanOrEqualTo(qr.bottom));
++    }
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+@@ -105,13 +189,14 @@ void main() {
+     final eye = tester.getRect(find.byKey(const Key('profile-qr-42')));
+     final name = tester.getRect(find.text('Example subscription'));
+     expect(eye.left, greaterThanOrEqualTo(card.left));
+-    expect(eye.right, lessThan(name.left));
++    expect(eye.top, greaterThanOrEqualTo(name.bottom));
+     final placeholder = find.byKey(const Key('profile-qr-placeholder'));
+     final toggle = find.byKey(const Key('profile-qr-toggle'));
+     expect(placeholder, findsOneWidget);
+     expect(find.byGlyph(AppGlyphs.qrCode), findsOneWidget);
+     expect(find.byGlyph(AppGlyphs.eye), findsOneWidget);
+     expect(tester.getSize(toggle).shortestSide, greaterThanOrEqualTo(48));
++    expect(tester.getCenter(toggle), eye.center);
+     expect(eye.width, greaterThanOrEqualTo(128));
+     expect(eye.width, greaterThanOrEqualTo(card.height * .45));
+     expect(find.byType(QrCodeView), findsNothing);
+@@ -121,7 +206,7 @@ void main() {
+     expect(find.byGlyph(AppGlyphs.eyeOff), findsOneWidget);
+     final qr = tester.getRect(find.byType(QrCodeView));
+     expect(qr.width, greaterThanOrEqualTo(128));
+-    expect(qr.width, qr.height);
++    expect(qr.width, closeTo(qr.height, .001));
+     expect(qr.overlaps(tester.getRect(toggle)), isFalse);
+     expect(tester.getRect(find.byType(CommonCard)), card);
+     await tester.tap(toggle);
+@@ -132,45 +217,42 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+-  testWidgets(
+-    'ticket checkboxes precede the entire mode / core / count label',
+-    (tester) async {
+-      await _pumpCard(tester, 411);
+-      for (final (key, label) in [
+-        ('mihomo', 'Portal network / Mihomo / 4'),
+-        ('xray', 'Simple mode / Xray / 3'),
+-      ]) {
+-        final checkbox = find.descendant(
+-          of: find.byKey(Key('format-option-$key')),
+-          matching: find.byType(Checkbox),
+-        );
+-        final box = tester.getRect(checkbox);
+-        final text = tester.getRect(find.textContaining(label));
+-        expect(box.right, lessThanOrEqualTo(text.left));
+-        expect(box.shortestSide, greaterThanOrEqualTo(48));
+-        expect(box.top, lessThan(text.bottom));
+-        expect(box.bottom, greaterThan(text.top));
+-        await tester.tap(checkbox);
+-        await tester.pump();
+-        expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+-      }
+-      await tester.pumpWidget(const SizedBox.shrink());
+-    },
+-  );
++  testWidgets('Simple then Network, each with a leading checkbox and a count', (
++    tester,
++  ) async {
++    await _pumpCard(tester, 411);
++    for (final (key, label) in [
++      ('mihomo', '4 nodes'),
++      ('xray', '3 nodes x-ray'),
++    ]) {
++      final checkbox = find.descendant(
++        of: find.byKey(Key('format-option-$key')),
++        matching: find.byType(Checkbox),
++      );
++      final box = tester.getRect(checkbox);
++      final text = tester.getRect(find.textContaining(label));
++      expect(box.right, lessThanOrEqualTo(text.left));
++      expect(box.shortestSide, greaterThanOrEqualTo(48));
++      expect(box.top, lessThan(text.bottom));
++      expect(box.bottom, greaterThan(text.top));
++      await tester.tap(checkbox);
++      await tester.pump();
++      expect(tester.widget<Checkbox>(checkbox).value, isTrue);
++    }
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
+ 
+   testWidgets(
+     'gear replaces assignments with restore and opens a four-action column',
+     (tester) async {
+       await _pumpCard(tester, 411);
+       expect(find.byType(Checkbox), findsNWidgets(2));
+-      expect(
+-        find.textContaining('Portal network / Mihomo / 4'),
+-        findsOneWidget,
+-      );
+-      expect(find.textContaining('Simple mode / Xray / 3'), findsOneWidget);
++      expect(find.textContaining('4 nodes'), findsOneWidget);
++      expect(find.textContaining('3 nodes x-ray'), findsOneWidget);
+       expect(find.byKey(const Key('profile-delete-42')), findsNothing);
+       await tester.tap(find.byKey(const Key('profile-settings-42')));
+       await tester.pump(const Duration(milliseconds: 350));
++      await tester.pumpAndSettle();
+       expect(find.byType(Checkbox), findsNothing);
+       expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
+       expect(find.byKey(const Key('format-restore-xray')), findsOneWidget);
+@@ -192,9 +274,20 @@ void main() {
+       final extend = tester.getRect(find.byKey(const Key('profile-extend-42')));
+       final delete = tester.getRect(find.byKey(const Key('profile-delete-42')));
+       final edit = tester.getRect(find.byKey(const Key('profile-edit-42')));
+-      expect(details.bottom, lessThanOrEqualTo(extend.top));
+-      expect(extend.bottom, lessThanOrEqualTo(delete.top));
+-      expect(delete.bottom, lessThanOrEqualTo(edit.top));
++      expect(details.bottom, lessThanOrEqualTo(edit.top));
++      expect(edit.bottom, lessThanOrEqualTo(delete.top));
++      expect(delete.bottom, lessThanOrEqualTo(extend.top));
++      expect(find.byKey(const Key('profile-refresh-42')), findsNothing);
++      expect(find.text('3 nodes x-ray'), findsNothing);
++      expect(find.textContaining('Last connected:'), findsNWidgets(2));
++      final summary = tester.getRect(
++        find.byKey(const Key('profile-summary-42')),
++      );
++      expect(details.top, greaterThanOrEqualTo(summary.bottom));
++      for (final stamp in find.textContaining('Last connected:').evaluate()) {
++        final rect = tester.getRect(find.byWidget(stamp.widget));
++        expect(rect.right, lessThanOrEqualTo(details.left));
++      }
+       await tester.tap(find.byKey(const Key('profile-settings-42')));
+       await tester.pump(const Duration(milliseconds: 350));
+       expect(find.byType(Checkbox), findsNWidgets(2));
+@@ -213,6 +306,14 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 600));
+       final card = tester.getRect(find.byType(CommonCard));
+       expect(card, original);
++      final actions = find.byKey(const Key('profile-edit-42'));
++      final menu = find
++          .ancestor(of: actions, matching: find.byType(SingleChildScrollView))
++          .first;
++      final firstRestore = tester.getRect(
++        find.byKey(const Key('format-restore-xray')),
++      );
++      expect(tester.getRect(menu).bottom, lessThanOrEqualTo(firstRestore.top));
+       expect(
+         tester.getSize(find.byKey(const Key('format-option-mihomo'))).height,
+         lessThan(700),
+@@ -257,10 +358,18 @@ void main() {
+         ],
+       );
+       await _pumpCard(tester, width, profile: profile);
+-      expect(find.textContaining('Client A'), findsOneWidget);
++      expect(find.text('Simple mode'), findsOneWidget);
++      expect(find.text('Client A'), findsOneWidget);
++      final heading = tester.getRect(find.text('Simple mode'));
++      expect(
++        heading.bottom,
++        lessThanOrEqualTo(
++          tester.getRect(find.byKey(const Key('format-select-xray-0'))).top,
++        ),
++      );
+       expect(find.textContaining('Client B'), findsOneWidget);
+       for (final id in ['xray-0', 'xray-1']) {
+-        expect(find.byKey(Key('format-info-$id')), findsOneWidget);
++        expect(find.byKey(Key('format-select-$id')), findsOneWidget);
+         expect(find.byKey(Key('format-restore-$id')), findsNothing);
+       }
+       await tester.tap(find.byKey(const Key('profile-settings-42')));
+@@ -289,13 +398,22 @@ void main() {
+     final simple = tester.getRect(find.byKey(const Key('format-select-xray')));
+     final refresh = tester.getRect(find.byKey(const Key('profile-refresh-42')));
+     final gear = tester.getRect(find.byKey(const Key('profile-settings-42')));
+-    expect(qr.right, lessThan(name.left));
+-    expect(name.top, lessThan(network.top));
+-    expect(network.bottom, lessThanOrEqualTo(simple.top));
++    expect(qr.right, lessThanOrEqualTo(simple.left));
++    expect(name.center.dx, closeTo(card.center.dx, 1));
++    expect(name.bottom, lessThanOrEqualTo(qr.top));
++    expect(simple.bottom, lessThanOrEqualTo(network.top));
+     expect(refresh.top, lessThan(network.top));
+     expect(gear.left, greaterThan(refresh.left));
+     expect(simple.right, lessThan(card.right));
+     expect(find.byType(Checkbox), findsNWidgets(2));
++    final summary = tester.getRect(find.byKey(const Key('profile-summary-42')));
++    await tester.tap(find.byKey(const Key('profile-settings-42')));
++    await tester.pumpAndSettle();
++    final details = tester.getRect(find.byKey(const Key('profile-details-42')));
++    expect(details.left, greaterThanOrEqualTo(summary.right));
++    expect(details.top, closeTo(gear.bottom, 6));
++    expect(details.top, lessThan(summary.bottom));
++    expect(tester.getRect(find.byType(CommonCard)), card);
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+@@ -316,8 +434,6 @@ void main() {
+     for (final key in const [
+       'format-select-mihomo',
+       'format-select-xray',
+-      'format-info-mihomo',
+-      'format-info-xray',
+       'profile-refresh-42',
+       'profile-qr-42',
+       'profile-settings-42',
+@@ -354,8 +470,6 @@ void main() {
+     for (final key in const [
+       'format-select-mihomo',
+       'format-select-xray',
+-      'format-info-mihomo',
+-      'format-info-xray',
+       'profile-refresh-42',
+       'profile-qr-42',
+       'profile-settings-42',
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+index 0c1f5502..dba7646a 100644
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -89,12 +89,11 @@ void main() {
+       );
+       await tester.pump();
+       await tester.pump();
+-      expect(find.textContaining('25 декабря 2026'), findsOneWidget);
+-      expect(find.textContaining('22:24'), findsOneWidget);
+       expect(
+-        find.textContaining('последнее время подключения / —'),
++        find.text('последнее подключение:\n25.12.2026 22:24'),
+         findsOneWidget,
+       );
++      expect(find.text('последнее подключение:\n—'), findsOneWidget);
+       expect(find.byType(Checkbox), findsNothing);
+       await tester.pumpWidget(const SizedBox.shrink());
+     },
+diff --git a/test/views/subscription_restore_test.dart b/test/views/subscription_restore_test.dart
+index 500834ac..fd29c674 100644
+--- a/test/views/subscription_restore_test.dart
++++ b/test/views/subscription_restore_test.dart
+@@ -177,7 +177,7 @@ void main() {
+         await Future<void>.delayed(const Duration(milliseconds: 100));
+       });
+       await tester.pump();
+-      expect(find.textContaining(' / Xray / 0 nodes'), findsNothing);
++      expect(find.textContaining('0 nodes x-ray'), findsNothing);
+       await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+       await tester.pump();
+       final ticketRestore = find.byKey(const Key('format-restore-xray'));
+diff --git a/test/widgets/profile_focus_test.dart b/test/widgets/profile_focus_test.dart
+index f9a1ddb7..9baff7a5 100644
+--- a/test/widgets/profile_focus_test.dart
++++ b/test/widgets/profile_focus_test.dart
+@@ -148,40 +148,39 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('a card shows its traffic under the title and its update time '
+-      'at the end, without an edit button', (tester) async {
+-    final file = Profile.normal(label: 'file');
+-    final url = urlProfile('url').copyWith(
+-      lastUpdateDate: DateTime.now().subtract(const Duration(minutes: 5)),
+-    );
+-    final container = await pumpProfiles(tester, profiles: [url, file]);
++  testWidgets(
++    'a ticket shows compact traffic and replaces refresh with progress',
++    (tester) async {
++      final file = Profile.normal(label: 'file');
++      final url = urlProfile('url').copyWith(
++        lastUpdateDate: DateTime.now().subtract(const Duration(minutes: 5)),
++      );
++      final container = await pumpProfiles(tester, profiles: [url, file]);
+ 
+-    expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
+-    expect(
+-      find.text(currentAppLocalizations.trafficLine('3KB / 4KB')),
+-      findsOneWidget,
+-    );
+-    expect(
+-      find.text(currentAppLocalizations.minutesAgoShort(5)),
+-      findsOneWidget,
+-    );
++      expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
++      expect(find.textContaining('3/4KB'), findsOneWidget);
++      expect(find.byKey(Key('profile-refresh-${url.id}')), findsOneWidget);
+ 
+-    container.read(updatingKeysProvider.notifier).start(url.updatingKey);
+-    await tester.pump();
+-    await tester.pump(const Duration(seconds: 1));
++      container.read(updatingKeysProvider.notifier).start(url.updatingKey);
++      await tester.pump();
++      await tester.pump(const Duration(seconds: 1));
+ 
+-    expect(find.text(currentAppLocalizations.minutesAgoShort(5)), findsNothing);
+-    expect(
+-      find.descendant(
+-        of: find.ancestor(
+-          of: find.text('url'),
+-          matching: find.byType(ProfileItem),
++      expect(
++        find.text(currentAppLocalizations.minutesAgoShort(5)),
++        findsNothing,
++      );
++      expect(
++        find.descendant(
++          of: find.ancestor(
++            of: find.text('url'),
++            matching: find.byType(ProfileItem),
++          ),
++          matching: find.byType(CommonCircleLoading),
+         ),
+-        matching: find.byType(CommonCircleLoading),
+-      ),
+-      findsOneWidget,
+-    );
+-  });
++        findsOneWidget,
++      );
++    },
++  );
+ 
+   testWidgets('a card without traffic names its source under the title and '
+       'has no subscription info button', (tester) async {

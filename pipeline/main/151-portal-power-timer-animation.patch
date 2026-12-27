@@ -1,0 +1,394 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 33ca750f..20fb03ab 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -746,8 +746,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+     return Stack(
+       children: [
+         page,
+-        if (_showScrollToggle &&
+-            !tourScrollLocked.value &&
++        if (!tourScrollLocked.value &&
+             getProfilesColumns(
+                   MediaQuery.sizeOf(context).width - padding.horizontal,
+                   spacing: 16,
+@@ -757,21 +756,117 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+           Positioned(
+             right: _heroSide,
+             bottom: 16 + MediaQuery.paddingOf(context).bottom,
+-            child: const _FloatingPortalToggle(),
++            child: _PortalToggleReveal(visible: _showScrollToggle),
+           ),
+       ],
+     );
+   }
+ }
+ 
+-class _FloatingPortalToggle extends ConsumerWidget {
+-  const _FloatingPortalToggle();
++/// Keep a single control through a scroll reversal. When dismissed, unmount
++/// the consumer as well as the symbol so the clock and counters go quiet.
++class _PortalToggleReveal extends ConsumerStatefulWidget {
++  const _PortalToggleReveal({required this.visible});
++
++  final bool visible;
+ 
+   @override
+-  Widget build(BuildContext context, WidgetRef ref) {
++  ConsumerState<_PortalToggleReveal> createState() =>
++      _PortalToggleRevealState();
++}
++
++class _PortalToggleRevealState extends ConsumerState<_PortalToggleReveal>
++    with SingleTickerProviderStateMixin {
++  late final AnimationController _controller;
++  late final _progress = _controller.drive(CurveTween(curve: Curves.easeInOut));
++  bool _animate = false;
++
++  @override
++  void initState() {
++    super.initState();
++    _controller = AnimationController(
++      vsync: this,
++      duration: const Duration(milliseconds: 200),
++      reverseDuration: const Duration(milliseconds: 160),
++      value: widget.visible ? 1 : 0,
++    );
++  }
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    _animate = PortalVisualFocusScope.isActiveOf(context);
++    if (!_animate) _controller.value = widget.visible ? 1 : 0;
++  }
++
++  @override
++  void didUpdateWidget(_PortalToggleReveal oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (widget.visible == oldWidget.visible) return;
++    if (!_animate) {
++      _controller.value = widget.visible ? 1 : 0;
++    } else if (widget.visible) {
++      _controller.forward();
++    } else {
++      _controller.reverse();
++    }
++  }
++
++  // Reuse the reveal for a short dip on a new portal or connection phase.
++  // Reversing a scroll cancels this future; data updates never trigger it.
++  void _pulse() {
++    if (!_animate || !widget.visible || _controller.isAnimating) return;
++    _controller.animateTo(.55, duration: const Duration(milliseconds: 90)).then(
++      (_) {
++        if (mounted && widget.visible && _animate) _controller.forward();
++      },
++    );
++  }
++
++  @override
++  void dispose() {
++    _controller.dispose();
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) {
+     if (!PortalVisualFocusScope.dataVisibleOf(context)) {
+       return const SizedBox.shrink();
+     }
++    if (widget.visible && _animate) {
++      ref.listen(portalPowerPhaseProvider, (_, _) => _pulse());
++      ref.listen(
++        patchClashConfigProvider.select((s) => s.mode),
++        (_, _) => _pulse(),
++      );
++    }
++    return AnimatedBuilder(
++      animation: _controller,
++      builder: (_, child) => !widget.visible && _controller.isDismissed
++          ? const SizedBox.shrink()
++          : child!,
++      child: IgnorePointer(
++        ignoring: !widget.visible,
++        child: ExcludeFocus(
++          excluding: !widget.visible,
++          child: ExcludeSemantics(
++            excluding: !widget.visible,
++            child: _FloatingPortalToggle(progress: _progress),
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++class _FloatingPortalToggle extends ConsumerWidget {
++  const _FloatingPortalToggle({required this.progress});
++
++  final Animation<double> progress;
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
+     final strings = context.appLocalizations;
+     final running = ref.watch(isStartProvider);
+     final phase = ref.watch(portalPowerPhaseProvider);
+@@ -780,7 +875,12 @@ class _FloatingPortalToggle extends ConsumerWidget {
+     if (phase == PortalPowerPhase.connected) {
+       // Leave both counters and full precision available to screen readers.
+       final time = getTimeText(ref.watch(runTimeProvider));
+-      clock = time.substring(0, time.lastIndexOf(':'));
++      // Never truncate seconds: HH:MM would look frozen for the first minute.
++      clock = time.startsWith('00:')
++          ? time.substring(3)
++          : time.startsWith('0')
++          ? time.substring(1)
++          : time;
+       final total = ref.watch(totalTrafficProvider);
+       status =
+           '${strings.inPortal}, $time, '
+@@ -810,9 +910,15 @@ class _FloatingPortalToggle extends ConsumerWidget {
+         label: running ? strings.closePortal : strings.openPortal,
+         value: status,
+         excludeSemantics: true,
+-        child: RepaintBoundary(
+-          key: const ValueKey('portal-scroll-symbol'),
+-          child: _MiniPortal(phase: phase, clock: clock),
++        child: FadeTransition(
++          opacity: progress,
++          child: ScaleTransition(
++            scale: progress.drive(Tween(begin: .8, end: 1.0)),
++            child: RepaintBoundary(
++              key: const ValueKey('portal-scroll-symbol'),
++              child: _MiniPortal(phase: phase, clock: clock),
++            ),
++          ),
+         ),
+       ),
+     );
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index f98e8a67..2f26c389 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -2127,6 +2127,8 @@ void main() {
+     expect(container.read(isStartProvider), isTrue);
+     heroScroll.jumpTo(0);
+     await tester.pump();
++    expect(fab.hitTestable(), findsNothing);
++    await tester.pump(const Duration(milliseconds: 200));
+     expect(fab, findsNothing, reason: 'returning to hero hides the toggle');
+     heroScroll.jumpTo(650);
+     await tester.pump();
+@@ -2167,6 +2169,170 @@ void main() {
+     return find.byKey(const ValueKey('portal-scroll-toggle'));
+   }
+ 
++  testWidgets(
++    'scroll toggle ticks each second from the live session after Starting',
++    (tester) async {
++      final fab = await pumpScrollToggle(tester);
++      final previous = portalRuntime.status.value;
++      addTearDown(() => portalRuntime.status.value = previous);
++      Finder clock(String time) =>
++          find.descendant(of: fab, matching: find.text(time));
++      portalRuntime.status.value = const PortalRuntimeStatus(
++        generation: 2,
++        phase: 'Starting',
++      );
++      await tester.pump();
++      expect(tester.getSemantics(fab).value, 'Connecting…');
++      expect(clock('00:00'), findsNothing);
++      final elapsed = container.read(runTimeProvider.notifier);
++      elapsed.value = 0;
++      portalRuntime.status.value = const PortalRuntimeStatus(
++        generation: 2,
++        phase: 'Active',
++        owner: PortalOwner.mihomo,
++      );
++      await tester.pump();
++      expect(clock('00:00'), findsOneWidget);
++      // Feed the same millisecond bank as SetupAction from Flutter's fake clock.
++      // Nothing else (traffic, mode, owner or scroll) changes between ticks.
++      final tick = Timer.periodic(const Duration(seconds: 1), (_) {
++        elapsed.value = elapsed.value! + 1000;
++      });
++      try {
++        for (final expected in ['00:01', '00:02', '00:03']) {
++          await tester.pump(const Duration(seconds: 1));
++          expect(tester.getSemantics(fab).value, contains('00:$expected'));
++          expect(clock(expected), findsOneWidget);
++        }
++        elapsed.value = 3599000;
++        await tester.pump();
++        expect(clock('59:59'), findsOneWidget);
++        await tester.pump(const Duration(seconds: 1));
++        expect(clock('1:00:00'), findsOneWidget);
++        await tester.pump(const Duration(seconds: 1));
++        expect(clock('1:00:01'), findsOneWidget);
++      } finally {
++        tick.cancel();
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump(const Duration(milliseconds: 500));
++      }
++    },
++  );
++
++  double symbolScale(WidgetTester tester) {
++    final box = tester.renderObject<RenderBox>(
++      find.byKey(const ValueKey('portal-scroll-symbol')),
++    );
++    return box.getTransformTo(null).entry(0, 0);
++  }
++
++  testWidgets('scroll toggle grows, reverses and shrinks before removal', (
++    tester,
++  ) async {
++    final fab = await pumpScrollToggle(tester);
++    expect(symbolScale(tester), closeTo(.8, .001));
++    await tester.pump(const Duration(milliseconds: 80));
++    final entering = symbolScale(tester);
++    expect(entering, inExclusiveRange(.8, 1.0));
++    expect(tester.getRect(fab).size, const Size.square(48));
++    await tester.pump(const Duration(milliseconds: 200));
++    expect(symbolScale(tester), 1.0);
++    heroScroll.jumpTo(0);
++    await tester.pump();
++    expect(fab.hitTestable(), findsNothing);
++    await tester.pump(const Duration(milliseconds: 80));
++    final exiting = symbolScale(tester);
++    expect(exiting, inExclusiveRange(.8, 1.0));
++    heroScroll.jumpTo(650);
++    await tester.pump();
++    expect(symbolScale(tester), closeTo(exiting, .001));
++    await tester.pump(const Duration(milliseconds: 60));
++    expect(symbolScale(tester), greaterThan(exiting));
++    heroScroll.jumpTo(0);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 250));
++    expect(fab, findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('scroll toggle scales for phase and mode, not data ticks', (
++    tester,
++  ) async {
++    final fab = await pumpScrollToggle(tester);
++    await tester.pump(const Duration(milliseconds: 300));
++    final symbol = find.byKey(const ValueKey('portal-scroll-symbol'));
++    Future<void> checkPulse() async {
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 96));
++      expect(symbol, findsOneWidget);
++      final shrunken = symbolScale(tester);
++      expect(shrunken, inExclusiveRange(.8, 1.0));
++      // The return leg gets its own first vsync after the dip completes.
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 45));
++      expect(symbolScale(tester), inExclusiveRange(shrunken, 1.0));
++      await tester.pump(const Duration(milliseconds: 55));
++      expect(symbolScale(tester), 1.0);
++    }
++
++    await tester.tap(fab);
++    await checkPulse();
++    await tester.tap(fab);
++    await checkPulse();
++    container.read(runTimeProvider.notifier).value = 3723000;
++    container.read(totalTrafficProvider.notifier).value = const Traffic(
++      down: 2048,
++    );
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 80));
++    expect(symbolScale(tester), 1.0);
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalSimpleIntroSeen: true));
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    await checkPulse();
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('scroll toggle cancels the reveal when the dashboard is hidden', (
++    tester,
++  ) async {
++    final fab = await pumpScrollToggle(tester);
++    await tester.pump(const Duration(milliseconds: 60));
++    final fade = tester
++        .widget<FadeTransition>(
++          find.descendant(of: fab, matching: find.byType(FadeTransition)).first,
++        )
++        .opacity;
++    expect(fade.value, inExclusiveRange(0.0, 1.0));
++    final window = container.read(portalWindowVisualProvider.notifier);
++    window.setVisible(false);
++    await tester.pump();
++    await tester.pump();
++    expect(fab, findsNothing);
++    var ticks = 0;
++    void count() => ticks++;
++    fade.addListener(count);
++    container.read(runTimeProvider.notifier).value = 61000;
++    await tester.pump(const Duration(seconds: 1));
++    expect(ticks, 0);
++    fade.removeListener(count);
++    window.setVisible(true);
++    await tester.pump();
++    await tester.pump();
++    expect(symbolScale(tester), 1.0);
++    expect(
++      find.descendant(of: fab, matching: find.text('01:01')),
++      findsOneWidget,
++    );
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
+   testWidgets(
+     'scroll toggle is just the gateway symbol with a compact connected clock',
+     (tester) async {
+@@ -2194,7 +2360,7 @@ void main() {
+       expect(tester.getSize(fab), const Size.square(48));
+       final text = find.descendant(of: fab, matching: find.byType(Text));
+       expect(text, findsOneWidget);
+-      expect(inside('01:02'), findsOneWidget);
++      expect(inside('1:02:03'), findsOneWidget);
+       expect(
+         find.descendant(of: fab, matching: find.byType(Tooltip)),
+         findsNothing,
+@@ -2205,7 +2371,7 @@ void main() {
+         up: 1024,
+       );
+       await tester.pump();
+-      expect(inside('01:03'), findsOneWidget);
++      expect(inside('1:03:04'), findsOneWidget);
+       expect(
+         tester.getSemantics(fab).value,
+         contains('Download ${3072.traffic.show}'),
+@@ -2312,6 +2478,13 @@ void main() {
+     );
+     await tester.pump(const Duration(milliseconds: 600));
+     expect(tester.getSemantics(fab).value, 'Подключение…');
++    expect(symbolScale(tester), 1.0);
++    heroScroll.jumpTo(0);
++    await tester.pump();
++    expect(fab, findsNothing);
++    heroScroll.jumpTo(650);
++    await tester.pump();
++    expect(symbolScale(tester), 1.0);
+     expect(
+       find.descendant(
+         of: fab,
+@@ -2399,6 +2572,8 @@ void main() {
+       }))!;
+     }
+ 
++    // A fully transparent first reveal frame does not paint its subtree.
++    await tester.pump(const Duration(milliseconds: 250));
+     final on = await sample();
+     expect(on.top, greaterThan(230));
+     await tester.tap(fab);

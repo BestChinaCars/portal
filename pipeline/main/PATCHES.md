@@ -590,3 +590,27 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 340 (pipeline-only)
 
 - Requirement: R-MAIN-109. PATCH 339 -> 340; VERSION 0.8.03; Android versionCode 2026127340.
+
+## 151-portal-power-timer-animation.patch
+
+- Requirement: R-MAIN-110: owner 28 Dec 03:02/03:05 — timer frozen at 00:00; П appears/disappears with scale animation.
+- Title: Corner power button: timer shows MM:SS / H:MM:SS (seconds were discarded → frozen 00:00) and П scales in/out on show/hide and state changes
+
+## 152-portal-agent-api-defaults.patch
+
+- Requirement: R-MAIN-111: owner 28 Dec 02:46 — API must be on by default with a settings checkbox, not a build flag.
+- Title: Portal Agent API: always compiled (no build flag); Settings → Other → Agent access checkbox (default off) starts/stops access and pairing
+
+## 153-subscription-ticket-card-v3.patch
+
+- Requirement: R-MAIN-112: owner 28 Dec 03:02/03:04 — card layout spec.
+- Title: Subscription ticket v3 per owner ASCII: centered title and traffic/expiry/days line, full-height QR column with eye toggle, Simple before Mihomo, checkboxes before node counts, gear right-side column (информация/редактировать/удалить/расширить), restore icons and per-format last-connected dates
+
+## 154-dashboard-unpin-mode-row.patch
+
+- Requirement: R-MAIN-113: owner 28 Dec 03:04/03:06 — roll back the sticky row completely.
+- Title: Dashboard: remove the pinned header (mode selector/filter strip scroll with the page again); keep the floating Portal button and one-selected filter tile rule
+
+## Release driver patch 341 (pipeline-only)
+
+- Requirement: R-MAIN-114. PATCH 340 -> 341; VERSION 0.8.03; Android versionCode 2026127341.

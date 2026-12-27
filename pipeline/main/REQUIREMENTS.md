@@ -627,3 +627,23 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-109: Advance the release driver to patch 340
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127340.
+
+## R-MAIN-110: owner 28 Dec 03:02/03:05 — timer frozen at 00:00; П appears/disappears with scale animation.
+
+- Status: patch 151; portal-power-timer-animation.
+
+## R-MAIN-111: owner 28 Dec 02:46 — API must be on by default with a settings checkbox, not a build flag.
+
+- Status: patch 152; portal-agent-api-defaults.
+
+## R-MAIN-112: owner 28 Dec 03:02/03:04 — card layout spec.
+
+- Status: patch 153; subscription-ticket-card-v3.
+
+## R-MAIN-113: owner 28 Dec 03:04/03:06 — roll back the sticky row completely.
+
+- Status: patch 154; dashboard-unpin-mode-row.
+
+## R-MAIN-114: Advance the release driver to patch 341
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127341.
