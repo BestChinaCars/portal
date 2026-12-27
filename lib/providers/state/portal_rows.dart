@@ -410,14 +410,107 @@ typedef PortalShown = ({Group? group, String source, RowsOwner owner});
 
 /// Validate the Network shape before publishing saved rows. This removes the
 /// need for a second asynchronous file read in the list widget.
-List<PortalRow> validatedPortalRows(String body) {
+List<PortalRow> validatedPortalRows(String body, {String? groupName}) {
   if (body.trim().isEmpty) return const [];
   try {
     final document = loadYaml(body);
     if (engineFormatProblem(document) != null) return const [];
+    if (groupName != null && document is Map) {
+      final groups = document['proxy-groups'];
+      if (groups is! List) return const [];
+      for (final group in groups) {
+        if (group is! Map || '${group['name'] ?? ''}'.trim() != groupName) {
+          continue;
+        }
+        if (group['proxies'] is! List || (group['proxies'] as List).isEmpty) {
+          return const [];
+        }
+        return parsePortalRows(body, parsed: {
+          'proxy-groups': [group],
+          'proxies': document['proxies'],
+        });
+      }
+      return const [];
+    }
     return parsePortalRows(body, parsed: document);
   } catch (_) {
     return const [];
+  }
+}
+
+/// A boot-time snapshot of the selected Network document. Unlike the asynchronous file
+/// provider, this is ready before the first dashboard frame and survives refresh rebuilds.
+/// It is scoped to the container and keyed by profile and group.
+class PortalSavedRowsNotifier extends Notifier<Map<String, List<PortalRow>>> {
+  @override
+  Map<String, List<PortalRow>> build() => const {};
+
+  void remember(int profileId, String? groupName, List<PortalRow> rows) {
+    if (rows.isNotEmpty) state = {...state, '$profileId:$groupName': rows};
+  }
+}
+
+final portalSavedRowsProvider =
+    NotifierProvider<PortalSavedRowsNotifier, Map<String, List<PortalRow>>>(
+        PortalSavedRowsNotifier.new);
+
+/// Prime the existing saved projections before showing the window; never wait for
+/// the core, network, or a subscription refresh to publish either mode's rows.
+Future<void> primePortalSavedRows(ProviderContainer container, Profile profile) async {
+  try {
+    final file = await profile.file;
+    if (await file.exists()) {
+      final body = await file.readAsString();
+      final document = loadYaml(body);
+      if (engineFormatProblem(document) == null && document is Map) {
+        final saved = container.read(portalSavedRowsProvider.notifier);
+        saved.remember(profile.id, null, parsePortalRows(body, parsed: document));
+        final groups = document['proxy-groups'];
+        if (groups is List) {
+          for (final group in groups) {
+            if (group is! Map || group['proxies'] is! List) continue;
+            final name = '${group['name'] ?? ''}'.trim();
+            if (name.isEmpty) continue;
+            saved.remember(
+              profile.id,
+              name,
+              parsePortalRows(body, parsed: {
+                'proxy-groups': [group],
+                'proxies': document['proxies'],
+              }),
+            );
+          }
+        }
+      }
+    }
+  } catch (_) {
+    // Keep an unreadable Network document out of the list.
+  }
+  final slots = container.read(portalProfileSlotsProvider);
+  if (slots.simpleProfileId != profile.id ||
+      slots.simpleProfileFormat != SimplePortalFormat.xray) {
+    return;
+  }
+  try {
+    final variant = profile.simpleVariantFor(slots.simpleProfileVariantId);
+    final body = variant != null
+        ? await profile.readVariantFormat(variant)
+        : slots.simpleProfileVariantId == null &&
+              profile.subscriptionVariants.isEmpty
+        ? await profile.readXrayFormat()
+        : null;
+    if (body == null) {
+      return;
+    }
+    final parsed = parseXraySubscriptionResult(body);
+    if (parsed.ok) {
+      container.read(portalChildRowsProvider.notifier).remember(
+        profileId: '${profile.id}',
+        servers: parsed.servers,
+      );
+    }
+  } catch (_) {
+    // The live Xray provider may still answer; never borrow Network rows here.
   }
 }
 
@@ -426,10 +519,11 @@ final profilePortalRowsProvider =
     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
   final profile = ref.watch(currentProfileProvider);
   if (profile == null) return const [];
+  final groupName = portalGroupFor(ref.watch(appSettingProvider), profile.id, false);
   try {
     final file = await profile.file;
     if (!await file.exists()) return const [];
-    return validatedPortalRows(await file.readAsString());
+    return validatedPortalRows(await file.readAsString(), groupName: groupName);
   } catch (_) {
     // An unreadable profile is not a list of servers; the caller keeps what it had.
     return const [];
