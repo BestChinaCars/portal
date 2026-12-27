@@ -238,10 +238,9 @@ void main() {
     );
     window.setFocused(false);
     await tester.pump();
-    final frozen = frame(tester).time;
+    final blurred = frame(tester).time;
     await tester.pump(const Duration(seconds: 2));
-    expect(frame(tester).time, frozen);
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(frame(tester).time, greaterThan(blurred));
     window.setFocused(true);
     await tester.pump();
     await tester.pumpWidget(host(on: true));

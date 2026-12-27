@@ -15,7 +15,8 @@ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show debugOnProfilePaint;
@@ -1603,9 +1604,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('one shared gate stops circuit timer and portal ticker', (
+  testWidgets('one shared gate keeps circuit timer and portal ticker alive on desktop blur', (
     tester,
   ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -1655,21 +1657,22 @@ void main() {
           final firedWhileFocused = periodicFired;
           expect(firedWhileFocused, greaterThanOrEqualTo(1));
 
-          // Window blur: both the gateway ticker and the 1s expiry timer stop
-          // at once, and no hidden timer keeps firing behind the window.
+          // Blur and desktop `inactive` leave both clocks running while the
+          // native window remains visible.
           container.read(portalWindowVisualProvider.notifier).setFocused(false);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
           await tester.pump();
-          expect(tester.binding.transientCallbackCount, 0);
+          expect(tester.binding.transientCallbackCount, greaterThan(0));
           final createdBeforeBlur = periodicCreated;
           await tester.pump(const Duration(seconds: 3));
-          expect(periodicFired, firedWhileFocused);
+          expect(periodicFired, greaterThan(firedWhileFocused));
           expect(periodicCreated, createdBeforeBlur);
 
-          // Focus returns: both resume, still through the single scope.
+          // Focus returns: neither clock needs a restart.
           container.read(portalWindowVisualProvider.notifier).setFocused(true);
           await tester.pump();
           expect(tester.binding.transientCallbackCount, greaterThan(0));
-          expect(periodicCreated, createdBeforeBlur + 1);
+          expect(periodicCreated, createdBeforeBlur);
           await tester.pump(const Duration(seconds: 2));
           expect(periodicFired, greaterThan(firedWhileFocused));
         },
@@ -1685,9 +1688,11 @@ void main() {
         ),
       );
     } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       await tester.pump(const Duration(milliseconds: 1));
+      debugDefaultTargetPlatformOverride = null;
     }
   });
 
@@ -2508,7 +2513,7 @@ void main() {
         debugOnRebuildDirtyWidget = null;
         debugOnProfilePaint = null;
       });
-      for (final hidden in ['blur', 'minimize']) {
+      for (final hidden in ['hide', 'minimize']) {
         final container = ProviderContainer();
         addTearDown(container.dispose);
         var now = DateTime.now();
@@ -2589,12 +2594,12 @@ void main() {
             // hidden captureImage is not a valid baseline.
             final cachedBeforeHide = await snapshot();
 
-            // Close the one shared visual gate: blurred window or minimized
-            // window. No timer/ticker may remain, and the circuit is static.
-            if (hidden == 'blur') {
+            // Close the shared visual gate: hidden or minimized window.
+            // No timer/ticker may remain, and the circuit is static.
+            if (hidden == 'hide') {
               container
                   .read(portalWindowVisualProvider.notifier)
-                  .setFocused(false);
+                  .setVisible(false);
             } else {
               container
                   .read(portalWindowVisualProvider.notifier)
@@ -2662,10 +2667,10 @@ void main() {
 
             // Reopening reads the newest ledger state at once and resumes both
             // the packet ticker and the one-second refresh timer.
-            if (hidden == 'blur') {
+            if (hidden == 'hide') {
               container
                   .read(portalWindowVisualProvider.notifier)
-                  .setFocused(true);
+                  .setVisible(true);
             } else {
               container
                   .read(portalWindowVisualProvider.notifier)

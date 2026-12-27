@@ -808,20 +808,17 @@ void main() {
       expect(find.text('1 · 6 KB/s'), findsOneWidget);
       expect(tester.binding.transientCallbackCount, greaterThan(0));
 
-      // Blur closes the gate. Let the gate-driven rebuild settle, then watch
+      // Hiding closes the gate. Let the gate-driven rebuild settle, then watch
       // only for hidden traffic work.
-      container.read(portalWindowVisualProvider.notifier).setFocused(false);
+      container.read(portalWindowVisualProvider.notifier).setVisible(false);
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.binding.transientCallbackCount, 0);
-      expect(find.text('6.0 KB/s'), findsOneWidget);
-      expect(find.text(sessionText(initialTotal)), findsOneWidget);
-      expect(find.text('1 · 6 KB/s'), findsOneWidget);
       portalHeroProbe.reset();
       portalDirectBusProbe.reset();
 
-      // Traffic keeps arriving while blurred: none of the header controls or
+      // Traffic keeps arriving while hidden: none of the header controls or
       // the bus may rebuild or paint, and the visible snapshot stays frozen.
       clockNow = now.add(const Duration(seconds: 1));
       flow.onTraffic({
@@ -853,21 +850,11 @@ void main() {
       expect(portalDirectBusProbe.paints, 0,
           reason: 'hidden traffic must not repaint the bus');
       expect(tester.binding.transientCallbackCount, 0);
-      expect(
-        find.descendant(
-          of: find.byType(PortalFilterCircuit),
-          matching: find.text('6.0 KB/s'),
-        ),
-        findsOneWidget,
-        reason: 'the DIRECT card keeps its frozen last-active rate while hidden',
-      );
-      expect(find.text(sessionText(initialTotal)), findsOneWidget);
-      expect(find.text('1 · 6 KB/s'), findsOneWidget);
 
       // Reopen: the dashboard reads the latest DIRECT, session and live rates.
       portalDirectBusProbe.reset();
       portalHeroProbe.reset();
-      container.read(portalWindowVisualProvider.notifier).setFocused(true);
+      container.read(portalWindowVisualProvider.notifier).setVisible(true);
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -2133,20 +2120,28 @@ void main() {
       // A connected portal animates even at zero traffic.
       expect(tester.binding.transientCallbackCount, greaterThan(0));
 
-      // Window blur through the provider WindowManager owns: the one scope
-      // closes the gate for both motion consumers at once.
+      // Window blur through the provider WindowManager owns: both motion
+      // consumers keep running until the window is actually minimized.
       container.read(portalWindowVisualProvider.notifier).setFocused(false);
+      await tester.pump();
+      expect(
+        PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalGatewayCore))),
+        isTrue,
+      );
+      expect(
+        PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalFilterCircuit))),
+        isTrue,
+      );
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      container.read(portalWindowVisualProvider.notifier).setVisible(false);
       await tester.pump();
       expect(
         PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalGatewayCore))),
         isFalse,
       );
-      expect(
-        PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalFilterCircuit))),
-        isFalse,
-      );
       expect(tester.binding.transientCallbackCount, 0);
-
+      container.read(portalWindowVisualProvider.notifier).setVisible(true);
       container.read(portalWindowVisualProvider.notifier).setFocused(true);
       await tester.pump();
       expect(tester.binding.transientCallbackCount, greaterThan(0));

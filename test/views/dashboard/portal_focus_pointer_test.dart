@@ -778,9 +778,9 @@ void main() {
         reason: 'the particle ticker stays off across time under reduced motion',
       );
 
-      // Hidden screen: background traffic must not wake the circuit; refocus
+      // Hidden screen: background traffic must not wake the circuit; restore
       // reads the newest ledger state at once.
-      container.read(portalWindowVisualProvider.notifier).setFocused(false);
+      container.read(portalWindowVisualProvider.notifier).setVisible(false);
       await tester.pump();
       expect(tester.binding.transientCallbackCount, 0);
       now = now.add(const Duration(seconds: 1));
@@ -794,7 +794,7 @@ void main() {
         reason: 'blurred circuit must not wake for hidden traffic',
       );
       expect(find.text('↑ 8.0 · ↓ 0.0 KB/s'), findsNothing);
-      container.read(portalWindowVisualProvider.notifier).setFocused(true);
+      container.read(portalWindowVisualProvider.notifier).setVisible(true);
       await tester.pump();
       expect(
         find.text('↑ 8.0 · ↓ 0.0 KB/s'),

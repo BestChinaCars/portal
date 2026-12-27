@@ -16,7 +16,7 @@ import '../../helpers/glyph_finders.dart';
 
 /// The gateway runs its endless clock only while the shared visual gate is
 /// open: foreground/resumed app, a window visual provider reporting a
-/// visible AND focused native window, the dashboard active and uncovered,
+/// visible native window (desktop focus is not required), the dashboard active and uncovered,
 /// tickers enabled, reduced motion off. An idle dark portal never ticks.
 /// `transientCallbackCount` is the probe: a widget may paint nothing while
 /// still registering frame callbacks, so a stopped picture must drop them
@@ -169,7 +169,7 @@ void main() {
     }
   });
 
-  testWidgets('window blur stops gateway frames until focus returns', (
+  testWidgets('window blur keeps gateway frames running', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -178,10 +178,10 @@ void main() {
       await _mount(tester, _hosted(container));
       expect(tester.binding.transientCallbackCount, greaterThan(0));
 
-      // A visible but unfocused window must not animate.
+      // A visible but unfocused window continues to animate.
       _blur(container);
       await tester.pump();
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
 
       _focus(container);
       await tester.pump();
@@ -416,8 +416,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.binding.transientCallbackCount, greaterThan(0));
 
-      // The window loses focus mid-iris: everything stops on that frame.
-      _blur(container);
+      // Minimize mid-iris: everything stops on that frame.
+      _hide(container);
       await tester.pump();
       expect(tester.binding.transientCallbackCount, 0);
 
@@ -425,7 +425,7 @@ void main() {
       // the gate reopens after it ended: the final frame must be the plain
       // off state, not the stale iris ring frozen mid-transition.
       now += 5000;
-      _focus(container);
+      _show(container);
       await tester.pump();
       await tester.pump();
       expect(tester.binding.transientCallbackCount, 0);
@@ -437,7 +437,7 @@ void main() {
     }
   });
 
-  testWidgets('endless phase never rewinds across focus and visibility pauses', (
+  testWidgets('endless phase keeps moving on blur and never rewinds across visibility pauses', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -528,10 +528,13 @@ void main() {
         phase = advanced;
       }
 
-      await pauseAndResume(
-        () async => _blur(container),
-        () async => _focus(container),
-      );
+      _blur(container);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(_gatewayTurn(tester), greaterThan(phase));
+      _focus(container);
+      await tester.pump();
+      phase = _gatewayTurn(tester);
       await pauseAndResume(
         () async => _hide(container),
         () async => _show(container),
@@ -568,7 +571,7 @@ void main() {
     }
   });
 
-  testWidgets('losing focus blurs the lit portal instead of freezing it sharply', (
+  testWidgets('losing focus leaves the lit portal animating sharply', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -578,20 +581,17 @@ void main() {
       expect(tester.binding.transientCallbackCount, greaterThan(0));
       expect(find.byType(ImageFiltered), findsNothing);
 
-      // Window blur: the gate closes, the clock stops, and the portal turns
-      // into one static out-of-focus picture instead of a frozen frame.
+      // A visible desktop blur is not a motion gate or a dimmed layer.
       _blur(container);
       await tester.pump();
-      expect(tester.binding.transientCallbackCount, 0);
-      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(find.byType(ImageFiltered), findsNothing);
 
-      // The blur is one static layer: time spent unfocused must neither
-      // drop it nor wake any clock.
       await tester.pump(const Duration(seconds: 5));
-      expect(find.byType(ImageFiltered), findsOneWidget);
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
 
-      // Refocus: unblur and resume the endless clock.
+      // Refocus: the same endless clock continues.
       _focus(container);
       await tester.pump();
       expect(tester.binding.transientCallbackCount, greaterThan(0));
@@ -737,7 +737,7 @@ void main() {
     }
   });
 
-  testWidgets('a visible unfocused window keeps one static blurred layer', (
+  testWidgets('a visible unfocused window keeps animating without blur', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -749,15 +749,13 @@ void main() {
 
       _blur(container);
       await tester.pump();
-      expect(tester.binding.transientCallbackCount, 0);
-      expect(find.byType(ImageFiltered), findsOneWidget);
-      expect(_gatewayTurn(tester), before);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(find.byType(ImageFiltered), findsNothing);
 
-      // Unfocused time must neither drop the blur nor wake the clock.
       await tester.pump(const Duration(seconds: 5));
-      expect(find.byType(ImageFiltered), findsOneWidget);
-      expect(tester.binding.transientCallbackCount, 0);
-      expect(_gatewayTurn(tester), before);
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      expect(_gatewayTurn(tester), greaterThan(before));
 
       _focus(container);
       await tester.pump();
@@ -862,7 +860,7 @@ void main() {
     }
   });
 
-  testWidgets('an unfocused portal creates and fires no periodic timers', (
+  testWidgets('a visible unfocused portal has frames but owns no periodic timer', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -879,13 +877,13 @@ void main() {
 
           _blur(container);
           await tester.pump();
-          expect(tester.binding.transientCallbackCount, 0);
+          expect(tester.binding.transientCallbackCount, greaterThan(0));
           await tester.pump(const Duration(seconds: 30));
           await tester.pump(const Duration(seconds: 30));
           expect(fired, isEmpty,
-              reason: 'no periodic callback may wake a blurred portal');
+              reason: 'the gateway has no periodic callback even while unfocused');
           expect(created, isEmpty,
-              reason: 'offscreen time must not spawn a periodic timer');
+              reason: 'unfocused time must not spawn a periodic timer');
         },
         zoneSpecification: ZoneSpecification(
           createPeriodicTimer: (zone, parent, zoneSpecification, period, callback) {
