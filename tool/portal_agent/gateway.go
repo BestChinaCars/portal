@@ -47,17 +47,18 @@ func (b *budget) allow(n int, d time.Duration) bool {
 }
 
 type gateway struct {
-	srv                   *http.Server
-	card                  card
-	mu                    sync.Mutex
-	failures              int
-	grant, peer, device   string
-	requested, scopes     []string
-	token                 [32]byte
-	expiry, sessionExpiry time.Time
-	auth, read, write     budget
-	events                chan object
-	waiting               map[string]chan reply
+	srv                 *http.Server
+	card                card
+	mu                  sync.Mutex
+	failures            int
+	grant, peer, device string
+	requested, scopes   []string
+	token               [32]byte
+	sessionExpiry       time.Time
+	now                 func() time.Time
+	auth, read, write   budget
+	events              chan object
+	waiting             map[string]chan reply
 }
 
 // Bound concurrent handshakes as well as application work. Close releases a
@@ -100,7 +101,7 @@ func listen(port int) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{card: card{"https://" + l.Addr().String(), fingerprint(cert.Certificate[0]), "p_" + randomID(), fmt.Sprintf("%08d", code), time.Now().UTC().Add(120 * time.Second)}, device: "d_" + randomID(), events: make(chan object, 16), waiting: make(map[string]chan reply)}
+	g := &gateway{card: card{"https://" + l.Addr().String(), fingerprint(cert.Certificate[0]), "p_" + randomID(), fmt.Sprintf("%08d", code), time.Now().UTC().Add(120 * time.Second)}, device: "d_" + randomID(), events: make(chan object, 16), now: time.Now, waiting: make(map[string]chan reply)}
 	// During pairing accept an unknown client certificate with TLS proof of
 	// possession. Authorization binds its complete fingerprint in ServeHTTP.
 	conf := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true}
@@ -120,7 +121,7 @@ func (g *gateway) revoke() {
 func (g *gateway) approve(id string, scopes []string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if id == "" || id != g.grant || g.scopes != nil || time.Now().After(g.card.Expires) || !slices.Contains(scopes, "observe") {
+	if id == "" || id != g.grant || g.scopes != nil || g.now().After(g.card.Expires) || !slices.Contains(scopes, "observe") {
 		return false
 	}
 	for _, s := range scopes {
@@ -129,7 +130,6 @@ func (g *gateway) approve(id string, scopes []string) bool {
 		}
 	}
 	g.scopes = slices.Clone(scopes)
-	g.expiry = time.Now().UTC().Add(30 * time.Minute)
 	return true
 }
 func send(w http.ResponseWriter, status int, data any) {
@@ -206,7 +206,7 @@ var allowed = []string{"observe", "logs.read", "profiles.read", "diagnostics", "
 func (g *gateway) bootstrap(w http.ResponseWriter, r *http.Request, peer string, m object) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	now := time.Now().UTC()
+	now := g.now().UTC()
 	if !g.auth.allow(5, time.Second) {
 		fail(w, 429, "rate_limited")
 		return
@@ -246,20 +246,13 @@ func (g *gateway) bootstrap(w http.ResponseWriter, r *http.Request, peer string,
 		send(w, 202, object{"grantId": g.grant, "status": "pending", "expiresAt": g.card.Expires, "pollAfterSec": 2})
 		return
 	}
-	if !now.Before(g.expiry) {
-		fail(w, 401, "unauthorized")
-		return
-	}
 	token := randomID()
 	g.token = sha256.Sum256([]byte(token))
 	if !g.sessionExpiry.IsZero() {
 		g.events <- object{"event": "renewed"}
 	}
 	g.sessionExpiry = now.Add(10 * time.Minute)
-	if g.expiry.Before(g.sessionExpiry) {
-		g.sessionExpiry = g.expiry
-	}
-	send(w, 200, object{"accessToken": token, "tokenType": "Bearer", "expiresAt": g.sessionExpiry, "grantExpiresAt": g.expiry, "scopes": g.scopes, "deviceId": g.device})
+	send(w, 200, object{"accessToken": token, "tokenType": "Bearer", "expiresAt": g.sessionExpiry, "scopes": g.scopes, "deviceId": g.device})
 }
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.TLS == nil || len(r.TLS.PeerCertificates) != 1 || r.Proto != "HTTP/1.1" || "https://"+r.Host != g.card.Endpoint || !strings.HasPrefix(r.RequestURI, "/v1/") || r.URL.RawPath != "" || strings.ContainsAny(r.RequestURI, "%#;") || len(r.TransferEncoding) != 0 || r.Method == "OPTIONS" {
@@ -308,7 +301,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	auth := r.Header.Get("Authorization")
 	hash := sha256.Sum256([]byte(strings.TrimPrefix(auth, "Bearer ")))
 	g.mu.Lock()
-	if !strings.HasPrefix(auth, "Bearer ") || g.grant == "" || peer != g.peer || !time.Now().Before(g.sessionExpiry) || subtle.ConstantTimeCompare(hash[:], g.token[:]) != 1 {
+	if !strings.HasPrefix(auth, "Bearer ") || g.grant == "" || peer != g.peer || !g.now().Before(g.sessionExpiry) || subtle.ConstantTimeCompare(hash[:], g.token[:]) != 1 {
 		g.mu.Unlock()
 		fail(w, 401, "unauthorized")
 		return

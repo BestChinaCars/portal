@@ -363,7 +363,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
     "agentActive": MessageLookupByLibrary.simpleMessage("設定がオンの間は最小化しても有効"),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
+      "クライアントの指紋を確認し、必要な権限だけを許可してください。アクセスは設定がオンで Portal が起動している間、有効です。",
     ),
     "agentEnable": MessageLookupByLibrary.simpleMessage("この端末でペアリング"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(

@@ -88,6 +88,10 @@ func serve(input io.Reader, output io.Writer, port int) error {
 	if e != nil {
 		return e
 	}
+	return serveGateway(g, input, output)
+}
+
+func serveGateway(g *gateway, input io.Reader, output io.Writer) error {
 	defer g.close()
 	enc := json.NewEncoder(output)
 	if err := enc.Encode(object{"event": "card", "card": g.card}); err != nil {
@@ -133,8 +137,8 @@ func serve(input io.Reader, output io.Writer, port int) error {
 				if !g.approve(msg.Grant, msg.Scopes) {
 					return nil
 				}
-				expiry.Reset(time.Until(g.expiry))
-				if err := enc.Encode(object{"event": "approved", "expiresAt": g.expiry}); err != nil {
+				expiry.Stop() // PIN deadline applies only until pairing is approved.
+				if err := enc.Encode(object{"event": "approved"}); err != nil {
 					return err
 				}
 				continue

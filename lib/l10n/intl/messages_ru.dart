@@ -427,7 +427,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Работает, пока включён, даже в свёрнутом приложении",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
+      "Сверьте отпечаток клиента. Разрешите только нужные действия. Доступ работает, пока включена настройка и запущен Портал.",
     ),
     "agentEnable": MessageLookupByLibrary.simpleMessage(
       "Подключить на этом устройстве",

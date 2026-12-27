@@ -419,7 +419,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Active while enabled, even when minimized",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
+      "Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.",
     ),
     "agentEnable": MessageLookupByLibrary.simpleMessage("Pair on this device"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(

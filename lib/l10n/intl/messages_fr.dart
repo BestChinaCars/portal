@@ -437,7 +437,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Actif tant que ce réglage est activé, même en arrière-plan",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
+      "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires. L’accès reste valide tant que ce réglage est activé et que Portal fonctionne.",
     ),
     "agentEnable": MessageLookupByLibrary.simpleMessage(
       "Associer sur cet appareil",

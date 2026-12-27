@@ -3,7 +3,7 @@
   "agentActive": "Activo mientras esté habilitado, incluso minimizado",
   "agentEnable": "Vincular en este dispositivo",
   "agentPairHint": "El acceso del agente sigue activo mientras este ajuste esté habilitado, incluso si Portal está minimizado. Introduce el PIN en portalctl, nunca en el chat.",
-  "agentConsent": "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
+  "agentConsent": "Comprueba la huella del cliente. Concede solo los permisos necesarios. El acceso sigue activo mientras esta opción esté activada y Portal se ejecute.",
   "agentImpact": "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
   "agentStopped": "Acceso detenido. Comprueba portalctl y el puerto 19444.",
   "agentStop": "Desconectar al agente",

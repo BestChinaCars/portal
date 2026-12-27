@@ -95,10 +95,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Check the client fingerprint. Grant only the permissions you need for 30 minutes.`
+  /// `Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.`
   String get agentConsent {
     return Intl.message(
-      'Check the client fingerprint. Grant only the permissions you need for 30 minutes.',
+      'Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.',
       name: 'agentConsent',
       desc: '',
       args: [],
