@@ -148,40 +148,39 @@ void main() {
     }
   });
 
-  testWidgets('a card shows its traffic under the title and its update time '
-      'at the end, without an edit button', (tester) async {
-    final file = Profile.normal(label: 'file');
-    final url = urlProfile('url').copyWith(
-      lastUpdateDate: DateTime.now().subtract(const Duration(minutes: 5)),
-    );
-    final container = await pumpProfiles(tester, profiles: [url, file]);
+  testWidgets(
+    'a ticket shows compact traffic and replaces refresh with progress',
+    (tester) async {
+      final file = Profile.normal(label: 'file');
+      final url = urlProfile('url').copyWith(
+        lastUpdateDate: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+      final container = await pumpProfiles(tester, profiles: [url, file]);
 
-    expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
-    expect(
-      find.text(currentAppLocalizations.trafficLine('3KB / 4KB')),
-      findsOneWidget,
-    );
-    expect(
-      find.text(currentAppLocalizations.minutesAgoShort(5)),
-      findsOneWidget,
-    );
+      expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
+      expect(find.textContaining('3/4KB'), findsOneWidget);
+      expect(find.byKey(Key('profile-refresh-${url.id}')), findsOneWidget);
 
-    container.read(updatingKeysProvider.notifier).start(url.updatingKey);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+      container.read(updatingKeysProvider.notifier).start(url.updatingKey);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text(currentAppLocalizations.minutesAgoShort(5)), findsNothing);
-    expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('url'),
-          matching: find.byType(ProfileItem),
+      expect(
+        find.text(currentAppLocalizations.minutesAgoShort(5)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('url'),
+            matching: find.byType(ProfileItem),
+          ),
+          matching: find.byType(CommonCircleLoading),
         ),
-        matching: find.byType(CommonCircleLoading),
-      ),
-      findsOneWidget,
-    );
-  });
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('a card without traffic names its source under the title and '
       'has no subscription info button', (tester) async {

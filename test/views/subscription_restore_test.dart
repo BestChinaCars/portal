@@ -177,7 +177,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
-      expect(find.textContaining(' / Xray / 0 nodes'), findsNothing);
+      expect(find.textContaining('0 nodes x-ray'), findsNothing);
       await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
       await tester.pump();
       final ticketRestore = find.byKey(const Key('format-restore-xray'));

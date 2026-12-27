@@ -1248,6 +1248,12 @@
   "site": "网站",
   "formatModeNetwork": "门户网络",
   "formatModeSimple": "简单模式",
+  "ticketSimple": "简单模式",
+  "ticketNetwork": "门户网络 (Mihomo)",
+  "ticketInformation": "信息",
+  "ticketExtend": "扩展",
+  "ticketGB": "GB",
+  "ticketXray": "x-ray",
   "subscriptionLastConnected": "上次连接时间",
   "subscriptionTicketNodes": "{count} 个节点",
   "@subscriptionTicketNodes": {

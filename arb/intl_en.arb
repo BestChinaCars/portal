@@ -1185,6 +1185,12 @@
   "subscriptionRestoreUnavailable": "No previous working subscription is available to restore.",
   "formatModeNetwork": "Portal network",
   "formatModeSimple": "Simple mode",
+  "ticketSimple": "Simple mode",
+  "ticketNetwork": "Portal network (Mihomo)",
+  "ticketInformation": "Information",
+  "ticketExtend": "Extend",
+  "ticketGB": "GB",
+  "ticketXray": "x-ray",
   "subscriptionLastConnected": "Last connected",
   "subscriptionTicketNodes": "{count} nodes",
   "@subscriptionTicketNodes": {

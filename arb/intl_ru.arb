@@ -1213,7 +1213,13 @@
   "subscriptionRestoreUnavailable": "Нет предыдущей рабочей подписки для восстановления.",
   "formatModeNetwork": "Сеть порталов",
   "formatModeSimple": "Простой режим",
-  "subscriptionLastConnected": "последнее время подключения",
+  "ticketSimple": "простой режим",
+  "ticketNetwork": "сеть порталов (михомо)",
+  "ticketInformation": "информация",
+  "ticketExtend": "расширить",
+  "ticketGB": "гб",
+  "ticketXray": "x-ray",
+  "subscriptionLastConnected": "последнее подключение",
   "subscriptionTicketNodes": "{count} нод",
   "@subscriptionTicketNodes": {
     "placeholders": {

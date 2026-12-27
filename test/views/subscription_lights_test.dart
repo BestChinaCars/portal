@@ -89,12 +89,11 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      expect(find.textContaining('25 декабря 2026'), findsOneWidget);
-      expect(find.textContaining('22:24'), findsOneWidget);
       expect(
-        find.textContaining('последнее время подключения / —'),
+        find.text('последнее подключение:\n25.12.2026 22:24'),
         findsOneWidget,
       );
+      expect(find.text('последнее подключение:\n—'), findsOneWidget);
       expect(find.byType(Checkbox), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },

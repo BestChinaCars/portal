@@ -93,20 +93,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('Dual subscription'), findsOneWidget);
-      expect(find.textContaining('Portal network / Mihomo / '), findsOneWidget);
-      expect(
-        find.text('Portal network'),
-        findsNothing,
-        reason: 'do not repeat the mode name',
-      );
-      expect(find.textContaining(' / Mihomo / '), findsOneWidget);
-      expect(find.textContaining('Simple mode / Xray / '), findsOneWidget);
-      expect(
-        find.text('Simple mode'),
-        findsNothing,
-        reason: 'do not repeat the mode name',
-      );
-      expect(find.textContaining(' / Xray / '), findsOneWidget);
+      expect(find.text('Portal network (Mihomo)'), findsOneWidget);
+      expect(find.text('Simple mode'), findsOneWidget);
+      expect(find.text('3 nodes x-ray'), findsOneWidget);
+      expect(find.text('4 nodes'), findsOneWidget);
       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
       // The checkbox rows stay inside the card: nothing spills over its edge.
@@ -154,21 +144,26 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('Сеть порталов / Mihomo / '), findsOneWidget);
-    expect(
-      find.text('Сеть порталов'),
-      findsNothing,
-      reason: 'do not repeat the mode name',
-    );
-    expect(find.textContaining('Простой режим / Xray / '), findsOneWidget);
-    expect(
-      find.text('Простой режим'),
-      findsNothing,
-      reason: 'do not repeat the mode name',
-    );
-    // The cores keep their own names in every language.
-    expect(find.textContaining(' / Mihomo / '), findsOneWidget);
-    expect(find.textContaining(' / Xray / '), findsOneWidget);
+    expect(find.text('сеть порталов (михомо)'), findsOneWidget);
+    expect(find.text('простой режим'), findsOneWidget);
+    expect(find.text('3 нод x-ray'), findsOneWidget);
+    expect(find.text('4 нод'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('profile-settings-3')));
+    await tester.pumpAndSettle();
+    for (final (key, label) in [
+      ('details', 'информация'),
+      ('edit', 'редактировать'),
+      ('delete', 'удалить'),
+      ('extend', 'расширить'),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('profile-$key-3')),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+      );
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
