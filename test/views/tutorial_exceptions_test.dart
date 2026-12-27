@@ -224,6 +224,16 @@ void main() {
       expect(
         tutorialStartStep(
           seen: false,
+          version: 66,
+          step: 3,
+          visibleSteps: visible.length,
+        ),
+        2,
+        reason: 'a version 66 checkpoint keeps the displayed-page encoding after the bump',
+      );
+      expect(
+        tutorialStartStep(
+          seen: false,
           version: 65,
           step: 3,
           visibleSteps: visible.length,

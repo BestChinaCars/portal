@@ -91,12 +91,14 @@ void main() {
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     expect(tourIsShowing, isTrue);
     expect(find.byType(PortalTutorial), findsOneWidget);
-    // The network is already on: page one confirms it without forcing the
-    // simple portal back to teach the switch.
+    // A replay from Network still teaches the original Simple → Network
+    // switch gesture on page one, with no confirmation shortcut.
     expect(find.text('Portal network'), findsOneWidget);
     expect(find.text('1 of 8'), findsOneWidget);
-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
-    expect(tourSimulatesSimple.value, isFalse);
+    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(tourSimulatesSimple.value, isTrue);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byIcon(Icons.close).last);
@@ -180,13 +182,15 @@ void main() {
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     expect(tourIsShowing, isTrue);
     expect(find.byType(PortalTutorial), findsOneWidget);
-    // Manual replay of a completed network tour starts at page one even when
-    // an older saved step remains; the active network mode stays untouched.
+    // A completed tour manually replayed from Network still begins with the
+    // switch lesson, regardless of the older saved checkpoint.
     expect(find.text('Portal network'), findsOneWidget);
     expect(find.text('1 of 8'), findsOneWidget);
+    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
     expect(find.text('Adding exceptions'), findsNothing);
-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
-    expect(tourSimulatesSimple.value, isFalse);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(tourSimulatesSimple.value, isTrue);
 
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
