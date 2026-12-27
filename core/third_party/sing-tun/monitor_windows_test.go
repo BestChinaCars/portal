@@ -12,7 +12,7 @@ import (
 func TestStrongHostUplink(t *testing.T) {
 	usable := func(protect bool, row *winipcfg.MibIPInterfaceRow) bool {
 		c := uplinkChoice{requireStrongHost: protect}
-		c.consider("uplink", 1, 0, row)
+		c.considerRoute("uplink", 1, 0, row, false)
 		return c.index != 0
 	}
 	// The same adapter may change state on suspend, resume or ICS activation.
@@ -45,8 +45,8 @@ func TestWindowsForwardingRoutes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := uplinkChoice{requireStrongHost: tc.protect}
-			c.consider("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: tc.wifiUp, Metric: 30})
-			c.consider("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: tc.wanForwarding})
+			c.considerRoute("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: tc.wifiUp, Metric: 30}, false)
+			c.considerRoute("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: tc.wanForwarding}, false)
 			if c.index != tc.want || (c.err() == errUnsafeUplink) != tc.fail {
 				t.Fatalf("uplink=%+v err=%v", c, c.err())
 			}
@@ -54,6 +54,42 @@ func TestWindowsForwardingRoutes(t *testing.T) {
 	}
 	if err := (&uplinkChoice{requireStrongHost: true}).err(); err != ErrNoRoute {
 		t.Fatalf("offline machine must still be able to resume: %v", err)
+	}
+}
+
+// A virtual switch can appear as ordinary Ethernet (not IfTypePropVirtual).
+// A host-only virtual on-link default must not outrank a usable gateway.
+func TestWindowsVirtualDefaultRoute(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		c := uplinkChoice{requireStrongHost: true}
+		wifi := func() {
+			c.considerRoute("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 30}, false)
+		}
+		virtual := func() {
+			c.considerRoute("vEthernet", 28, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 1}, true)
+		}
+		if reverse {
+			wifi()
+			virtual()
+		} else {
+			virtual()
+			wifi()
+		}
+		c.considerRoute("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: true}, false)
+		if c.index != 5 {
+			t.Fatalf("selected %+v, want Wi-Fi", c)
+		}
+		c = uplinkChoice{requireStrongHost: true}
+		virtual()
+		if c.index != 28 {
+			t.Fatal("a VM with no alternative lost its only uplink")
+		}
+		c = uplinkChoice{}
+		wifi()
+		virtual()
+		if c.index != 28 {
+			t.Fatal("unexpected change to ordinary non-TUN metric selection")
+		}
 	}
 }
 

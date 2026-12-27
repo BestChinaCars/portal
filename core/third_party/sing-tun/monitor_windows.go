@@ -73,9 +73,10 @@ type uplinkChoice struct {
 	alias, skipped    string
 	index             int
 	metric            uint64
+	virtualOnLink     bool
 }
 
-func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow) {
+func (c *uplinkChoice) considerRoute(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow, virtualOnLink bool) {
 	if !iface.Connected {
 		return
 	}
@@ -84,7 +85,12 @@ func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, ifa
 		return
 	}
 	metric := uint64(routeMetric) + uint64(iface.Metric)
-	if c.alias == "" || metric < c.metric {
+	// Host-only vSwitches can advertise a cheap on-link default as normal
+	// Ethernet. Prefer a real gateway, but retain the virtual fallback for
+	// machines on which it is the only egress. Routed VM NICs keep their metric.
+	virtualOnLink = c.requireStrongHost && virtualOnLink
+	if c.alias == "" || (c.virtualOnLink && !virtualOnLink) || (c.virtualOnLink == virtualOnLink && metric < c.metric) {
+		c.virtualOnLink = virtualOnLink
 		c.metric, c.alias, c.index = metric, alias, index
 	}
 }
@@ -139,7 +145,9 @@ func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
 			continue
 		}
 
-		choice.consider(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface)
+		virtualOnLink := ifrow.Type == winipcfg.IfTypeEthernetCSMACD &&
+			ifrow.InterfaceAndOperStatusFlags&winipcfg.IAOSFHardwareInterface == 0 && row.NextHop.Addr().IsUnspecified()
+		choice.considerRoute(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface, virtualOnLink)
 	}
 
 	return choice, choice.err()
