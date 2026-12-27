@@ -5182,7 +5182,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                     fontWeight: widget.selected ? FontWeight.w600 : null,
                   );
                   if (under.isEmpty) {
-                    return Text(
+                    return EmojiText(
                       head,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -5193,7 +5193,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      EmojiText(
                         head,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

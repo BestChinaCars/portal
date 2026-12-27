@@ -9,6 +9,7 @@ import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/segmented_control.dart';
+import 'package:fl_clash/ui/flag.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
@@ -16,6 +17,8 @@ import 'package:fl_clash/views/dashboard/widgets/auto_exclusion_tutorial.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -599,6 +602,34 @@ void main() {
       expect(ru, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'Windows server rows render SVG flags and keep original selection',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+        servers: _autoServers,
+      );
+      await _pump(tester, container, showServers: true);
+      await tester.pump(const Duration(milliseconds: 350));
+      final flag = find.byWidgetPredicate(
+        (widget) => widget is CountryFlag && widget.countryCode == 'RU',
+      );
+      expect(flag, findsOneWidget);
+      final row = find.ancestor(of: flag, matching: find.byType(ListTile));
+      expect(row, findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(container.read(portalSelectionProvider).xray, '🇷🇺 Moscow');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+      debugDefaultTargetPlatformOverride = null;
     },
   );
 
