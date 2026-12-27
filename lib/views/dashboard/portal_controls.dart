@@ -4423,13 +4423,6 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
         children: [
         // A remote must be able to reach the filter editor from a tile.
         if (system.isTV) const _PortalFilterButton(),
-        if (!system.isTV)
-          SizedBox(
-            width: 14,
-            child: _canBack
-                ? GlyphIcon(AppGlyphs.chevronBack, size: 14, color: hint)
-                : null,
-          ),
         Expanded(
           child: GestureDetector(
             key: _viewportKey,
@@ -4707,11 +4700,42 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                           key: tutorialKeys[TutorialTarget.chipStrip],
                           children: tiles,
                         )
-                      : SingleChildScrollView(
-                          controller: _controller,
-                          scrollDirection: Axis.horizontal,
-                          key: tutorialKeys[TutorialTarget.chipStrip],
-                          child: Row(children: tiles),
+                      : Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (bounds) {
+                                final fade = (26 / bounds.width).clamp(0.0, .45);
+                                return LinearGradient(
+                                  begin: AlignmentDirectional.centerStart,
+                                  end: AlignmentDirectional.centerEnd,
+                                  colors: [
+                                    _canBack ? Colors.transparent : Colors.white,
+                                    Colors.white, Colors.white,
+                                    _canForward ? Colors.transparent : Colors.white,
+                                  ],
+                                  stops: [0, fade, 1 - fade, 1],
+                                ).createShader(bounds, textDirection: Directionality.of(context));
+                              },
+                              child: SingleChildScrollView(
+                                controller: _controller,
+                                scrollDirection: Axis.horizontal,
+                                key: tutorialKeys[TutorialTarget.chipStrip],
+                                // Each tile already contributes 3 dp.
+                                padding: const EdgeInsets.symmetric(horizontal: 13),
+                                child: Row(children: tiles),
+                              ),
+                            ),
+                            if (_canBack)
+                              PositionedDirectional(start: 0, child: IgnorePointer(
+                                child: GlyphIcon(AppGlyphs.chevronBack, size: 16, color: hint),
+                              )),
+                            if (_canForward)
+                              PositionedDirectional(end: 0, child: IgnorePointer(
+                                child: GlyphIcon(AppGlyphs.chevronForward, size: 16, color: hint),
+                              )),
+                          ],
                         );
                 },
               ),
@@ -4724,13 +4748,6 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
             tooltip: context.appLocalizations.tutorialTitle4,
             onPressed: _cycleDisplay,
             icon: const GlyphIcon(AppGlyphs.palette, size: 18),
-          ),
-        if (!system.isTV)
-          SizedBox(
-            width: 14,
-            child: _canForward
-                ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
-                : null,
           ),
         ],
       ),
