@@ -59,6 +59,7 @@ final portalHeroProbe = PortalHeroProbe();
 const heroMaxWidth = 520.0;
 
 const _gap = 12.0;
+const _scrollToggleHeight = 48.0;
 const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
 
 /// Horizontal inset of the dashboard body. The header is exempt: its corner
@@ -726,7 +727,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                     _heroSide,
                     4,
                     _heroSide,
-                    _gap + padding.bottom,
+                    // Keep the final server reachable above the floating control.
+                    _gap + padding.bottom + _scrollToggleHeight,
                   ),
                   child: servers,
                 ),
@@ -762,39 +764,260 @@ class _FloatingPortalToggle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!PortalVisualFocusScope.dataVisibleOf(context)) {
+      return const SizedBox.shrink();
+    }
+    final strings = context.appLocalizations;
     final running = ref.watch(isStartProvider);
-    final colors = Theme.of(context).colorScheme;
-    final glass = LiquidGlassScope.of(context);
-    return FilledButton(
+    final phase = ref.watch(portalPowerPhaseProvider);
+    String? clock;
+    final String status;
+    if (phase == PortalPowerPhase.connected) {
+      // Leave both counters and full precision available to screen readers.
+      final time = getTimeText(ref.watch(runTimeProvider));
+      clock = time.substring(0, time.lastIndexOf(':'));
+      final total = ref.watch(totalTrafficProvider);
+      status =
+          '${strings.inPortal}, $time, '
+          '${strings.download} ${total.down.traffic.show}, '
+          '${strings.upload} ${total.up.traffic.show}';
+    } else {
+      status = switch (phase) {
+        PortalPowerPhase.starting => strings.connecting,
+        PortalPowerPhase.stopping => strings.portalDisconnecting,
+        PortalPowerPhase.failed => strings.portalNotResponding,
+        PortalPowerPhase.suspended => strings.suspended,
+        _ => strings.portalOff,
+      };
+    }
+    return TextButton(
       key: const ValueKey('portal-scroll-toggle'),
       onPressed: () => _togglePortal(ref),
-      style:
-          FilledButton.styleFrom(
-            shape: const CircleBorder(),
-            minimumSize: const Size(56, 56),
-            padding: EdgeInsets.zero,
-            backgroundColor: running ? colors.errorContainer : colors.primary,
-            foregroundColor: running
-                ? colors.onErrorContainer
-                : colors.onPrimary,
-          ).merge(
-            glass
-                ? LiquidGlass.buttonStyle(
-                    (_) => LiquidGlassStyle.tinted(
-                      colors,
-                      running ? colors.errorContainer : colors.primary,
-                    ),
-                  )
-                : const ButtonStyle(),
-          ),
-      child: Tooltip(
-        message: running
-            ? context.appLocalizations.closePortal
-            : context.appLocalizations.openPortal,
-        child: const GlyphIcon(AppGlyphs.power, size: 24),
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        shape: AppShape.circle,
+        minimumSize: const Size.square(_scrollToggleHeight),
+        fixedSize: const Size.square(_scrollToggleHeight),
+        visualDensity: VisualDensity.standard,
+        backgroundColor: Colors.transparent,
+      ),
+      child: Semantics(
+        label: running ? strings.closePortal : strings.openPortal,
+        value: status,
+        excludeSemantics: true,
+        child: RepaintBoundary(
+          key: const ValueKey('portal-scroll-symbol'),
+          child: _MiniPortal(phase: phase, clock: clock),
+        ),
       ),
     );
   }
+}
+
+/// The hit target is square, but only the gateway itself has a surface.
+class _MiniPortal extends StatelessWidget {
+  const _MiniPortal({required this.phase, required this.clock});
+
+  final PortalPowerPhase phase;
+  final String? clock;
+  static final glyph = PortalGlyph(const Rect.fromLTWH(5, 3, 38, 42));
+
+  @override
+  Widget build(BuildContext context) {
+    final starting = phase == PortalPowerPhase.starting;
+    final stopping = phase == PortalPowerPhase.stopping;
+    final charge = switch (phase) {
+      PortalPowerPhase.connected => 1.0,
+      PortalPowerPhase.starting => .88,
+      PortalPowerPhase.stopping => .32,
+      _ => 0.0,
+    };
+    Widget frame(double value) =>
+        CustomPaint(painter: _MiniPortalPainter(phase, value));
+    final animate =
+        (starting || stopping) && PortalVisualFocusScope.isActiveOf(context);
+    return SizedBox.square(
+      dimension: _scrollToggleHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (LiquidGlassScope.of(context))
+            Positioned.fromRect(
+              rect: glyph.opening,
+              child: LiquidGlass(
+                style: LiquidGlassStyle.regular(Theme.of(context).colorScheme),
+                borderRadius: AppRadius.xs,
+              ),
+            ),
+          Positioned.fill(
+            child: animate
+                ? TweenAnimationBuilder<double>(
+                    key: ValueKey(phase),
+                    tween: Tween(begin: starting ? 0.0 : 1.0, end: charge),
+                    duration: const Duration(milliseconds: 1100),
+                    curve: Curves.easeInOut,
+                    builder: (_, value, _) => frame(value),
+                  )
+                : frame(charge),
+          ),
+          if (clock case final time?)
+            Positioned(
+              left: 3,
+              right: 3,
+              top: 21,
+              height: 18,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  time,
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(
+                        color: Colors.white,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 2),
+                        ],
+                      ),
+                ),
+              ),
+            )
+          else
+            Positioned.fromRect(
+              rect: glyph.opening,
+              child: Center(
+                child: GlyphIcon(
+                  switch (phase) {
+                    PortalPowerPhase.failed => AppGlyphs.warning,
+                    PortalPowerPhase.suspended => AppGlyphs.wifiOff,
+                    _ => AppGlyphs.power,
+                  },
+                  size: 21,
+                  color: starting || phase == PortalPowerPhase.suspended
+                      ? Colors.white
+                      : const Color(0xFFFF687A),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniPortalPainter extends CustomPainter {
+  const _MiniPortalPainter(this.phase, this.charge);
+  final PortalPowerPhase phase;
+  final double charge;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glyph = _MiniPortal.glyph;
+    final frame = glyph.frame;
+    final door = glyph.opening;
+    final light = switch (phase) {
+      PortalPowerPhase.connected ||
+      PortalPowerPhase.starting => const Color(0xFF66DDFF),
+      PortalPowerPhase.suspended => const Color(0xFFABB1C5),
+      _ => const Color(0xFFFF344E),
+    };
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      frame,
+      edge
+        ..color = const Color(0xC0070B20)
+        ..strokeWidth = 3,
+    );
+    if (charge > 0) {
+      // A tiny stepped halo follows the frame without a backdrop blur.
+      canvas.drawPath(
+        frame,
+        edge
+          ..color = light.withValues(alpha: .18 * charge)
+          ..strokeWidth = 6,
+      );
+      canvas.drawPath(
+        frame,
+        edge
+          ..color = light.withValues(alpha: .5 * charge)
+          ..strokeWidth = 3,
+      );
+    }
+    // The light climbs the uprights and joins across the lintel. Stop at a
+    // partially lit frame until the owner actually confirms the connection.
+    final front = charge * 1.4 - .2;
+    canvas.drawPath(
+      frame,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Colors.white, light, const Color(0xFF202941)],
+          stops: [
+            (front - .18).clamp(0, 1),
+            front.clamp(0, 1),
+            (front + .18).clamp(0, 1),
+          ],
+        ).createShader(glyph.bounds),
+    );
+    canvas.drawPath(
+      frame,
+      edge
+        ..color = Color.lerp(const Color(0xFF808DAA), Colors.white, charge)!
+        ..strokeWidth = 1,
+    );
+    canvas.drawRect(
+      door,
+      Paint()
+        ..shader = RadialGradient(
+          radius: .85,
+          colors: [const Color(0xE3030614), light.withValues(alpha: .72)],
+          stops: const [.24, 1],
+        ).createShader(door),
+    );
+    final rim = Path()
+      ..moveTo(door.left, door.bottom)
+      ..lineTo(door.left, door.top)
+      ..lineTo(door.right, door.top)
+      ..lineTo(door.right, door.bottom);
+    canvas.drawPath(
+      rim,
+      edge
+        ..color = light.withValues(alpha: .25)
+        ..strokeWidth = 4,
+    );
+    canvas.drawPath(
+      rim,
+      edge
+        ..color = light
+        ..strokeWidth = 1.25,
+    );
+    if (phase == PortalPowerPhase.connected) {
+      // A soft recess keeps light digits readable over the white uprights.
+      const shade = Rect.fromLTWH(2, 19, 44, 23);
+      canvas.drawRect(
+        shade,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Color(0xFF091128),
+              Color(0xFF091128),
+              Colors.transparent,
+            ],
+            stops: [0, .25, .75, 1],
+          ).createShader(shade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MiniPortalPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.charge != charge;
 }
 
 class _StickyPortalControls extends StatelessWidget {

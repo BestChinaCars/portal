@@ -1,5 +1,66 @@
 part of '../state.dart';
 
+/// The desktop runtime derives Active from an optimistic session clock. On
+/// Android the clock can also lead (or lag) the coordinator. Never show live
+/// counters during a transition, a refusal or a Wi-Fi suspension.
+enum PortalPowerPhase { off, starting, connected, stopping, failed, suspended }
+
+/// Start and stop can outlive the dashboard (or finish out of order). This
+/// is feedback only: it never changes the run intent, service or session clock.
+class PortalRunFeedback extends Notifier<PortalPowerPhase?> {
+  int _serial = 0;
+
+  @override
+  PortalPowerPhase? build() {
+    // A native tile can start a new session without calling setRunning.
+    ref.listen(isStartProvider, (_, _) {
+      if (state == PortalPowerPhase.failed) state = null;
+    });
+    return null;
+  }
+
+  Future<bool> track(bool running, Future<bool> Function() command) async {
+    final serial = ++_serial;
+    state = running ? PortalPowerPhase.starting : PortalPowerPhase.stopping;
+    var accepted = false;
+    try {
+      accepted = await command();
+      return accepted;
+    } finally {
+      if (ref.mounted && serial == _serial) {
+        state = accepted ? null : PortalPowerPhase.failed;
+      }
+    }
+  }
+}
+
+final portalRunFeedbackProvider =
+    NotifierProvider<PortalRunFeedback, PortalPowerPhase?>(
+      PortalRunFeedback.new,
+    );
+
+final portalPowerPhaseProvider = Provider.autoDispose<PortalPowerPhase>((ref) {
+  final feedback = ref.watch(portalRunFeedbackProvider);
+  if (feedback != null && feedback != PortalPowerPhase.failed) return feedback;
+  final status = ref.watch(portalStatusProvider);
+  final running = ref.watch(isStartProvider);
+  if (status.failed) return PortalPowerPhase.failed;
+  if (status.busy) {
+    return status.phase == 'Starting'
+        ? PortalPowerPhase.starting
+        : PortalPowerPhase.stopping;
+  }
+  if (feedback == PortalPowerPhase.failed) return PortalPowerPhase.failed;
+  if (running && ref.watch(suspendProvider)) return PortalPowerPhase.suspended;
+  // The desktop mirror may still have the previous clock value until the
+  // next frame. Only Android has a separate owner to acknowledge the run.
+  if (!running) return PortalPowerPhase.off;
+  if (system.isAndroid && (!status.active || status.owner == null)) {
+    return PortalPowerPhase.off;
+  }
+  return PortalPowerPhase.connected;
+});
+
 /// The portal's own record, as a provider: which core holds the tunnel, right now.
 ///
 /// The list has to know that before it shows a core's rows: a group stays in memory after its

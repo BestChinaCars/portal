@@ -474,8 +474,9 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  Future<bool> setRunning(bool running, {bool initialize = false}) =>
-      _setRunning(running, initialize: initialize);
+  Future<bool> setRunning(bool running, {bool initialize = false}) => ref
+      .read(portalRunFeedbackProvider.notifier)
+      .track(running, () => _setRunning(running, initialize: initialize));
 
   /// Check the guarded desktop intent *after* asynchronous profile capture,
   /// immediately before the existing owner commits its run request.

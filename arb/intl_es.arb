@@ -1215,6 +1215,8 @@
   "portalModeProfileMissingCancel": "cancelar",
   "portalModeProfileMissingAssign": "asignar",
   "portalOff": "Portal apagado",
+  "portalDisconnecting": "Desconectando…",
+  "portalNotResponding": "El portal no responde",
   "portalRestoreFilter": "De vuelta al portal",
   "portalStartFailed": "No se pudo abrir el portal: {reason}",
   "portalStrikes": "Intentos fallidos seguidos: {count}",

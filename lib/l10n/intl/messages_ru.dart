@@ -1593,6 +1593,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalConnectionsMore": m65,
     "portalDirectHub": MessageLookupByLibrary.simpleMessage("Прямо"),
+    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("Отключение…"),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "Для этого режима не назначен профиль. Перейти к списку подписок?",
     ),
@@ -1615,6 +1616,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalNoRules": MessageLookupByLibrary.simpleMessage(
       "эта подписка не содержит правил для сети порталов",
+    ),
+    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
+      "Портал не отвечает",
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("Портал погашен"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(

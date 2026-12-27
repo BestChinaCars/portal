@@ -1195,6 +1195,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalConnectionsMore": m65,
     "portalDirectHub": MessageLookupByLibrary.simpleMessage("直连"),
+    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("正在断开…"),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "此模式未分配配置。要前往订阅列表吗？",
     ),
@@ -1210,6 +1211,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalNoCurrentConnections": MessageLookupByLibrary.simpleMessage("当前无连接"),
     "portalNoNodes": MessageLookupByLibrary.simpleMessage("此订阅不包含简单门户的服务器"),
     "portalNoRules": MessageLookupByLibrary.simpleMessage("此订阅不包含门户网络的规则"),
+    "portalNotResponding": MessageLookupByLibrary.simpleMessage("门户无响应"),
     "portalOff": MessageLookupByLibrary.simpleMessage("门户已关闭"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("恢复经由门户"),
     "portalRules": MessageLookupByLibrary.simpleMessage("规则"),

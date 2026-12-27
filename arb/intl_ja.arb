@@ -1215,6 +1215,8 @@
   "portalModeProfileMissingCancel": "キャンセル",
   "portalModeProfileMissingAssign": "割り当て",
   "portalOff": "ポータルはオフ",
+  "portalDisconnecting": "切断中…",
+  "portalNotResponding": "ポータルが応答しません",
   "portalRestoreFilter": "ポータル経由に戻す",
   "portalStartFailed": "ポータルを開けませんでした: {reason}",
   "portalStrikes": "連続失敗回数: {count}",
