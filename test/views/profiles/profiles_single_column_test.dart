@@ -246,7 +246,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('gear slides down details, extension, delete and edit', (
+  testWidgets('gear overlays actions without shifting bottom-pinned tickets', (
     tester,
   ) async {
     final profile = _subscription(1);
@@ -255,15 +255,128 @@ void main() {
       profiles: [profile],
       size: const Size(411, 900),
     );
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-    await tester.pump(const Duration(milliseconds: 600));
+    final gear = find.byKey(Key('profile-settings-${profile.id}'));
+    final anchor = tester.getRect(gear);
+    final card = _cardRects(tester, [profile]).single;
+    final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
+    final details = find.byKey(Key('profile-details-${profile.id}'));
+    await tester.tap(gear);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 45));
+    expect(_cardRects(tester, [profile]).single, card);
+    final sliding = tester.getRect(details);
+    await tester.pumpAndSettle();
+    expect(_cardRects(tester, [profile]).single, card);
+    expect(tester.getRect(gear), anchor);
+    expect(tester.getRect(find.byType(SubscriptionFormatsLights)), formats);
+    expect(sliding.top, lessThan(tester.getRect(details).top));
+    expect(tester.getRect(details).top, closeTo(anchor.bottom, 8));
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
-      expect(button, findsOneWidget);
-      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      expect(button.hitTestable(), findsOneWidget);
+      final bounds = tester.getRect(button);
+      expect(bounds.height, greaterThanOrEqualTo(48));
+      expect(bounds.right, closeTo(anchor.right, 8));
+      expect(bounds.bottom, lessThanOrEqualTo(900));
     }
     expect(find.byType(Checkbox), findsNothing);
+    await tester.tap(gear);
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
+    expect(_cardRects(tester, [profile]).single, card);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opening another gear dismisses the previous overlay in place', (
+    tester,
+  ) async {
+    final profiles = [_subscription(1), _subscription(2)];
+    await _pumpProfiles(tester, profiles: profiles, size: const Size(320, 900));
+    final cards = _cardRects(tester, profiles);
+    for (final profile in profiles) {
+      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+      await tester.pumpAndSettle();
+      expect(_cardRects(tester, profiles), cards);
+      final stub = tester.getRect(find.byKey(Key('profile-qr-${profile.id}')));
+      final details = tester.getRect(
+        find.byKey(Key('profile-details-${profile.id}')),
+      );
+      expect(details.left, greaterThanOrEqualTo(stub.right));
+      expect(
+        find.byKey(Key('profile-details-${profile.id}')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('format-restore-mihomo')).hitTestable(),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.byKey(Key('profile-details-${profiles.first.id}')),
+      findsNothing,
+    );
+    await tester.tapAt(const Offset(20, 140));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(Key('profile-details-${profiles.last.id}')),
+      findsNothing,
+    );
+    expect(_cardRects(tester, profiles), cards);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('small-screen stub stays scannable and leaves room for actions', (
+    tester,
+  ) async {
+    final profile = _subscription(1);
+    await _pumpProfiles(
+      tester,
+      profiles: [profile],
+      size: const Size(320, 600),
+    );
+    final before = _cardRects(tester, [profile]).single;
+    await tester.tap(find.byKey(Key('profile-qr-${profile.id}')));
+    await tester.pumpAndSettle();
+    final qr = tester.getRect(find.byType(QrCodeView));
+    expect(qr.width, greaterThanOrEqualTo(128));
+    expect(qr.width, greaterThanOrEqualTo(before.height * .38));
+    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+    await tester.pumpAndSettle();
+    expect(_cardRects(tester, [profile]).single, before);
+    for (final action in ['details', 'extend', 'delete', 'edit']) {
+      final button = find.byKey(Key('profile-$action-${profile.id}'));
+      expect(tester.getRect(button).overlaps(qr), isFalse);
+      expect(button.hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const Key('profile-qr-toggle')));
+    await tester.pump();
+    expect(find.byType(QrCodeView), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('open ticket actions become disabled during an update', (
+    tester,
+  ) async {
+    final profile = _subscription(1);
+    final container = await _pumpProfiles(
+      tester,
+      profiles: [profile],
+      size: const Size(411, 900),
+    );
+    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+    await tester.pumpAndSettle();
+    container.read(updatingKeysProvider.notifier).start(profile.updatingKey);
+    await tester.pump();
+    for (final action in ['details', 'extend', 'delete', 'edit']) {
+      final button = find.byKey(Key('profile-$action-${profile.id}'));
+      expect(
+        tester.widget<TextButton>(button).onPressed,
+        isNull,
+        reason: action,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('long press remains a secondary way to open settings', (
@@ -315,10 +428,19 @@ void main() {
       profiles: [profile],
       size: const Size(411, 900),
     );
+    final before = _cardRects(tester, [profile]).single;
+    final stub = find.byKey(Key('profile-qr-${profile.id}'));
     expect(find.byType(QrCodeView), findsNothing);
-    await tester.tap(find.byKey(Key('profile-qr-${profile.id}')));
+    await tester.tap(stub);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(QrCodeView), findsOneWidget);
+    final code = tester.getRect(find.byType(QrCodeView));
+    expect(code.width, greaterThanOrEqualTo(before.height * .45));
+    expect(code.width, greaterThanOrEqualTo(144));
+    expect(_cardRects(tester, [profile]).single, before);
+    await tester.tap(stub);
+    await tester.pump();
+    expect(find.byType(QrCodeView), findsNothing);
+    expect(_cardRects(tester, [profile]).single, before);
     expect(tester.takeException(), isNull);
   });
 

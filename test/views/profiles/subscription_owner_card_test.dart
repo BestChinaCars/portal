@@ -2,6 +2,7 @@ import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/profiles/subscription_lights.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 
 Future<SubscriptionHealth> _dual(Profile _) async => (
@@ -104,15 +106,57 @@ void main() {
     final name = tester.getRect(find.text('Example subscription'));
     expect(eye.left, greaterThanOrEqualTo(card.left));
     expect(eye.right, lessThan(name.left));
+    final placeholder = find.byKey(const Key('profile-qr-placeholder'));
+    final toggle = find.byKey(const Key('profile-qr-toggle'));
+    expect(placeholder, findsOneWidget);
+    expect(find.byGlyph(AppGlyphs.qrCode), findsOneWidget);
+    expect(find.byGlyph(AppGlyphs.eye), findsOneWidget);
+    expect(tester.getSize(toggle).shortestSide, greaterThanOrEqualTo(48));
+    expect(eye.width, greaterThanOrEqualTo(128));
+    expect(eye.width, greaterThanOrEqualTo(card.height * .45));
     expect(find.byType(QrCodeView), findsNothing);
-    await tester.tap(find.byKey(const Key('profile-qr-42')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(QrCodeView), findsOneWidget);
-    await tester.tap(find.byKey(const Key('profile-qr-42')));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(placeholder, findsNothing);
+    expect(find.byGlyph(AppGlyphs.eyeOff), findsOneWidget);
+    final qr = tester.getRect(find.byType(QrCodeView));
+    expect(qr.width, greaterThanOrEqualTo(128));
+    expect(qr.width, qr.height);
+    expect(qr.overlaps(tester.getRect(toggle)), isFalse);
+    expect(tester.getRect(find.byType(CommonCard)), card);
+    await tester.tap(toggle);
+    await tester.pump();
     expect(find.byType(QrCodeView), findsNothing);
+    expect(placeholder, findsOneWidget);
+    expect(tester.getRect(find.byType(CommonCard)), card);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'ticket checkboxes precede the entire mode / core / count label',
+    (tester) async {
+      await _pumpCard(tester, 411);
+      for (final (key, label) in [
+        ('mihomo', 'Portal network / Mihomo / 4'),
+        ('xray', 'Simple mode / Xray / 3'),
+      ]) {
+        final checkbox = find.descendant(
+          of: find.byKey(Key('format-option-$key')),
+          matching: find.byType(Checkbox),
+        );
+        final box = tester.getRect(checkbox);
+        final text = tester.getRect(find.textContaining(label));
+        expect(box.right, lessThanOrEqualTo(text.left));
+        expect(box.shortestSide, greaterThanOrEqualTo(48));
+        expect(box.top, lessThan(text.bottom));
+        expect(box.bottom, greaterThan(text.top));
+        await tester.tap(checkbox);
+        await tester.pump();
+        expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'gear replaces assignments with restore and opens a four-action column',
@@ -130,9 +174,11 @@ void main() {
       expect(find.byType(Checkbox), findsNothing);
       expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-restore-xray')), findsOneWidget);
+      expect(find.byGlyph(AppGlyphs.undo), findsNWidgets(2));
+      expect(find.text('Restore'), findsNothing);
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('format-restore-xray')))
+            .widget<IconButton>(find.byKey(const Key('format-restore-xray')))
             .onPressed,
         isNull,
         reason: 'restore must not run without a certified backup',
@@ -161,14 +207,16 @@ void main() {
     '320 dp large text keeps the edit actions and restore rows inside',
     (tester) async {
       await _pumpCard(tester, 320, scale: 3);
+      final original = tester.getRect(find.byType(CommonCard));
       await tester.tap(find.byKey(const Key('profile-settings-42')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       final card = tester.getRect(find.byType(CommonCard));
+      expect(card, original);
       expect(
         tester.getSize(find.byKey(const Key('format-option-mihomo'))).height,
         lessThan(700),
-        reason: 'restore must wrap below the description, not squeeze it',
+        reason: 'the restore icon must leave room for the description',
       );
       for (final key in [
         'format-restore-mihomo',
