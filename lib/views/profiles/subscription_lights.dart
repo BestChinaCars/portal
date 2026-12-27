@@ -397,6 +397,22 @@ class _SubscriptionFormatsLightsState
     return _reason(context, health);
   }
 
+  // Keep the text column and its leading controls together on tablets. The
+  // ink response still spans the full row. Use the same axis for the mode,
+  // its node count, the client name and (in edit mode) the connection time.
+  Widget _ticketLine(Widget child) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 232),
+      child: child,
+    ),
+  );
+
+  double _ticketInset(bool editing, double width) => !editing
+      ? 48
+      : width < 126
+      ? 26
+      : 36;
+
   Widget _ticketOption({
     required bool editing,
     required String keySuffix,
@@ -419,9 +435,12 @@ class _SubscriptionFormatsLightsState
     );
     final canToggle = !busy && (formatReady(health, verdict) || selected);
     final onTap = canToggle ? () => onToggle(!selected) : null;
-    final secondary = AppTextStyle.caption1
+    final secondary = AppTextStyle.caption2
         .of(context)
-        .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+        .copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          height: 1.1,
+        );
     final leading = editing
         ? FutureBuilder<ConfigRestoreTarget?>(
             future: !widget.editMode
@@ -462,60 +481,58 @@ class _SubscriptionFormatsLightsState
           );
     final control = SizedBox.square(dimension: 48, child: leading);
     if (editing) {
-      return LayoutBuilder(
-        key: Key('format-option-$keySuffix'),
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 126;
-          final timestamp = FutureBuilder<DateTime?>(
-            future: _lastConnected(restoreKey, restoreMember),
-            builder: (context, snapshot) {
-              final date = snapshot.data?.toLocal();
-              final time = date == null
-                  ? '—'
-                  : DateFormat('dd.MM.yyyy HH:mm').format(date);
-              return Text(
-                '${l10n.subscriptionLastConnected}:\n$time',
-                style: compact
-                    ? AppTextStyle.caption2
-                          .of(context)
-                          .copyWith(color: secondary.color)
-                    : secondary,
-              );
-            },
-          );
-          final description = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (variantLabel != null &&
-                  widget.profile.subscriptionVariants.length > 1)
-                Text(
-                  variantLabel,
-                  style: secondary.copyWith(fontWeight: FontWeight.w600),
-                ),
-              timestamp,
-            ],
-          );
-          // A 48 dp button with a small leading glyph. Let the non-interactive
-          // text use the empty part of its padding on narrow tickets.
-          final inset = compact ? 26.0 : 36.0;
-          return Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: EdgeInsets.only(left: inset),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: description,
+      return _ticketLine(
+        LayoutBuilder(
+          key: Key('format-option-$keySuffix'),
+          builder: (context, constraints) {
+            final timestamp = FutureBuilder<DateTime?>(
+              future: _lastConnected(restoreKey, restoreMember),
+              builder: (context, snapshot) {
+                final date = snapshot.data?.toLocal();
+                final time = date == null
+                    ? '—'
+                    : DateFormat('dd.MM.yyyy HH:mm').format(date);
+                return Text(
+                  '${l10n.subscriptionLastConnected}:\n$time',
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: secondary.color),
+                  textAlign: TextAlign.center,
+                );
+              },
+            );
+            final description = Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (variantLabel != null &&
+                    widget.profile.subscriptionVariants.length > 1)
+                  Text(
+                    variantLabel,
+                    style: secondary,
+                    textAlign: TextAlign.center,
+                  ),
+                timestamp,
+              ],
+            );
+            // A 48 dp button with a small leading glyph. Let the non-interactive
+            // text use the empty part of its padding on narrow tickets.
+            final inset = _ticketInset(editing, constraints.maxWidth);
+            return Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: EdgeInsets.only(left: inset),
+                    child: Center(child: description),
                   ),
                 ),
-              ),
-              control,
-            ],
-          );
-        },
+                control,
+              ],
+            );
+          },
+        ),
       );
     }
     final protocol = kind == FormatKind.xray ? l10n.ticketXray : coreLabel;
@@ -541,30 +558,36 @@ class _SubscriptionFormatsLightsState
             ? null
             : () => unawaited(_showDetails(coreLabel, health, kind)),
         borderRadius: AppRadius.md,
-        child: Row(
-          children: [
-            control,
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: AppTextStyle.footnote
-                        .of(context, emphasized: selected)
-                        .copyWith(
-                          color: verdict == LaunchVerdict.failed
-                              ? _failedModeColor
-                              : null,
-                        ),
-                  ),
-                  if (variantLabel != null)
-                    Text(variantLabel, style: secondary),
-                ],
+        child: _ticketLine(
+          Row(
+            children: [
+              control,
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyle.footnote
+                          .of(context, emphasized: selected)
+                          .copyWith(
+                            color: verdict == LaunchVerdict.failed
+                                ? _failedModeColor
+                                : null,
+                          ),
+                    ),
+                    if (variantLabel != null)
+                      Text(
+                        variantLabel,
+                        style: secondary,
+                        textAlign: TextAlign.center,
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -894,23 +917,26 @@ class _SubscriptionFormatsLightsState
             ),
           ),
       ];
-      Widget heading(String text) => LayoutBuilder(
-        builder: (context, constraints) {
-          final indent = editing ? 36.0 : 48.0;
-          final small = constraints.maxWidth < 126;
-          final style = small ? AppTextStyle.caption2 : AppTextStyle.caption1;
-          return Padding(
+      Widget heading(String text, bool selected) => _ticketLine(
+        LayoutBuilder(
+          builder: (context, constraints) => Padding(
             padding: EdgeInsets.only(
-              left: constraints.maxWidth >= indent + 92 ? indent : 0,
+              left: _ticketInset(editing, constraints.maxWidth),
             ),
-            child: Text(
-              text,
-              style: style
-                  .of(context, emphasized: true)
-                  .copyWith(color: Theme.of(context).colorScheme.primary),
+            child: Center(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: AppTextStyle.caption1
+                    .of(context, emphasized: selected)
+                    .copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      height: 1.1,
+                    ),
+              ),
             ),
-          );
-        },
+          ),
+        ),
       );
       final formats = Column(
         mainAxisSize: MainAxisSize.min,
@@ -918,11 +944,17 @@ class _SubscriptionFormatsLightsState
         children: [
           if (!widget.ticketMode) ?network,
           if (widget.ticketMode && simple.isNotEmpty)
-            heading(l10n.ticketSimple),
+            heading(
+              l10n.ticketSimple,
+              slots.simpleProfileId == widget.profile.id,
+            ),
           ...simple,
           if (widget.ticketMode && network != null) ...[
             if (simple.isNotEmpty) const SizedBox(height: 8),
-            heading(l10n.ticketNetwork),
+            heading(
+              l10n.ticketNetwork,
+              slots.networkProfileId == widget.profile.id,
+            ),
             network,
           ],
         ],

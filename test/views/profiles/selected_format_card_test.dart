@@ -150,19 +150,22 @@ void main() {
     expect(find.text('4 нод'), findsOneWidget);
     await tester.tap(find.byKey(const Key('profile-settings-3')));
     await tester.pumpAndSettle();
-    for (final (key, label) in [
-      ('details', 'информация'),
-      ('edit', 'редактировать'),
-      ('delete', 'удалить'),
-      ('extend', 'расширить'),
+    for (final (key, glyph, hint) in [
+      ('details', AppGlyphs.info, 'информация'),
+      ('edit', AppGlyphs.edit, 'редактировать'),
+      ('delete', AppGlyphs.delete, 'удалить'),
+      ('extend', AppGlyphs.puzzle, 'расширить'),
     ]) {
+      final button = find.byKey(Key('profile-$key-3'));
       expect(
-        find.descendant(
-          of: find.byKey(Key('profile-$key-3')),
-          matching: find.text(label),
-        ),
+        find.descendant(of: button, matching: find.byGlyph(glyph)),
         findsOneWidget,
       );
+      expect(
+        find.descendant(of: button, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(tester.widget<IconButton>(button).tooltip?.toLowerCase(), hint);
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -80,6 +80,54 @@ Future<ProviderContainer> _pumpCard(
 }
 
 void main() {
+  testWidgets('ticket centers 0.8.02 type without shrinking on narrow cards', (
+    tester,
+  ) async {
+    await _pumpCard(tester, 320);
+    void checkType(Finder finder, AppTextStyle token, {double? height}) {
+      final label = tester.widget<Text>(finder);
+      expect(label.style!.fontSize, token.size, reason: label.data);
+      expect(
+        label.style!.height,
+        height ?? token.leading / token.size,
+        reason: label.data,
+      );
+      expect(label.textAlign, TextAlign.center, reason: label.data);
+    }
+
+    final name = find.text('Example subscription');
+    final summary = find.byKey(const Key('profile-summary-42'));
+    checkType(name, AppTextStyle.headline);
+    expect(tester.widget<Text>(name).style!.fontWeight, FontWeight.w600);
+    checkType(summary, AppTextStyle.footnote);
+    final heading = find.text('Simple mode');
+    checkType(heading, AppTextStyle.caption1, height: 1.1);
+    final count = find.text('3 nodes x-ray');
+    checkType(count, AppTextStyle.footnote);
+    expect(
+      tester.getCenter(heading).dx,
+      closeTo(tester.getCenter(count).dx, 1),
+    );
+    await tester.tap(find.byKey(const Key('format-select-xray')));
+    await tester.pump();
+    expect(tester.widget<Text>(heading).style!.fontWeight, FontWeight.w600);
+    await tester.tap(find.byKey(const Key('profile-settings-42')));
+    await tester.pumpAndSettle();
+    checkType(name, AppTextStyle.headline);
+    checkType(summary, AppTextStyle.footnote);
+    checkType(heading, AppTextStyle.caption1, height: 1.1);
+    final time = find.textContaining('Last connected:').first;
+    checkType(time, AppTextStyle.footnote);
+    expect(tester.getCenter(heading).dx, closeTo(tester.getCenter(time).dx, 1));
+    final gear = tester.getCenter(find.byKey(const Key('profile-settings-42')));
+    for (final action in ['details', 'edit', 'delete', 'extend']) {
+      final button = find.byKey(Key('profile-$action-42'));
+      expect(tester.getCenter(button).dx, closeTo(gear.dx, 1));
+      expect(tester.getSize(button), const Size.square(48));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'ticket centers its name and single usage and expiry line above the QR',
     (tester) async {
@@ -148,7 +196,15 @@ void main() {
     );
     final gear = find.byKey(const Key('profile-settings-42'));
     await tester.pumpAndSettle();
-    expect(find.text('happ 3.99'), findsOneWidget);
+    final variant = find.text('happ 3.99');
+    final client = tester.widget<Text>(variant);
+    expect(client.style!.fontSize, AppTextStyle.caption2.size);
+    expect(client.style!.height, 1.1);
+    expect(client.textAlign, TextAlign.center);
+    expect(
+      tester.getCenter(variant).dx,
+      closeTo(tester.getCenter(find.text('простой режим')).dx, 1),
+    );
     expect(
       find.textContaining('7 нод'),
       findsNothing,

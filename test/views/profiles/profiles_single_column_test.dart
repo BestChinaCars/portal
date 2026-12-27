@@ -390,7 +390,7 @@ void main() {
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(
-        tester.widget<TextButton>(button).onPressed,
+        tester.widget<IconButton>(button).onPressed,
         isNull,
         reason: action,
       );

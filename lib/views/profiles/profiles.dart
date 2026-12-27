@@ -792,27 +792,24 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
 
   Widget _ticketMenu(BuildContext context, bool isUpdating) {
     final l10n = context.appLocalizations;
-    Widget action(String name, String label, VoidCallback callback) =>
-        TextButton(
-          key: Key('profile-$name-${profile.id}'),
-          onPressed: isUpdating
-              ? null
-              : () {
-                  _closeEdit();
-                  callback();
-                },
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-            shape: AppShape.md,
-            textStyle: AppTextStyle.caption2.of(context, emphasized: true),
-            foregroundColor: name == 'delete'
-                ? context.colorScheme.error
-                : null,
-            alignment: Alignment.centerRight,
-          ),
-          child: Text(label, textAlign: TextAlign.right),
-        );
+    Widget action(
+      String name,
+      Glyph glyph,
+      String label,
+      VoidCallback callback,
+    ) => IconButton(
+      key: Key('profile-$name-${profile.id}'),
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      tooltip: label,
+      icon: GlyphIcon(glyph, size: 20),
+      color: name == 'delete' ? context.colorScheme.error : null,
+      onPressed: isUpdating
+          ? null
+          : () {
+              _closeEdit();
+              callback();
+            },
+    );
 
     final glass = LiquidGlassScope.of(context);
     final surface = Material(
@@ -824,23 +821,30 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
       elevation: glass ? 0 : 6,
       child: SingleChildScrollView(
         primary: false,
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             action(
               'details',
+              AppGlyphs.info,
               l10n.ticketInformation,
               () => _showTicketDetails(context),
             ),
-            action('edit', l10n.edit.toLowerCase(), () => _handleEdit(context)),
+            action(
+              'edit',
+              AppGlyphs.edit,
+              l10n.edit,
+              () => _handleEdit(context),
+            ),
             action(
               'delete',
-              l10n.delete.toLowerCase(),
+              AppGlyphs.delete,
+              l10n.delete,
               () => _handleDeleteProfile(context, ref),
             ),
             action(
               'extend',
+              AppGlyphs.puzzle,
               l10n.ticketExtend,
               () => _handlePushGenProfilePage(context, profile.id),
             ),
@@ -857,12 +861,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         : surface;
   }
 
+  static const _ticketActionSize = 48.0;
+
   Widget _ticketOverlay(
     BuildContext context,
     bool isUpdating,
     double width,
-    double menuWidth,
-    double? maxHeight,
     Widget summary,
   ) {
     return OverlayPortal.overlayChildLayoutBuilder(
@@ -876,7 +880,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         // The centered summary's actual painted width tells us whether the
         // first action can share its line without covering the expiry.
         final right = anchor.center.dx + width / 2;
-        final top = anchor.right + 4 <= right - menuWidth
+        final top = anchor.right + 4 <= right - _ticketActionSize
             ? anchor.top
             : anchor.bottom;
         final below = info.overlaySize.height - insets.bottom - top;
@@ -888,13 +892,11 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           top: above ? null : top,
           bottom: above ? info.overlaySize.height - anchor.top : null,
           right: info.overlaySize.width - right,
-          width: menuWidth,
+          width: _ticketActionSize,
           child: TapRegion(
             groupId: _actions,
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: math.max(0, math.min(space, maxHeight ?? space)),
-              ),
+              constraints: BoxConstraints(maxHeight: math.max(0, space)),
               child: ClipRect(
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 1, end: 0),
@@ -960,11 +962,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     bool busy,
     bool failed,
     double width,
-    double menuWidth,
-    double? menuHeight,
   ) {
+    const actionStrip = 2 * _ticketActionSize;
     final moveTitleBelow =
-        width - 176 < MediaQuery.textScalerOf(context).scale(80);
+        width - 2 * actionStrip < MediaQuery.textScalerOf(context).scale(80);
     final l10n = context.appLocalizations;
     return Stack(
       alignment: Alignment.topCenter,
@@ -980,14 +981,11 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               child: Padding(
                 padding: moveTitleBelow
                     ? const EdgeInsets.fromLTRB(12, 48, 12, 8)
-                    : const EdgeInsets.symmetric(horizontal: 88),
+                    : const EdgeInsets.symmetric(horizontal: actionStrip),
                 child: Center(
                   child: Text(
                     profile.headers.displayName ?? profile.realLabel,
-                    style: AppTextStyle.subheadline.of(
-                      context,
-                      emphasized: true,
-                    ),
+                    style: AppTextStyle.headline.of(context),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -1000,14 +998,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                   context,
                   busy,
                   width,
-                  menuWidth,
-                  menuHeight,
                   Text(
                     _ticketSummary(context),
                     key: Key('profile-summary-${profile.id}'),
-                    style: AppTextStyle.caption1
-                        .of(context)
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
+                    style: AppTextStyle.footnote.of(context).toLighter,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -1079,11 +1073,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         final width = constraints.maxWidth;
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final side = (width * .40).clamp(128.0, 184.0);
-        final menuWidth = (width * .242).clamp(92.0, 136.0);
-        // The QR owns the full left edge, even when a panel has many
-        // variants. Give the open menu a separate lane on the right.
-        final rail = menuWidth - 6;
-        final editSide = (width - 20 - rail - 144).clamp(84.0, side);
+        // The outer padding supplies 10 dp of the icon lane. Keep 4 dp
+        // between the centered labels and the edge of the gear's hit box.
+        const rail = _ticketActionSize - 6;
+        final editSide = (width - 20 - rail - 144).clamp(100.0, side);
         final stacked = width - 24 - rail - editSide < 84 * scale;
         final stub = _editMode ? editSide : side;
         Widget body(bool editing, Widget formats) {
@@ -1111,14 +1104,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ticketHeader(
-              context,
-              isUpdating,
-              refreshFailed,
-              width,
-              stacked ? width - editSide - 18 : menuWidth,
-              stacked ? side + 48 : null,
-            ),
+            _ticketHeader(context, isUpdating, refreshFailed, width),
             Padding(
               padding: const EdgeInsets.all(10),
               child: stacked
