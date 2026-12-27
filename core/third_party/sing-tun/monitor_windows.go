@@ -63,6 +63,15 @@ func (m *networkUpdateMonitor) Close() error {
 	return nil
 }
 
+// Forwarding (including Windows Internet Connection Sharing) allows a bound
+// socket to use another interface's more specific route. IP_UNICAST_IF can
+// succeed and report the requested index while traffic still re-enters TUN.
+// Filter before metric selection, on every route/interface notification. Do
+// not change the owner's forwarding state, even when no safe uplink is up.
+func (m *defaultInterfaceMonitor) usableUplink(iface *winipcfg.MibIPInterfaceRow) bool {
+	return iface.Connected && (!m.requireStrongHost || (!iface.ForwardingEnabled && !iface.WeakHostSend))
+}
+
 func (m *defaultInterfaceMonitor) checkUpdate() error {
 	rows, err := winipcfg.GetIPForwardTable2(windows.AF_INET)
 	if err != nil {
@@ -72,6 +81,7 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 	lowestMetric := ^uint32(0)
 	alias := ""
 	var index int
+	var skipped string
 
 	for _, row := range rows {
 		if row.DestinationPrefix.PrefixLength != 0 {
@@ -96,7 +106,10 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 			continue
 		}
 
-		if !iface.Connected {
+		if !m.usableUplink(iface) {
+			if iface.Connected {
+				skipped = ifrow.Alias()
+			}
 			continue
 		}
 
@@ -109,6 +122,9 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 	}
 
 	if alias == "" {
+		if skipped != "" && !m.noRoute.Load() {
+			m.logger.Warn("[TUN] no safe IPv4 uplink: forwarding or weak host send on ", skipped, " can route bound sockets back into TUN")
+		}
 		return ErrNoRoute
 	}
 
@@ -119,6 +135,9 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 	oldInterface := m.defaultInterface.Swap(newInterface)
 	if oldInterface != nil && oldInterface.Equals(*newInterface) {
 		return nil
+	}
+	if skipped != "" {
+		m.logger.Info("[TUN] skipping IPv4 forwarding/weak host interface ", skipped, "; using ", alias)
 	}
 	m.emit(newInterface, 0)
 	return nil

@@ -38,6 +38,7 @@ type defaultInterfaceMonitor struct {
 	interfaceFinder       control.InterfaceFinder
 	overrideAndroidVPN    bool
 	underNetworkExtension bool
+	requireStrongHost     bool
 	defaultInterface      atomic.Pointer[control.Interface]
 	androidVPNEnabled     atomic.Bool
 	noRoute               atomic.Bool
@@ -55,6 +56,7 @@ func NewDefaultInterfaceMonitor(networkMonitor NetworkUpdateMonitor, logger logg
 		interfaceFinder:       options.InterfaceFinder,
 		overrideAndroidVPN:    options.OverrideAndroidVPN,
 		underNetworkExtension: options.UnderNetworkExtension,
+		requireStrongHost:     options.RequireStrongHost,
 		networkMonitor:        networkMonitor,
 		logger:                logger,
 	}, nil

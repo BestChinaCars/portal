@@ -36,4 +36,6 @@ type DefaultInterfaceMonitorOptions struct {
 	InterfaceFinder       control.InterfaceFinder
 	OverrideAndroidVPN    bool
 	UnderNetworkExtension bool
+	// Windows auto-route needs a strong-host uplink for IP_UNICAST_IF.
+	RequireStrongHost bool
 }

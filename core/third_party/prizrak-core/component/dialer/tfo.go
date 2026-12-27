@@ -133,7 +133,11 @@ func dialTFO(ctx context.Context, netDialer net.Dialer, network, address string)
 		cancel: cancel,
 		ctx:    ctx,
 		dialFn: func(ctx context.Context, earlyData []byte) (net.Conn, error) {
-			return dialer.DialContext(ctx, network, address, earlyData)
+			conn, err := dialer.DialContext(ctx, network, address, earlyData)
+			if traceTun {
+				traceResult(ctx, network, address, "tfo", conn, err)
+			}
+			return conn, err
 		},
 	}, nil
 }
