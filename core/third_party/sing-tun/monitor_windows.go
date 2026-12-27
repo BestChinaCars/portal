@@ -68,8 +68,35 @@ func (m *networkUpdateMonitor) Close() error {
 // succeed and report the requested index while traffic still re-enters TUN.
 // Filter before metric selection, on every route/interface notification. Do
 // not change the owner's forwarding state, even when no safe uplink is up.
-func (m *defaultInterfaceMonitor) usableUplink(iface *winipcfg.MibIPInterfaceRow) bool {
-	return iface.Connected && (!m.requireStrongHost || (!iface.ForwardingEnabled && !iface.WeakHostSend))
+type uplinkChoice struct {
+	requireStrongHost bool
+	alias, skipped    string
+	index             int
+	metric            uint64
+}
+
+func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow) {
+	if !iface.Connected {
+		return
+	}
+	if c.requireStrongHost && (iface.ForwardingEnabled || iface.WeakHostSend) {
+		c.skipped = alias
+		return
+	}
+	metric := uint64(routeMetric) + uint64(iface.Metric)
+	if c.alias == "" || metric < c.metric {
+		c.metric, c.alias, c.index = metric, alias, index
+	}
+}
+
+func (c *uplinkChoice) err() error {
+	if c.alias != "" {
+		return nil
+	}
+	if c.skipped != "" {
+		return errUnsafeUplink
+	}
+	return ErrNoRoute
 }
 
 // Refresh reuses the same serialized check as IP Helper notifications.
@@ -81,10 +108,7 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 		return err
 	}
 
-	lowestMetric := ^uint32(0)
-	alias := ""
-	var index int
-	var skipped string
+	choice := uplinkChoice{requireStrongHost: m.requireStrongHost}
 
 	for _, row := range rows {
 		if row.DestinationPrefix.PrefixLength != 0 {
@@ -109,29 +133,18 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 			continue
 		}
 
-		if !m.usableUplink(iface) {
-			if iface.Connected {
-				skipped = ifrow.Alias()
-			}
-			continue
-		}
-
-		metric := row.Metric + iface.Metric
-		if metric < lowestMetric {
-			lowestMetric = metric
-			alias = ifrow.Alias()
-			index = int(ifrow.InterfaceIndex)
-		}
+		choice.consider(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface)
 	}
 
-	if alias == "" {
+	alias, skipped := choice.alias, choice.skipped
+	if err := choice.err(); err != nil {
 		if skipped != "" && !m.noRoute.Load() {
 			m.logger.Warn("[TUN] no safe IPv4 uplink: forwarding or weak host send on ", skipped, " can route bound sockets back into TUN")
 		}
-		return ErrNoRoute
+		return err
 	}
 
-	newInterface, err := m.interfaceFinder.ByIndex(index)
+	newInterface, err := m.interfaceFinder.ByIndex(choice.index)
 	if err != nil {
 		return E.Cause(err, "find updated interface: ", alias)
 	}

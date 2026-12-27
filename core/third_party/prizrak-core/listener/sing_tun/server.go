@@ -361,7 +361,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
 		defaultInterfaceMonitor, err = tun.NewDefaultInterfaceMonitor(networkUpdateMonitor, log.SingLogger, tun.DefaultInterfaceMonitorOptions{
 			InterfaceFinder:    interfaceFinder,
 			OverrideAndroidVPN: overrideAndroidVPN,
-			RequireStrongHost:  options.AutoRoute && options.AutoDetectInterface,
+			RequireStrongHost:  options.AutoRoute && options.AutoDetectInterface && dialer.DefaultInterface.Load() == "",
 		})
 		if err != nil {
 			err = E.Cause(err, "create DefaultInterfaceMonitor")

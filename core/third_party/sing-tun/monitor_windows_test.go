@@ -10,19 +10,50 @@ import (
 )
 
 func TestStrongHostUplink(t *testing.T) {
-	m := &defaultInterfaceMonitor{requireStrongHost: true}
+	usable := func(protect bool, row *winipcfg.MibIPInterfaceRow) bool {
+		c := uplinkChoice{requireStrongHost: protect}
+		c.consider("uplink", 1, 0, row)
+		return c.index != 0
+	}
 	// The same adapter may change state on suspend, resume or ICS activation.
 	for _, tc := range []struct{ connected, forwarding, weak, want bool }{
 		{true, false, false, true}, {true, true, false, false}, {true, false, true, false},
 		{false, false, false, false}, {true, false, false, true},
 	} {
 		row := &winipcfg.MibIPInterfaceRow{Connected: tc.connected, ForwardingEnabled: tc.forwarding, WeakHostSend: tc.weak}
-		if got := m.usableUplink(row); got != tc.want {
+		if got := usable(true, row); got != tc.want {
 			t.Errorf("auto-route %+v: usable=%t", tc, got)
 		}
-		if got := (&defaultInterfaceMonitor{}).usableUplink(row); got != tc.connected {
+		if got := usable(false, row); got != tc.connected {
 			t.Errorf("ordinary monitor %+v: usable=%t", tc, got)
 		}
+	}
+}
+
+func TestWindowsForwardingRoutes(t *testing.T) {
+	for _, tc := range []struct {
+		name                           string
+		wanForwarding, wifiUp, protect bool
+		want                           int
+		fail                           bool
+	}{
+		{"ICS and Wi-Fi", true, true, true, 5, false},
+		{"two ordinary uplinks", false, true, true, 12, false},
+		{"only forwarding WAN", true, false, true, 0, true},
+		{"single strong WAN", false, false, true, 12, false},
+		{"outside auto-route", true, true, false, 12, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := uplinkChoice{requireStrongHost: tc.protect}
+			c.consider("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: tc.wifiUp, Metric: 30})
+			c.consider("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: tc.wanForwarding})
+			if c.index != tc.want || (c.err() == errUnsafeUplink) != tc.fail {
+				t.Fatalf("uplink=%+v err=%v", c, c.err())
+			}
+		})
+	}
+	if err := (&uplinkChoice{requireStrongHost: true}).err(); err != ErrNoRoute {
+		t.Fatalf("offline machine must still be able to resume: %v", err)
 	}
 }
 
