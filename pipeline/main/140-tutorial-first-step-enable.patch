@@ -1,0 +1,479 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index e7ea6684..1a5fd5c8 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1441,7 +1441,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+ 
+   void _maybeShowSimpleIntro({bool force = false}) {
+     _introQueued = false;
+-    if (!mounted || !portalGateOpen) return;
++    if (!mounted || !portalGateOpen || tourIsShowing) return;
++    // The tour temporarily selects Simple to teach the network switch. Its
++    // separate Simple intro must not open over that first lesson.
+     // TV has neither the general touch tour nor the Simple-mode touch intro.
+     // Keep this guard here as well as at the automatic entry: a replay request
+     // must not open it on a television either.
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 3edb11f6..abb16639 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -164,7 +164,7 @@ class TutorialStep {
+ /// from the list, so the numbering stays honest.
+ /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
+ /// is compared against it when the app starts.
+-const tutorialVersion = 66;
++const tutorialVersion = 67;
+ 
+ /// The page that teaches exceptions on the real Access screen. It sits just
+ /// before the Android-only Quick Settings page, so a desktop walks it last and
+@@ -179,9 +179,9 @@ const tutorialExceptionsStep = 10;
+ bool Function() tutorialStage6IsMobile = () => system.isMobile;
+ 
+ const tutorialSteps = <TutorialStep>[
+-  // Page one introduces the mode switch. From Simple, the owner's own press turns the
+-  // network on; from Network, the page confirms the active mode without switching it.
+-  // Then the focus moves to the chips that have appeared (or were already present).
++  // Page one is the switch lesson in every fresh walk. The app enters the
++  // simulated Simple portal; the owner's own press turns the network on. The
++  // card then steps aside so the arriving chips can be explored on that page.
+   TutorialStep(
+     target: TutorialTarget.modeSwitch,
+     number: 1,
+@@ -274,7 +274,7 @@ int tutorialStartStep({
+   // those existing checkpoints on the same page. New checkpoints store the
+   // displayed page number (index + 1), including after an interrupted walk.
+   if (version == 65) return step.clamp(0, visibleSteps - 1);
+-  if (version < tutorialVersion) return 0;
++  if (version < 66) return 0;
+   return (step - 1).clamp(0, visibleSteps - 1);
+ }
+ 
+@@ -322,7 +322,6 @@ class PortalTutorial extends ConsumerStatefulWidget {
+ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     with WidgetsBindingObserver {
+   late int _index;
+-  late final bool _startedInNetworkMode;
+   final _interactionGate = TutorialInteractionGate();
+ 
+   /// The page that asked for a gesture has seen it, and now says what happened.
+@@ -519,7 +518,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // quick-settings step is Android-only, so a desktop `fromStep: 8` has no index 7. Clamp
+     // against the filtered list, not the full `tutorialSteps` length, so the page never
+     // indexes past the end of the pages that exist.
+-    _startedInNetworkMode = ref.read(patchClashConfigProvider).mode == Mode.rule;
+     _index = _steps.isEmpty
+         ? 0
+         : widget.fromStep.clamp(0, _steps.length - 1);
+@@ -1317,17 +1315,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     });
+   }
+ 
+-  /// A network-mode entry has no switch gesture to perform; its first button
+-  /// confirms the mode and reveals the already-present filter strip.
+-  void _showNetworkChips() {
+-    setState(() {
+-      _stepStarted = true;
+-      _showingChips = true;
+-      _chipScrolls = 0;
+-    });
+-    tourScrollLocked.value = false;
+-  }
+-
+   void _next() {
+     _spotlightTapStarts.clear();
+     _screenSpotlightDismissed = false;
+@@ -1691,20 +1678,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               ),
+             ),
+             ..._frameAround(rect, size),
+-            // In an already-active network tour, the spotlight confirms the
+-            // mode instead of sending a tap through to the Simple segment.
+-            // In the simple-mode walk the real switch remains fully tappable.
+-            if (step.number == 1 &&
+-                _startedInNetworkMode &&
+-                !_showingChips &&
+-                rect != null)
+-              Positioned.fromRect(
+-                rect: rect.inflate(6),
+-                child: GestureDetector(
+-                  behavior: HitTestBehavior.opaque,
+-                  onTap: _showNetworkChips,
+-                ),
+-              ),
+           ],
+           if (!_waiting && !_cardHidden)
+           IgnorePointer(
+@@ -1729,9 +1702,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               step: step,
+               index: _index,
+               total: _steps.length,
+-              bodyOverride: step.number == 1 && !_showingChips && _startedInNetworkMode
+-                  ? context.appLocalizations.tutorialBody1Active
+-                  : step.number == 3 && _confirmed
++              bodyOverride: step.number == 3 && _confirmed
+                   ? (_tileEnabled
+                       ? context.appLocalizations.tutorialChipOn
+                       : context.appLocalizations.tutorialChipOff)
+@@ -1746,11 +1717,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               // row holds reveal the OK that introduces holding the bolt.
+               isLast: _index == _steps.length - 1 && step.number != 7,
+               holdsMore:
+-                  (step.number == 1 && (_showingChips || _startedInNetworkMode)) ||
++                  (step.number == 1 && _showingChips) ||
+                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
+-              onNext: step.number == 1 && _startedInNetworkMode && !_showingChips
+-                  ? _showNetworkChips
+-                  : step.number == tutorialExceptionsStep
++              onNext: step.number == tutorialExceptionsStep
+                   ? _openAccessLesson
+                   : step.number == 7 && _showingPings
+                       ? _showStage7Hold
+@@ -2229,27 +2198,21 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   if (system.isTV) return;
+   tourIsShowing = true;
+   final container = ProviderScope.containerOf(context, listen: false);
+-  final mode = container.read(patchClashConfigProvider).mode;
+-  // The walk teaches the network mode from the simple portal, so in the simple mode the switch
+-  // must sit on it before the walk opens — whatever launched it — and the `tourSimulatesSimple`
+-  // flag keeps a `noglobal` panel from pushing the rule mode back over the lesson mid-walk.
+-  // A network-mode tour still starts with the mode page. The button on that page
+-  // confirms the active mode without switching engines; saved indices are unchanged.
+-  final simulatesSimple = mode != Mode.rule;
+-  tourSimulatesSimple.value = simulatesSimple;
++  // Every fresh walk teaches the switch from the simulated Simple portal,
++  // regardless of the live mode at entry. A noglobal subscription must not
++  // force Network back on before the owner can press the real switch.
++  tourSimulatesSimple.value = true;
+   // A press made before the tour opened (the owner switched to the simple portal, or any
+   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
+   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
+   TutorialBus.last.value = null;
+-  if (simulatesSimple) {
+-    if (fromStep == 0) {
+-      container
+-          .read(patchClashConfigProvider.notifier)
+-          .update((state) => state.copyWith(mode: Mode.global));
+-      container
+-          .read(proxiesActionProvider.notifier)
+-          .updateCurrentGroupName(GroupName.GLOBAL.name);
+-    }
++  if (fromStep == 0) {
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    container
++        .read(proxiesActionProvider.notifier)
++        .updateCurrentGroupName(GroupName.GLOBAL.name);
+   }
+   final overlay = Overlay.of(context, rootOverlay: true);
+   final pause = PortalOverlayPause.instance.acquire();
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index 307c5c66..21d62db8 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -415,22 +415,24 @@ void main() {
+     },
+   );
+ 
+-  test('network intro confirms the active mode in every shipped locale', () async {
++  test('the original switch lesson explains the network in every shipped locale', () async {
+     for (final locale in const [
+       Locale('en'), Locale('ru'), Locale('zh', 'CN'), Locale('es'),
+       Locale('fr'), Locale('ja'), Locale('ko'),
+     ]) {
+       final l = await AppLocalizations.load(locale);
+-      expect(l.tutorialBody1Active, isNotEmpty, reason: '$locale');
++      expect(l.tutorialBody1, isNotEmpty, reason: '$locale');
++      expect(l.tutorialBody1Chips, isNotEmpty, reason: '$locale');
+     }
+     final ru = await AppLocalizations.load(const Locale('ru'));
+-    expect(ru.tutorialBody1Active, contains('Сеть порталов'));
++    expect(ru.tutorialBody1, contains('Сеть Порталов'));
++    expect(ru.tutorialBody1Chips, isNotEmpty);
+   });
+ 
+   test(
+     'stage 6 reads the phone copy on mobile and the desktop copy on desktop',
+     () async {
+-      expect(tutorialVersion, 66);
++      expect(tutorialVersion, 67);
+       final step = tutorialSteps.firstWhere((s) => s.number == 6);
+       expect(step.number, 6);
+ 
+diff --git a/test/views/desktop_tutorial_entry_test.dart b/test/views/desktop_tutorial_entry_test.dart
+index 1fc25b8a..67ba3521 100644
+--- a/test/views/desktop_tutorial_entry_test.dart
++++ b/test/views/desktop_tutorial_entry_test.dart
+@@ -91,12 +91,14 @@ void main() {
+     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+     expect(tourIsShowing, isTrue);
+     expect(find.byType(PortalTutorial), findsOneWidget);
+-    // The network is already on: page one confirms it without forcing the
+-    // simple portal back to teach the switch.
++    // A replay from Network still teaches the original Simple → Network
++    // switch gesture on page one, with no confirmation shortcut.
+     expect(find.text('Portal network'), findsOneWidget);
+     expect(find.text('1 of 8'), findsOneWidget);
+-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+-    expect(tourSimulatesSimple.value, isFalse);
++    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
++    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(tourSimulatesSimple.value, isTrue);
+     expect(tester.takeException(), isNull);
+ 
+     await tester.tap(find.byIcon(Icons.close).last);
+@@ -180,13 +182,15 @@ void main() {
+     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+     expect(tourIsShowing, isTrue);
+     expect(find.byType(PortalTutorial), findsOneWidget);
+-    // Manual replay of a completed network tour starts at page one even when
+-    // an older saved step remains; the active network mode stays untouched.
++    // A completed tour manually replayed from Network still begins with the
++    // switch lesson, regardless of the older saved checkpoint.
+     expect(find.text('Portal network'), findsOneWidget);
+     expect(find.text('1 of 8'), findsOneWidget);
++    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
++    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
+     expect(find.text('Adding exceptions'), findsNothing);
+-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+-    expect(tourSimulatesSimple.value, isFalse);
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(tourSimulatesSimple.value, isTrue);
+ 
+     await tester.tap(find.byIcon(Icons.close).last);
+     await tester.pumpAndSettle();
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 6e153181..f18d871d 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -221,6 +221,16 @@ void main() {
+         2,
+         reason: 'a saved page number 3 resumes at zero-based index 2',
+       );
++      expect(
++        tutorialStartStep(
++          seen: false,
++          version: 66,
++          step: 3,
++          visibleSteps: visible.length,
++        ),
++        2,
++        reason: 'a version 66 checkpoint keeps the displayed-page encoding after the bump',
++      );
+       expect(
+         tutorialStartStep(
+           seen: false,
+diff --git a/test/views/tutorial_first_launch_entry_test.dart b/test/views/tutorial_first_launch_entry_test.dart
+index ad77f8b0..813ddaaf 100644
+--- a/test/views/tutorial_first_launch_entry_test.dart
++++ b/test/views/tutorial_first_launch_entry_test.dart
+@@ -7,11 +7,13 @@ import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
+ import 'package:fl_clash/providers/ip_quality.dart';
+ import 'package:fl_clash/providers/outbound_ip.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/segmented_control.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
+@@ -30,6 +32,21 @@ import '../helpers/test_profiles.dart';
+ const _ip = '203.0.113.9';
+ 
+ class _RecordingSetupAction extends SetupAction {
++  @override
++  Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
++    ref.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: mode),
++    );
++    return const PortalCoreResult.ok();
++  }
++
++  @override
++  Future<bool> applyProfile({
++    bool silence = false,
++    bool force = false,
++    Future<void> Function()? preloadInvoke,
++  }) async => true;
++
+   @override
+   Future<bool> setRunning(bool running, {bool initialize = false}) {
+     ref.read(runTimeProvider.notifier).value = running ? 1 : null;
+@@ -99,7 +116,7 @@ void main() {
+     int? tutorialVersion,
+     int tutorialStep = 0,
+     Mode mode = Mode.global,
+-    bool portalSimpleIntroSeen = false,
++    bool portalSimpleIntroSeen = true,
+   }) {
+     _tutorialSeen = tutorialSeen;
+     _tutorialVersion = tutorialVersion ?? 1;
+@@ -293,7 +310,12 @@ void main() {
+     tester,
+   ) async {
+     system.setAndroidForTesting(true);
+-    setUpEnv(tutorialSeen: false, tutorialVersion: 1, tutorialStep: 0);
++    setUpEnv(
++      tutorialSeen: false,
++      tutorialVersion: 1,
++      tutorialStep: 0,
++      portalSimpleIntroSeen: false,
++    );
+     await pumpHero(tester, lockScroll: false);
+ 
+     expect(tourIsShowing, isFalse);
+@@ -308,8 +330,31 @@ void main() {
+     await unmount(tester);
+   });
+ 
++  testWidgets('network-mode desktop entry uses the real switch to select Network', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(false);
++    setUpEnv(tutorialSeen: false, mode: Mode.rule);
++    await pumpHero(tester);
++
++    final selector = find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!);
++    expect(find.text('1 of 8'), findsOneWidget);
++    expect(tester.widget<SegmentedControl<bool>>(selector).value, isFalse);
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
++
++    final rect = tester.getRect(selector);
++    await tester.tapAt(Offset(rect.right - rect.width / 4, rect.center.dy));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 450));
++    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    expect(find.textContaining('Swipe left and right'), findsOneWidget);
++    expect(find.text('1 of 8'), findsOneWidget);
++    await unmount(tester);
++  });
++
+   testWidgets(
+-    'first launch in the network mode starts on page one and advances without switching modes',
++    'network-mode first launch starts with Simple off and the switch enables the network',
+     (tester) async {
+       system.setAndroidForTesting(true);
+       setUpEnv(
+@@ -324,20 +369,30 @@ void main() {
+       expect(find.byType(PortalTutorial), findsOneWidget);
+       expect(find.text('Portal network'), findsOneWidget);
+       expect(find.text('1 of 9'), findsOneWidget);
+-      expect(find.textContaining('already active'), findsOneWidget);
++      expect(find.textContaining('already active'), findsNothing);
++      expect(find.textContaining('dynamic split tunnelling'), findsOneWidget);
+       expect(find.byKey(simpleModeIntroKey), findsNothing);
+-      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+-      expect(tourSimulatesSimple.value, isFalse);
+-
+-      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(tourSimulatesSimple.value, isTrue);
++      expect(tester.widget<SegmentedControl<bool>>(
++        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
++      ).value, isFalse);
++      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
++
++      final switchRect = tester.getRect(
++        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
++      );
++      await tester.tapAt(
++        Offset(switchRect.right - switchRect.width / 4, switchRect.center.dy),
++      );
+       await tester.pump();
++      await tester.pump(const Duration(milliseconds: 450));
+       expect(find.text('1 of 9'), findsOneWidget);
+       expect(find.textContaining('Swipe left and right'), findsOneWidget);
+       await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+       await tester.pump();
+       expect(find.text('Tap to enable a filter'), findsOneWidget);
+       expect(find.text('2 of 9'), findsOneWidget);
+-      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+       expect(container.read(appSettingProvider).tutorialStep, 2);
+       expect(container.read(appSettingProvider).tutorialVersion, tutorialVersion);
+ 
+@@ -372,14 +427,17 @@ void main() {
+       expect(find.byType(PortalTutorial), findsOneWidget);
+       expect(find.text('Portal network'), findsOneWidget);
+       expect(find.text('1 of 9'), findsOneWidget);
+-      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+-      expect(tourSimulatesSimple.value, isFalse);
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(tourSimulatesSimple.value, isTrue);
++      expect(tester.widget<SegmentedControl<bool>>(
++        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
++      ).value, isFalse);
+ 
+       await unmount(tester);
+     },
+   );
+ 
+-  testWidgets('network intro spotlight tap confirms without switching to simple', (
++  testWidgets('network intro spotlight does not confirm the Simple segment', (
+     tester,
+   ) async {
+     system.setAndroidForTesting(true);
+@@ -393,9 +451,10 @@ void main() {
+       Offset(switchRect.left + switchRect.width / 4, switchRect.center.dy),
+     );
+     await tester.pump();
+-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(find.textContaining('dynamic split tunnelling'), findsOneWidget);
++    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
+     expect(find.text('1 of 9'), findsOneWidget);
+-    expect(find.textContaining('Swipe left and right'), findsOneWidget);
+     await unmount(tester);
+   });
+ 
+@@ -419,6 +478,20 @@ void main() {
+     await unmount(tester);
+   });
+ 
++  testWidgets('version 66 checkpoint keeps its displayed page on upgrade', (tester) async {
++    system.setAndroidForTesting(true);
++    setUpEnv(
++      tutorialSeen: false,
++      tutorialVersion: 66,
++      tutorialStep: 3,
++      mode: Mode.rule,
++    );
++    await pumpHero(tester);
++    expect(find.text('Tile view'), findsOneWidget);
++    expect(find.text('3 of 9'), findsOneWidget);
++    await unmount(tester);
++  });
++
+   testWidgets('version 65 checkpoint resumes at its original index', (tester) async {
+     system.setAndroidForTesting(true);
+     setUpEnv(
+diff --git a/test/views/tutorial_gestures_test.dart b/test/views/tutorial_gestures_test.dart
+index 9ce315ff..09ecd237 100644
+--- a/test/views/tutorial_gestures_test.dart
++++ b/test/views/tutorial_gestures_test.dart
+@@ -135,6 +135,20 @@ void main() {
+     });
+   }
+ 
++  testWidgets('network-mode page one never offers an already-on confirmation', (tester) async {
++    final container = _container();
++    addTearDown(container.dispose);
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    await _pumpTour(tester, container, fromStep: 0);
++    expect(find.text('1 of 8'), findsOneWidget);
++    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
++    expect(find.textContaining('already active'), findsNothing);
++    expect(_ok, findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('simple-mode switch lesson still waits for the real mode change', (tester) async {
+     final container = _container();
+     addTearDown(container.dispose);

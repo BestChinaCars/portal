@@ -1,0 +1,846 @@
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 658ed5bd..229034de 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -1,5 +1,21 @@
+ part of '../action.dart';
+ 
++/// File-only restores can change the live document without changing Profile
++/// metadata. Keep a per-profile revision so the subscriptions page sees them.
++class ProfileDocumentChanges extends Notifier<Map<int, int>> {
++  @override
++  Map<int, int> build() => {};
++
++  void markChanged(int id) {
++    state = {...state, id: (state[id] ?? 0) + 1};
++  }
++}
++
++final profileDocumentChangesProvider =
++    NotifierProvider<ProfileDocumentChanges, Map<int, int>>(
++      ProfileDocumentChanges.new,
++    );
++
+ class _DuplicateSubscriptionException implements Exception {
+   final String message;
+   const _DuplicateSubscriptionException(this.message);
+@@ -260,10 +276,14 @@ class ProfilesAction extends _$ProfilesAction {
+   }
+ 
+   void putProfile(Profile profile) {
+-    if (ref.read(profilesProvider).getProfile(profile.id) == null) {
++    final existed = ref.read(profilesProvider).getProfile(profile.id) != null;
++    if (!existed) {
+       ref.read(proxiesActionProvider.notifier).unfoldFirstGroupOnce(profile.id);
+     }
+     ref.read(profilesProvider.notifier).put(profile);
++    if (existed) {
++      ref.read(profileDocumentChangesProvider.notifier).markChanged(profile.id);
++    }
+     unawaited(noticeSubscriptionExpiries());
+     if (ref.read(currentProfileIdProvider) != null) return;
+     ref.read(currentProfileIdProvider.notifier).value = profile.id;
+@@ -485,6 +505,9 @@ class ProfilesAction extends _$ProfilesAction {
+         // has reached SQLite. A failed commit restores the outgoing files before
+         // the live core is told to read the changed document.
+         await ref.read(profilesProvider.notifier).putAwaiting(newProfile);
++        ref
++            .read(profileDocumentChangesProvider.notifier)
++            .markChanged(profile.id);
+       } catch (_) {
+         try {
+           final path = await appPath.getProfilePath(profile.id.toString());
+@@ -1349,6 +1372,7 @@ class ProfilesAction extends _$ProfilesAction {
+       );
+       return false;
+     }
++    ref.read(profileDocumentChangesProvider.notifier).markChanged(id);
+     if (id == ref.read(currentProfileIdProvider)) {
+       unawaited(ref.read(setupActionProvider.notifier).reapplyPortalDocument());
+       ref
+@@ -1424,6 +1448,9 @@ class ProfilesAction extends _$ProfilesAction {
+         rollbackMetadata: () async =>
+             ref.read(profilesProvider.notifier).putAwaiting(profile),
+       );
++      if (restored) {
++        ref.read(profileDocumentChangesProvider.notifier).markChanged(id);
++      }
+       if (restored && id == ref.read(currentProfileIdProvider)) {
+         unawaited(
+           ref.read(setupActionProvider.notifier).reapplyPortalDocument(),
+diff --git a/lib/ui/scaffold.dart b/lib/ui/scaffold.dart
+index 39f43066..14eafa36 100644
+--- a/lib/ui/scaffold.dart
++++ b/lib/ui/scaffold.dart
+@@ -489,7 +489,7 @@ class CommonScaffoldState extends State<CommonScaffold>
+       data: useCloseIcon
+           ? IconButtonData(
+               glyph: AppGlyphs.close,
+-              onPressed: _closeSheet,
++              onPressed: backAction ?? _closeSheet,
+               tooltip: localizations.close,
+             )
+           : IconButtonData(
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 060cf23f..3fa32f37 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -22,6 +22,7 @@ import 'edit.dart';
+ import 'subscription_facts.dart';
+ import 'subscription_lights.dart';
+ import 'preview.dart';
++import '../navigation.dart';
+ 
+ const _infoGap = 4.0;
+ 
+@@ -42,6 +43,7 @@ class ProfilesView extends ConsumerStatefulWidget {
+     super.key,
+     this.picker = false,
+     this.readHealth = readSubscriptionHealth,
++    this.onApplyActiveProfile,
+   });
+ 
+   /// Clears the bar and opens at the top, for switching profiles from a sheet.
+@@ -50,12 +52,127 @@ class ProfilesView extends ConsumerStatefulWidget {
+   /// The format lights' reader, injectable so a test can show them without files.
+   final SubscriptionHealthReader readHealth;
+ 
++  /// Test seam for the same forced apply used after leaving a changed profile.
++  final Future<bool> Function()? onApplyActiveProfile;
++
+   @override
+   ConsumerState<ProfilesView> createState() => _ProfilesViewState();
+ }
+ 
+ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+   bool _isUpdating = false;
++  bool _isApplying = false;
++  bool _revertingFailedApply = false;
++  late final Map<int, Profile> _openedProfiles;
++  late PortalProfileSlots _openedSlots;
++  late Map<int, int> _openedDocumentChanges;
++
++  @override
++  void initState() {
++    super.initState();
++    _openedProfiles = {
++      for (final profile in ref.read(profilesProvider)) profile.id: profile,
++    };
++    _openedSlots = ref.read(portalProfileSlotsProvider);
++    _openedDocumentChanges = ref.read(profileDocumentChangesProvider);
++    // The database can finish loading after the page mounts. Its first row is
++    // the baseline, not a user edit.
++    ref.listenManual(profilesProvider, (_, next) {
++      for (final profile in next) {
++        _openedProfiles.putIfAbsent(profile.id, () => profile);
++      }
++    });
++    // Sidebar/root switches replace the destination without popping a route.
++    ref.listenManual(currentPageLabelProvider, (previous, next) {
++      if (previous == PageLabel.profiles && next != PageLabel.profiles) {
++        unawaited(_applyOnRootExit());
++      } else if (next == PageLabel.profiles && previous != PageLabel.profiles) {
++        if (_revertingFailedApply) {
++          _revertingFailedApply = false;
++        } else if (!_isApplying) {
++          _resetBaseline();
++        }
++      }
++    });
++  }
++
++  void _resetBaseline() {
++    _openedProfiles
++      ..clear()
++      ..addEntries(ref.read(profilesProvider).map((p) => MapEntry(p.id, p)));
++    _openedSlots = ref.read(portalProfileSlotsProvider);
++    _openedDocumentChanges = ref.read(profileDocumentChangesProvider);
++  }
++
++  Future<void> _applyOnRootExit() async {
++    if (_isApplying || !_needsApply()) return;
++    setState(() => _isApplying = true);
++    try {
++      final applied = await globalState.safeRun(_applyActiveProfile);
++      if (!mounted) return;
++      if (applied == true) {
++        _resetBaseline();
++      } else if (ref.read(currentPageLabelProvider) != PageLabel.profiles) {
++        _revertingFailedApply = true;
++        ref.read(currentPageLabelProvider.notifier).toProfiles();
++      }
++    } finally {
++      if (mounted) setState(() => _isApplying = false);
++    }
++  }
++
++  bool _needsApply() {
++    final activeId = ref.read(currentProfileIdProvider);
++    if (activeId == null) return false;
++    if (ref.read(profileDocumentChangesProvider)[activeId] !=
++        _openedDocumentChanges[activeId]) {
++      return true;
++    }
++    final opened = _openedProfiles[activeId];
++    final current = ref.read(profilesProvider).getProfile(activeId);
++    if (opened != null && opened != current) return true;
++    final slots = ref.read(portalProfileSlotsProvider);
++    final mode = ref.read(patchClashConfigProvider).mode;
++    if (mode == Mode.rule) {
++      return slots.networkProfileId != _openedSlots.networkProfileId &&
++          (slots.networkProfileId == activeId ||
++              _openedSlots.networkProfileId == activeId);
++    }
++    return (slots.simpleProfileId != _openedSlots.simpleProfileId ||
++            slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
++            slots.simpleProfileVariantId !=
++                _openedSlots.simpleProfileVariantId) &&
++        (slots.simpleProfileId == activeId ||
++            _openedSlots.simpleProfileId == activeId);
++  }
++
++  Future<bool> _applyActiveProfile() async {
++    if (widget.onApplyActiveProfile case final apply?) return apply();
++    final setup = ref.read(setupActionProvider.notifier);
++    final simpleRunning =
++        ref.read(patchClashConfigProvider).mode == Mode.global &&
++        ref.read(isStartProvider);
++    // The Simple child has its own live document; applying only Mihomo leaves
++    // its previous revision running on the current tunnel. Do not leave after
++    // a refused child reload while the old document still serves traffic.
++    if (simpleRunning && !await setup.reapplyPortalDocument()) return false;
++    return setup.applyProfile(force: true, silence: true);
++  }
++
++  Future<void> _leave() async {
++    if (_isApplying) return;
++    if (_needsApply()) {
++      setState(() => _isApplying = true);
++      try {
++        final applied = await globalState.safeRun(_applyActiveProfile);
++        if (applied != true || !mounted) return;
++        _resetBaseline();
++      } finally {
++        if (mounted) setState(() => _isApplying = false);
++      }
++    }
++    if (mounted) closeRootDestination(context, ref, PageLabel.profiles)();
++  }
+ 
+   Future<void> _updateProfiles(List<Profile> profiles) async {
+     if (_isUpdating == true) {
+@@ -118,42 +235,56 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+         final state = ref.watch(profilesStateProvider);
+         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
+         final picker = widget.picker;
+-        return CommonScaffold(
+-          isLoading: isLoading,
+-          title: appLocalizations.profiles,
+-          iconActions: picker ? const [] : _buildActions(state.profiles),
+-          actions: state.profiles.isEmpty || picker
+-              ? null
+-              : [
+-                  AddProfileMenu(
+-                    builder: (open) => IconButton(
+-                      tooltip: appLocalizations.addProfile,
+-                      onPressed: open,
+-                      icon: const GlyphIcon(AppGlyphs.addCircle),
++        ref.watch(portalProfileSlotsProvider);
++        ref.watch(profileDocumentChangesProvider);
++        ref.watch(patchClashConfigProvider.select((config) => config.mode));
++        final interceptBack =
++            _needsApply() || isRootDestination(ref, PageLabel.profiles);
++        return CommonPopScope(
++          onPop: interceptBack
++              ? (_) async {
++                  await _leave();
++                  return false;
++                }
++              : null,
++          child: CommonScaffold(
++            isLoading: isLoading || _isApplying,
++            backAction: interceptBack ? () => unawaited(_leave()) : null,
++            title: appLocalizations.profiles,
++            iconActions: picker ? const [] : _buildActions(state.profiles),
++            actions: state.profiles.isEmpty || picker
++                ? null
++                : [
++                    AddProfileMenu(
++                      builder: (open) => IconButton(
++                        tooltip: appLocalizations.addProfile,
++                        onPressed: open,
++                        icon: const GlyphIcon(AppGlyphs.addCircle),
++                      ),
+                     ),
++                  ],
++            body: NullStatusSwitcher(
++              isEmpty: state.profiles.isEmpty,
++              nullStatus: NullStatus(
++                label: appLocalizations.nullTip(appLocalizations.profiles),
++                description: appLocalizations.nullProfileDesc,
++                illustration: NullStatusIllustration.profile,
++                action: AddProfileMenu(
++                  builder: (open) => TonalButton(
++                    size: TonalButtonSize.bar,
++                    glyph: AppGlyphs.addCircle,
++                    label: appLocalizations.addProfile,
++                    onPressed: open,
+                   ),
+-                ],
+-          body: NullStatusSwitcher(
+-            isEmpty: state.profiles.isEmpty,
+-            nullStatus: NullStatus(
+-              label: appLocalizations.nullTip(appLocalizations.profiles),
+-              description: appLocalizations.nullProfileDesc,
+-              illustration: NullStatusIllustration.profile,
+-              action: AddProfileMenu(
+-                builder: (open) => TonalButton(
+-                  size: TonalButtonSize.bar,
+-                  glyph: AppGlyphs.addCircle,
+-                  label: appLocalizations.addProfile,
+-                  onPressed: open,
+                 ),
+               ),
+-            ),
+-            child: _ProfilesGrid(
+-              profiles: state.profiles,
+-              currentProfileId: state.currentProfileId,
+-              spacing: spacing,
+-              revealsSelected: !picker,
+-              readHealth: widget.readHealth,
++              child: _ProfilesGrid(
++                profiles: state.profiles,
++                currentProfileId: state.currentProfileId,
++                spacing: spacing,
++                revealsSelected: !picker,
++                readHealth: widget.readHealth,
++              ),
+             ),
+           ),
+         );
+diff --git a/test/providers/profile_rollback_action_test.dart b/test/providers/profile_rollback_action_test.dart
+index edcaaa9c..3ab6b3bd 100644
+--- a/test/providers/profile_rollback_action_test.dart
++++ b/test/providers/profile_rollback_action_test.dart
+@@ -166,6 +166,7 @@ void main() {
+ 
+     final action = container.read(profilesActionProvider.notifier);
+     expect(await action.rollbackProfile(prepared.id), isTrue);
++    expect(container.read(profileDocumentChangesProvider)[prepared.id], 1);
+ 
+     expect(await File(prepared.path).readAsString(), _yamlV1);
+     final restored = container.read(profilesProvider).single;
+@@ -200,6 +201,7 @@ void main() {
+ 
+     final action = container.read(profilesActionProvider.notifier);
+     expect(await action.rollbackProfile(prepared.id), isFalse);
++    expect(container.read(profileDocumentChangesProvider)[prepared.id], isNull);
+ 
+     expect(await File(prepared.path).readAsString(), _yamlV2);
+     final state = container.read(profilesProvider).single;
+@@ -471,6 +473,10 @@ void main() {
+             ),
+         sample.valid,
+       );
++      expect(
++        container.read(profileDocumentChangesProvider)[profile.id],
++        sample.valid ? 1 : null,
++      );
+       expect(
+         await File(memberPath).readAsString(),
+         sample.valid ? sample.body : 'current broken download',
+diff --git a/test/views/profiles/profiles_assignment_e2e_test.dart b/test/views/profiles/profiles_assignment_e2e_test.dart
+index ee627595..a263f782 100644
+--- a/test/views/profiles/profiles_assignment_e2e_test.dart
++++ b/test/views/profiles/profiles_assignment_e2e_test.dart
+@@ -1,3 +1,5 @@
++import 'dart:async';
++
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -7,6 +9,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
++import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -27,9 +30,45 @@ Profile _subscription(int id) => Profile.normal(
+   url: 'https://example.invalid/subscription/$id',
+ ).copyWith(id: id);
+ 
++class _RecordingSetupAction extends SetupAction {
++  int applyCount = 0;
++  int childCount = 0;
++  bool childSucceeds = true;
++  int? appliedId;
++  bool? forced;
++  bool? silent;
++
++  @override
++  void build() {}
++
++  @override
++  Future<bool> reapplyPortalDocument() async {
++    childCount++;
++    return childSucceeds;
++  }
++
++  @override
++  Future<bool> applyProfile({
++    bool silence = false,
++    bool force = false,
++    Future<void> Function()? preloadInvoke,
++  }) async {
++    applyCount++;
++    appliedId = ref.read(currentProfileIdProvider);
++    forced = force;
++    silent = silence;
++    return true;
++  }
++}
++
+ Future<ProviderContainer> _pumpProfiles(
+   WidgetTester tester, {
+   required List<Profile> profiles,
++  Future<bool> Function()? onApplyActiveProfile,
++  bool activeAssigned = false,
++  bool pickerSheet = false,
++  _RecordingSetupAction? setup,
++  bool simpleRunning = false,
+ }) async {
+   tester.view.physicalSize = const Size(411, 900);
+   tester.view.devicePixelRatio = 1;
+@@ -40,10 +79,20 @@ Future<ProviderContainer> _pumpProfiles(
+     overrides: [
+       profilesProvider.overrideWith(() => TestProfiles(profiles)),
+       currentProfileIdProvider.overrideWithBuild((_, _) => profiles.first.id),
++      if (setup != null) setupActionProvider.overrideWith(() => setup),
++      if (simpleRunning) isStartProvider.overrideWith((ref) => true),
+     ],
+   );
+   addTearDown(container.dispose);
+   globalState.container = container;
++  if (activeAssigned) {
++    container
++        .read(portalProfileSlotsProvider.notifier)
++        .selectNetwork(profiles.first.id);
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((config) => config.copyWith(mode: Mode.rule));
++  }
+   container.read(viewSizeProvider.notifier).value = const Size(411, 900);
+ 
+   await tester.pumpWidget(
+@@ -58,16 +107,398 @@ Future<ProviderContainer> _pumpProfiles(
+         ],
+         supportedLocales: AppLocalizations.delegate.supportedLocales,
+         builder: (context, child) => wrapAppScopes(context, child!),
+-        home: const ProfilesView(readHealth: _bothFormats),
++        home: pickerSheet
++            ? const Scaffold(body: Text('dashboard'))
++            : ProfilesView(
++                readHealth: _bothFormats,
++                onApplyActiveProfile: onApplyActiveProfile,
++              ),
+       ),
+     ),
+   );
++  if (pickerSheet) {
++    unawaited(
++      showSheet<void>(
++        context: globalState.navigatorKey.currentContext!,
++        builder: (_) => ProfilesView(
++          picker: true,
++          readHealth: _bothFormats,
++          onApplyActiveProfile: onApplyActiveProfile,
++        ),
++      ),
++    );
++  }
+   await tester.pump();
+   await tester.pump(const Duration(milliseconds: 300));
+   return container;
+ }
+ 
+ void main() {
++  testWidgets('Back applies the edited active subscription before leaving', (
++    tester,
++  ) async {
++    var applies = 0;
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active, _subscription(2)],
++      activeAssigned: true,
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 1);
++  });
++
++  testWidgets('Back without edits does not apply the active subscription', (
++    tester,
++  ) async {
++    var applies = 0;
++    await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), _subscription(2)],
++      activeAssigned: true,
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 0);
++  });
++
++  testWidgets('Editing a non-active subscription does not apply on Back', (
++    tester,
++  ) async {
++    var applies = 0;
++    final other = _subscription(2);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), other],
++      activeAssigned: true,
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    container
++        .read(profilesProvider.notifier)
++        .put(other.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 0);
++  });
++
++  testWidgets('Toggling the active Network format applies on Back', (
++    tester,
++  ) async {
++    var applies = 0;
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), _subscription(2)],
++      activeAssigned: true,
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    await tester.tap(find.byKey(const Key('format-select-mihomo')).first);
++    await tester.pump();
++    expect(container.read(portalProfileSlotsProvider).networkProfileId, isNull);
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 1);
++  });
++
++  testWidgets(
++    'A restored active document applies even without metadata edits',
++    (tester) async {
++      var applies = 0;
++      final container = await _pumpProfiles(
++        tester,
++        profiles: [_subscription(1), _subscription(2)],
++        activeAssigned: true,
++        onApplyActiveProfile: () async {
++          applies++;
++          return true;
++        },
++      );
++      container.read(profileDocumentChangesProvider.notifier).markChanged(1);
++      await tester.pump();
++      await tester.binding.handlePopRoute();
++      await tester.pump();
++      expect(applies, 1);
++    },
++  );
++
++  testWidgets('Switching root destinations applies the edited subscription', (
++    tester,
++  ) async {
++    var applies = 0;
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active],
++      activeAssigned: true,
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    container.read(currentPageLabelProvider.notifier).toProfiles();
++    await tester.pump();
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    container
++        .read(currentPageLabelProvider.notifier)
++        .toPage(PageLabel.dashboard);
++    await tester.pump();
++    expect(applies, 1);
++  });
++
++  testWidgets('Back shows loading until the active config has applied', (
++    tester,
++  ) async {
++    final applying = Completer<bool>();
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active],
++      activeAssigned: true,
++      onApplyActiveProfile: () => applying.future,
++    );
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    final pop = tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(find.byType(LinearProgressIndicator), findsOneWidget);
++    applying.complete(true);
++    await pop;
++    await tester.pump();
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('A non-active document restore does not apply on Back', (
++    tester,
++  ) async {
++    var applies = 0;
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), _subscription(2)],
++      activeAssigned: true,
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    container.read(profileDocumentChangesProvider.notifier).markChanged(2);
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 0);
++  });
++
++  testWidgets('Choosing the active Simple format applies on Back', (
++    tester,
++  ) async {
++    var applies = 0;
++    await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), _subscription(2)],
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    await tester.tap(find.byKey(const Key('format-select-xray')).first);
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 1);
++  });
++
++  testWidgets('Choosing a non-active Simple format does not apply on Back', (
++    tester,
++  ) async {
++    var applies = 0;
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), _subscription(2)],
++      onApplyActiveProfile: () async {
++        applies++;
++        return true;
++      },
++    );
++    await tester.tap(find.byKey(const Key('format-select-xray')).last);
++    await tester.pump();
++    expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(applies, 0);
++  });
++
++  testWidgets(
++    'A refused apply keeps the subscription page and retries on Back',
++    (tester) async {
++      var attempts = 0;
++      final active = _subscription(1);
++      final container = await _pumpProfiles(
++        tester,
++        profiles: [active],
++        activeAssigned: true,
++        onApplyActiveProfile: () async => ++attempts == 2,
++      );
++      container
++          .read(profilesProvider.notifier)
++          .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++      await tester.pump();
++      await tester.binding.handlePopRoute();
++      await tester.pump();
++      expect(find.byType(ProfilesView), findsOneWidget);
++      await tester.binding.handlePopRoute();
++      await tester.pump();
++      expect(attempts, 2);
++    },
++  );
++
++  testWidgets(
++    'The picker sheet close button applies an edited active profile',
++    (tester) async {
++      var applies = 0;
++      final active = _subscription(1);
++      final container = await _pumpProfiles(
++        tester,
++        profiles: [active],
++        activeAssigned: true,
++        pickerSheet: true,
++        onApplyActiveProfile: () async {
++          applies++;
++          return true;
++        },
++      );
++      container
++          .read(profilesProvider.notifier)
++          .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++      await tester.pump();
++      await tester.tap(find.byTooltip('Close'));
++      await tester.pump();
++      expect(applies, 1);
++    },
++  );
++
++  testWidgets('A rapid return keeps failed root apply pending for retry', (
++    tester,
++  ) async {
++    final applying = Completer<bool>();
++    var attempts = 0;
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active],
++      activeAssigned: true,
++      onApplyActiveProfile: () {
++        attempts++;
++        return attempts == 1 ? applying.future : Future.value(true);
++      },
++    );
++    container.read(currentPageLabelProvider.notifier).toProfiles();
++    await tester.pump();
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    container
++        .read(currentPageLabelProvider.notifier)
++        .toPage(PageLabel.dashboard);
++    await tester.pump();
++    container.read(currentPageLabelProvider.notifier).toProfiles();
++    applying.complete(false);
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(attempts, 2);
++  });
++
++  testWidgets('Back forces the selected profile through SetupAction', (
++    tester,
++  ) async {
++    final setup = _RecordingSetupAction();
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active, _subscription(2)],
++      activeAssigned: true,
++      setup: setup,
++    );
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(setup.applyCount, 1);
++    expect(setup.appliedId, active.id);
++    expect(setup.forced, true);
++    expect(setup.silent, true);
++  });
++
++  testWidgets('A running Simple child reloads before the config apply', (
++    tester,
++  ) async {
++    final setup = _RecordingSetupAction();
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active],
++      setup: setup,
++      simpleRunning: true,
++    );
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(setup.childCount, 1);
++    expect(setup.applyCount, 1);
++  });
++
++  testWidgets('A refused Simple child reload keeps Back on subscriptions', (
++    tester,
++  ) async {
++    final setup = _RecordingSetupAction()..childSucceeds = false;
++    final active = _subscription(1);
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [active],
++      setup: setup,
++      simpleRunning: true,
++    );
++    container
++        .read(profilesProvider.notifier)
++        .put(active.copyWith(lastUpdateDate: DateTime.utc(2026, 12, 28)));
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(setup.childCount, 1);
++    expect(setup.applyCount, 0);
++    expect(find.byType(ProfilesView), findsOneWidget);
++  });
++
+   testWidgets(
+     'checking a format on the Profiles page assigns that subscription slot',
+     (tester) async {
+@@ -87,7 +518,8 @@ void main() {
+       expect(
+         container.read(portalProfileSlotsProvider).networkProfileId,
+         1,
+-        reason: 'Tapping the Network checkbox on the page must assign the slot.',
++        reason:
++            'Tapping the Network checkbox on the page must assign the slot.',
+       );
+ 
+       // Assign profile 1's Xray to the Simple slot as well.

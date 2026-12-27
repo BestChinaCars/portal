@@ -1,0 +1,2513 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index fead1912..3b12ee88 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1173,6 +1173,15 @@
+   "subscriptionRestoreUnavailable": "No previous working subscription is available to restore.",
+   "formatModeNetwork": "Portal network",
+   "formatModeSimple": "Simple mode",
++  "subscriptionLastConnected": "Last connected",
++  "subscriptionTicketNodes": "{count} nodes",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.",
+   "subscriptionFormatCount": "Servers in the saved file: {count}",
+   "@subscriptionFormatCount": {
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index d8420d90..980e82ec 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1183,6 +1183,15 @@
+   "filtersTitle": "Filtros",
+   "formatModeNetwork": "Red de portales",
+   "formatModeSimple": "Modo simple",
++  "subscriptionLastConnected": "Última conexión",
++  "subscriptionTicketNodes": "{count} nodos",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
+   "getSubscriptionHere": "Consigue una suscripción aquí",
+   "inPortal": "Dentro del portal",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 8a975164..1197af27 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1183,6 +1183,15 @@
+   "filtersTitle": "Filtres",
+   "formatModeNetwork": "Réseau des portails",
+   "formatModeSimple": "Mode simple",
++  "subscriptionLastConnected": "Dernière connexion",
++  "subscriptionTicketNodes": "{count} nœuds",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "Seuls les serveurs sont convertis. Le routage, la réserve et les sondes Xray restent en mode simple ; ils ne sont pas transférables vers Mihomo.",
+   "getSubscriptionHere": "Obtenez un abonnement ici",
+   "inPortal": "Dans le portail",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 65f72f34..d7cd6c5c 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1183,6 +1183,15 @@
+   "filtersTitle": "フィルター",
+   "formatModeNetwork": "ポータルネットワーク",
+   "formatModeSimple": "シンプルモード",
++  "subscriptionLastConnected": "最終接続",
++  "subscriptionTicketNodes": "{count} ノード",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "サーバーノードのみ変換します。Xray のルーティング、予備経路、監視設定はシンプルモードに残り、Mihomo へ移行できません。",
+   "getSubscriptionHere": "ここでサブスクリプションを入手",
+   "inPortal": "ポータル内",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 8d499f63..4d7dc4e5 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1183,6 +1183,15 @@
+   "filtersTitle": "필터",
+   "formatModeNetwork": "포털 네트워크",
+   "formatModeSimple": "간편 모드",
++  "subscriptionLastConnected": "마지막 연결",
++  "subscriptionTicketNodes": "{count}개 노드",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "서버 노드만 변환합니다. Xray 라우팅, 대체 경로 및 검사 설정은 간편 모드에 남으며 Mihomo로 옮길 수 없습니다.",
+   "getSubscriptionHere": "여기에서 구독 받기",
+   "inPortal": "포털 사용 중",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 658a989b..ea043d92 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1201,6 +1201,15 @@
+   "subscriptionRestoreUnavailable": "Нет предыдущей рабочей подписки для восстановления.",
+   "formatModeNetwork": "Сеть порталов",
+   "formatModeSimple": "Простой режим",
++  "subscriptionLastConnected": "последнее время подключения",
++  "subscriptionTicketNodes": "{count} нод",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "Конвертируются только серверы. Маршруты, резерв и проверки Xray остаются в Простом режиме — перенести их в Mihomo нельзя.",
+   "subscriptionFormatCount": "Серверов в сохранённом файле: {count}",
+   "@subscriptionFormatCount": {
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index e6d1b6f7..89c35d23 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1236,6 +1236,15 @@
+   "site": "网站",
+   "formatModeNetwork": "门户网络",
+   "formatModeSimple": "简单模式",
++  "subscriptionLastConnected": "上次连接时间",
++  "subscriptionTicketNodes": "{count} 个节点",
++  "@subscriptionTicketNodes": {
++    "placeholders": {
++      "count": {
++        "type": "int"
++      }
++    }
++  },
+   "subscriptionNodeConversionWarning": "仅转换服务器节点。订阅的 Xray 路由、回退和探测设置保留在简单模式中，无法迁移到 Mihomo。",
+   "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
+   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 91213252..43ab28c7 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -277,28 +277,30 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m103(format) => "This subscription has no ${format} profile.";
+ 
+-  static String m104(value) => "Traffic: ${value}";
++  static String m104(count) => "${count} nodes";
+ 
+-  static String m105(value) => "Peak ${value}";
++  static String m105(value) => "Traffic: ${value}";
+ 
+-  static String m106(value) => "Total ${value}";
++  static String m106(value) => "Peak ${value}";
+ 
+-  static String m107(transport) => "${transport} Headers";
++  static String m107(value) => "Total ${value}";
+ 
+-  static String m108(index, total) => "${index} of ${total}";
++  static String m108(transport) => "${transport} Headers";
+ 
+-  static String m109(time) =>
++  static String m109(index, total) => "${index} of ${total}";
++
++  static String m110(time) =>
+       "The update failed. The subscription keeps working offline; the next attempt is at ${time}.";
+ 
+-  static String m110(label) => "${label} must be a URL";
++  static String m111(label) => "${label} must be a URL";
+ 
+-  static String m111(appName) =>
++  static String m112(appName) =>
+       "You did not allow ${appName} to connect as a VPN";
+ 
+-  static String m112(count) =>
++  static String m113(count) =>
+       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
+ 
+-  static String m113(count) => "${Intl.plural(count, other: '${count}y ago')}";
++  static String m114(count) => "${Intl.plural(count, other: '${count}y ago')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+@@ -2165,6 +2167,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
+       "Subscription info",
+     ),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
++      "Last connected",
++    ),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / ghost: the format is not served",
+     ),
+@@ -2184,6 +2189,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "No previous working subscription is available to restore.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Roll back"),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "Subscription update failed. The last accepted configuration was kept.",
+     ),
+@@ -2252,12 +2258,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Uploaded"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy port"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Traffic"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Traffic usage"),
+     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN could not be authorized, so it was turned off.",
+@@ -2334,7 +2340,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Skip"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+       "Adding exceptions",
+@@ -2419,7 +2425,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Closing to finish the update…",
+     ),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Finish the update in the installer that opened.",
+     ),
+@@ -2449,7 +2455,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Upload bandwidth"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("Used traffic"),
+@@ -2474,7 +2480,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN routes all system traffic through VpnService automatically.",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "VPN is restricted on this device by its administrator",
+     ),
+@@ -2487,8 +2493,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "Write to system also sets the system clock; Android ignores it.",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
+   };
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 45de895c..8f308c9c 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -282,28 +282,30 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m103(format) =>
+       "Esta suscripción no tiene perfil de ${format}.";
+ 
+-  static String m104(value) => "Tráfico: ${value}";
++  static String m104(count) => "${count} nodos";
+ 
+-  static String m105(value) => "Pico: ${value}";
++  static String m105(value) => "Tráfico: ${value}";
+ 
+-  static String m106(value) => "Total: ${value}";
++  static String m106(value) => "Pico: ${value}";
+ 
+-  static String m107(transport) => "Encabezados ${transport}";
++  static String m107(value) => "Total: ${value}";
+ 
+-  static String m108(index, total) => "${index} de ${total}";
++  static String m108(transport) => "Encabezados ${transport}";
+ 
+-  static String m109(time) =>
++  static String m109(index, total) => "${index} de ${total}";
++
++  static String m110(time) =>
+       "La actualización falló. La suscripción sigue funcionando sin conexión; el próximo intento es a las ${time}.";
+ 
+-  static String m110(label) => "${label} debe ser una URL";
++  static String m111(label) => "${label} debe ser una URL";
+ 
+-  static String m111(appName) =>
++  static String m112(appName) =>
+       "No permitiste que ${appName} se conectara como VPN";
+ 
+-  static String m112(count) =>
++  static String m113(count) =>
+       "${Intl.plural(count, one: 'hace 1 año', other: 'hace ${count} años')}";
+ 
+-  static String m113(count) =>
++  static String m114(count) =>
+       "${Intl.plural(count, other: 'hace ${count} a')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+@@ -2319,6 +2321,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
+       "Información de la suscripción",
+     ),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
++      "Última conexión",
++    ),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / fantasma: el formato no llega",
+     ),
+@@ -2338,6 +2343,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "No hay una suscripción anterior en funcionamiento para restaurar.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Revertir"),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "No se pudo actualizar la suscripción. Se conservó la última configuración aceptada.",
+     ),
+@@ -2410,12 +2416,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Subido"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Puerto TProxy"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Tráfico"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Uso de tráfico"),
+     "transport": MessageLookupByLibrary.simpleMessage("Transporte"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "No se pudo autorizar TUN, por lo que se desactivó.",
+@@ -2492,7 +2498,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Omitir"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Red de portales"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+       "Añadir excepciones",
+@@ -2585,7 +2591,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Cerrando para terminar la actualización…",
+     ),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Termina la actualización en el instalador que se abrió.",
+     ),
+@@ -2615,7 +2621,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Ancho de banda de subida",
+     ),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Usar hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
+       "Usar hosts del sistema",
+@@ -2642,7 +2648,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "La VPN enruta automáticamente todo el tráfico del sistema a través de VpnService.",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "El administrador de este dispositivo restringe la VPN",
+     ),
+@@ -2657,8 +2663,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "Escribir en el sistema también ajusta el reloj del sistema; Android lo ignora.",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("Sí"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Chino simplificado"),
+   };
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 06cb1712..0188f676 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -286,28 +286,30 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m103(format) => "Cet abonnement n\'a pas de profil ${format}.";
+ 
+-  static String m104(value) => "Trafic : ${value}";
++  static String m104(count) => "${count} nœuds";
+ 
+-  static String m105(value) => "Pic ${value}";
++  static String m105(value) => "Trafic : ${value}";
+ 
+-  static String m106(value) => "Total ${value}";
++  static String m106(value) => "Pic ${value}";
+ 
+-  static String m107(transport) => "En-têtes ${transport}";
++  static String m107(value) => "Total ${value}";
+ 
+-  static String m108(index, total) => "${index} sur ${total}";
++  static String m108(transport) => "En-têtes ${transport}";
+ 
+-  static String m109(time) =>
++  static String m109(index, total) => "${index} sur ${total}";
++
++  static String m110(time) =>
+       "La mise à jour a échoué. L\'abonnement continue de fonctionner hors ligne ; la prochaine tentative à ${time}.";
+ 
+-  static String m110(label) => "${label} doit être une URL";
++  static String m111(label) => "${label} doit être une URL";
+ 
+-  static String m111(appName) =>
++  static String m112(appName) =>
+       "Vous n\'avez pas autorisé ${appName} à se connecter en VPN";
+ 
+-  static String m112(count) =>
++  static String m113(count) =>
+       "${Intl.plural(count, one: 'il y a 1 an', other: 'il y a ${count} ans')}";
+ 
+-  static String m113(count) =>
++  static String m114(count) =>
+       "${Intl.plural(count, other: 'il y a ${count} a')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+@@ -2319,6 +2321,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
+       "Infos d’abonnement",
+     ),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
++      "Dernière connexion",
++    ),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / fantôme : le format n\'est pas servi",
+     ),
+@@ -2340,6 +2345,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage(
+       "Revenir en arrière",
+     ),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "La mise à jour de l\'abonnement a échoué. La dernière configuration acceptée a été conservée.",
+     ),
+@@ -2414,12 +2420,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Envoyé"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Port TProxy"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Trafic"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Trafic utilisé"),
+     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN n’a pas pu être autorisé et a donc été désactivé.",
+@@ -2496,7 +2502,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Passer"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutoriel"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage(
+       "Réseau des portails",
+     ),
+@@ -2589,7 +2595,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Fermeture pour terminer la mise à jour…",
+     ),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Terminez la mise à jour dans le programme d\'installation ouvert.",
+     ),
+@@ -2621,7 +2627,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Bande passante d’envoi",
+     ),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Utiliser hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
+       "Utiliser les hosts du système",
+@@ -2648,7 +2654,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "Le VPN fait passer automatiquement tout le trafic du système par VpnService.",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "L\'administrateur de cet appareil restreint le VPN",
+     ),
+@@ -2663,8 +2669,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "Écrire dans le système règle aussi l’horloge système ; Android l’ignore.",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("Oui"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Chinois simplifié"),
+   };
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 1f03939e..d231a604 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -243,27 +243,29 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m103(format) => "このサブスクリプションには ${format} プロファイルがありません。";
+ 
+-  static String m104(value) => "トラフィック: ${value}";
++  static String m104(count) => "${count} ノード";
+ 
+-  static String m105(value) => "ピーク ${value}";
++  static String m105(value) => "トラフィック: ${value}";
+ 
+-  static String m106(value) => "累計 ${value}";
++  static String m106(value) => "ピーク ${value}";
+ 
+-  static String m107(transport) => "${transport} リクエストヘッダー";
++  static String m107(value) => "累計 ${value}";
+ 
+-  static String m108(index, total) => "${index} / ${total}";
++  static String m108(transport) => "${transport} リクエストヘッダー";
+ 
+-  static String m109(time) =>
+-      "更新に失敗しました。サブスクリプションはオフラインで動作を続けます。次回の試行は ${time} です。";
++  static String m109(index, total) => "${index} / ${total}";
+ 
+-  static String m110(label) => "${label}はURLである必要があります";
++  static String m110(time) =>
++      "更新に失敗しました。サブスクリプションはオフラインで動作を続けます。次回の試行は ${time} です。";
+ 
+-  static String m111(appName) => "${appName} の VPN 接続が許可されませんでした";
++  static String m111(label) => "${label}はURLである必要があります";
+ 
+-  static String m112(count) => "${count} 年前";
++  static String m112(appName) => "${appName} の VPN 接続が許可されませんでした";
+ 
+   static String m113(count) => "${count} 年前";
+ 
++  static String m114(count) => "${count} 年前";
++
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+     "about": MessageLookupByLibrary.simpleMessage("アプリについて"),
+@@ -1873,6 +1875,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "この保存形式には使用可能なサーバーがありません。",
+     ),
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage("サブスクリプション情報"),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage("最終接続"),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / ゴースト：形式なし",
+     ),
+@@ -1892,6 +1895,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "復元できる以前の正常なサブスクリプションがありません。",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",
+     ),
+@@ -1954,12 +1958,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("アップロード量"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxyポート"),
+     "traffic": MessageLookupByLibrary.simpleMessage("通信量"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("トラフィック統計"),
+     "transport": MessageLookupByLibrary.simpleMessage("トランスポート"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN の権限を取得できなかったため、オフにしました。",
+@@ -2034,7 +2038,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("スキップ"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("例外の追加"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルター一覧"),
+@@ -2105,7 +2109,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "アップデートを完了するため終了しています…",
+     ),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "開いたインストーラでアップデートを完了してください。",
+     ),
+@@ -2127,7 +2131,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("アップロード帯域幅"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Hostsを使用"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムのHostsを使用"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("使用済みトラフィック"),
+@@ -2152,7 +2156,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN は VpnService でシステムの全トラフィックを自動的にルーティングします。",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "このデバイスでは管理者によって VPN が制限されています",
+     ),
+@@ -2163,8 +2167,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "システムに書き込むを有効にするとシステムクロックも設定します。Android では無視されます。",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("はい"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
+   };
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 645aaba3..c8b1db3d 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -246,27 +246,29 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m103(format) => "이 구독에는 ${format} 프로필이 없습니다.";
+ 
+-  static String m104(value) => "트래픽: ${value}";
++  static String m104(count) => "${count}개 노드";
+ 
+-  static String m105(value) => "최고 ${value}";
++  static String m105(value) => "트래픽: ${value}";
+ 
+-  static String m106(value) => "합계 ${value}";
++  static String m106(value) => "최고 ${value}";
+ 
+-  static String m107(transport) => "${transport} 요청 헤더";
++  static String m107(value) => "합계 ${value}";
+ 
+-  static String m108(index, total) => "${index} / ${total}";
++  static String m108(transport) => "${transport} 요청 헤더";
+ 
+-  static String m109(time) =>
+-      "업데이트에 실패했습니다. 구독은 오프라인으로 계속 작동하며, 다음 시도는 ${time}입니다.";
++  static String m109(index, total) => "${index} / ${total}";
+ 
+-  static String m110(label) => "${label}은(는) URL이어야 합니다";
++  static String m110(time) =>
++      "업데이트에 실패했습니다. 구독은 오프라인으로 계속 작동하며, 다음 시도는 ${time}입니다.";
+ 
+-  static String m111(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
++  static String m111(label) => "${label}은(는) URL이어야 합니다";
+ 
+-  static String m112(count) => "${Intl.plural(count, other: '${count}년 전')}";
++  static String m112(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
+ 
+   static String m113(count) => "${Intl.plural(count, other: '${count}년 전')}";
+ 
++  static String m114(count) => "${Intl.plural(count, other: '${count}년 전')}";
++
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+     "about": MessageLookupByLibrary.simpleMessage("정보"),
+@@ -1836,6 +1838,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "이 저장된 형식에 사용 가능한 서버가 없습니다.",
+     ),
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage("구독 정보"),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage("마지막 연결"),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / 고스트: 형식 제공 안 됨",
+     ),
+@@ -1855,6 +1858,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "복원할 이전 정상 구독이 없습니다.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",
+     ),
+@@ -1919,12 +1923,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("업로드량"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy 포트"),
+     "traffic": MessageLookupByLibrary.simpleMessage("트래픽"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("트래픽 사용량"),
+     "transport": MessageLookupByLibrary.simpleMessage("전송"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN 권한을 얻지 못해 끄기로 되돌렸습니다.",
+@@ -1999,7 +2003,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("건너뛰기"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("예외 추가"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 목록"),
+@@ -2072,7 +2076,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "업데이트를 완료하기 위해 종료하는 중…",
+     ),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "열린 설치 프로그램에서 업데이트를 완료하세요.",
+     ),
+@@ -2096,7 +2100,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("업로드"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("업로드 대역폭"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("hosts 사용"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("시스템 hosts 사용"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("사용한 트래픽"),
+@@ -2121,7 +2125,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN은 VpnService를 통해 모든 시스템 트래픽을 자동으로 라우팅합니다.",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "이 기기에서는 관리자가 VPN을 제한했습니다",
+     ),
+@@ -2132,8 +2136,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "시스템에 기록하면 시스템 시계도 설정합니다. Android에서는 무시됩니다.",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("예"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("중국어 간체"),
+   };
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 8986bec8..97359f76 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -276,28 +276,30 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m103(format) => "У подписки нет профиля ${format}.";
+ 
+-  static String m104(value) => "Трафик: ${value}";
++  static String m104(count) => "${count} нод";
+ 
+-  static String m105(value) => "Пик ${value}";
++  static String m105(value) => "Трафик: ${value}";
+ 
+-  static String m106(value) => "Всего ${value}";
++  static String m106(value) => "Пик ${value}";
+ 
+-  static String m107(transport) => "Заголовки ${transport}";
++  static String m107(value) => "Всего ${value}";
+ 
+-  static String m108(index, total) => "${index} из ${total}";
++  static String m108(transport) => "Заголовки ${transport}";
+ 
+-  static String m109(time) =>
++  static String m109(index, total) => "${index} из ${total}";
++
++  static String m110(time) =>
+       "Обновление не удалось. Подписка продолжит работать в автономном режиме, следующая попытка в ${time}.";
+ 
+-  static String m110(label) => "Значение «${label}» должно быть URL";
++  static String m111(label) => "Значение «${label}» должно быть URL";
+ 
+-  static String m111(appName) =>
++  static String m112(appName) =>
+       "Вы не дали ${appName} разрешение на подключение VPN";
+ 
+-  static String m112(count) =>
++  static String m113(count) =>
+       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
+ 
+-  static String m113(count) =>
++  static String m114(count) =>
+       "${Intl.plural(count, one: '${count} г. назад', few: '${count} г. назад', many: '${count} лет назад', other: '${count} г. назад')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+@@ -2251,6 +2253,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
+       "Информация о подписке",
+     ),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
++      "последнее время подключения",
++    ),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / призрак: формат не отдаётся",
+     ),
+@@ -2270,6 +2275,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Нет предыдущей рабочей подписки для восстановления.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Откатить"),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "Не удалось обновить подписку. Сохранена последняя принятая конфигурация.",
+     ),
+@@ -2346,12 +2352,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Отдано"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Порт TProxy"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Трафик"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Статистика трафика"),
+     "transport": MessageLookupByLibrary.simpleMessage("Транспорт"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "Не удалось получить права для TUN, поэтому он выключен.",
+@@ -2428,7 +2434,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Пропустить"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+       "Добавление исключений",
+@@ -2511,7 +2517,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Закрываемся, чтобы завершить обновление…",
+     ),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Завершите обновление в открывшемся установщике.",
+     ),
+@@ -2541,7 +2547,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("Отдача"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Скорость отдачи"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
+       "Использовать системный hosts",
+@@ -2570,7 +2576,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN автоматически направляет весь системный трафик через VpnService.",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "VPN на этом устройстве ограничен администратором",
+     ),
+@@ -2587,8 +2593,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "«Записывать в систему» также устанавливает системные часы; Android это игнорирует.",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("Да"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
+   };
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 8a3511ec..6bc78627 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -240,26 +240,28 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m103(format) => "此订阅没有 ${format} 配置。";
+ 
+-  static String m104(value) => "流量：${value}";
++  static String m104(count) => "${count} 个节点";
+ 
+-  static String m105(value) => "峰值 ${value}";
++  static String m105(value) => "流量：${value}";
+ 
+-  static String m106(value) => "累计 ${value}";
++  static String m106(value) => "峰值 ${value}";
+ 
+-  static String m107(transport) => "${transport} 请求头";
++  static String m107(value) => "累计 ${value}";
+ 
+-  static String m108(index, total) => "第 ${index} 步，共 ${total} 步";
++  static String m108(transport) => "${transport} 请求头";
+ 
+-  static String m109(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
++  static String m109(index, total) => "第 ${index} 步，共 ${total} 步";
+ 
+-  static String m110(label) => "${label}必须为URL";
++  static String m110(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
+ 
+-  static String m111(appName) => "你没有允许 ${appName} 建立 VPN 连接";
++  static String m111(label) => "${label}必须为URL";
+ 
+-  static String m112(count) => "${count} 年前";
++  static String m112(appName) => "你没有允许 ${appName} 建立 VPN 连接";
+ 
+   static String m113(count) => "${count} 年前";
+ 
++  static String m114(count) => "${count} 年前";
++
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+     "about": MessageLookupByLibrary.simpleMessage("关于"),
+@@ -1685,6 +1687,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "已保存的格式中没有可用服务器。",
+     ),
+     "subscriptionInfo": MessageLookupByLibrary.simpleMessage("订阅信息"),
++    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage("上次连接时间"),
+     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / 幻影：格式不可用",
+     ),
+@@ -1704,6 +1707,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "没有可恢复的上一个可用订阅。",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
++    "subscriptionTicketNodes": m104,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "订阅更新失败。已保留上次有效的配置。",
+     ),
+@@ -1764,12 +1768,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("上传总量"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy端口"),
+     "traffic": MessageLookupByLibrary.simpleMessage("流量"),
+-    "trafficLine": m104,
+-    "trafficPeak": m105,
+-    "trafficTotal": m106,
++    "trafficLine": m105,
++    "trafficPeak": m106,
++    "trafficTotal": m107,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("流量统计"),
+     "transport": MessageLookupByLibrary.simpleMessage("传输协议"),
+-    "transportHeaders": m107,
++    "transportHeaders": m108,
+     "tun": MessageLookupByLibrary.simpleMessage("虚拟网卡"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "虚拟网卡授权失败，已关闭。",
+@@ -1838,7 +1842,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("跳过"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
+-    "tutorialStepOf": m108,
++    "tutorialStepOf": m109,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("添加例外"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器列表"),
+@@ -1897,7 +1901,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "下载被重定向到 GitHub 以外的地址。",
+     ),
+     "updateExiting": MessageLookupByLibrary.simpleMessage("正在退出以完成更新…"),
+-    "updateFailedOffline": m109,
++    "updateFailedOffline": m110,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage("请在打开的安装程序中完成更新。"),
+     "updateHide": MessageLookupByLibrary.simpleMessage("隐藏"),
+     "updateInstall": MessageLookupByLibrary.simpleMessage("安装"),
+@@ -1917,7 +1921,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("上传"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("上行带宽"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m110,
++    "urlTip": m111,
+     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("已用流量"),
+@@ -1940,7 +1944,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN 通过 VpnService 自动路由系统所有流量。",
+     ),
+-    "vpnPermissionNotGranted": m111,
++    "vpnPermissionNotGranted": m112,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "此设备的管理员限制了 VPN",
+     ),
+@@ -1951,8 +1955,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "写入系统会同时设置系统时钟，Android 上不生效。",
+     ),
+-    "yearsAgo": m112,
+-    "yearsAgoShort": m113,
++    "yearsAgo": m113,
++    "yearsAgoShort": m114,
+     "yes": MessageLookupByLibrary.simpleMessage("是"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
+   };
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 946a07f3..9ba80cd6 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9796,6 +9796,26 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Last connected`
++  String get subscriptionLastConnected {
++    return Intl.message(
++      'Last connected',
++      name: 'subscriptionLastConnected',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `{count} nodes`
++  String subscriptionTicketNodes(int count) {
++    return Intl.message(
++      '$count nodes',
++      name: 'subscriptionTicketNodes',
++      desc: '',
++      args: [count],
++    );
++  }
++
+   /// `Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.`
+   String get subscriptionNodeConversionWarning {
+     return Intl.message(
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index f44e2a29..060cf23f 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -249,10 +249,9 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+     // until the card builds, whatever its real height.
+     final position = _controller.position;
+     final estimate = _profileItemHeight + widget.spacing;
+-    final target = math.max(
+-      index * estimate,
+-      position.pixels + position.viewportDimension,
+-    ).clamp(position.minScrollExtent, position.maxScrollExtent);
++    final target = math
++        .max(index * estimate, position.pixels + position.viewportDimension)
++        .clamp(position.minScrollExtent, position.maxScrollExtent);
+     if (target > position.pixels) {
+       _controller.jumpTo(target);
+     } else {
+@@ -285,33 +284,65 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+   @override
+   Widget build(BuildContext context) {
+     final profiles = widget.profiles;
+-    // One full-width column at every size: a subscription row carries three
+-    // lines and its format lights, which a narrow grid cell clipped.
+-    return ListView.separated(
+-      key: profilesStoreKey,
+-      controller: _controller,
+-      padding: _padding,
+-      itemCount: profiles.length,
+-      separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+-      itemBuilder: (context, index) {
+-        final profile = profiles[index];
+-        return ProfileItem(
+-          key: profile.id == widget.currentProfileId
++    // Measure the viewport, but let the column grow naturally when its
++    // tickets exceed it. No intrinsic pass (cards contain LayoutBuilders).
++    // Preserve lazy construction for a long list; short lists need their real
++    // content height to position the tickets against the bottom inset.
++    if (profiles.length > 8) {
++      return ListView.separated(
++        key: profilesStoreKey,
++        controller: _controller,
++        padding: _padding,
++        itemCount: profiles.length,
++        separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
++        itemBuilder: (context, index) => ProfileItem(
++          key: profiles[index].id == widget.currentProfileId
+               ? _selectedKey
+-              : ValueKey(profile.id),
+-          profile: profile,
++              : ValueKey(profiles[index].id),
++          profile: profiles[index],
+           groupValue: widget.currentProfileId,
+           readHealth: widget.readHealth,
+-          onChanged: (profileId) {
+-            ref.read(currentProfileIdProvider.notifier).value = profileId;
+-          },
+-        );
+-      },
++          onChanged: (profileId) =>
++              ref.read(currentProfileIdProvider.notifier).value = profileId,
++        ),
++      );
++    }
++    return LayoutBuilder(
++      builder: (context, viewport) => SingleChildScrollView(
++        key: profilesStoreKey,
++        controller: _controller,
++        padding: _padding,
++        child: ConstrainedBox(
++          constraints: BoxConstraints(
++            minHeight: math.max(0, viewport.maxHeight - _padding.vertical),
++          ),
++          child: Column(
++            mainAxisAlignment: MainAxisAlignment.end,
++            children: [
++              for (var index = 0; index < profiles.length; index++) ...[
++                if (index != 0) SizedBox(height: widget.spacing),
++                ProfileItem(
++                  key: profiles[index].id == widget.currentProfileId
++                      ? _selectedKey
++                      : ValueKey(profiles[index].id),
++                  profile: profiles[index],
++                  groupValue: widget.currentProfileId,
++                  readHealth: widget.readHealth,
++                  onChanged: (profileId) {
++                    ref.read(currentProfileIdProvider.notifier).value =
++                        profileId;
++                  },
++                ),
++              ],
++            ],
++          ),
++        ),
++      ),
+     );
+   }
+ }
+ 
+-class ProfileItem extends ConsumerWidget {
++class ProfileItem extends ConsumerStatefulWidget {
+   final Profile profile;
+   final int? groupValue;
+   final void Function(int? value) onChanged;
+@@ -325,6 +356,29 @@ class ProfileItem extends ConsumerWidget {
+     this.readHealth = readSubscriptionHealth,
+   });
+ 
++  @override
++  ConsumerState<ProfileItem> createState() => _ProfileItemState();
++}
++
++class _ProfileItemState extends ConsumerState<ProfileItem> {
++  Profile get profile => widget.profile;
++  int? get groupValue => widget.groupValue;
++  SubscriptionHealthReader get readHealth => widget.readHealth;
++  void onChanged(int? id) => widget.onChanged(id);
++
++  bool _qrVisible = false;
++  bool _editMode = false;
++
++  @override
++  void didUpdateWidget(ProfileItem oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (oldWidget.profile.id != profile.id ||
++        oldWidget.profile.url != profile.url) {
++      _qrVisible = false;
++      _editMode = false;
++    }
++  }
++
+   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
+     final profilesAction = ref.read(profilesActionProvider.notifier);
+     final appLocalizations = context.appLocalizations;
+@@ -461,14 +515,6 @@ class ProfileItem extends ConsumerWidget {
+     }
+   }
+ 
+-  void _handleQrCode(BuildContext context) {
+-    dialogs.showQrCode(
+-      title: profile.realLabel,
+-      data: profile.url,
+-      message: context.appLocalizations.shareQrcodeTip,
+-    );
+-  }
+-
+   List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
+     final appLocalizations = context.appLocalizations;
+     final isUrl = profile.type == ProfileType.url;
+@@ -561,8 +607,210 @@ class ProfileItem extends ConsumerWidget {
+     ];
+   }
+ 
++  void _showTicketDetails(BuildContext context) {
++    if (groupValue == profile.id) {
++      showProfileDetailSheet(context);
++      return;
++    }
++    final l10n = context.appLocalizations;
++    showDialog<void>(
++      context: context,
++      builder: (dialogContext) => AlertDialog(
++        title: Text(profile.headers.displayName ?? profile.realLabel),
++        content: Column(
++          mainAxisSize: MainAxisSize.min,
++          crossAxisAlignment: CrossAxisAlignment.start,
++          children: [
++            for (final line in _subtitle(dialogContext)) Text(line),
++            if (profile.lastUpdateDate case final date?)
++              Text(
++                '${l10n.lastUpdated}: '
++                '${MaterialLocalizations.of(dialogContext).formatMediumDate(date.toLocal())} '
++                '${TimeOfDay.fromDateTime(date.toLocal()).format(dialogContext)}',
++              ),
++          ],
++        ),
++        actions: [
++          TextButton(
++            onPressed: () => Navigator.of(dialogContext).pop(),
++            child: Text(l10n.confirm),
++          ),
++        ],
++      ),
++    );
++  }
++
++  Widget _ticket(
++    BuildContext context,
++    WidgetRef ref,
++    bool isUpdating,
++    bool refreshFailed,
++  ) {
++    final l10n = context.appLocalizations;
++    Widget action(
++      String name,
++      Glyph glyph,
++      String label,
++      VoidCallback callback,
++    ) => TextButton(
++      key: Key('profile-$name-${profile.id}'),
++      onPressed: isUpdating ? null : callback,
++      style: TextButton.styleFrom(
++        minimumSize: const Size(48, 48),
++        alignment: AlignmentDirectional.centerStart,
++      ),
++      child: Row(
++        mainAxisSize: MainAxisSize.min,
++        children: [
++          GlyphIcon(glyph, size: 18),
++          const SizedBox(width: 8),
++          Flexible(child: Text(label, softWrap: true)),
++        ],
++      ),
++    );
++
++    return Padding(
++      key: Key(profile.id.toString()),
++      padding: const EdgeInsets.fromLTRB(8, 8, 12, 10),
++      child: Row(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: [
++          Container(
++            width: 84,
++            constraints: const BoxConstraints(minHeight: 120),
++            decoration: BoxDecoration(
++              border: Border(
++                right: BorderSide(color: context.colorScheme.outlineVariant),
++              ),
++            ),
++            child: Padding(
++              padding: const EdgeInsets.only(right: 8),
++              child: Center(
++                child: InkWell(
++                  key: Key('profile-qr-${profile.id}'),
++                  onTap: isUpdating
++                      ? null
++                      : () => setState(() => _qrVisible = !_qrVisible),
++                  borderRadius: BorderRadius.circular(16),
++                  child: Semantics(
++                    button: true,
++                    label:
++                        '${_qrVisible ? l10n.close : l10n.show} ${l10n.qrcode}',
++                    child: ConstrainedBox(
++                      constraints: const BoxConstraints(
++                        minWidth: 48,
++                        minHeight: 48,
++                      ),
++                      child: Center(
++                        child: _qrVisible && QrCodeView.fits(profile.url)
++                            ? TweenAnimationBuilder<double>(
++                                key: const ValueKey('revealed-qr'),
++                                tween: Tween(begin: 0, end: 1),
++                                duration: context.motionDuration(
++                                  commonDuration,
++                                ),
++                                builder: (context, opacity, child) =>
++                                    Opacity(opacity: opacity, child: child),
++                                child: QrCodeView(data: profile.url, size: 76),
++                              )
++                            : const GlyphIcon(AppGlyphs.eye, size: 26),
++                      ),
++                    ),
++                  ),
++                ),
++              ),
++            ),
++          ),
++          const SizedBox(width: 8),
++          Expanded(
++            child: Column(
++              mainAxisSize: MainAxisSize.min,
++              crossAxisAlignment: CrossAxisAlignment.stretch,
++              children: [
++                Row(
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: [
++                    Expanded(
++                      child: _ProfileCardTitle(
++                        profile: profile,
++                        statusMark: _statusMark(),
++                        lines: _subtitle(context),
++                        refreshFailed: refreshFailed,
++                      ),
++                    ),
++                    IconButton(
++                      key: Key('profile-refresh-${profile.id}'),
++                      tooltip: l10n.sync,
++                      onPressed: isUpdating ? null : () => updateProfile(ref),
++                      icon: const GlyphIcon(AppGlyphs.sync, size: 18),
++                    ),
++                    IconButton(
++                      key: Key('profile-settings-${profile.id}'),
++                      tooltip: l10n.settings,
++                      onPressed: isUpdating
++                          ? null
++                          : () => setState(() => _editMode = !_editMode),
++                      icon: const GlyphIcon(AppGlyphs.settings, size: 18),
++                    ),
++                  ],
++                ),
++                const SizedBox(height: 8),
++                SubscriptionFormatsLights(
++                  profile: profile,
++                  readHealth: readHealth,
++                  ticketMode: true,
++                  editMode: _editMode,
++                ),
++                AnimatedSize(
++                  duration: context.motionDuration(commonDuration),
++                  alignment: Alignment.topCenter,
++                  child: _editMode
++                      ? Column(
++                          crossAxisAlignment: CrossAxisAlignment.stretch,
++                          children: [
++                            action(
++                              'details',
++                              AppGlyphs.info,
++                              l10n.profileDetails,
++                              () => _showTicketDetails(context),
++                            ),
++                            action(
++                              'extend',
++                              AppGlyphs.puzzle,
++                              l10n.extend,
++                              () => _handlePushGenProfilePage(
++                                context,
++                                profile.id,
++                              ),
++                            ),
++                            action(
++                              'delete',
++                              AppGlyphs.delete,
++                              l10n.delete,
++                              () => _handleDeleteProfile(context, ref),
++                            ),
++                            action(
++                              'edit',
++                              AppGlyphs.edit,
++                              l10n.edit,
++                              () => _handleEdit(context),
++                            ),
++                          ],
++                        )
++                      : const SizedBox(width: double.infinity),
++                ),
++                _buildTrailing(context, isUpdating: isUpdating),
++              ],
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++
+   @override
+-  Widget build(BuildContext context, WidgetRef ref) {
++  Widget build(BuildContext context) {
++    final ref = this.ref;
+     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
+     final refreshFailed = ref.watch(
+       subscriptionRefreshFailuresProvider.select(
+@@ -583,115 +831,9 @@ class ProfileItem extends ConsumerWidget {
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+           mainAxisSize: MainAxisSize.min,
+           children: [
+-            if (profile.type == ProfileType.url) ...[
+-              Padding(
+-                key: Key(profile.id.toString()),
+-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+-                child: Column(
+-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+-                  mainAxisSize: MainAxisSize.min,
+-                  children: [
+-                    LayoutBuilder(
+-                      builder: (context, constraints) {
+-                        final facts = _ProfileCardTitle(
+-                          profile: profile,
+-                          statusMark: _statusMark(),
+-                          lines: _subtitle(context),
+-                          refreshFailed: refreshFailed,
+-                        );
+-                        final formats = SubscriptionFormatsLights(
+-                          profile: profile,
+-                          readHealth: readHealth,
+-                        );
+-                        if (constraints.maxWidth >= 600) {
+-                          return Row(
+-                            crossAxisAlignment: CrossAxisAlignment.start,
+-                            children: [
+-                              Expanded(child: facts),
+-                              const SizedBox(width: 16),
+-                              Expanded(
+-                                child: Column(
+-                                  crossAxisAlignment:
+-                                      CrossAxisAlignment.stretch,
+-                                  mainAxisSize: MainAxisSize.min,
+-                                  children: [
+-                                    Text(
+-                                      context
+-                                          .appLocalizations
+-                                          .subscriptionUsageModes,
+-                                      style: AppTextStyle.footnote.of(context),
+-                                    ),
+-                                    const SizedBox(height: 4),
+-                                    formats,
+-                                  ],
+-                                ),
+-                              ),
+-                            ],
+-                          );
+-                        }
+-                        // The options themselves label both modes on a phone.
+-                        return Column(
+-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+-                          mainAxisSize: MainAxisSize.min,
+-                          children: [facts, const SizedBox(height: 8), formats],
+-                        );
+-                      },
+-                    ),
+-                    const SizedBox(height: 4),
+-                    Wrap(
+-                      spacing: 2,
+-                      runSpacing: 0,
+-                      crossAxisAlignment: WrapCrossAlignment.center,
+-                      children: [
+-                        IconButton(
+-                          key: Key('profile-refresh-${profile.id}'),
+-                          tooltip: context.appLocalizations.sync,
+-                          onPressed: isUpdating
+-                              ? null
+-                              : () => updateProfile(ref),
+-                          icon: const GlyphIcon(AppGlyphs.sync, size: 18),
+-                        ),
+-                        IconButton(
+-                          key: Key('profile-qr-${profile.id}'),
+-                          tooltip: context.appLocalizations.qrcode,
+-                          onPressed: isUpdating
+-                              ? null
+-                              : () => _handleQrCode(context),
+-                          icon: const GlyphIcon(AppGlyphs.qrCode, size: 18),
+-                        ),
+-                        IconButton(
+-                          key: Key('profile-edit-${profile.id}'),
+-                          tooltip: context.appLocalizations.edit,
+-                          onPressed: isUpdating
+-                              ? null
+-                              : () => _handleEdit(context),
+-                          icon: const GlyphIcon(AppGlyphs.edit, size: 18),
+-                        ),
+-                        IconButton(
+-                          key: Key('profile-delete-${profile.id}'),
+-                          tooltip: context.appLocalizations.delete,
+-                          onPressed: isUpdating
+-                              ? null
+-                              : () => _handleDeleteProfile(context, ref),
+-                          icon: const GlyphIcon(AppGlyphs.delete, size: 18),
+-                        ),
+-                        CommonPopupBox(
+-                          targetBuilder: (open) => IconButton(
+-                            key: Key('profile-settings-${profile.id}'),
+-                            tooltip: context.appLocalizations.settings,
+-                            onPressed: isUpdating ? null : open,
+-                            icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+-                          ),
+-                          popupBuilder: (_) =>
+-                              CommonPopupMenu(items: _menuItems(context, ref)),
+-                        ),
+-                        _buildTrailing(context, isUpdating: isUpdating),
+-                      ],
+-                    ),
+-                  ],
+-                ),
+-              ),
+-            ] else
++            if (profile.type == ProfileType.url)
++              _ticket(context, ref, isUpdating, refreshFailed)
++            else
+               ListItem(
+                 key: Key(profile.id.toString()),
+                 minTileHeight: _profileItemHeight,
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index 229ef6f1..0d1d7f0a 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/common/context.dart';
+ import 'package:fl_clash/common/path.dart';
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/core/profile_restore.dart';
++import 'package:fl_clash/core/profile_rollback_working.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/profile.dart';
+ import 'package:fl_clash/models/provider_headers.dart';
+@@ -13,6 +14,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/ui/typography.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:intl/intl.dart';
+ import 'package:yaml/yaml.dart';
+ 
+ const _selectedModeColor = Color(0xFF00CFA8);
+@@ -24,13 +26,10 @@ typedef SubscriptionHealth = ({
+   FormatHealth wireguard,
+   bool amnezia,
+ });
+-typedef SubscriptionHealthReader = Future<SubscriptionHealth> Function(
+-  Profile profile,
+-);
+-typedef VariantBodyReader = Future<String?> Function(
+-  Profile profile,
+-  SubscriptionVariant variant,
+-);
++typedef SubscriptionHealthReader =
++    Future<SubscriptionHealth> Function(Profile profile);
++typedef VariantBodyReader =
++    Future<String?> Function(Profile profile, SubscriptionVariant variant);
+ 
+ /// The saved body a variant keeps, read for the renderer's health check.
+ Future<String?> readProfileVariantBody(
+@@ -67,6 +66,24 @@ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+   return (mihomo: engine, xray: child, wireguard: wireGuard, amnezia: amnezia);
+ }
+ 
++typedef TicketConnectionReader =
++    Future<DateTime?> Function(Profile profile, String key, String member);
++
++Future<DateTime?> readTicketConnection(
++  Profile profile,
++  String key,
++  String member,
++) async {
++  try {
++    final path = await appPath.getProfilePath(profile.id.toString());
++    final live = await readLiveConfigWorkingRecord(path, key, member);
++    if (live?.connectedAt case final at?) return at;
++    return (await readConfigRestoreTarget(path, key, member))?.connectedAt;
++  } catch (_) {
++    return null;
++  }
++}
++
+ /// Saved format presence. A checked box does not claim the tunnel is online.
+ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
+   const SubscriptionFormatsLights({
+@@ -74,10 +91,16 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
+     required this.profile,
+     this.readHealth = readSubscriptionHealth,
+     this.readVariantBody = readProfileVariantBody,
++    this.ticketMode = false,
++    this.editMode = false,
++    this.readConnectedAt = readTicketConnection,
+   });
+   final Profile profile;
+   final SubscriptionHealthReader readHealth;
+   final VariantBodyReader readVariantBody;
++  final bool ticketMode;
++  final bool editMode;
++  final TicketConnectionReader readConnectedAt;
+ 
+   @override
+   ConsumerState<SubscriptionFormatsLights> createState() =>
+@@ -93,6 +116,8 @@ class _SubscriptionFormatsLightsState
+   bool _loaded = false;
+   Map<String, FormatHealth> _variantHealths = {};
+   Set<FormatKind> _restorableKinds = {};
++  final Map<String, Future<DateTime?>> _connectionFutures = {};
++  final Map<String, Future<ConfigRestoreTarget?>> _ticketRestoreFutures = {};
+ 
+   @override
+   void initState() {
+@@ -118,6 +143,8 @@ class _SubscriptionFormatsLightsState
+         oldWidget.profile.lastUpdateDate != widget.profile.lastUpdateDate) {
+       _loaded = false;
+       _restorableKinds = {};
++      _connectionFutures.clear();
++      _ticketRestoreFutures.clear();
+       unawaited(_load());
+     }
+   }
+@@ -321,6 +348,8 @@ class _SubscriptionFormatsLightsState
+         level: MessageLevel.error,
+       );
+     } else if (restored && mounted) {
++      _connectionFutures.clear();
++      _ticketRestoreFutures.clear();
+       await _load();
+     }
+   }
+@@ -340,6 +369,193 @@ class _SubscriptionFormatsLightsState
+     return uaText.isEmpty ? count : '$uaText · $count';
+   }
+ 
++  Future<DateTime?> _lastConnected(String key, String member) =>
++      _connectionFutures.putIfAbsent(
++        '$key/$member',
++        () => widget.readConnectedAt(widget.profile, key, member),
++      );
++
++  String _ticketFormatDescription(FormatHealth health, String coreLabel) {
++    final l10n = context.appLocalizations;
++    if (health.serverCount > 0) {
++      return l10n.subscriptionTicketNodes(health.serverCount);
++    }
++    if (health.problem == FormatProblem.missing) {
++      return l10n.subscriptionFormatUnavailable(coreLabel);
++    }
++    return _reason(context, health);
++  }
++
++  Widget _ticketOption({
++    required String keySuffix,
++    required String modeLabel,
++    required String coreLabel,
++    String? variantLabel,
++    required FormatKind kind,
++    required FormatHealth health,
++    required bool selected,
++    required void Function(bool checked) onToggle,
++    required String restoreKey,
++    required String restoreMember,
++  }) {
++    final l10n = context.appLocalizations;
++    final busy = ref.watch(isUpdatingProvider(widget.profile.updatingKey));
++    final verdict = formatLaunchLedger.verdict(
++      widget.profile.id,
++      widget.profile.lastUpdateDate,
++      kind,
++    );
++    final canToggle = !busy && (formatReady(health, verdict) || selected);
++    final description = widget.editMode
++        ? FutureBuilder<DateTime?>(
++            future: _lastConnected(restoreKey, restoreMember),
++            builder: (context, snapshot) => Text(
++              '$modeLabel / ${l10n.subscriptionLastConnected} / '
++              '${snapshot.data == null ? '—' : DateFormat.yMMMMd(Localizations.localeOf(context).toString()).add_Hm().format(snapshot.data!.toLocal())}',
++              softWrap: true,
++              style: AppTextStyle.caption2
++                  .of(context)
++                  .copyWith(
++                    color: Theme.of(context).colorScheme.onSurfaceVariant,
++                  ),
++            ),
++          )
++        : Text(
++            '$modeLabel / $coreLabel / ${_ticketFormatDescription(health, coreLabel)}',
++            softWrap: true,
++            style: AppTextStyle.caption2
++                .of(context)
++                .copyWith(
++                  color: Theme.of(context).colorScheme.onSurfaceVariant,
++                ),
++          );
++    final restoreButton = FutureBuilder<ConfigRestoreTarget?>(
++      future: widget.editMode
++          ? _ticketRestoreFutures.putIfAbsent(
++              '$restoreKey/$restoreMember',
++              () => _restoreTarget(restoreKey, restoreMember),
++            )
++          : null,
++      builder: (context, result) => TextButton(
++        key: Key('format-restore-$keySuffix'),
++        onPressed: busy || result.data == null
++            ? null
++            : () => unawaited(
++                _restoreConfig(
++                  restoreKey,
++                  restoreMember,
++                  coreLabel,
++                  result.data!,
++                ),
++              ),
++        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
++        child: Text(l10n.restore, softWrap: true),
++      ),
++    );
++    final details = Column(
++      crossAxisAlignment: CrossAxisAlignment.start,
++      mainAxisSize: MainAxisSize.min,
++      children: [
++        Text(
++          modeLabel,
++          softWrap: true,
++          style: AppTextStyle.caption1.of(context, emphasized: selected),
++        ),
++        description,
++        if (variantLabel != null)
++          Text(
++            variantLabel,
++            softWrap: true,
++            style: AppTextStyle.caption2
++                .of(context)
++                .copyWith(
++                  color: Theme.of(context).colorScheme.onSurfaceVariant,
++                ),
++          ),
++      ],
++    );
++    return LayoutBuilder(
++      builder: (context, constraints) {
++        final stackRestore =
++            widget.editMode &&
++            constraints.maxWidth < 300 &&
++            MediaQuery.textScalerOf(context).scale(14) > 22;
++        return Semantics(
++          key: Key('format-option-$keySuffix'),
++          container: true,
++          button: !widget.editMode,
++          enabled: widget.editMode ? false : canToggle,
++          selected: selected,
++          checked: widget.editMode ? null : selected,
++          inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
++          label: modeLabel,
++          value: coreLabel,
++          onTap: !widget.editMode && canToggle
++              ? () => onToggle(!selected)
++              : null,
++          child: Padding(
++            padding: const EdgeInsets.symmetric(vertical: 3),
++            child: InkWell(
++              key: Key('format-select-$keySuffix'),
++              onTap: !widget.editMode && canToggle
++                  ? () => onToggle(!selected)
++                  : null,
++              borderRadius: BorderRadius.circular(12),
++              child: ConstrainedBox(
++                constraints: const BoxConstraints(minHeight: 48),
++                child: stackRestore
++                    ? Column(
++                        crossAxisAlignment: CrossAxisAlignment.stretch,
++                        mainAxisSize: MainAxisSize.min,
++                        children: [
++                          details,
++                          Align(
++                            alignment: AlignmentDirectional.centerEnd,
++                            child: restoreButton,
++                          ),
++                        ],
++                      )
++                    : Row(
++                        children: [
++                          Expanded(child: details),
++                          const SizedBox(width: 4),
++                          if (widget.editMode)
++                            Flexible(child: restoreButton)
++                          else ...[
++                            Checkbox(
++                              value: selected,
++                              onChanged: canToggle
++                                  ? (checked) => onToggle(checked ?? false)
++                                  : null,
++                              materialTapTargetSize:
++                                  MaterialTapTargetSize.padded,
++                              activeColor: verdict == LaunchVerdict.failed
++                                  ? _failedModeColor
++                                  : _selectedModeColor,
++                            ),
++                            IconButton(
++                              key: Key('format-info-$keySuffix'),
++                              tooltip: l10n.details(coreLabel),
++                              constraints: const BoxConstraints(
++                                minWidth: 48,
++                                minHeight: 48,
++                              ),
++                              icon: const GlyphIcon(AppGlyphs.info, size: 16),
++                              onPressed: () => unawaited(
++                                _showDetails(coreLabel, health, kind),
++                              ),
++                            ),
++                          ],
++                        ],
++                      ),
++              ),
++            ),
++          ),
++        );
++      },
++    );
++  }
++
+   /// Each mode has its own checkbox; one subscription can serve both modes.
+   /// A discovered subscription carries one row per Simple variant, so two
+   /// Xray answers from the same panel are two distinct choices.
+@@ -355,6 +571,20 @@ class _SubscriptionFormatsLightsState
+     required String restoreKey,
+     required String restoreMember,
+   }) {
++    if (widget.ticketMode) {
++      return _ticketOption(
++        keySuffix: keySuffix,
++        modeLabel: modeLabel,
++        coreLabel: coreLabel,
++        variantLabel: variantLabel,
++        kind: kind,
++        health: health,
++        selected: selected,
++        onToggle: onToggle,
++        restoreKey: restoreKey,
++        restoreMember: restoreMember,
++      );
++    }
+     final theme = Theme.of(context);
+     final verdict = formatLaunchLedger.verdict(
+       widget.profile.id,
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index d77d8090..e3f9d47f 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -5,7 +5,9 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/popup.dart';
++import 'package:fl_clash/ui/qr_code.dart';
+ import 'package:fl_clash/views/profiles/edit.dart';
++import 'package:fl_clash/views/profiles/extend/extend.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -151,6 +153,36 @@ void main() {
+     );
+   }
+ 
++  testWidgets('a short list rests against the bottom inset', (tester) async {
++    final profile = _subscription(1);
++    await _pumpProfiles(
++      tester,
++      profiles: [profile],
++      size: const Size(411, 900),
++    );
++    final list = tester.getRect(find.byKey(profilesStoreKey));
++    final card = _cardRects(tester, [profile]).single;
++    expect(card.bottom, closeTo(list.bottom - 16, 1));
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('four short tickets share the bottom edge on a tall screen', (
++    tester,
++  ) async {
++    final profiles = [
++      for (var index = 0; index < 4; index++) _subscription(index),
++    ];
++    await _pumpProfiles(
++      tester,
++      profiles: profiles,
++      size: const Size(1400, 1600),
++    );
++    final list = tester.getRect(find.byKey(profilesStoreKey));
++    final last = _cardRects(tester, [profiles.last]).single;
++    expect(last.bottom, closeTo(list.bottom - 16, 1));
++    expect(tester.takeException(), isNull);
++  });
++
+   testWidgets('the column scrolls down to the last subscription', (
+     tester,
+   ) async {
+@@ -189,7 +221,7 @@ void main() {
+     expect(tester.takeException(), isNull);
+   });
+ 
+-  testWidgets('subscription card keeps its controls visible in a compact row', (
++  testWidgets('ticket keeps the QR zone and top-right actions inside', (
+     tester,
+   ) async {
+     final profile = _subscription(1);
+@@ -198,21 +230,23 @@ void main() {
+       profiles: [profile],
+       size: const Size(411, 900),
+     );
+-
+     final card = _cardRects(tester, [profile]).single;
+-    expect(card.height, lessThan(220));
+-    for (final action in ['settings', 'qr', 'delete', 'edit']) {
+-      final button = find.byKey(Key('profile-$action-${profile.id}'));
+-      expect(button, findsOneWidget);
+-      final rect = tester.getRect(button);
+-      expect(rect.left, greaterThanOrEqualTo(card.left));
+-      expect(rect.right, lessThanOrEqualTo(card.right));
+-      expect(rect.bottom, lessThanOrEqualTo(card.bottom));
+-    }
++    final qr = tester.getRect(find.byKey(Key('profile-qr-${profile.id}')));
++    final refresh = tester.getRect(
++      find.byKey(Key('profile-refresh-${profile.id}')),
++    );
++    final gear = tester.getRect(
++      find.byKey(Key('profile-settings-${profile.id}')),
++    );
++    expect(qr.left, greaterThanOrEqualTo(card.left));
++    expect(qr.right, lessThan(refresh.left));
++    expect(refresh.right, lessThanOrEqualTo(gear.left));
++    expect(gear.right, lessThanOrEqualTo(card.right));
++    expect(find.byKey(Key('profile-delete-${profile.id}')), findsNothing);
+     expect(tester.takeException(), isNull);
+   });
+ 
+-  testWidgets('the settings button opens the existing subscription menu', (
++  testWidgets('gear slides down details, extension, delete and edit', (
+     tester,
+   ) async {
+     final profile = _subscription(1);
+@@ -221,21 +255,14 @@ void main() {
+       profiles: [profile],
+       size: const Size(411, 900),
+     );
+-
+     await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+     await tester.pump(const Duration(milliseconds: 600));
+-    final menu = tester.widget<CommonPopupMenu>(find.byType(CommonPopupMenu));
+-    final l10n = AppLocalizations.of(tester.element(find.byType(ProfileItem)));
+-    final labels = [
+-      for (final item in menu.items) ...[
+-        item.label,
+-        for (final nested in item.subItems) nested.label,
+-      ],
+-    ];
+-    expect(labels, contains(l10n.extend));
+-    expect(labels, isNot(contains(l10n.qrcode)));
+-    expect(labels, isNot(contains(l10n.delete)));
+-    expect(labels, isNot(contains(l10n.edit)));
++    for (final action in ['details', 'extend', 'delete', 'edit']) {
++      final button = find.byKey(Key('profile-$action-${profile.id}'));
++      expect(button, findsOneWidget);
++      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
++    }
++    expect(find.byType(Checkbox), findsNothing);
+     expect(tester.takeException(), isNull);
+   });
+ 
+@@ -264,27 +291,83 @@ void main() {
+       size: const Size(411, 900),
+       updating: true,
+     );
+-    for (final action in ['settings', 'qr', 'delete', 'edit']) {
++    for (final action in ['settings', 'refresh']) {
+       final button = tester.widget<IconButton>(
+         find.byKey(Key('profile-$action-${profile.id}')),
+       );
+       expect(button.onPressed, isNull, reason: action);
+     }
++    expect(
++      tester.widget<InkWell>(find.byKey(Key('profile-qr-${profile.id}'))).onTap,
++      isNull,
++    );
++    expect(find.byKey(Key('profile-delete-${profile.id}')), findsNothing);
++    expect(find.byKey(Key('profile-edit-${profile.id}')), findsNothing);
+     expect(tester.takeException(), isNull);
+   });
+ 
+-  testWidgets('QR button shares only through the QR dialog', (tester) async {
++  testWidgets('QR credential appears in the ticket only after eye tap', (
++    tester,
++  ) async {
+     final profile = _subscription(1);
+     await _pumpProfiles(
+       tester,
+       profiles: [profile],
+       size: const Size(411, 900),
+     );
+-    final l10n = AppLocalizations.of(tester.element(find.byType(ProfileItem)));
+-
++    expect(find.byType(QrCodeView), findsNothing);
+     await tester.tap(find.byKey(Key('profile-qr-${profile.id}')));
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(find.byType(QrCodeView), findsOneWidget);
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('details belong to the chosen ticket, not the current profile', (
++    tester,
++  ) async {
++    final current = _subscription(1);
++    final other = _subscription(2);
++    await _pumpProfiles(
++      tester,
++      profiles: [current, other],
++      size: const Size(411, 900),
++    );
++    await tester.tap(find.byKey(Key('profile-settings-${other.id}')));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 600));
++    await tester.ensureVisible(find.byKey(Key('profile-details-${other.id}')));
++    await tester.pump();
++    await tester.tap(find.byKey(Key('profile-details-${other.id}')));
++    await tester.pumpAndSettle();
++    expect(find.byType(AlertDialog), findsOneWidget);
++    expect(
++      find.descendant(
++        of: find.byType(AlertDialog),
++        matching: find.text(other.realLabel),
++      ),
++      findsOneWidget,
++    );
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('extension action opens the existing extension view', (
++    tester,
++  ) async {
++    final profile = _subscription(1);
++    await _pumpProfiles(
++      tester,
++      profiles: [profile],
++      size: const Size(411, 900),
++      mobile: true,
++    );
++    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
++    await tester.pump();
+     await tester.pump(const Duration(milliseconds: 600));
+-    expect(find.text(l10n.shareQrcodeTip), findsOneWidget);
++    await tester.ensureVisible(find.byKey(Key('profile-extend-${profile.id}')));
++    await tester.pump();
++    await tester.tap(find.byKey(Key('profile-extend-${profile.id}')));
++    await tester.pumpAndSettle();
++    expect(find.byType(ExtendView), findsOneWidget);
+     expect(tester.takeException(), isNull);
+   });
+ 
+@@ -297,10 +380,16 @@ void main() {
+       profiles: [profile],
+       size: const Size(411, 900),
+     );
++    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 600));
++    await tester.ensureVisible(find.byKey(Key('profile-delete-${profile.id}')));
++    await tester.pump();
+     await tester.tap(find.byKey(Key('profile-delete-${profile.id}')));
+     await tester.pump();
+     await tester.pump(const Duration(milliseconds: 600));
+     expect(container.read(profilesProvider), contains(profile));
++    expect(find.byType(AlertDialog), findsOneWidget);
+     expect(
+       find.text(
+         AppLocalizations.of(tester.element(find.byType(ProfileItem))).delete,
+@@ -319,6 +408,11 @@ void main() {
+       mobile: true,
+     );
+ 
++    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 600));
++    await tester.ensureVisible(find.byKey(Key('profile-edit-${profile.id}')));
++    await tester.pump();
+     await tester.tap(find.byKey(Key('profile-edit-${profile.id}')));
+     await tester.pump();
+     await tester.pump(const Duration(milliseconds: 600));
+@@ -335,8 +429,12 @@ void main() {
+     await _pumpProfiles(tester, profiles: profiles, size: const Size(411, 900));
+ 
+     final card = _cardRects(tester, profiles).first;
+-    final mihomo = tester.getRect(find.text('Mihomo').first);
+-    final xray = tester.getRect(find.text('Xray').first);
++    final mihomo = tester.getRect(
++      find.byKey(const Key('format-option-mihomo')).first,
++    );
++    final xray = tester.getRect(
++      find.byKey(const Key('format-option-xray')).first,
++    );
+     final xrayInfo = tester.getRect(
+       find.byKey(const Key('format-info-xray')).first,
+     );
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index 90e97146..83817b9e 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -94,9 +94,9 @@ void main() {
+ 
+       expect(find.text('Dual subscription'), findsOneWidget);
+       expect(find.text('Portal network'), findsOneWidget);
+-      expect(find.text('Mihomo'), findsOneWidget);
++      expect(find.textContaining(' / Mihomo / '), findsOneWidget);
+       expect(find.text('Simple mode'), findsOneWidget);
+-      expect(find.text('Xray'), findsOneWidget);
++      expect(find.textContaining(' / Xray / '), findsOneWidget);
+       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
+       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
+       // The checkbox rows stay inside the card: nothing spills over its edge.
+@@ -147,8 +147,8 @@ void main() {
+     expect(find.text('Сеть порталов'), findsOneWidget);
+     expect(find.text('Простой режим'), findsOneWidget);
+     // The cores keep their own names in every language.
+-    expect(find.text('Mihomo'), findsOneWidget);
+-    expect(find.text('Xray'), findsOneWidget);
++    expect(find.textContaining(' / Mihomo / '), findsOneWidget);
++    expect(find.textContaining(' / Xray / '), findsOneWidget);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+diff --git a/test/views/profiles/subscription_format_truthfulness_test.dart b/test/views/profiles/subscription_format_truthfulness_test.dart
+index df24ac2f..75303802 100644
+--- a/test/views/profiles/subscription_format_truthfulness_test.dart
++++ b/test/views/profiles/subscription_format_truthfulness_test.dart
+@@ -59,7 +59,7 @@ void main() {
+     );
+ 
+     expect(find.text('Simple mode'), findsOneWidget);
+-    expect(find.text('WireGuard'), findsOneWidget);
++    expect(find.textContaining('WireGuard'), findsOneWidget);
+     expect(find.byKey(const Key('format-option-wireguard')), findsOneWidget);
+     // The Network slot must not be offered from a WireGuard document.
+     expect(find.text('Mihomo'), findsNothing);
+@@ -82,7 +82,7 @@ void main() {
+       ),
+     );
+ 
+-    expect(find.text('AmneziaWG'), findsOneWidget);
++    expect(find.textContaining('AmneziaWG'), findsOneWidget);
+     expect(find.text('WireGuard'), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index cf9a0988..47ee1c78 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -95,70 +95,159 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
++  testWidgets('ticket hides the credential QR until the eye is tapped', (
++    tester,
++  ) async {
++    await _pumpCard(tester, 411);
++    final card = tester.getRect(find.byType(CommonCard));
++    final eye = tester.getRect(find.byKey(const Key('profile-qr-42')));
++    final name = tester.getRect(find.text('Example subscription'));
++    expect(eye.left, greaterThanOrEqualTo(card.left));
++    expect(eye.right, lessThan(name.left));
++    expect(find.byType(QrCodeView), findsNothing);
++    await tester.tap(find.byKey(const Key('profile-qr-42')));
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(find.byType(QrCodeView), findsOneWidget);
++    await tester.tap(find.byKey(const Key('profile-qr-42')));
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(find.byType(QrCodeView), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets(
++    'gear replaces assignments with restore and opens a four-action column',
++    (tester) async {
++      await _pumpCard(tester, 411);
++      expect(find.byType(Checkbox), findsNWidgets(2));
++      expect(
++        find.textContaining('Portal network / Mihomo / 4'),
++        findsOneWidget,
++      );
++      expect(find.textContaining('Simple mode / Xray / 3'), findsOneWidget);
++      expect(find.byKey(const Key('profile-delete-42')), findsNothing);
++      await tester.tap(find.byKey(const Key('profile-settings-42')));
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.byType(Checkbox), findsNothing);
++      expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
++      expect(find.byKey(const Key('format-restore-xray')), findsOneWidget);
++      expect(
++        tester
++            .widget<TextButton>(find.byKey(const Key('format-restore-xray')))
++            .onPressed,
++        isNull,
++        reason: 'restore must not run without a certified backup',
++      );
++      for (final key in ['details', 'extend', 'delete', 'edit']) {
++        expect(find.byKey(Key('profile-$key-42')), findsOneWidget);
++      }
++      final details = tester.getRect(
++        find.byKey(const Key('profile-details-42')),
++      );
++      final extend = tester.getRect(find.byKey(const Key('profile-extend-42')));
++      final delete = tester.getRect(find.byKey(const Key('profile-delete-42')));
++      final edit = tester.getRect(find.byKey(const Key('profile-edit-42')));
++      expect(details.bottom, lessThanOrEqualTo(extend.top));
++      expect(extend.bottom, lessThanOrEqualTo(delete.top));
++      expect(delete.bottom, lessThanOrEqualTo(edit.top));
++      await tester.tap(find.byKey(const Key('profile-settings-42')));
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.byType(Checkbox), findsNWidgets(2));
++      expect(find.byKey(const Key('profile-delete-42')), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    '320 dp large text keeps the edit actions and restore rows inside',
++    (tester) async {
++      await _pumpCard(tester, 320, scale: 3);
++      await tester.tap(find.byKey(const Key('profile-settings-42')));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 600));
++      final card = tester.getRect(find.byType(CommonCard));
++      expect(
++        tester.getSize(find.byKey(const Key('format-option-mihomo'))).height,
++        lessThan(700),
++        reason: 'restore must wrap below the description, not squeeze it',
++      );
++      for (final key in [
++        'format-restore-mihomo',
++        'format-restore-xray',
++        'profile-details-42',
++        'profile-extend-42',
++        'profile-delete-42',
++        'profile-edit-42',
++      ]) {
++        final rect = tester.getRect(find.byKey(Key(key)));
++        expect(rect.right, lessThanOrEqualTo(card.right), reason: key);
++        expect(rect.left, greaterThanOrEqualTo(card.left), reason: key);
++        expect(rect.height, greaterThanOrEqualTo(48), reason: key);
++      }
++      expect(tester.takeException(), isNull);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
+   for (final width in [320.0, 1200.0]) {
+-    testWidgets(
+-      'two variant Restore controls stay beside their own info at $width',
+-      (tester) async {
+-        final profile = _profile().copyWith(
+-          subscriptionVariants: const [
+-            SubscriptionVariant(
+-              id: 'xray-0',
+-              format: SimplePortalFormat.xray,
+-              userAgent: 'Client A',
+-              serverCount: 2,
+-            ),
+-            SubscriptionVariant(
+-              id: 'xray-1',
+-              format: SimplePortalFormat.xray,
+-              userAgent: 'Client B',
+-              serverCount: 3,
+-            ),
+-          ],
++    testWidgets('each variant gets its own restore action at $width', (
++      tester,
++    ) async {
++      final profile = _profile().copyWith(
++        subscriptionVariants: const [
++          SubscriptionVariant(
++            id: 'xray-0',
++            format: SimplePortalFormat.xray,
++            userAgent: 'Client A',
++            serverCount: 2,
++          ),
++          SubscriptionVariant(
++            id: 'xray-1',
++            format: SimplePortalFormat.xray,
++            userAgent: 'Client B',
++            serverCount: 3,
++          ),
++        ],
++      );
++      await _pumpCard(tester, width, profile: profile);
++      expect(find.textContaining('Client A'), findsOneWidget);
++      expect(find.textContaining('Client B'), findsOneWidget);
++      for (final id in ['xray-0', 'xray-1']) {
++        expect(find.byKey(Key('format-info-$id')), findsOneWidget);
++        expect(find.byKey(Key('format-restore-$id')), findsNothing);
++      }
++      await tester.tap(find.byKey(const Key('profile-settings-42')));
++      await tester.pump(const Duration(milliseconds: 350));
++      for (final id in ['xray-0', 'xray-1']) {
++        final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
++        expect(
++          restore.right,
++          lessThanOrEqualTo(tester.getRect(find.byType(CommonCard)).right),
+         );
+-        await _pumpCard(tester, width, profile: profile);
+-        for (final id in ['xray-0', 'xray-1']) {
+-          final info = tester.getRect(find.byKey(Key('format-info-$id')));
+-          final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
+-          expect(restore.left, greaterThan(info.left));
+-          expect((restore.center.dy - info.center.dy).abs(), lessThan(1));
+-        }
+-        expect(find.byKey(const Key('profile-restore-42')), findsNothing);
+-        expect(tester.takeException(), isNull);
+-      },
+-    );
++      }
++      expect(find.byKey(const Key('profile-restore-42')), findsNothing);
++      expect(tester.takeException(), isNull);
++    });
+   }
+-  testWidgets('full-width card puts facts beside two mode checkboxes', (
++  testWidgets('ticket keeps QR on left, header above formats on right', (
+     tester,
+   ) async {
+     await _pumpCard(tester, 1200);
+     final card = tester.getRect(find.byType(CommonCard));
++    final qr = tester.getRect(find.byKey(const Key('profile-qr-42')));
+     final name = tester.getRect(find.text('Example subscription'));
+-    final traffic = tester.getRect(find.textContaining('Traffic:'));
+-    final expiry = tester.getRect(find.textContaining('Expires:'));
+     final network = tester.getRect(
+       find.byKey(const Key('format-select-mihomo')),
+     );
+     final simple = tester.getRect(find.byKey(const Key('format-select-xray')));
+-    expect(name.left, lessThan(network.left));
+-    expect(name.top, lessThan(traffic.top));
+-    expect(traffic.top, lessThan(expiry.top));
+-    expect(network.top, lessThan(simple.top));
+-    expect(find.byType(Checkbox), findsNWidgets(2));
+-    expect(find.text('Use subscription for:'), findsOneWidget);
+     final refresh = tester.getRect(find.byKey(const Key('profile-refresh-42')));
+-    final restore = tester.getRect(
+-      find.byKey(const Key('format-restore-xray')),
+-    );
+-    expect(refresh.top, greaterThan(expiry.bottom));
+-    expect(restore.top, closeTo(simple.top, 20));
+-    expect(
+-      restore.left,
+-      greaterThan(
+-        tester.getRect(find.byKey(const Key('format-info-xray'))).left,
+-      ),
+-    );
+-    expect(find.byKey(const Key('profile-restore-42')), findsNothing);
+-    expect(restore.right, lessThanOrEqualTo(card.right));
++    final gear = tester.getRect(find.byKey(const Key('profile-settings-42')));
++    expect(qr.right, lessThan(name.left));
++    expect(name.top, lessThan(network.top));
++    expect(network.bottom, lessThanOrEqualTo(simple.top));
++    expect(refresh.top, lessThan(network.top));
++    expect(gear.left, greaterThan(refresh.left));
++    expect(simple.right, lessThan(card.right));
++    expect(find.byType(Checkbox), findsNWidgets(2));
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+@@ -183,11 +272,7 @@ void main() {
+       'format-info-xray',
+       'profile-refresh-42',
+       'profile-qr-42',
+-      'profile-delete-42',
+-      'profile-edit-42',
+       'profile-settings-42',
+-      'format-restore-mihomo',
+-      'format-restore-xray',
+     ]) {
+       final rect = tester.getRect(find.byKey(Key(key)));
+       expect(rect.right, lessThanOrEqualTo(card.right), reason: key);
+@@ -225,11 +310,7 @@ void main() {
+       'format-info-xray',
+       'profile-refresh-42',
+       'profile-qr-42',
+-      'profile-delete-42',
+-      'profile-edit-42',
+       'profile-settings-42',
+-      'format-restore-mihomo',
+-      'format-restore-xray',
+     ]) {
+       final rect = tester.getRect(find.byKey(Key(key)));
+       expect(rect.right, lessThanOrEqualTo(card.right), reason: key);
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+index f0fffb4b..0c1f5502 100644
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -66,6 +66,40 @@ void main() {
+     },
+   );
+ 
++  testWidgets(
++    'ticket edit description uses the last certified connection time',
++    (tester) async {
++      final profile = Profile.normal(url: 'https://example.invalid/secret');
++      await tester.pumpWidget(
++        TestApp(
++          locale: const Locale('ru'),
++          wrapInProviderScope: true,
++          child: Scaffold(
++            body: SubscriptionFormatsLights(
++              profile: profile,
++              readHealth: (_) async => _dual(),
++              ticketMode: true,
++              editMode: true,
++              readConnectedAt: (_, key, member) async => key == 'network:mihomo'
++                  ? DateTime(2026, 12, 25, 22, 24)
++                  : null,
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump();
++      expect(find.textContaining('25 декабря 2026'), findsOneWidget);
++      expect(find.textContaining('22:24'), findsOneWidget);
++      expect(
++        find.textContaining('последнее время подключения / —'),
++        findsOneWidget,
++      );
++      expect(find.byType(Checkbox), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
+   testWidgets('both formats read as radio options that name their mode', (
+     tester,
+   ) async {
+diff --git a/test/views/subscription_restore_test.dart b/test/views/subscription_restore_test.dart
+index ba6ef546..cc3db23d 100644
+--- a/test/views/subscription_restore_test.dart
++++ b/test/views/subscription_restore_test.dart
+@@ -9,6 +9,7 @@ import 'package:fl_clash/core/profile_rollback_working.dart';
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -145,6 +146,60 @@ void main() {
+         expect(await hasProfileRestoreIntent(path), isFalse);
+       });
+       expect(container.read(profilesProvider).single, profile);
++
++      // The ticket's gear exposes the same verified restore target and dialog.
++      await tester.runAsync(() async {
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: TestApp(
++              locale: const Locale('en'),
++              withStatusManager: true,
++              child: Scaffold(
++                body: Align(
++                  alignment: Alignment.bottomCenter,
++                  child: ProfileItem(
++                    profile: profile,
++                    groupValue: null,
++                    onChanged: (_) {},
++                    readHealth: (_) async => (
++                      mihomo: const FormatHealth(1, null),
++                      xray: const FormatHealth(0, FormatProblem.invalid),
++                      wireguard: const FormatHealth(0, FormatProblem.missing),
++                      amnezia: false,
++                    ),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        );
++        await Future<void>.delayed(const Duration(milliseconds: 100));
++      });
++      await tester.pump();
++      expect(find.textContaining(' / Xray / 0 nodes'), findsNothing);
++      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
++      await tester.pump();
++      final ticketRestore = find.byKey(const Key('format-restore-xray'));
++      for (var i = 0; i < 100; i++) {
++        await tester.runAsync(
++          () => Future<void>.delayed(const Duration(milliseconds: 10)),
++        );
++        await tester.pump(const Duration(milliseconds: 20));
++        if (ticketRestore.evaluate().isNotEmpty &&
++            tester.widget<TextButton>(ticketRestore).onPressed != null) {
++          break;
++        }
++      }
++      expect(tester.widget<TextButton>(ticketRestore).onPressed, isNotNull);
++      await tester.tap(ticketRestore);
++      await tester.pumpAndSettle();
++      expect(
++        find.text('Restore the previous working subscription?'),
++        findsOneWidget,
++      );
++      await tester.tap(find.text('Cancel'));
++      await tester.pumpAndSettle();
+       await tester.pumpWidget(const SizedBox.shrink());
+     },
+   );

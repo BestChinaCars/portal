@@ -1,0 +1,225 @@
+diff --git a/lib/core/profile_private_path.dart b/lib/core/profile_private_path.dart
+index e1215253..d40f63f5 100644
+--- a/lib/core/profile_private_path.dart
++++ b/lib/core/profile_private_path.dart
+@@ -64,13 +64,13 @@ Future<void> secureProfilePrivatePath(
+ }
+ 
+ // Use SIDs, not localized account names. The interactive owner keeps full
+-// control. The Windows Helper runs Core as LocalSystem, which needs read-only
+-// access to the selected profile and its siblings. No other user or group is
+-// granted access. SYSTEM is already the machine's privileged service account;
+-// this does not make credentials available to other standard users.
++// control. The Windows Helper runs Core as LocalSystem: it reads profile
++// credentials but must also write downloaded rule/proxy providers. Limit its
++// Modify grant to profiles/providers; other profile files stay read-only to
++// SYSTEM. No other user or group is granted access.
+ const _windowsProtectFunction = r'''
+ function Protect-PortalPrivatePath {
+-  param([string]$Path, [bool]$Directory)
++  param([string]$Path, [bool]$Directory, [bool]$SystemWrite = $false)
+   $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+   $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+   if ($Directory) {
+@@ -86,8 +86,10 @@ function Protect-PortalPrivatePath {
+   $propagation = [System.Security.AccessControl.PropagationFlags]::None
+   $ownerRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+     $sid, 'FullControl', $flags, $propagation, 'Allow')
++  $systemRights = 'ReadAndExecute'
++  if ($SystemWrite) { $systemRights = 'Modify' }
+   $systemRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+-    $system, 'ReadAndExecute', $flags, $propagation, 'Allow')
++    $system, $systemRights, $flags, $propagation, 'Allow')
+   $acl.SetOwner($sid)
+   $acl.AddAccessRule($ownerRule)
+   $acl.AddAccessRule($systemRule)
+@@ -102,17 +104,21 @@ function Protect-PortalPrivatePath {
+   $rules = @($check.GetAccessRules($true, $true,
+     [System.Security.Principal.SecurityIdentifier]))
+   $full = [System.Security.AccessControl.FileSystemRights]::FullControl
+-  $read = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
++  $expectedSystem = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
+     [System.Security.AccessControl.FileSystemRights]::Synchronize
++  if ($SystemWrite) {
++    $expectedSystem = [System.Security.AccessControl.FileSystemRights]::Modify -bor
++      [System.Security.AccessControl.FileSystemRights]::Synchronize
++  }
+   $ownerRules = @($rules | Where-Object {
+     $_.IdentityReference.Value -eq $sid.Value -and
+     $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
+-    $_.FileSystemRights -eq $full
++    $_.FileSystemRights -eq $full -and $_.InheritanceFlags -eq $flags
+   })
+   $systemRules = @($rules | Where-Object {
+     $_.IdentityReference.Value -eq $system.Value -and
+     $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
+-    $_.FileSystemRights -eq $read
++    $_.FileSystemRights -eq $expectedSystem -and $_.InheritanceFlags -eq $flags
+   })
+   if ($rules.Count -ne 2 -or $ownerRules.Count -ne 1 -or
+       $systemRules.Count -ne 1) { exit 4 }
+@@ -136,15 +142,28 @@ const _windowsTreeAclScript =
+     r'''
+ $ErrorActionPreference = 'Stop'
+ $root = $env:PORTAL_PRIVATE_PATH
+-Protect-PortalPrivatePath -Path $root -Directory $true
++if (([System.IO.DirectoryInfo]::new($root).Attributes -band
++    [System.IO.FileAttributes]::ReparsePoint) -ne 0) { exit 5 }
+ $items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
+ $reparse = @($items | Where-Object {
+   ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
+ })
+ if ($reparse.Count -ne 0) { exit 5 }
++Protect-PortalPrivatePath -Path $root -Directory $true
++# Create the subtree before Core starts. Its inheritable SYSTEM Modify ACE
++# covers new provider IDs/rules and existing protected descendants are reset.
++$providerRoot = [System.IO.Path]::GetFullPath((Join-Path $root 'providers'))
++if (-not (Test-Path -LiteralPath $providerRoot)) {
++  [void][System.IO.Directory]::CreateDirectory($providerRoot)
++}
++$items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
+ foreach ($item in $items) {
++  $underProviders = $item.FullName.Equals($providerRoot,
++    [System.StringComparison]::OrdinalIgnoreCase) -or
++    $item.FullName.StartsWith($providerRoot + [System.IO.Path]::DirectorySeparatorChar,
++      [System.StringComparison]::OrdinalIgnoreCase)
+   Protect-PortalPrivatePath -Path $item.FullName `
+-    -Directory ($item.PSIsContainer -eq $true)
++    -Directory ($item.PSIsContainer -eq $true) -SystemWrite $underProviders
+ }
+ Write-Output 'PRIVATE_TREE_OK'
+ ''';
+diff --git a/test/core/profile_private_path_test.dart b/test/core/profile_private_path_test.dart
+index c23d296d..dca3a1ef 100644
+--- a/test/core/profile_private_path_test.dart
++++ b/test/core/profile_private_path_test.dart
+@@ -86,7 +86,11 @@ Set-Acl -LiteralPath $p -AclObject $acl
+   expect(result.exitCode, 0, reason: '${result.stderr}');
+ }
+ 
+-Future<void> _expectPrivateAcl(String path, {required bool directory}) async {
++Future<void> _expectPrivateAcl(
++  String path, {
++  required bool directory,
++  bool systemWrite = false,
++}) async {
+   final acl = await _acl(path);
+   final sid = await _currentSid();
+   final rules = (acl['Rules'] as List).cast<Map<String, dynamic>>();
+@@ -98,7 +102,10 @@ Future<void> _expectPrivateAcl(String path, {required bool directory}) async {
+   final owner = rules.singleWhere((rule) => rule['Sid'] == sid);
+   final system = rules.singleWhere((rule) => rule['Sid'] == 'S-1-5-18');
+   expect(owner['Rights'], await _rights('FullControl'));
+-  expect(system['Rights'], await _rights('ReadAndExecute'));
++  expect(
++    system['Rights'],
++    await _rights(systemWrite ? 'Modify' : 'ReadAndExecute'),
++  );
+   final inheritance = directory ? 'ContainerInherit, ObjectInherit' : 'None';
+   expect(owner['Inheritance'], inheritance);
+   expect(system['Inheritance'], inheritance);
+@@ -148,10 +155,75 @@ void main() {
+       expect(await sibling.readAsString(), 'synthetic sibling');
+     });
+ 
++    test(
++      'provider cache alone grants SYSTEM Modify, including old files',
++      () async {
++        final storage = Directory('${root.path}/profiles');
++        final rules = Directory('${storage.path}/providers/394919/rules');
++        await rules.create(recursive: true);
++        final cache = File('${rules.path}/hash.yaml');
++        final secret = File('${storage.path}/394919.yaml');
++        final other = Directory('${storage.path}/providers-old');
++        await other.create();
++        await cache.writeAsString('old cache');
++        await secret.writeAsString('private subscription');
++        await _ownerOnly(other.path, true);
++        for (final path in [
++          storage.path,
++          rules.parent.parent.path,
++          rules.parent.path,
++          rules.path,
++        ]) {
++          await _ownerOnly(path, true);
++        }
++        await _ownerOnly(cache.path, false);
++        await _ownerOnly(secret.path, false);
++
++        await secureProfilePrivateTree(storage.path);
++        await secureProfilePrivateTree(storage.path);
++        await _expectPrivateAcl(storage.path, directory: true);
++        await _expectPrivateAcl(secret.path, directory: false);
++        await _expectPrivateAcl(other.path, directory: true);
++        for (final path in [
++          rules.parent.parent.path,
++          rules.parent.path,
++          rules.path,
++        ]) {
++          await _expectPrivateAcl(path, directory: true, systemWrite: true);
++        }
++        await _expectPrivateAcl(
++          cache.path,
++          directory: false,
++          systemWrite: true,
++        );
++        expect(await cache.readAsString(), 'old cache');
++        expect(await secret.readAsString(), 'private subscription');
++
++        final newRule = File('${rules.path}/new-hash.yaml');
++        await newRule.writeAsString('new cache');
++        final inherited = await _acl(newRule.path);
++        final rulesOnNewFile = (inherited['Rules'] as List)
++            .cast<Map<String, dynamic>>();
++        final expectedModify = await _rights('Modify');
++        expect(
++          rulesOnNewFile.any(
++            (rule) =>
++                rule['Sid'] == 'S-1-5-18' && rule['Rights'] == expectedModify,
++          ),
++          isTrue,
++        );
++      },
++    );
++
+     test('creates missing storage and rejects a missing file', () async {
+       final storage = Directory('${root.path}/new/profiles');
+       await secureProfilePrivateTree(storage.path);
+       await _expectPrivateAcl(storage.path, directory: true);
++      await _expectPrivateAcl(
++        '${storage.path}/providers',
++        directory: true,
++        systemWrite: true,
++      );
+ 
+       await expectLater(
+         secureProfilePrivatePath(
+@@ -216,6 +288,28 @@ void main() {
+     });
+   }, skip: Platform.isWindows ? false : 'Windows ACL integration tests');
+ 
++  test(
++    'Windows ACL script targets only provider descendants for SYSTEM writes',
++    () {
++      final args = windowsPrivateAclArguments(tree: true);
++      expect(args, contains('-EncodedCommand'));
++      final bytes = base64Decode(args.last);
++      final script = String.fromCharCodes([
++        for (var i = 0; i < bytes.length; i += 2)
++          bytes[i] | (bytes[i + 1] << 8),
++      ]);
++      expect(script, contains("Join-Path \$root 'providers'"));
++      expect(script, contains("\$systemRights = 'ReadAndExecute'"));
++      expect(
++        script,
++        contains("if (\$SystemWrite) { \$systemRights = 'Modify' }"),
++      );
++      expect(script, contains('-SystemWrite \$underProviders'));
++      expect(script, contains('OrdinalIgnoreCase'));
++      expect(script, contains('PRIVATE_TREE_OK'));
++    },
++  );
++
+   test('startup migrates profile ACLs before generation recovery', () {
+     final bootstrap = File('lib/bootstrap.dart').readAsStringSync();
+     final migration = bootstrap.indexOf(

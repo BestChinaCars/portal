@@ -1,0 +1,518 @@
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index e35d002a..08d3252a 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -461,25 +461,33 @@ class ProfilesAction extends _$ProfilesAction {
+       if (!_isCurrentUpdate(profile, request)) {
+         return;
+       }
+-      if (updated.lastUpdateDate == profile.lastUpdateDate) {
+-        // The subscription answered with the accepted generation unchanged: an
+-        // accepted no-op. It clears the failure mark without touching any file,
+-        // metadata or the running core.
+-        await ref
+-            .read(subscriptionRefreshFailuresProvider.notifier)
+-            .markSucceeded(profile.id);
+-        return;
+-      }
+       final newProfile = latest.copyWith(
+         label: latest.label.takeFirstValid([updated.label]),
+         url: updated.url,
+-        subscriptionInfo: updated.subscriptionInfo,
++        subscriptionInfo:
++            updated.subscriptionInfo == const SubscriptionInfo() &&
++                latest.subscriptionInfo == null
++            ? null
++            : updated.subscriptionInfo,
+         lastUpdateDate: updated.lastUpdateDate,
+         providerHeaders: updated.providerHeaders,
+         autoUpdateDuration:
+             updated.headers.updateInterval ?? latest.autoUpdateDuration,
+         subscriptionVariants: updated.subscriptionVariants,
+       );
++      if (updated.lastUpdateDate == profile.lastUpdateDate) {
++        // The config is unchanged, but response headers are live account facts:
++        // expiry and traffic can change without a new YAML generation.
++        if (newProfile != latest) {
++          await ref.read(profilesProvider.notifier).putAwaiting(newProfile);
++          noticeDeviceHeaders(newProfile, before: latest, manual: showLoading);
++          unawaited(noticeSubscriptionExpiry(newProfile));
++        }
++        await ref
++            .read(subscriptionRefreshFailuresProvider.notifier)
++            .markSucceeded(profile.id);
++        return;
++      }
+       try {
+         // The snapshot is not offered as an undo until the matching metadata
+         // has reached SQLite. A failed commit restores the outgoing files before
+@@ -1112,7 +1120,9 @@ class ProfilesAction extends _$ProfilesAction {
+       Map<String, List<String>> sent = const {};
+       final body = await _core.fetchSubscription(
+         url,
+-        userAgent: headers['User-Agent'] ?? '',
++        // Match the stock HTTP fallback; Go's empty UA would advertise
++        // Go-http-client/1.1 and some panels omit subscription-userinfo.
++        userAgent: headers['User-Agent'] ?? globalState.ua,
+         headers: headers,
+         onHeaders: (value) => sent = value,
+       );
+diff --git a/test/database/dao_coverage_test.dart b/test/database/dao_coverage_test.dart
+index 28ce68f2..a466ab1c 100644
+--- a/test/database/dao_coverage_test.dart
++++ b/test/database/dao_coverage_test.dart
+@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
+ import 'package:fl_clash/database/database.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/views/profiles/subscription_facts.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
+@@ -16,6 +17,29 @@ void main() {
+     await database.close();
+   });
+ 
++  test(
++    'subscription-userinfo expiry survives the SQLite profile round-trip',
++    () async {
++      final expiry = DateTime.now().add(const Duration(days: 30));
++      final seconds = expiry.millisecondsSinceEpoch ~/ 1000;
++      final imported = Profile(
++        id: 25,
++        type: ProfileType.url,
++        autoUpdateDuration: const Duration(hours: 12),
++        subscriptionInfo: SubscriptionInfo.formHString(
++          'upload=1; download=2; total=100; expire=$seconds',
++        ),
++      );
++      await database.profilesDao.putAll([imported.toCompanion()]);
++
++      final stored = await database.profilesDao.get(imported.id);
++      expect(stored?.subscriptionInfo?.expire, seconds);
++      expect(stored?.subscriptionInfo?.expireDate, isA<DateTime>());
++      expect(SubscriptionFacts.of(stored!).mark, '✅');
++      expect(SubscriptionFacts.of(stored).expiry, isNot('—'));
++    },
++  );
++
+   test(
+     'profiles DAO round-trips fields, ordering, filenames, and setAll',
+     () async {
+diff --git a/test/models/profile_update_test.dart b/test/models/profile_update_test.dart
+index 8aa7a0e0..76e25be8 100644
+--- a/test/models/profile_update_test.dart
++++ b/test/models/profile_update_test.dart
+@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/views/profiles/subscription_facts.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ import '../helpers/app_paths.dart';
+@@ -160,6 +161,64 @@ void main() {
+     expect(xrayHealth(await next.readXrayFormat()).usable, isTrue);
+   });
+ 
++  test('a fetched expiry survives save and is shown as a date', () async {
++    final expiry = DateTime.now().add(const Duration(days: 30));
++    final seconds = expiry.millisecondsSinceEpoch ~/ 1000;
++    final fetch = _Fetcher({
++      _primary: _answer(
++        'old',
++        headers: {
++          'subscription-userinfo':
++              'upload=1; download=2; total=100; expire=$seconds',
++        },
++      ),
++    });
++
++    final updated = await profile().update(validate: valid, fetch: fetch.call);
++    final restored = Profile.fromJson(
++      jsonDecode(jsonEncode(updated.toJson())) as Map<String, dynamic>,
++    );
++    final facts = SubscriptionFacts.of(restored);
++
++    expect(updated.subscriptionInfo?.expire, seconds);
++    expect(restored.subscriptionInfo?.expire, seconds);
++    expect(facts.mark, '✅');
++    expect(facts.expiry, isNot('—'));
++  });
++
++  test(
++    'an unchanged refresh updates newly supplied expiry and the card',
++    () async {
++      final first = await profile().update(
++        validate: valid,
++        fetch: _Fetcher({_primary: _answer('unchanged')}).call,
++      );
++      expect(SubscriptionFacts.of(first).mark, '⏳');
++
++      final seconds =
++          DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/
++          1000;
++      final refreshed = await first.update(
++        validate: valid,
++        fetch: _Fetcher({
++          _primary: _answer(
++            'unchanged',
++            headers: {
++              'subscription-userinfo':
++                  'upload=1; download=2; total=100; expire=$seconds',
++            },
++          ),
++        }).call,
++      );
++      final restored = Profile.fromJson(
++        jsonDecode(jsonEncode(refreshed.toJson())) as Map<String, dynamic>,
++      );
++      expect(restored.subscriptionInfo?.expire, seconds);
++      expect(SubscriptionFacts.of(restored).mark, '✅');
++      expect(SubscriptionFacts.of(restored).expiry, isNot('—'));
++    },
++  );
++
+   test('a working host is the only one asked', () async {
+     final fetch = _Fetcher({_primary: _answer('old')});
+ 
+diff --git a/test/providers/profile_refresh_test.dart b/test/providers/profile_refresh_test.dart
+index abad0027..f3b2810c 100644
+--- a/test/providers/profile_refresh_test.dart
++++ b/test/providers/profile_refresh_test.dart
+@@ -12,7 +12,10 @@ import 'package:fl_clash/providers/action.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/core.dart';
+ import 'package:fl_clash/providers/database.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/profiles/subscription_facts.dart';
+ import 'package:flutter/widgets.dart';
++import 'package:package_info_plus/package_info_plus.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:mocktail/mocktail.dart';
+ import 'package:riverpod/riverpod.dart';
+@@ -50,6 +53,12 @@ void main() {
+     root = scratchTempDir('profile_refresh_test');
+     await useAppPaths(root);
+     await AppLocalizations.load(const Locale('en'));
++    globalState.packageInfo = PackageInfo(
++      appName: 'Portal',
++      packageName: 'io.portal.xfc',
++      version: '0.8.03',
++      buildNumber: '336',
++    );
+   });
+ 
+   tearDownAll(() => trashDir(root));
+@@ -57,6 +66,14 @@ void main() {
+   setUp(() {
+     core = _MockCoreHandlerInterface();
+     when(() => core.validateConfig(any())).thenAnswer((_) async => '');
++    when(
++      () => core.fetchSubscription(
++        any(),
++        userAgent: any(named: 'userAgent'),
++        headers: any(named: 'headers'),
++        onHeaders: any(named: 'onHeaders'),
++      ),
++    ).thenAnswer((_) async => null);
+   });
+ 
+   (ProviderContainer, ProfilesAction, ApplyRecordingSetupAction) buildContainer(
+@@ -80,7 +97,136 @@ void main() {
+     return (container, action, setupAction);
+   }
+ 
++  test(
++    'the default core request uses the stock mihomo agent for expiry',
++    () async {
++      final profile = Profile.normal(
++        label: 'Sub',
++        url: 'https://sub.example.com/x',
++        sendDeviceHeaders: false,
++      );
++      final (container, action, _) = buildContainer([profile]);
++      final seconds =
++          DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/
++          1000;
++      final agents = <String>[];
++      when(
++        () => core.fetchSubscription(
++          any(),
++          userAgent: any(named: 'userAgent'),
++          headers: any(named: 'headers'),
++          onHeaders: any(named: 'onHeaders'),
++        ),
++      ).thenAnswer((invocation) async {
++        final agent = invocation.namedArguments[#userAgent] as String;
++        agents.add(agent);
++        if (agent.startsWith('mihomo/v')) {
++          final onHeaders =
++              invocation.namedArguments[#onHeaders]
++                  as void Function(Map<String, List<String>>)?;
++          onHeaders?.call({
++            'Subscription-Userinfo': [
++              'upload=1; download=2; total=100; expire=$seconds',
++            ],
++          });
++        }
++        return _bytes(_nodeBody);
++      });
++      action.fetch =
++          (
++            url, {
++            timeout = downloadTimeoutDuration,
++            headers = const {},
++          }) async => _answer(url, _bytes(_nodeBody));
++
++      await action.updateProfile(profile);
++
++      expect(agents.first, startsWith('mihomo/v'));
++      final stored = container.read(profilesProvider).single;
++      expect(stored.subscriptionInfo?.expire, seconds);
++      expect(SubscriptionFacts.of(stored).mark, '✅');
++    },
++  );
++
+   group('an identical refresh', () {
++    test('missing expiry header clears a previously shown date', () async {
++      final profile =
++          Profile.normal(
++            label: 'Sub',
++            url: 'https://sub.example.com/x',
++            sendDeviceHeaders: false,
++          ).copyWith(
++            subscriptionInfo: SubscriptionInfo(
++              expire:
++                  DateTime.now()
++                      .add(const Duration(days: 30))
++                      .millisecondsSinceEpoch ~/
++                  1000,
++            ),
++          );
++      final accepted = await profile.saveFile(_bytes(_nodeBody), validate: _ok);
++      final (container, action, setupAction) = buildContainer([accepted]);
++      action.fetch =
++          (
++            url, {
++            timeout = downloadTimeoutDuration,
++            headers = const {},
++          }) async => _answer(url, _bytes(_nodeBody));
++
++      await action.updateProfile(accepted);
++
++      final stored = container.read(profilesProvider).single;
++      expect(stored.subscriptionInfo?.expire, 0);
++      expect(SubscriptionFacts.of(stored).mark, '⏳');
++      expect(SubscriptionFacts.of(stored).expiry, '—');
++      expect(setupAction.applyCount, 0);
++    });
++
++    test(
++      'stores expiry metadata without replacing the config or applying core',
++      () async {
++        final profile = Profile.normal(
++          label: 'Sub',
++          url: 'https://sub.example.com/x',
++          sendDeviceHeaders: false,
++        );
++        final accepted = await profile.saveFile(
++          _bytes(_nodeBody),
++          validate: _ok,
++        );
++        final (container, action, setupAction) = buildContainer([accepted]);
++        final seconds =
++            DateTime.now()
++                .add(const Duration(days: 30))
++                .millisecondsSinceEpoch ~/
++            1000;
++        action.fetch =
++            (
++              url, {
++              timeout = downloadTimeoutDuration,
++              headers = const {},
++            }) async => Response(
++              requestOptions: RequestOptions(path: url),
++              statusCode: 200,
++              data: _bytes(_nodeBody),
++              headers: Headers.fromMap({
++                'subscription-userinfo': [
++                  'upload=1; download=2; total=100; expire=$seconds',
++                ],
++              }),
++            );
++
++        await action.updateProfile(accepted);
++
++        final stored = container.read(profilesProvider).single;
++        expect(stored.lastUpdateDate, accepted.lastUpdateDate);
++        expect(stored.subscriptionInfo?.expire, seconds);
++        expect(SubscriptionFacts.of(stored).mark, '✅');
++        expect(SubscriptionFacts.of(stored).expiry, isNot('—'));
++        expect(setupAction.applyCount, 0);
++      },
++    );
++
+     test('does not reapply the core and leaves the update date', () async {
+       final profile = Profile.normal(
+         label: 'Sub',
+@@ -91,8 +237,12 @@ void main() {
+       final (container, action, setupAction) = buildContainer([accepted]);
+ 
+       // The panel answers with the same bytes the engine already runs.
+-      action.fetch = (url, {timeout = downloadTimeoutDuration, headers = const {}}) async =>
+-          _answer(url, _bytes(_nodeBody));
++      action.fetch =
++          (
++            url, {
++            timeout = downloadTimeoutDuration,
++            headers = const {},
++          }) async => _answer(url, _bytes(_nodeBody));
+ 
+       await action.updateProfile(accepted);
+ 
+@@ -107,24 +257,26 @@ void main() {
+ 
+   group('a failed refresh', () {
+     test('skips one next due update of that profile, then resumes', () async {
+-      final profile = Profile.normal(
+-        label: 'Sub',
+-        url: 'https://sub.example.com/x',
+-        sendDeviceHeaders: false,
+-      ).copyWith(
+-        lastUpdateDate: DateTime.now().subtract(const Duration(days: 10)),
+-      );
++      final profile =
++          Profile.normal(
++            label: 'Sub',
++            url: 'https://sub.example.com/x',
++            sendDeviceHeaders: false,
++          ).copyWith(
++            lastUpdateDate: DateTime.now().subtract(const Duration(days: 10)),
++          );
+       final (_, action, _) = buildContainer([profile]);
+ 
+       var engineCalls = 0;
+-      action.fetch = (url, {timeout = downloadTimeoutDuration, headers = const {}}) async {
+-        // Only the engine fetch carries no user-agent; the xray probe does.
+-        if (!headers.containsKey('User-Agent')) {
+-          engineCalls++;
+-          if (engineCalls == 1) throw StateError('panel down');
+-        }
+-        return _answer(url, _bytes(_nodeBody));
+-      };
++      action.fetch =
++          (url, {timeout = downloadTimeoutDuration, headers = const {}}) async {
++            // Only the engine fetch carries no user-agent; the xray probe does.
++            if (!headers.containsKey('User-Agent')) {
++              engineCalls++;
++              if (engineCalls == 1) throw StateError('panel down');
++            }
++            return _answer(url, _bytes(_nodeBody));
++          };
+ 
+       // Pass 1: the refresh fails and is recorded.
+       expect(await action.autoUpdateProfiles(), isEmpty);
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index 8415b0ef..cf9a0988 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -50,8 +50,9 @@ Future<ProviderContainer> _pumpCard(
+         child: Scaffold(
+           body: Builder(
+             builder: (context) => MediaQuery(
+-              data: MediaQuery.of(context)
+-                  .copyWith(textScaler: TextScaler.linear(scale)),
++              data: MediaQuery.of(
++                context,
++              ).copyWith(textScaler: TextScaler.linear(scale)),
+               child: SingleChildScrollView(
+                 child: ProfileItem(
+                   profile: profile ?? _profile(),
+@@ -71,33 +72,60 @@ Future<ProviderContainer> _pumpCard(
+ }
+ 
+ void main() {
++  testWidgets('subscription row renders a fetched expiry, not an hourglass', (
++    tester,
++  ) async {
++    final seconds =
++        DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/
++        1000;
++    final profile = _profile().copyWith(
++      subscriptionInfo: SubscriptionInfo.formHString(
++        'upload=1; download=2; total=100; expire=$seconds',
++      ),
++    );
++    await _pumpCard(tester, 411, profile: profile);
++
++    final date = profile.subscriptionInfo!.expireDate!;
++    final printed =
++        '${date.day.toString().padLeft(2, '0')}.'
++        '${date.month.toString().padLeft(2, '0')}.${date.year}';
++    expect(find.textContaining('Expires: $printed'), findsOneWidget);
++    expect(find.textContaining('✅'), findsOneWidget);
++    expect(find.textContaining('⏳'), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   for (final width in [320.0, 1200.0]) {
+-    testWidgets('two variant Restore controls stay beside their own info at $width',
+-        (tester) async {
+-      final profile = _profile().copyWith(subscriptionVariants: const [
+-        SubscriptionVariant(
+-          id: 'xray-0',
+-          format: SimplePortalFormat.xray,
+-          userAgent: 'Client A',
+-          serverCount: 2,
+-        ),
+-        SubscriptionVariant(
+-          id: 'xray-1',
+-          format: SimplePortalFormat.xray,
+-          userAgent: 'Client B',
+-          serverCount: 3,
+-        ),
+-      ]);
+-      await _pumpCard(tester, width, profile: profile);
+-      for (final id in ['xray-0', 'xray-1']) {
+-        final info = tester.getRect(find.byKey(Key('format-info-$id')));
+-        final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
+-        expect(restore.left, greaterThan(info.left));
+-        expect((restore.center.dy - info.center.dy).abs(), lessThan(1));
+-      }
+-      expect(find.byKey(const Key('profile-restore-42')), findsNothing);
+-      expect(tester.takeException(), isNull);
+-    });
++    testWidgets(
++      'two variant Restore controls stay beside their own info at $width',
++      (tester) async {
++        final profile = _profile().copyWith(
++          subscriptionVariants: const [
++            SubscriptionVariant(
++              id: 'xray-0',
++              format: SimplePortalFormat.xray,
++              userAgent: 'Client A',
++              serverCount: 2,
++            ),
++            SubscriptionVariant(
++              id: 'xray-1',
++              format: SimplePortalFormat.xray,
++              userAgent: 'Client B',
++              serverCount: 3,
++            ),
++          ],
++        );
++        await _pumpCard(tester, width, profile: profile);
++        for (final id in ['xray-0', 'xray-1']) {
++          final info = tester.getRect(find.byKey(Key('format-info-$id')));
++          final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
++          expect(restore.left, greaterThan(info.left));
++          expect((restore.center.dy - info.center.dy).abs(), lessThan(1));
++        }
++        expect(find.byKey(const Key('profile-restore-42')), findsNothing);
++        expect(tester.takeException(), isNull);
++      },
++    );
+   }
+   testWidgets('full-width card puts facts beside two mode checkboxes', (
+     tester,

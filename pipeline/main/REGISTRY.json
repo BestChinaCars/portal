@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "8204d906893f0bb938d7b6fe2270d87e3047ebab",
+ "product_tree": "785e010f0c5652b85175703a7d2db1174e68b654",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2734,6 +2734,201 @@
    ],
    "sha256": "64626a1e5844b97707a8680bc998507a0b3c0c3f98cf23aa8c3f231159a119fa",
    "bytes": 4386
+  },
+  {
+   "id": "space-saturn-rings-parallax",
+   "file": "131-space-saturn-rings-parallax.patch",
+   "title": "Portal Space: Saturn rings leave with the planet (elliptical plane); nebulae/galaxies respond to parallax",
+   "requirement": "R-MAIN-086: owner 27 Dec 23:24 — rings must go with the planet, look like a plane; nebulae must parallax.",
+   "paths": [
+    "lib/views/dashboard/portal_scenery.dart",
+    "test/views/dashboard/portal_space_stage_test.dart"
+   ],
+   "sha256": "83aa6c5cc5610c8e46ba54a8d6e88084142ab4340334276003b11db51473a6dc",
+   "bytes": 10388
+  },
+  {
+   "id": "subscription-expiry-regression",
+   "file": "132-subscription-expiry-regression.patch",
+   "title": "Subscription expiry: stock default UA for core fetch (mihomo) and persist changed header metadata on unchanged config",
+   "requirement": "R-MAIN-087: owner 28 Dec 00:03/00:07 — expiry date never read (⏳ always); regression from e1fad4e2 (v0.6.97/v0.7.00) and daca3a1e (v0.7.84).",
+   "paths": [
+    "lib/providers/actions/profiles.dart",
+    "test/database/dao_coverage_test.dart",
+    "test/models/profile_update_test.dart",
+    "test/providers/profile_refresh_test.dart",
+    "test/views/profiles/subscription_owner_card_test.dart"
+   ],
+   "sha256": "123e70c892b40e86444dc307ad7c55e9eb704ab5b1ebf93c6b891c9ad4299061",
+   "bytes": 20006
+  },
+  {
+   "id": "subscription-ticket-card",
+   "file": "133-subscription-ticket-card.patch",
+   "title": "Subscription page: ticket cards pinned to bottom, hidden QR behind eye, format rows, gear edit-mode with restore and sliding column",
+   "requirement": "R-MAIN-088: owner 27 Dec 23:40 — own ticket-card design.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/views/profiles/profiles.dart",
+    "lib/views/profiles/subscription_lights.dart",
+    "test/views/profiles/profiles_single_column_test.dart",
+    "test/views/profiles/selected_format_card_test.dart",
+    "test/views/profiles/subscription_format_truthfulness_test.dart",
+    "test/views/profiles/subscription_owner_card_test.dart",
+    "test/views/subscription_lights_test.dart",
+    "test/views/subscription_restore_test.dart"
+   ],
+   "sha256": "5182ef7d6c6ebe011687804eee596db2b7d656934f3c7fbd05c530ea7cb49559",
+   "bytes": 108593
+  },
+  {
+   "id": "subscription-expiry-reminders",
+   "file": "134-subscription-expiry-reminders.patch",
+   "title": "Android expiry reminders at 3d/2d/1d/12h/6h/3h/1h/30m; 1h and 30m warn about losing payment access",
+   "requirement": "R-MAIN-089: owner 28 Dec 00:06 — remind users when a subscription expires.",
+   "paths": [
+    "android/app/src/main/AndroidManifest.xml",
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/bootstrap.dart",
+    "lib/common/app_ports.dart",
+    "lib/common/subscription_reminders.dart",
+    "lib/common/system_notification.dart",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/providers/action.dart",
+    "lib/providers/actions/profiles.dart",
+    "pubspec.lock",
+    "pubspec.yaml",
+    "test/common/subscription_reminders_test.dart",
+    "test/providers/subscription_expiry_test.dart"
+   ],
+   "sha256": "bf89e4c71288bac9816a221a5dc06a652a77f3ef02f62ac31a3e955d33632151",
+   "bytes": 102615
+  },
+  {
+   "id": "profiles-exit-apply-active",
+   "file": "135-profiles-exit-apply-active.patch",
+   "title": "Leaving subscriptions screen re-applies the active profile config when it was modified; no-op otherwise",
+   "requirement": "R-MAIN-090: owner 28 Dec 00:11 — back from subscriptions must refresh active config after changes.",
+   "paths": [
+    "lib/providers/actions/profiles.dart",
+    "lib/ui/scaffold.dart",
+    "lib/views/profiles/profiles.dart",
+    "test/providers/profile_rollback_action_test.dart",
+    "test/views/profiles/profiles_assignment_e2e_test.dart"
+   ],
+   "sha256": "2dfdbe2dd58e21abe1e23e6c052b5f3c7fa3cae001347bfe762477a0d854e552",
+   "bytes": 29729
+  },
+  {
+   "id": "dashboard-sticky-scroll-fab",
+   "file": "136-dashboard-sticky-scroll-fab.patch",
+   "title": "Dashboard: floating Portal button (liquid-glass aware) + pinned mode selector/filter strip; filter strip always keeps one selected tile",
+   "requirement": "R-MAIN-091: owner 28 Dec 00:17 + 00:53 (FAB hides on wide layout) — UI corrections.",
+   "paths": [
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/dashboard/portal_visual_focus.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_visual_focus_test.dart"
+   ],
+   "sha256": "6031c87b4dbc07ec4352b2fcce1f1b27f8f54cf71951f33c7eb2cf2cd5e760e6",
+   "bytes": 36665
+  },
+  {
+   "id": "windows-portal-network-list-lag",
+   "file": "137-windows-portal-network-list-lag.patch",
+   "title": "Windows: Portal network list rows appear from the validated saved profile without waiting for a second async format check",
+   "requirement": "R-MAIN-092: user report 27 Dec 22:40 — Windows 0.8.02 portal network list empty at start; candidate fix.",
+   "paths": [
+    "lib/providers/state.dart",
+    "lib/providers/state/portal_rows.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "test/providers/portal_rows_mode_test.dart",
+    "test/views/dashboard/profile_switch_rows_test.dart"
+   ],
+   "sha256": "00d1bdf95b50a9dddf5eab278fc87ea56f2675db77c487b33b48aaae5484b434",
+   "bytes": 6999
+  },
+  {
+   "id": "windows-provider-dir-acl",
+   "file": "138-windows-provider-dir-acl.patch",
+   "title": "Windows: grant SYSTEM inheritable Modify on the provider cache subtree so core provider pulls stop failing with Access is denied",
+   "requirement": "R-MAIN-093: owner lead 28 Dec 00:47 — core under SYSTEM cannot write providers\\<id>\\rules in the user profile.",
+   "paths": [
+    "lib/core/profile_private_path.dart",
+    "test/core/profile_private_path_test.dart"
+   ],
+   "sha256": "bff2c1b173a386e35e7afc2f36e4540b553df764f01a9f81721e5abfc7b10a23",
+   "bytes": 10069
+  },
+  {
+   "id": "windows-first-launch-ui-freeze",
+   "file": "139-windows-first-launch-ui-freeze.patch",
+   "title": "Windows: queue child-surface invalidation and Flutter redraw after the window becomes visible (first-frame blank until minimize/restore)",
+   "requirement": "R-MAIN-094: owner 28 Dec 00:48 — first launch on Windows leaves the UI unresponsive until minimize+restore.",
+   "paths": [
+    "test/windows/first_visible_frame_test.dart",
+    "windows/runner/flutter_window.cpp"
+   ],
+   "sha256": "3d731759102377f40cc0ea123f6926db0ab9c83f6db08dd905256e1f1dc5d42b",
+   "bytes": 3409
+  },
+  {
+   "id": "tutorial-first-step-enable",
+   "file": "140-tutorial-first-step-enable.patch",
+   "title": "Tutorial page 1 restored: simulated Simple start, explanation + real switch press turns Portal network on (remove already-active path)",
+   "requirement": "R-MAIN-095: owner 28 Dec 00:49 — restore the first tutorial page that lets the user enable the network.",
+   "paths": [
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/tutorial/portal_tutorial.dart",
+    "test/tutorial_copy_test.dart",
+    "test/views/desktop_tutorial_entry_test.dart",
+    "test/views/tutorial_exceptions_test.dart",
+    "test/views/tutorial_first_launch_entry_test.dart",
+    "test/views/tutorial_gestures_test.dart"
+   ],
+   "sha256": "03a788d00b9f8269afb9881c8d14d53de5739794a172f13d5e7ea078ef52474e",
+   "bytes": 21985
+  },
+  {
+   "id": "windows-tutorial-step7-final",
+   "file": "141-windows-tutorial-step7-final.patch",
+   "title": "Tutorial step 7: keep the spotlight during the scroll to the bolt so the last stage cannot expose other controls / leave the dashboard",
+   "requirement": "R-MAIN-096: owner 28 Dec 00:54 — Windows step 7 final stage opens «Порталы» and cannot complete.",
+   "paths": [
+    "lib/views/tutorial/portal_tutorial.dart",
+    "test/views/tutorial_screen_pages_test.dart"
+   ],
+   "sha256": "ec3452cdf574a254d93f455ed8871bf3bad5686ede8f334d2ec141d343081bc5",
+   "bytes": 11714
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

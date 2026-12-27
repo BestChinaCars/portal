@@ -1,0 +1,76 @@
+diff --git a/test/windows/first_visible_frame_test.dart b/test/windows/first_visible_frame_test.dart
+new file mode 100644
+index 00000000..00eb0b38
+--- /dev/null
++++ b/test/windows/first_visible_frame_test.dart
+@@ -0,0 +1,34 @@
++import 'dart:io';
++
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test('Windows show requests a Flutter frame after visibility is forwarded', () {
++    final runner = File('windows/runner/flutter_window.cpp').readAsStringSync();
++    final handler = runner.substring(runner.indexOf('FlutterWindow::MessageHandler('));
++    final visibility = handler.indexOf('WindowPluginForwardVisibility(');
++    final show = handler.indexOf('message == WM_SHOWWINDOW && wparam == TRUE');
++    final posted = handler.indexOf('PostMessageW(hwnd, kRedrawAfterShowMessage');
++    final redraw = handler.indexOf('flutter_controller_->ForceRedraw()');
++
++    expect(visibility, isNonNegative);
++    expect(show, greaterThan(visibility));
++    expect(posted, greaterThan(show));
++    expect(redraw, greaterThan(posted));
++    expect(
++      handler.substring(posted, redraw),
++      contains('message == kRedrawAfterShowMessage'),
++      reason: 'Redraw after ShowWindow returns, not within WM_SHOWWINDOW',
++    );
++    expect(
++      handler.substring(posted, redraw),
++      contains('IsWindowVisible(hwnd)'),
++      reason: 'A queued redraw must not wake a window hidden in the meantime',
++    );
++    expect(
++      handler.substring(posted, redraw),
++      contains('GetNativeWindow()'),
++      reason: 'The Flutter child must be invalidated after its parent is shown',
++    );
++  });
++}
+diff --git a/windows/runner/flutter_window.cpp b/windows/runner/flutter_window.cpp
+index 904f4fbd..0dd80295 100644
+--- a/windows/runner/flutter_window.cpp
++++ b/windows/runner/flutter_window.cpp
+@@ -16,6 +16,9 @@ namespace {
+ using flutter::EncodableMap;
+ using flutter::EncodableValue;
+ 
++// The show notification is synchronous, before ShowWindow has returned.
++constexpr UINT kRedrawAfterShowMessage = WM_APP + 0x53E;
++
+ void LoadDesktopIcon(const flutter::MethodCall<>& call,
+                      std::unique_ptr<flutter::MethodResult<>> result) {
+   if (call.method_name() != "load") return result->NotImplemented();
+@@ -97,6 +100,21 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
+   if (flutter_controller_) {
+     WindowPluginForwardVisibility(*flutter_controller_, message, wparam,
+                                   lparam);
++    if (message == WM_SHOWWINDOW && wparam == TRUE) {
++      // Dart shows the parent after its first frame, which may have been
++      // rasterized while the parent was hidden. Showing it does not send a
++      // WM_SIZE to the Flutter child. Defer the redraw until ShowWindow has
++      // actually made the parent visible; an inline redraw can be discarded.
++      PostMessageW(hwnd, kRedrawAfterShowMessage, 0, 0);
++    }
++    if (message == kRedrawAfterShowMessage) {
++      if (IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
++        RedrawWindow(flutter_controller_->view()->GetNativeWindow(), nullptr,
++                     nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
++        flutter_controller_->ForceRedraw();
++      }
++      return 0;
++    }
+     std::optional<LRESULT> result =
+         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
+                                                       lparam);

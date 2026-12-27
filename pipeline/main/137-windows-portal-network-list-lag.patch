@@ -1,0 +1,173 @@
+diff --git a/lib/providers/state.dart b/lib/providers/state.dart
+index ad38fbb2..a53e53cc 100644
+--- a/lib/providers/state.dart
++++ b/lib/providers/state.dart
+@@ -16,7 +16,7 @@ import 'package:fl_clash/core/power_status.dart';
+ import 'package:fl_clash/core/delay_trail.dart';
+ import 'package:fl_clash/core/subscription_refresh_failures.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+-    show engineDelayProvider, tcpDelayProvider;
++    show engineDelayProvider, tcpDelayProvider, engineFormatProblem;
+ import 'package:fl_clash/features/proxy_chains/proxy_chains.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/ui/ui.dart';
+diff --git a/lib/providers/state/portal_rows.dart b/lib/providers/state/portal_rows.dart
+index 64609e59..fdb1ae29 100644
+--- a/lib/providers/state/portal_rows.dart
++++ b/lib/providers/state/portal_rows.dart
+@@ -62,14 +62,16 @@ Group portalGroupOfRows(List<PortalRow> rows) => Group(
+ /// The engine's groups arrive only after a config has been applied, and the child's list only
+ /// after its subscription file has been read; before either, the file itself is the honest
+ /// source and it is already on disk.
+-List<PortalRow> parsePortalRows(String body) {
++List<PortalRow> parsePortalRows(String body, {Object? parsed}) {
+   final text = body.trim();
+   if (text.isEmpty) return const [];
+-  Object? document;
+-  try {
+-    document = loadYaml(text);
+-  } catch (_) {
+-    return const [];
++  Object? document = parsed;
++  if (document == null) {
++    try {
++      document = loadYaml(text);
++    } catch (_) {
++      return const [];
++    }
+   }
+   if (document is! Map) return const [];
+   // Rows are the members of the panel's own group, in the order the panel wrote them — the way
+@@ -406,6 +408,19 @@ PortalShown portalShownRows({
+ /// which core's rows they are.
+ typedef PortalShown = ({Group? group, String source, RowsOwner owner});
+ 
++/// Validate the Network shape before publishing saved rows. This removes the
++/// need for a second asynchronous file read in the list widget.
++List<PortalRow> validatedPortalRows(String body) {
++  if (body.trim().isEmpty) return const [];
++  try {
++    final document = loadYaml(body);
++    if (engineFormatProblem(document) != null) return const [];
++    return parsePortalRows(body, parsed: document);
++  } catch (_) {
++    return const [];
++  }
++}
++
+ /// The current profile's own servers: the last resort of the list, and never a guess.
+ final profilePortalRowsProvider =
+     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
+@@ -414,7 +429,7 @@ final profilePortalRowsProvider =
+   try {
+     final file = await profile.file;
+     if (!await file.exists()) return const [];
+-    return parsePortalRows(await file.readAsString());
++    return validatedPortalRows(await file.readAsString());
+   } catch (_) {
+     // An unreadable profile is not a list of servers; the caller keeps what it had.
+     return const [];
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b5390b05..e7ea6684 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1149,14 +1149,11 @@ PortalShown _portalShown(
+             ),
+             (
+               'profile',
+-              ref.watch(engineFormatStatusProvider).value?.status ==
+-                      EngineFormatStatus.ok
+-                  ? portalFallbackGroup(
+-                      simple: false,
+-                      servers: const [],
+-                      engineRows: profileRows,
+-                    )
+-                  : null,
++              portalFallbackGroup(
++                simple: false,
++                servers: const [],
++                engineRows: profileRows,
++              ),
+             ),
+           ],
+     remember: remember,
+diff --git a/test/providers/portal_rows_mode_test.dart b/test/providers/portal_rows_mode_test.dart
+index a83e8409..6dd16b40 100644
+--- a/test/providers/portal_rows_mode_test.dart
++++ b/test/providers/portal_rows_mode_test.dart
+@@ -31,6 +31,18 @@ void main() {
+     PortalRow(name: '🇫🇮 Финляндия 01', type: 'vless'),
+   ];
+ 
++  test('network fallback rejects a Simple-only body before publishing rows', () {
++    expect(validatedPortalRows('''
++proxies:
++  - {name: Xray-only row, type: vless}
++'''), isEmpty);
++    expect(validatedPortalRows('''
++proxies:
++  - {name: Network row, type: vless}
++rules: [MATCH,DIRECT]
++''').single.name, 'Network row');
++  });
++
+   group('the fallback belongs to the mode', () {
+     test('the simple portal draws the Xray servers and never the engine rows', () {
+       final group = portalFallbackGroup(
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index 5141c74e..037bb791 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -22,6 +22,52 @@ Profile _profile(int id) => Profile(
+ );
+ 
+ void main() {
++  testWidgets(
++    'cold Network list shows saved rows before the second format check resolves',
++    (tester) async {
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([_profile(1)])),
++          engineFormatStatusProvider.overrideWith((ref) async {
++            await Future<void>.delayed(const Duration(seconds: 10));
++            return (status: EngineFormatStatus.ok, reason: '');
++          }),
++          profilePortalRowsProvider.overrideWith(
++            (ref) async => const [
++              PortalRow(name: 'Cached Network node', type: 'vless'),
++            ],
++          ),
++          xrayServersProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        ],
++      );
++      globalState.container = container;
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 1;
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Scaffold(body: PortalServerList(showFilterStrip: false)),
++          ),
++        ),
++      );
++      await tester.pump();
++      expect(find.text('Cached Network node'), findsOneWidget);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump();
++    },
++  );
++
+   testWidgets(
+     'a different subscription never inherits the previous engine rows',
+     (tester) async {

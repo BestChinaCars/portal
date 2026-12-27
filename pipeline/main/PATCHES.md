@@ -471,3 +471,62 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 336 (pipeline-only)
 
 - Requirement: R-MAIN-085. PATCH 335 -> 336; VERSION 0.8.03; Android versionCode 2026127336.
+
+## 131-space-saturn-rings-parallax.patch
+
+- Requirement: R-MAIN-086: owner 27 Dec 23:24 — rings must go with the planet, look like a plane; nebulae must parallax.
+- Title: Portal Space: Saturn rings leave with the planet (elliptical plane); nebulae/galaxies respond to parallax
+
+## 132-subscription-expiry-regression.patch
+
+- Requirement: R-MAIN-087: owner 28 Dec 00:03/00:07 — expiry date never read (⏳ always); regression from e1fad4e2 (v0.6.97/v0.7.00) and daca3a1e (v0.7.84).
+- Title: Subscription expiry: stock default UA for core fetch (mihomo) and persist changed header metadata on unchanged config
+
+## 133-subscription-ticket-card.patch
+
+- Requirement: R-MAIN-088: owner 27 Dec 23:40 — own ticket-card design.
+- Title: Subscription page: ticket cards pinned to bottom, hidden QR behind eye, format rows, gear edit-mode with restore and sliding column
+
+## 134-subscription-expiry-reminders.patch
+
+- Requirement: R-MAIN-089: owner 28 Dec 00:06 — remind users when a subscription expires.
+- Title: Android expiry reminders at 3d/2d/1d/12h/6h/3h/1h/30m; 1h and 30m warn about losing payment access
+
+## 135-profiles-exit-apply-active.patch
+
+- Requirement: R-MAIN-090: owner 28 Dec 00:11 — back from subscriptions must refresh active config after changes.
+- Title: Leaving subscriptions screen re-applies the active profile config when it was modified; no-op otherwise
+
+## 136-dashboard-sticky-scroll-fab.patch
+
+- Requirement: R-MAIN-091: owner 28 Dec 00:17 + 00:53 (FAB hides on wide layout) — UI corrections.
+- Title: Dashboard: floating Portal button (liquid-glass aware) + pinned mode selector/filter strip; filter strip always keeps one selected tile
+
+## 137-windows-portal-network-list-lag.patch
+
+- Requirement: R-MAIN-092: user report 27 Dec 22:40 — Windows 0.8.02 portal network list empty at start; candidate fix.
+- Title: Windows: Portal network list rows appear from the validated saved profile without waiting for a second async format check
+
+## 138-windows-provider-dir-acl.patch
+
+- Requirement: R-MAIN-093: owner lead 28 Dec 00:47 — core under SYSTEM cannot write providers\<id>\rules in the user profile.
+- Title: Windows: grant SYSTEM inheritable Modify on the provider cache subtree so core provider pulls stop failing with Access is denied
+
+## 139-windows-first-launch-ui-freeze.patch
+
+- Requirement: R-MAIN-094: owner 28 Dec 00:48 — first launch on Windows leaves the UI unresponsive until minimize+restore.
+- Title: Windows: queue child-surface invalidation and Flutter redraw after the window becomes visible (first-frame blank until minimize/restore)
+
+## 140-tutorial-first-step-enable.patch
+
+- Requirement: R-MAIN-095: owner 28 Dec 00:49 — restore the first tutorial page that lets the user enable the network.
+- Title: Tutorial page 1 restored: simulated Simple start, explanation + real switch press turns Portal network on (remove already-active path)
+
+## 141-windows-tutorial-step7-final.patch
+
+- Requirement: R-MAIN-096: owner 28 Dec 00:54 — Windows step 7 final stage opens «Порталы» and cannot complete.
+- Title: Tutorial step 7: keep the spotlight during the scroll to the bolt so the last stage cannot expose other controls / leave the dashboard
+
+## Release driver patch 337 (pipeline-only)
+
+- Requirement: R-MAIN-097. PATCH 336 -> 337; VERSION 0.8.03; Android versionCode 2026127337.

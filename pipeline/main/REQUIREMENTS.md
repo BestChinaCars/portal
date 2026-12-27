@@ -522,3 +522,51 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-085: Advance the release driver to patch 336
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127336.
+
+## R-MAIN-086: owner 27 Dec 23:24 — rings must go with the planet, look like a plane; nebulae must parallax.
+
+- Status: patch 131; space-saturn-rings-parallax.
+
+## R-MAIN-087: owner 28 Dec 00:03/00:07 — expiry date never read (⏳ always); regression from e1fad4e2 (v0.6.97/v0.7.00) and daca3a1e (v0.7.84).
+
+- Status: patch 132; subscription-expiry-regression.
+
+## R-MAIN-088: owner 27 Dec 23:40 — own ticket-card design.
+
+- Status: patch 133; subscription-ticket-card.
+
+## R-MAIN-089: owner 28 Dec 00:06 — remind users when a subscription expires.
+
+- Status: patch 134; subscription-expiry-reminders.
+
+## R-MAIN-090: owner 28 Dec 00:11 — back from subscriptions must refresh active config after changes.
+
+- Status: patch 135; profiles-exit-apply-active.
+
+## R-MAIN-091: owner 28 Dec 00:17 + 00:53 (FAB hides on wide layout) — UI corrections.
+
+- Status: patch 136; dashboard-sticky-scroll-fab.
+
+## R-MAIN-092: user report 27 Dec 22:40 — Windows 0.8.02 portal network list empty at start; candidate fix.
+
+- Status: patch 137; windows-portal-network-list-lag.
+
+## R-MAIN-093: owner lead 28 Dec 00:47 — core under SYSTEM cannot write providers\<id>\rules in the user profile.
+
+- Status: patch 138; windows-provider-dir-acl.
+
+## R-MAIN-094: owner 28 Dec 00:48 — first launch on Windows leaves the UI unresponsive until minimize+restore.
+
+- Status: patch 139; windows-first-launch-ui-freeze.
+
+## R-MAIN-095: owner 28 Dec 00:49 — restore the first tutorial page that lets the user enable the network.
+
+- Status: patch 140; tutorial-first-step-enable.
+
+## R-MAIN-096: owner 28 Dec 00:54 — Windows step 7 final stage opens «Порталы» and cannot complete.
+
+- Status: patch 141; windows-tutorial-step7-final.
+
+## R-MAIN-097: Advance the release driver to patch 337
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127337.

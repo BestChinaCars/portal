@@ -1,0 +1,855 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index c06548c4..430f8aee 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -91,7 +91,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   final _connectionsKey = GlobalKey();
+   final _subscriptionsKey = GlobalKey();
+   final _circuitKey = GlobalKey();
++  final _heroAreaKey = GlobalKey();
+   final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
++  bool _showScrollToggle = false;
+ 
+   /// Guards against the tour being pushed twice when the profile list and the first frame
+   /// both qualify in the same launch.
+@@ -107,6 +109,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+     // The lock changes what the list does, so the page has to be built again when the tour opens
+     // or closes: a physics argument is read at build time and nowhere else.
+     tourScrollLocked.addListener(_onLockChanged);
++    heroScroll.addListener(_onHeroScroll);
+     // The tour runs once, on the first screen a person can act on: a subscription is loaded
+     // and there is something to point at. It is drawn after the frame, because it measures
+     // the widgets underneath and they have to be laid out first.
+@@ -180,6 +183,16 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+     }());
+   }
+ 
++  void _onHeroScroll() {
++    if (!mounted || !heroScroll.hasClients) return;
++    final box = _heroAreaKey.currentContext?.findRenderObject();
++    final show = box is RenderBox &&
++        box.hasSize &&
++        heroScroll.offset >=
++            box.size.height - MediaQuery.paddingOf(context).top - 180;
++    if (_showScrollToggle != show) setState(() => _showScrollToggle = show);
++  }
++
+   void _onLockChanged() {
+     // The overlay clears the lock while it is unmounting. Defer the rebuild:
+     // its listeners run while Flutter has the widget tree locked.
+@@ -214,6 +227,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   @override
+   void dispose() {
+     _gatewayFocusNode.dispose();
++    heroScroll.removeListener(_onHeroScroll);
+     tourScrollLocked.removeListener(_onLockChanged);
+     _probe.unwatch(routedOutbound);
+     super.dispose();
+@@ -489,31 +503,30 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+       );
+     }
+ 
+-    Widget buildControls(double gateWidth) => Column(
++    Widget buildControls(double gateWidth, {required bool withMode}) => Column(
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+         gateway(gateWidth),
+         const SizedBox(height: 12),
+         PortalPlanCard(key: portalPlanCardKey),
+         const SizedBox(height: _gap),
+-        if (system.isTV)
+-          Focus(
+-            canRequestFocus: false,
+-            skipTraversal: true,
+-            onKeyEvent: (_, event) {
+-              if (event is! KeyDownEvent ||
+-                  event.logicalKey != LogicalKeyboardKey.arrowUp) {
+-                return KeyEventResult.ignored;
+-              }
+-              // The narrow mode controls sit left of the centred gateway;
+-              // default vertical traversal jumps over it to the header.
+-              _gatewayFocusNode.requestFocus();
+-              return KeyEventResult.handled;
+-            },
+-            child: const PortalModeSwitch(),
+-          )
+-        else
+-          const PortalModeSwitch(),
++        if (withMode)
++          if (system.isTV)
++            Focus(
++              canRequestFocus: false,
++              skipTraversal: true,
++              onKeyEvent: (_, event) {
++                if (event is! KeyDownEvent ||
++                    event.logicalKey != LogicalKeyboardKey.arrowUp) {
++                  return KeyEventResult.ignored;
++                }
++                _gatewayFocusNode.requestFocus();
++                return KeyEventResult.handled;
++              },
++              child: const PortalModeSwitch(),
++            )
++          else
++            const PortalModeSwitch(),
+       ],
+     );
+     final physics = tourScrollLocked.value
+@@ -524,7 +537,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+     // mounted by the page shell above DashboardView.
+     // The overlay spans the body; each card connects to the nearest screen
+     // border, never to the header controls.
+-    return PortalDirectBusOverlay(
++    final page = PortalDirectBusOverlay(
+       settingsKey: _settingsKey,
+       appsKey: _appsKey,
+       connectionsKey: _connectionsKey,
+@@ -562,12 +575,12 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+               getProfilesColumns(width, spacing: 16, minItemWidth: 320) > 1;
+           final servers = PortalServerList(
+             key: tutorialKeys[TutorialTarget.autoPingColumn],
+-            showFilterStrip: !wide,
++            showFilterStrip: false,
+           );
+           final gateWidth = widget.space && networkOn
+               ? PortalCircuitLayout.doorwayWidth(width)
+               : _gatewaySide;
+-          final controls = buildControls(gateWidth);
++          final controls = buildControls(gateWidth, withMode: wide);
+           final panel = widget.space
+               ? Consumer(
+                   child: controls,
+@@ -657,7 +670,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                           const SizedBox(height: 8),
+                           panel,
+                           const SizedBox(height: 4),
+-                          const PortalFilterStrip(),
++                          if (mode == Mode.rule) const PortalFilterStrip(),
+                           Expanded(
+                             child: SingleChildScrollView(
+                               controller: heroScroll,
+@@ -673,38 +686,190 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+               ),
+             );
+           }
+-          // The narrow layout still scrolls as one page, but it must fill the window
+-          // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
+-          // Header again stays full-bleed for the corner buttons.
+-          return SingleChildScrollView(
++          // The hero scrolls away; the controls live in one pinned sliver so
++          // their tutorial keys and filter selection have only one owner.
++          return CustomScrollView(
+             controller: heroScroll,
+             physics: physics,
+-            padding: EdgeInsets.only(top: padding.top, bottom: _gap),
+-            child: Column(
+-              crossAxisAlignment: CrossAxisAlignment.stretch,
+-              children: [
+-                header,
+-                Padding(
+-                  padding: const EdgeInsets.symmetric(horizontal: _heroSide),
++            slivers: [
++              SliverToBoxAdapter(
++                child: Padding(
++                  key: _heroAreaKey,
++                  padding: EdgeInsets.only(top: padding.top),
+                   child: Column(
+                     crossAxisAlignment: CrossAxisAlignment.stretch,
+                     children: [
+-                      const SizedBox(height: 8),
+-                      panel,
+-                      const SizedBox(height: 4),
+-                      servers,
++                      header,
++                      Padding(
++                        padding: const EdgeInsets.symmetric(
++                          horizontal: _heroSide,
++                        ),
++                        child: Column(
++                          crossAxisAlignment: CrossAxisAlignment.stretch,
++                          children: [const SizedBox(height: 8), panel],
++                        ),
++                      ),
+                     ],
+                   ),
+                 ),
+-              ],
+-            ),
++              ),
++              SliverPersistentHeader(
++                pinned: true,
++                delegate: _StickyPortalControls(
++                  network: mode == Mode.rule,
++                  topInset: MediaQuery.paddingOf(context).top,
++                  textScale: MediaQuery.textScalerOf(context).scale(1),
++                  gatewayFocusNode: _gatewayFocusNode,
++                ),
++              ),
++              SliverToBoxAdapter(
++                child: Padding(
++                  padding: EdgeInsets.fromLTRB(
++                    _heroSide,
++                    4,
++                    _heroSide,
++                    _gap + padding.bottom,
++                  ),
++                  child: servers,
++                ),
++              ),
++            ],
+           );
+         },
+       ),
+     );
++    return Stack(
++      children: [
++        page,
++        if (_showScrollToggle &&
++            !tourScrollLocked.value &&
++            getProfilesColumns(
++                  MediaQuery.sizeOf(context).width - padding.horizontal,
++                  spacing: 16,
++                  minItemWidth: 320,
++                ) <=
++                1)
++          Positioned(
++            right: _heroSide,
++            bottom: 16 + MediaQuery.paddingOf(context).bottom,
++            child: const _FloatingPortalToggle(),
++          ),
++      ],
++    );
+   }
+ }
+ 
++class _FloatingPortalToggle extends ConsumerWidget {
++  const _FloatingPortalToggle();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final running = ref.watch(isStartProvider);
++    final colors = Theme.of(context).colorScheme;
++    final glass = LiquidGlassScope.of(context);
++    return FilledButton(
++      key: const ValueKey('portal-scroll-toggle'),
++      onPressed: () => _togglePortal(ref),
++      style:
++          FilledButton.styleFrom(
++            shape: const CircleBorder(),
++            minimumSize: const Size(56, 56),
++            padding: EdgeInsets.zero,
++            backgroundColor: running ? colors.errorContainer : colors.primary,
++            foregroundColor: running
++                ? colors.onErrorContainer
++                : colors.onPrimary,
++          ).merge(
++            glass
++                ? LiquidGlass.buttonStyle(
++                    (_) => LiquidGlassStyle.tinted(
++                      colors,
++                      running ? colors.errorContainer : colors.primary,
++                    ),
++                  )
++                : const ButtonStyle(),
++          ),
++      child: Tooltip(
++        message: running
++            ? context.appLocalizations.closePortal
++            : context.appLocalizations.openPortal,
++        child: const GlyphIcon(AppGlyphs.power, size: 24),
++      ),
++    );
++  }
++}
++
++class _StickyPortalControls extends SliverPersistentHeaderDelegate {
++  const _StickyPortalControls({
++    required this.network,
++    required this.topInset,
++    required this.textScale,
++    required this.gatewayFocusNode,
++  });
++
++  final bool network;
++  final double topInset;
++  final double textScale;
++  final FocusNode gatewayFocusNode;
++
++  @override
++  double get minExtent => maxExtent;
++
++  @override
++  double get maxExtent =>
++      topInset + (network ? 150 : 78) * textScale.clamp(1, 2);
++
++  @override
++  Widget build(
++    BuildContext context,
++    double shrinkOffset,
++    bool overlapsContent,
++  ) {
++    final colors = Theme.of(context).colorScheme;
++    return SizedBox.expand(
++      child: Material(
++        color: colors.surface,
++        elevation: overlapsContent ? 3 : 0,
++        child: Padding(
++          padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              if (system.isTV)
++                Focus(
++                  canRequestFocus: false,
++                  skipTraversal: true,
++                  onKeyEvent: (_, event) {
++                    if (event is! KeyDownEvent ||
++                        event.logicalKey != LogicalKeyboardKey.arrowUp) {
++                      return KeyEventResult.ignored;
++                    }
++                    gatewayFocusNode.requestFocus();
++                    return KeyEventResult.handled;
++                  },
++                  child: const PortalModeSwitch(),
++                )
++              else
++                const PortalModeSwitch(),
++              if (network)
++                if (system.isTV)
++                  const Expanded(child: SingleChildScrollView(child: PortalFilterStrip()))
++                else
++                  const PortalFilterStrip(),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++
++  @override
++  bool shouldRebuild(covariant _StickyPortalControls oldDelegate) =>
++      network != oldDelegate.network ||
++      topInset != oldDelegate.topInset ||
++      textScale != oldDelegate.textScale;
++}
++
+ class _EmptyHero extends StatelessWidget {
+   const _EmptyHero();
+ 
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 1fb87331..b5390b05 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -4384,9 +4384,17 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+     final visibleNames = {for (final group in groups) group.name};
+     _chipKeys.removeWhere((name, _) => !visibleNames.contains(name));
+     final display = ref.watch(portalDisplayProvider);
+-    final active = ref.watch(portalGroupProvider) ?? groups.firstOrNull?.name;
++    final selectedGroup = ref.watch(portalGroupProvider);
++    final active = groups.any((group) => group.name == selectedGroup)
++        ? selectedGroup
++        : groups.firstOrNull?.name;
++    if (selectedGroup != null && active != null && selectedGroup != active) {
++      WidgetsBinding.instance.addPostFrameCallback((_) {
++        if (!mounted || ref.read(portalGroupProvider) != selectedGroup) return;
++        ref.read(portalGroupProvider.notifier).pick(active);
++      });
++    }
+     final space = PortalSpaceScope.of(context);
+-    final visualFocus = ref.watch(portalFilterFocusProvider);
+     final bypassedNames = ref.watch(portalBypassProvider).keys.toSet();
+     final pendingByGroup = ref.watch(portalPendingProvider);
+     final hint = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
+@@ -4525,9 +4533,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                             // alike. Turning a filter off is the hold below. A tile already
+                             // on a server is a no-op for the route: the repeated tap does not
+                             // move it and the tour must not hear a state change that did not
+-                            // happen. The visual focus belongs to the same tap: tapping the
+-                            // already focused selected filter clears only that highlight, and
+-                            // tapping it without focus lights it — none of which moves traffic.
++                            // happen. The portal badge's focus belongs to the same tap: tapping
++                            // the already focused filter clears only its badge. The strip
++                            // tile remains selected, so the list's filter is still clear.
+                             if (!bypassed) {
+                               if (ref.read(portalFilterFocusProvider) ==
+                                   item.name) {
+@@ -4668,8 +4676,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                                           );
+                                         },
+                                       ),
+-                                      selected: item.name ==
+-                                          (system.isTV ? active : visualFocus),
++                                      selected: item.name == active,
+                                       onSelected: (_) => onTileTap(),
+                                     ),
+                                   ),
+diff --git a/lib/views/dashboard/portal_visual_focus.dart b/lib/views/dashboard/portal_visual_focus.dart
+index 996ae248..083a8881 100644
+--- a/lib/views/dashboard/portal_visual_focus.dart
++++ b/lib/views/dashboard/portal_visual_focus.dart
+@@ -131,7 +131,20 @@ class PortalOverlayPause {
+ 
+   void _release(PortalOverlayPauseToken token) {
+     if (!_tokens.remove(token)) return;
+-    if (_tokens.isEmpty) _paused.value = false;
++    if (_tokens.isNotEmpty) return;
++    // An overlay can be removed while Flutter is finalizing the tree (for
++    // example, when a narrow pinned control moves into the wide layout).
++    // Notifying the visual scope here would rebuild it while the tree is
++    // locked. Keep the lease count current, but publish the open gate after
++    // that frame; a new lease acquired meanwhile must keep it closed.
++    if (SchedulerBinding.instance.schedulerPhase ==
++        SchedulerPhase.persistentCallbacks) {
++      SchedulerBinding.instance.addPostFrameCallback((_) {
++        if (_tokens.isEmpty) _paused.value = false;
++      });
++    } else {
++      _paused.value = false;
++    }
+   }
+ }
+ 
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index f18ca965..8acf9ac7 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -7,6 +7,7 @@ import '../../helpers/scratch_temp.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/core/xray_subscription.dart' show XrayServerConfig;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/ip_quality.dart';
+@@ -18,6 +19,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/focus.dart';
+ import 'package:fl_clash/ui/portal_palette.dart';
++import 'package:fl_clash/ui/liquid_glass.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:flutter/services.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+@@ -142,6 +144,7 @@ void main() {
+   void setUp_({
+     List<Profile> profiles = const [],
+     List<Group> groups = const [],
++    List<XrayServerConfig>? xrayServers,
+     bool running = false,
+     String? logoPath,
+     DateTime Function()? clock,
+@@ -152,6 +155,8 @@ void main() {
+         initProvider.overrideWithBuild((_, _) => true),
+         panelLogoPathProvider.overrideWith((_, _) async => logoPath),
+         profilesProvider.overrideWith(() => TestProfiles(profiles)),
++        if (xrayServers != null)
++          xrayServersProvider.overrideWith((ref) async => xrayServers),
+         outboundIpProbeProvider.overrideWith(_Ips.new),
+         ipQualityProvider.overrideWith(
+           (_, ip) async => IpQuality(
+@@ -413,6 +418,9 @@ void main() {
+         ),
+       );
+       await tester.pump(const Duration(milliseconds: 600));
++      // The server sliver is lazily mounted when it enters the viewport.
++      heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
++      await tester.pump();
+       final row = find.widgetWithText(ListTile, '🇩🇪 Germany');
+       expect(
+         tester
+@@ -1781,6 +1789,209 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets('narrow network keeps mode and filter above scrolled servers', (
++    tester,
++  ) async {
++    setUp_(
++      profiles: [_profile()],
++      running: true,
++      groups: [
++        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++      ],
++    );
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard);
++    final selector = find.byType(PortalModeSwitch);
++    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++    final selectorBefore = tester.getTopLeft(selector).dy;
++    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++    await tester.pump(const Duration(milliseconds: 350));
++    expect(tester.getTopLeft(selector).dy, lessThanOrEqualTo(selectorBefore));
++    expect(tester.getTopLeft(selector).dy, greaterThanOrEqualTo(0));
++    expect(
++      tester.getTopLeft(strip).dy,
++      greaterThanOrEqualTo(tester.getBottomLeft(selector).dy),
++    );
++    expect(tester.getTopLeft(strip).dy, lessThan(240));
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('scrolled mode switch replaces pinned filter strip without duplicate keys', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(portalProfileSlotsProvider.notifier)
++        .selectSimple(1, SimplePortalFormat.xray);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard);
++    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++    await tester.pump(const Duration(milliseconds: 350));
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    await tester.pump();
++    expect(find.byType(PortalModeSwitch), findsOneWidget);
++    expect(find.byType(PortalFilterStrip), findsNothing);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await tester.pump();
++    expect(find.byType(PortalFilterStrip), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('pinned controls remain usable at large text scale', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 20; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(
++      tester,
++      child: Builder(
++        builder: (context) => MediaQuery(
++          data: MediaQuery.of(context).copyWith(
++            textScaler: const TextScaler.linear(4),
++          ),
++          child: spaceDashboard,
++        ),
++      ),
++    );
++    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++    await tester.pump(const Duration(milliseconds: 350));
++    expect(find.byType(PortalModeSwitch), findsOneWidget);
++    expect(find.byType(PortalFilterStrip), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('floating Portal toggle appears past hero and hides on return', (
++    tester,
++  ) async {
++    setUp_(
++      profiles: [_profile()],
++      running: true,
++      groups: [
++        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++      ],
++    );
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard);
++    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
++    expect(fab, findsNothing);
++    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++    await tester.pump(const Duration(milliseconds: 350));
++    expect(fab, findsOneWidget);
++    expect(tester.getRect(fab).right, greaterThan(375));
++    expect(tester.getRect(fab).bottom, greaterThan(800));
++    await tester.tap(fab);
++    await tester.pump();
++    expect(container.read(isStartProvider), isFalse);
++    await tester.tap(fab);
++    await tester.pump();
++    expect(container.read(isStartProvider), isTrue);
++    heroScroll.jumpTo(0);
++    await tester.pump();
++    expect(fab, findsNothing, reason: 'returning to hero hides the toggle');
++    heroScroll.jumpTo(650);
++    await tester.pump();
++    expect(fab, findsOneWidget);
++    tester.view.physicalSize = const Size(1280, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
++    await tester.pump();
++    expect(fab, findsNothing, reason: 'wide layout never floats over fixed controls');
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('scroll toggle uses liquid glass only when enabled', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard);
++    heroScroll.jumpTo(650);
++    await tester.pump(const Duration(milliseconds: 400));
++    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
++    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsNothing);
++    await pump(tester, child: const LiquidGlassScope(
++      enabled: true,
++      child: PortalVisualFocusScope(child: Scaffold(body: HeroDashboard(space: true))),
++    ));
++    heroScroll.jumpTo(650);
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsOneWidget);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('simple mode pins selector without a filter strip', (tester) async {
++    setUp_(profiles: [_profile()], xrayServers: [
++      for (var i = 0; i < 45; i++)
++        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
++    ]);
++    container.read(portalProfileSlotsProvider.notifier)
++        .selectSimple(1, SimplePortalFormat.xray);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    await pump(tester, child: spaceDashboard);
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(find.byType(PortalModeSwitch), findsOneWidget);
++    expect(find.byType(PortalFilterStrip), findsNothing);
++    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++    await tester.pump(const Duration(milliseconds: 350));
++    expect(tester.getTopLeft(find.byType(PortalModeSwitch)).dy, greaterThanOrEqualTo(0));
++    expect(find.byType(PortalFilterStrip), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild', (tester) async {
++    setUp_(profiles: [_profile()], running: true, xrayServers: [
++      for (var i = 0; i < 45; i++)
++        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
++    ]);
++    container.read(portalProfileSlotsProvider.notifier)
++        .selectSimple(1, SimplePortalFormat.xray);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    await pump(tester, child: spaceDashboard);
++    await tester.pump(const Duration(milliseconds: 400));
++    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++    await tester.pump(const Duration(milliseconds: 350));
++    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
++    expect(fab, findsOneWidget);
++    tester.view.physicalSize = const Size(1280, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
++    await tester.pump();
++    expect(fab, findsNothing);
++    expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
++        greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
++    expect(find.byType(PortalModeSwitch), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('wide simple mode omits the filter strip', (tester) async {
++    setUp_(profiles: [_profile()], size: const Size(1280, 800));
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
++    expect(find.byType(PortalModeSwitch), findsOneWidget);
++    expect(find.byType(PortalFilterStrip), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
+   testWidgets('desktop server scrolling keeps connection controls stationary', (
+     tester,
+   ) async {
+@@ -2174,15 +2385,15 @@ void main() {
+       await pump(tester, size: const Size(360, 260));
+       final page = find.descendant(
+         of: find.byType(HeroDashboard),
+-        matching: find.byType(SingleChildScrollView),
++        matching: find.byType(CustomScrollView),
+       ).first;
+-      expect(tester.widget<SingleChildScrollView>(page).physics,
++      expect(tester.widget<CustomScrollView>(page).physics,
+           isA<AlwaysScrollableScrollPhysics>());
+       pause = PortalOverlayPause.instance.acquire();
+       tourScrollLocked.value = true;
+       await tester.pump();
+       await tester.pump();
+-      expect(tester.widget<SingleChildScrollView>(page).physics,
++      expect(tester.widget<CustomScrollView>(page).physics,
+           isA<NeverScrollableScrollPhysics>());
+       final scroll = tester.state<ScrollableState>(
+         find.descendant(of: page, matching: find.byType(Scrollable)),
+@@ -2195,7 +2406,7 @@ void main() {
+       tourScrollLocked.value = false;
+       await tester.pump();
+       await tester.pump();
+-      expect(tester.widget<SingleChildScrollView>(page).physics,
++      expect(tester.widget<CustomScrollView>(page).physics,
+           isA<AlwaysScrollableScrollPhysics>());
+       await tester.drag(page, const Offset(0, -180));
+       await tester.pump();
+diff --git a/test/views/dashboard/portal_focus_pointer_test.dart b/test/views/dashboard/portal_focus_pointer_test.dart
+index 4e85247a..ccd09719 100644
+--- a/test/views/dashboard/portal_focus_pointer_test.dart
++++ b/test/views/dashboard/portal_focus_pointer_test.dart
+@@ -376,6 +376,41 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets('strip keeps exactly one selected tile when portal badge resets', (tester) async {
++    final container = await pumpHero(tester, size: const Size(450, 900));
++    final tiles = find.byType(ChoiceChip);
++    expect(tester.widgetList<ChoiceChip>(tiles).where((tile) => tile.selected).length, 1);
++    await tester.tapAt(tester.getCenter(chip('Beta')));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalGroupProvider), 'Beta');
++    expect(tester.widgetList<ChoiceChip>(tiles).where((tile) => tile.selected).length, 1);
++    container.read(portalFilterFocusProvider.notifier).clear();
++    await tester.pump();
++    expect(container.read(portalFilterFocusProvider), isNull);
++    expect(tester.widgetList<ChoiceChip>(tiles).where((tile) => tile.selected).length, 1);
++    expect(tester.widget<ChoiceChip>(
++      find.ancestor(of: chip('Beta'), matching: tiles).first,
++    ).selected, isTrue);
++    await close(tester);
++  });
++
++  testWidgets('hiding the active filter selects a visible tile', (tester) async {
++    final container = await pumpHero(
++      tester, size: const Size(450, 900), filterNames: ['Auto', 'Beta', 'Gamma'],
++    );
++    await tester.tapAt(tester.getCenter(chip('Beta')));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalGroupProvider), 'Beta');
++    container.read(portalFiltersProvider.notifier).toggle('Beta');
++    await tester.pump();
++    await tester.pump();
++    expect(container.read(portalGroupProvider), 'Auto');
++    final selected = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip))
++        .where((tile) => tile.selected);
++    expect(selected.length, 1);
++    await close(tester);
++  });
++
+   testWidgets(
+     'blank taps clear only the visual focus on narrow touch and wide desktop',
+     (tester) async {
+@@ -399,7 +434,7 @@ void main() {
+         );
+         final blanks = <Offset>[
+           if (kind == PointerDeviceKind.touch)
+-            Offset(heroRect.center.dx, heroRect.bottom + 100),
++            Offset(heroRect.center.dx, heroRect.bottom - 16),
+           Offset(circuitRect.center.dx, circuitRect.bottom - 10),
+           Offset(stripRect.right - 8, stripRect.center.dy),
+           Offset(heroRect.center.dx, heroRect.top + 32),
+@@ -454,8 +489,8 @@ void main() {
+           'Auto',
+           reason: '$size $kind: card tap focuses its matching filter',
+         );
+-        expect(selectedChip('Auto'), isTrue);
+-        expect(selectedChip('Beta'), isFalse);
++        expect(selectedChip('Auto'), isFalse);
++        expect(selectedChip('Beta'), isTrue);
+         expect(
+           container.read(portalGroupProvider),
+           'Beta',
+@@ -475,7 +510,7 @@ void main() {
+         await tester.pump();
+         expect(container.read(portalFilterFocusProvider), isNull);
+         expect(selectedChip('Auto'), isFalse);
+-        expect(selectedChip('Beta'), isFalse);
++        expect(selectedChip('Beta'), isTrue);
+         expect(container.read(portalGroupProvider), 'Beta');
+         await close(tester);
+         container.dispose();
+diff --git a/test/views/dashboard/portal_visual_focus_test.dart b/test/views/dashboard/portal_visual_focus_test.dart
+index abda4ecd..4880200c 100644
+--- a/test/views/dashboard/portal_visual_focus_test.dart
++++ b/test/views/dashboard/portal_visual_focus_test.dart
+@@ -95,6 +95,26 @@ class _Probe {
+   }
+ }
+ 
++class _PauseAtDispose extends StatefulWidget {
++  const _PauseAtDispose(this.onDispose);
++
++  final void Function(bool paused) onDispose;
++
++  @override
++  State<_PauseAtDispose> createState() => _PauseAtDisposeState();
++}
++
++class _PauseAtDisposeState extends State<_PauseAtDispose> {
++  @override
++  void dispose() {
++    widget.onDispose(PortalOverlayPause.instance.listenable.value);
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) => const SizedBox.shrink();
++}
++
+ /// A repeating animation, like the classic edit sway: it must follow the
+ /// scope's TickerMode without knowing anything about the gate.
+ class _Repeater extends StatefulWidget {
+@@ -762,6 +782,52 @@ void main() {
+     }
+   });
+ 
++  testWidgets('overlay release during unmount notifies after the tree unlocks', (tester) async {
++    final token = PortalOverlayPause.instance.acquire();
++    bool? pausedDuringUnmount;
++    try {
++      await tester.pumpWidget(Directionality(
++        textDirection: TextDirection.ltr,
++        child: Row(children: [
++          PortalOverlayPauseBoundary(token: token, child: const SizedBox.shrink()),
++          _PauseAtDispose((paused) => pausedDuringUnmount = paused),
++        ]),
++      ));
++      await tester.pumpWidget(const SizedBox.shrink());
++      expect(pausedDuringUnmount, isTrue);
++      expect(PortalOverlayPause.instance.listenable.value, isFalse);
++      expect(PortalOverlayPause.instance.activeCount, 0);
++    } finally {
++      token.release();
++    }
++  });
++
++  testWidgets('replacement overlay lease stays closed through unmount', (tester) async {
++    final old = PortalOverlayPause.instance.acquire();
++    final notices = <bool>[];
++    void record() => notices.add(PortalOverlayPause.instance.listenable.value);
++    PortalOverlayPause.instance.listenable.addListener(record);
++    PortalOverlayPauseToken? replacement;
++    try {
++      await tester.pumpWidget(Directionality(
++        textDirection: TextDirection.ltr,
++        child: Row(children: [
++          PortalOverlayPauseBoundary(token: old, child: const SizedBox.shrink()),
++          _PauseAtDispose((_) => replacement = PortalOverlayPause.instance.acquire()),
++        ]),
++      ));
++      await tester.pumpWidget(const SizedBox.shrink());
++      expect(PortalOverlayPause.instance.activeCount, 1);
++      expect(PortalOverlayPause.instance.listenable.value, isTrue);
++      expect(notices, isNot(contains(false)));
++    } finally {
++      old.release();
++      replacement?.release();
++      PortalOverlayPause.instance.listenable.removeListener(record);
++      await tester.pump();
++    }
++  });
++
+   testWidgets('the scope turns TickerMode off whenever the gate closes', (
+     tester,
+   ) async {
