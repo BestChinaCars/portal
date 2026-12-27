@@ -1,11 +1,11 @@
-# Portal Agent API v1 — desktop developer preview
+# Portal Agent API v1 — desktop
 
-This opt-in build lets an operator inspect one running Portal instance and approve individual changes. It is not a remote controller. It does not expose a Mihomo controller, Xray admin socket, arbitrary URL tester, file reader or shell.
+Agent access is included in normal Windows, macOS and Linux packages. It is **off by default**. When enabled, it lets an operator inspect one running Portal instance and approve individual changes. It is not a remote controller. It does not expose a Mihomo controller, Xray admin socket, arbitrary URL tester, file reader or shell.
 
 ## Start a session
 
-1. Use a clean desktop build with the usual core prerequisites and Go 1.26. Set `PORTAL_AGENT_API=1` in the build environment (for example `PORTAL_AGENT_API=1 ./build.sh windows` in a Windows build shell, or `$env:PORTAL_AGENT_API='1'` before the normal PowerShell build). `setup.dart` enables the Flutter define and stages `portalctl.exe` or `portalctl` beside the application executable. Setting a runtime variable on a regular install will not enable this. Do not copy a helper from another build. Leave the flag unset for normal builds; rebuild cleanly when changing it.
-2. In Portal desktop enable developer mode (Settings → About → tap the app logo five times rapidly). Open Settings → Other → Agent access and select **Pair on this device**. Merely enabling developer mode does not start a listener. Keep this dialog visible.
+1. Open **Settings → Other → Agent access** and check the box. No developer mode, special build or environment variable is needed. The checkbox opens the pairing dialog. If already checked, click the row to reopen it.
+2. Select **Pair on this device** and keep the dialog visible. Only this action starts the local listener. The checkbox persists across restarts; it permits pairing but does not restore a listener, PIN, grant or session. A checked box alone does not give a client access.
 3. In a private local console, run the bundled `./portalctl pair` (`.\portalctl.exe pair` on Windows). Alternatively configure a local MCP stdio host with the absolute path of this same executable as `command` and `["mcp"]` as `args`, then call `portal_pair` with `{}`. Use one client, not both. The client must have its own controlling terminal (`/dev/tty` or `CONIN$` and `CONOUT$`); unattended or GUI-only hosts without one are not supported.
 4. The **operator** enters the public `sha256:… p_…` line from Portal in that terminal, chooses space-separated scopes (blank for `observe`), then types the eight-digit code at the hidden prompt. Never send the code to a model or put it in a command, environment variable, file or MCP argument. Compare the full client fingerprint on both screens. Deny on mismatch. In Portal approve only the required scopes. The PIN expires after 120 seconds and five failed attempts lock the pairing.
 5. In `pair` mode enter one JSON object per line, for example:
@@ -18,7 +18,7 @@ This opt-in build lets an operator inspect one running Portal instance and appro
 
 Doctor needs `diagnostics`. The other optional scopes are `probe`, `profiles.read`, `logs.read`, `mode.write`, `route.write`, `tunnel.start` and `tunnel.stop`. Use MCP tool discovery for the typed arguments. See [operator skill](../tool/portal_agent/SKILL.md).
 
-6. Revoke in the dialog or close it. Hiding the app, exiting or grant expiry also ends access. Revocation does not disconnect the VPN or undo an already dispatched change. A new client process requires a fresh pairing.
+6. To **turn access off**, uncheck the box in the dialog or Settings. This also stops a running or starting gateway. To end only the current session, use **Stop agent access** or close the dialog. Hiding the app, exiting or grant expiry also ends the session. Revocation does not disconnect the VPN or undo an already dispatched change. A new client process requires a fresh pairing.
 
 ## Boundary and protocol
 
@@ -28,7 +28,7 @@ One in-memory grant lasts at most 30 minutes. The client refreshes a short-lived
 
 All paths below are relative to `/v1`. Policy and runtime availability are separate: consult capabilities and current state, not just tool names.
 
-| HTTP | MCP / client | Preview behavior |
+| HTTP | MCP / client | Behavior |
 | --- | --- | --- |
 | `POST /pairings`, `POST /sessions`, `DELETE /pairings/self` | `portal_pair`, client lifecycle | Operator pairing, session issue/rotation, self-revocation |
 | `GET /capabilities`, `GET /state` | `portal_capabilities`, `portal_state` | Current engine, allowed actions, revision and evidence; unconfirmed capture or reachability stays unknown |
@@ -47,11 +47,13 @@ For data jobs use a fresh `Portal-If-Control-Revision` and UUID `Idempotency-Key
 
 ## Verification and release limits
 
-From the repo root after `flutter pub get` (POSIX shell):
+The standard desktop `setup.dart` build stages `portalctl.exe` or `portalctl` beside the application executable before packaging. It requires the Go toolchain (module minimum 1.26); do not copy helpers between builds. Mobile builds do not ship the helper or expose the setting.
+
+From the repo root after `flutter pub get` (POSIX shell). The environment variable below enables **tests only**, including cross-compilation and real transport checks:
 
 ```sh
-PORTAL_AGENT_INTEGRATION=1 flutter test --no-pub --dart-define=PORTAL_AGENT_API=true test/agent_*_test.dart
+PORTAL_AGENT_INTEGRATION=1 flutter test --no-pub test/agent_*_test.dart
 (cd tool/portal_agent && go vet ./... && PORTAL_AGENT_INTEGRATION=1 go test -count=1 -race ./...)
 ```
 
-The transport integration test runs a real TLS gateway against the Dart dispatcher with a **fixture** owner. Cross-compiling helpers does not verify installed Windows, macOS or Linux behavior. Before rollout, test clean default-off and preview installs, signing and console availability, address exclusivity and port conflict, deny/revoke/expiry/hidden/exit, stale revision, both real engines and OS proxy readback, and check logs for sensitive data. No production rollout, mobile/LAN access, durable grants, background unlock, SSE, multi-server sweep, profile writes, automatic routing or privileged TUN control in this slice.
+The transport integration test runs a real TLS gateway against the Dart dispatcher with a **fixture** owner. Cross-compiling helpers does not verify installed Windows, macOS or Linux behavior. Before rollout, test a fresh install (unchecked), a saved preference after restart (no listener), disabling during pairing and while authorized, signing and console availability, address exclusivity and port conflict, deny/revoke/expiry/hidden/exit, stale revision, both real engines and OS proxy readback, and check logs for sensitive data. No mobile/LAN access, durable grants, background unlock, SSE, multi-server sweep, profile writes, automatic routing or privileged TUN control in this slice.

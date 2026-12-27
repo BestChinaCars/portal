@@ -69,17 +69,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         if (!system.isTV) const _TutorialItem(),
         const _DisclaimerItem(),
         if (enableDeveloperMode) const _DeveloperItem(),
-        if (const bool.fromEnvironment('PORTAL_AGENT_API') &&
-            enableDeveloperMode &&
-            system.isDesktop)
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.cpu),
-            title: Text(context.appLocalizations.agentAccess),
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => const AgentAccess(),
-            ),
-          ),
+        if (system.isDesktop) const _AgentAccessItem(),
         const _InfoItem(),
       ],
     );
@@ -162,6 +152,41 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AgentAccessItem extends ConsumerWidget {
+  const _AgentAccessItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final enabled = ref.watch(
+      appSettingProvider.select((s) => s.agentAccessEnabled),
+    );
+    void open() => unawaited(
+      showDialog<void>(context: context, builder: (_) => const AgentAccess()),
+    );
+    void toggle(bool? value) {
+      if (value == null || value == enabled) return;
+      ref.read(appSettingProvider.notifier).update(
+        (s) => s.copyWith(agentAccessEnabled: value),
+      );
+      if (value) open();
+    }
+
+    return ListItem(
+      leading: const GlyphIcon(AppGlyphs.cpu),
+      title: Text(l.agentAccess),
+      subtitle: enabled ? Text(l.agentEnable) : null,
+      trailing: Checkbox(
+        key: const Key('agent-access-checkbox'),
+        semanticLabel: l.agentAccess,
+        value: enabled,
+        onChanged: toggle,
+      ),
+      onTap: enabled ? open : () => toggle(true),
     );
   }
 }
