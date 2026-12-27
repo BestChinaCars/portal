@@ -743,8 +743,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     return Stack(
       children: [
         page,
-        if (_showScrollToggle &&
-            !tourScrollLocked.value &&
+        if (!tourScrollLocked.value &&
             getProfilesColumns(
                   MediaQuery.sizeOf(context).width - padding.horizontal,
                   spacing: 16,
@@ -754,21 +753,117 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
           Positioned(
             right: _heroSide,
             bottom: 16 + MediaQuery.paddingOf(context).bottom,
-            child: const _FloatingPortalToggle(),
+            child: _PortalToggleReveal(visible: _showScrollToggle),
           ),
       ],
     );
   }
 }
 
-class _FloatingPortalToggle extends ConsumerWidget {
-  const _FloatingPortalToggle();
+/// Keep a single control through a scroll reversal. When dismissed, unmount
+/// the consumer as well as the symbol so the clock and counters go quiet.
+class _PortalToggleReveal extends ConsumerStatefulWidget {
+  const _PortalToggleReveal({required this.visible});
+
+  final bool visible;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PortalToggleReveal> createState() =>
+      _PortalToggleRevealState();
+}
+
+class _PortalToggleRevealState extends ConsumerState<_PortalToggleReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final _progress = _controller.drive(CurveTween(curve: Curves.easeInOut));
+  bool _animate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+      reverseDuration: const Duration(milliseconds: 160),
+      value: widget.visible ? 1 : 0,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animate = PortalVisualFocusScope.isActiveOf(context);
+    if (!_animate) _controller.value = widget.visible ? 1 : 0;
+  }
+
+  @override
+  void didUpdateWidget(_PortalToggleReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible == oldWidget.visible) return;
+    if (!_animate) {
+      _controller.value = widget.visible ? 1 : 0;
+    } else if (widget.visible) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  // Reuse the reveal for a short dip on a new portal or connection phase.
+  // Reversing a scroll cancels this future; data updates never trigger it.
+  void _pulse() {
+    if (!_animate || !widget.visible || _controller.isAnimating) return;
+    _controller.animateTo(.55, duration: const Duration(milliseconds: 90)).then(
+      (_) {
+        if (mounted && widget.visible && _animate) _controller.forward();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (!PortalVisualFocusScope.dataVisibleOf(context)) {
       return const SizedBox.shrink();
     }
+    if (widget.visible && _animate) {
+      ref.listen(portalPowerPhaseProvider, (_, _) => _pulse());
+      ref.listen(
+        patchClashConfigProvider.select((s) => s.mode),
+        (_, _) => _pulse(),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (_, child) => !widget.visible && _controller.isDismissed
+          ? const SizedBox.shrink()
+          : child!,
+      child: IgnorePointer(
+        ignoring: !widget.visible,
+        child: ExcludeFocus(
+          excluding: !widget.visible,
+          child: ExcludeSemantics(
+            excluding: !widget.visible,
+            child: _FloatingPortalToggle(progress: _progress),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingPortalToggle extends ConsumerWidget {
+  const _FloatingPortalToggle({required this.progress});
+
+  final Animation<double> progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.appLocalizations;
     final running = ref.watch(isStartProvider);
     final phase = ref.watch(portalPowerPhaseProvider);
@@ -812,9 +907,15 @@ class _FloatingPortalToggle extends ConsumerWidget {
         label: running ? strings.closePortal : strings.openPortal,
         value: status,
         excludeSemantics: true,
-        child: RepaintBoundary(
-          key: const ValueKey('portal-scroll-symbol'),
-          child: _MiniPortal(phase: phase, clock: clock),
+        child: FadeTransition(
+          opacity: progress,
+          child: ScaleTransition(
+            scale: progress.drive(Tween(begin: .8, end: 1.0)),
+            child: RepaintBoundary(
+              key: const ValueKey('portal-scroll-symbol'),
+              child: _MiniPortal(phase: phase, clock: clock),
+            ),
+          ),
         ),
       ),
     );
