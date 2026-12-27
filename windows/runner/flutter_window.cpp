@@ -16,6 +16,9 @@ namespace {
 using flutter::EncodableMap;
 using flutter::EncodableValue;
 
+// The show notification is synchronous, before ShowWindow has returned.
+constexpr UINT kRedrawAfterShowMessage = WM_APP + 0x53E;
+
 void LoadDesktopIcon(const flutter::MethodCall<>& call,
                      std::unique_ptr<flutter::MethodResult<>> result) {
   if (call.method_name() != "load") return result->NotImplemented();
@@ -97,6 +100,21 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (flutter_controller_) {
     WindowPluginForwardVisibility(*flutter_controller_, message, wparam,
                                   lparam);
+    if (message == WM_SHOWWINDOW && wparam == TRUE) {
+      // Dart shows the parent after its first frame, which may have been
+      // rasterized while the parent was hidden. Showing it does not send a
+      // WM_SIZE to the Flutter child. Defer the redraw until ShowWindow has
+      // actually made the parent visible; an inline redraw can be discarded.
+      PostMessageW(hwnd, kRedrawAfterShowMessage, 0, 0);
+    }
+    if (message == kRedrawAfterShowMessage) {
+      if (IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
+        RedrawWindow(flutter_controller_->view()->GetNativeWindow(), nullptr,
+                     nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        flutter_controller_->ForceRedraw();
+      }
+      return 0;
+    }
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
