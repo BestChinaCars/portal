@@ -677,3 +677,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-121: Advance the release driver to patch 344
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127344.
+
+## R-MAIN-122: Import dialog crash
+
+- Source: owner 28 Dec 04:12.
+- Status: patch 159; commit aca1a2fb.
+
+## R-MAIN-123: Advance the release driver to patch 345
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127345.

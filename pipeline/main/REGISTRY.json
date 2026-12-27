@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "ccf8f121c3f0d660a507ee4380343fb583a7f9c2",
+ "product_tree": "fd80afd8be8dc7f043136912cc37d17a4a23f72f",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -3313,6 +3313,18 @@
    ],
    "sha256": "8622ba04f50c5c56578db1509f5eee4b04132b0ce26c20d25dccb3f6c0fee529",
    "bytes": 6093
+  },
+  {
+   "id": "import-choices-dialog-material-ui",
+   "file": "159-import-choices-dialog-material-ui.patch",
+   "title": "Subscription import-choices dialog uses material_ui showDialog (fixes Null check MaterialLocalizations.of crash on Windows/desktop)",
+   "requirement": "R-MAIN-122: owner 28 Dec 04:12 — subscription does not import (dialog crashes).",
+   "paths": [
+    "lib/views/profiles/import_choices.dart",
+    "test/views/profiles/import_choices_test.dart"
+   ],
+   "sha256": "4419bef0c5747130b3b2bbc740027d089c4f9f0d1b2d94437b6275971132593c",
+   "bytes": 2378
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

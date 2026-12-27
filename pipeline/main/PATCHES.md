@@ -644,3 +644,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 344 (pipeline-only)
 
 - Requirement: R-MAIN-121. PATCH 343 -> 344; VERSION 0.8.03; Android versionCode 2026127344.
+
+## 159-import-choices-dialog-material-ui.patch
+
+- Requirement: R-MAIN-122: import dialog crash (MaterialLocalizations) fixed by material_ui showDialog.
+
+## Release driver patch 345 (pipeline-only)
+
+- Requirement: R-MAIN-123. PATCH 344 -> 345; VERSION 0.8.03; Android versionCode 2026127345.
