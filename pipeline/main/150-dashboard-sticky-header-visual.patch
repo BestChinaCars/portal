@@ -1,0 +1,342 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 5b347d7f..33ca750f 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -27,6 +27,7 @@ import 'portal_filter_circuit.dart';
+ import 'portal_filter_flow.dart';
+ import 'portal_gateway.dart';
+ import 'portal_stage.dart';
++import 'style.dart';
+ import 'portal_route_country.dart' show selectedRouteCountryCode;
+ import 'package:fl_clash/core/auto_country_filter.dart' show serverCountryCode;
+ import 'portal_visual_focus.dart';
+@@ -66,6 +67,12 @@ const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
+ /// buttons sit flush at the screen's own edges.
+ const _heroSide = 16.0;
+ 
++RadialGradient _spaceWallGradient(Color haze, Color sky) => RadialGradient(
++  center: const Alignment(0, -.68),
++  radius: 1.15,
++  colors: [haze, sky],
++);
++
+ /// True while the tour is up: the working screen does not scroll under it.
+ ///
+ /// The tour measures its target every frame, so a frame cannot lag behind a scroll — but a page the
+@@ -292,13 +299,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+             color: Color(PortalPalette.wall.sky),
+             child: DecoratedBox(
+               decoration: BoxDecoration(
+-                gradient: RadialGradient(
+-                  center: const Alignment(0, -.68),
+-                  radius: 1.15,
+-                  colors: [
+-                    Color(PortalPalette.wall.haze),
+-                    Color(PortalPalette.wall.sky),
+-                  ],
++                gradient: _spaceWallGradient(
++                  Color(PortalPalette.wall.haze),
++                  Color(PortalPalette.wall.sky),
+                 ),
+               ),
+               child: body,
+@@ -671,7 +674,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                           const SizedBox(height: 8),
+                           panel,
+                           const SizedBox(height: 4),
+-                          if (mode == Mode.rule) const PortalFilterStrip(),
++                          if (mode == Mode.rule)
++                            const ClipRect(child: PortalFilterStrip()),
+                           Expanded(
+                             child: SingleChildScrollView(
+                               controller: heroScroll,
+@@ -718,6 +722,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                 child: _StickyPortalControls(
+                   network: mode == Mode.rule,
+                   topInset: MediaQuery.paddingOf(context).top,
++                  viewportHeight: constraints.maxHeight,
+                   gatewayFocusNode: _gatewayFocusNode,
+                 ),
+               ),
+@@ -1020,15 +1025,56 @@ class _MiniPortalPainter extends CustomPainter {
+       oldDelegate.phase != phase || oldDelegate.charge != charge;
+ }
+ 
++class _PinnedWallBackdrop extends CustomPainter {
++  const _PinnedWallBackdrop({
++    required this.space,
++    required this.surface,
++    required this.haze,
++    required this.sky,
++    required this.viewportHeight,
++  });
++
++  final bool space;
++  final Color surface;
++  final Color haze;
++  final Color sky;
++  final double viewportHeight;
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    final paint = Paint();
++    if (space) {
++      // Match the wall's viewport-sized shader at the same screen pixels.
++      // A gradient sized to this short header changes color below the row.
++      paint.shader = _spaceWallGradient(haze, sky).createShader(
++        Rect.fromLTWH(0, 0, size.width, viewportHeight),
++      );
++    } else {
++      paint.color = surface;
++    }
++    canvas.drawRect(Offset.zero & size, paint);
++  }
++
++  @override
++  bool shouldRepaint(covariant _PinnedWallBackdrop oldDelegate) =>
++      space != oldDelegate.space ||
++      surface != oldDelegate.surface ||
++      haze != oldDelegate.haze ||
++      sky != oldDelegate.sky ||
++      viewportHeight != oldDelegate.viewportHeight;
++}
++
+ class _StickyPortalControls extends StatelessWidget {
+   const _StickyPortalControls({
+     required this.network,
+     required this.topInset,
++    required this.viewportHeight,
+     required this.gatewayFocusNode,
+   });
+ 
+   final bool network;
+   final double topInset;
++  final double viewportHeight;
+   final FocusNode gatewayFocusNode;
+ 
+   @override
+@@ -1036,8 +1082,14 @@ class _StickyPortalControls extends StatelessWidget {
+     // PinnedHeaderSliver measures this column's real height. A fixed
+     // SliverPersistentHeader extent left unused space below the filter tiles
+     // (and grew even farther apart at large text scales).
+-    return Material(
+-      color: Theme.of(context).colorScheme.surface,
++    return CustomPaint(
++      painter: _PinnedWallBackdrop(
++        space: PortalSpaceScope.of(context),
++        surface: DashboardColors.of(context).page,
++        haze: Color(PortalPalette.wall.haze),
++        sky: Color(PortalPalette.wall.sky),
++        viewportHeight: viewportHeight,
++      ),
+       child: Padding(
+         padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
+         child: Column(
+@@ -1060,14 +1112,18 @@ class _StickyPortalControls extends StatelessWidget {
+               )
+             else
+               const PortalModeSwitch(),
+-            if (network)
++            if (network) ...[
++              const SizedBox(height: 4),
+               if (system.isTV)
+                 ConstrainedBox(
+                   constraints: const BoxConstraints(maxHeight: 96),
+-                  child: const SingleChildScrollView(child: PortalFilterStrip()),
++                  child: const ClipRect(
++                    child: SingleChildScrollView(child: PortalFilterStrip()),
++                  ),
+                 )
+               else
+-                const PortalFilterStrip(),
++                const ClipRect(child: PortalFilterStrip()),
++            ],
+           ],
+         ),
+       ),
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 5a863237..f98e8a67 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -1,6 +1,6 @@
+ 
+ import 'dart:async';
+-import 'dart:ui' show SemanticsAction;
++import 'dart:ui' show ImageByteFormat, SemanticsAction;
+ 
+ import '../../helpers/scratch_temp.dart';
+ 
+@@ -34,6 +34,7 @@ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
++import 'package:fl_clash/views/dashboard/style.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+     show
+@@ -135,6 +136,25 @@ Finder _connectionsButton() => find.ancestor(
+ const _icon =
+     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+ 
++Future<List<int>> _wallPixel(WidgetTester tester, Key frameKey, {int y = 85}) async {
++  final boundary = tester.renderObject<RenderRepaintBoundary>(
++    find.byKey(frameKey),
++  );
++  final image = (await tester.runAsync(() => boundary.toImage(pixelRatio: 1)))!;
++  try {
++    final bytes = (await tester.runAsync(
++      () => image.toByteData(format: ImageByteFormat.rawRgba),
++    ))!;
++    final offset = (y * image.width + 2) * 4;
++    return [
++      for (var channel = 0; channel < 3; channel++)
++        bytes.getUint8(offset + channel),
++    ];
++  } finally {
++    image.dispose();
++  }
++}
++
+ void main() {
+   late ProviderContainer container;
+ 
+@@ -1327,13 +1347,16 @@ void main() {
+     // mirrors the owner's desktop window.
+     tester.view.physicalSize = const Size(1280, 800);
+     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+-    await tester.pump();
++    // The filter's entrance is clipped to its own row; wait until the chip is visible.
++    await tester.pump(const Duration(milliseconds: 300));
+     final chip = find.descendant(
+       of: find.byType(PortalFilterStrip),
+       matching: find.text('Chat'),
+     );
+     expect(chip, findsOneWidget);
+     await tester.ensureVisible(chip);
++    await tester.pump(const Duration(milliseconds: 300));
++    await tester.pump(const Duration(milliseconds: 300));
+     await tester.tapAt(tester.getCenter(chip));
+     await tester.pump(const Duration(milliseconds: 400));
+     await tester.pump();
+@@ -1823,6 +1846,121 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets('pinned Space header keeps the same wall color as the unscrolled screen', (tester) async {
++    const tiltChannel = MethodChannel('io.portal.xfc/space_tilt');
++    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
++    messenger.setMockMethodCallHandler(tiltChannel, (_) async => null);
++    addTearDown(() => messenger.setMockMethodCallHandler(tiltChannel, null));
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: const RepaintBoundary(
++      key: ValueKey('space-frame'), child: spaceDashboard,
++    ));
++    await tester.pump(const Duration(milliseconds: 600));
++    final before = await _wallPixel(tester, const ValueKey('space-frame'));
++    final selector = find.byType(PortalModeSwitch);
++    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
++    await tester.pump(const Duration(milliseconds: 600));
++    final after = await _wallPixel(tester, const ValueKey('space-frame'));
++    expect(after, before, reason: 'sticky surface must match the same viewport pixels');
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('pinned Space wall still matches with an Android status inset', (tester) async {
++    const tiltChannel = MethodChannel('io.portal.xfc/space_tilt');
++    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
++    messenger.setMockMethodCallHandler(tiltChannel, (_) async => null);
++    addTearDown(() => messenger.setMockMethodCallHandler(tiltChannel, null));
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: RepaintBoundary(
++      key: const ValueKey('safe-space-frame'),
++      child: Builder(builder: (context) => MediaQuery(
++        data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: 24)),
++        child: const SafeArea(bottom: false, child: spaceDashboard),
++      )),
++    ));
++    await tester.pump(const Duration(milliseconds: 600));
++    final before = await _wallPixel(tester, const ValueKey('safe-space-frame'), y: 120);
++    final selector = find.byType(PortalModeSwitch);
++    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 24 - 6);
++    await tester.pump(const Duration(milliseconds: 600));
++    expect(await _wallPixel(tester, const ValueKey('safe-space-frame'), y: 120), before);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('pinned standard header keeps the same page color', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: RepaintBoundary(
++      key: const ValueKey('standard-frame'),
++      child: PortalVisualFocusScope(child: Builder(
++        builder: (context) => Material(
++          color: DashboardColors.of(context).page,
++          child: const HeroDashboard(),
++        ),
++      )),
++    ));
++    await tester.pump(const Duration(milliseconds: 600));
++    final before = await _wallPixel(tester, const ValueKey('standard-frame'));
++    final selector = find.byType(PortalModeSwitch);
++    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
++    await tester.pump(const Duration(milliseconds: 600));
++    expect(await _wallPixel(tester, const ValueKey('standard-frame')), before);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('pinned filter entrance stays in its own row below the mode selector', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard);
++    final selector = find.byType(PortalModeSwitch);
++    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
++    await tester.pump(const Duration(milliseconds: 25));
++    final stripClip = find.ancestor(
++      of: find.byType(PortalFilterStrip), matching: find.byType(ClipRect),
++    ).first;
++    expect(tester.getTopLeft(stripClip).dy - tester.getBottomLeft(selector).dy,
++        inInclusiveRange(4, 12));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('wide filter entrance stays in its own row below the mode selector', (tester) async {
++    setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
++    await tester.pump(const Duration(milliseconds: 25));
++    final clip = find.ancestor(
++      of: find.byType(PortalFilterStrip), matching: find.byType(ClipRect),
++    ).first;
++    final gap = tester.getTopLeft(clip).dy -
++        tester.getBottomLeft(find.byType(PortalModeSwitch)).dy;
++    expect(gap, inInclusiveRange(4, 12));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
+   testWidgets('pinned network strip ends directly above the first server row', (tester) async {
+     setUp_(profiles: [_profile()], running: true, groups: [
+       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),

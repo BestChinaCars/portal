@@ -582,3 +582,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 339 (pipeline-only)
 
 - Requirement: R-MAIN-107. PATCH 338 -> 339; VERSION 0.8.03; Android versionCode 2026127339.
+
+## 150-dashboard-sticky-header-visual.patch
+
+- Requirement: R-MAIN-108: pinned header matches the page surface (viewport-anchored wall gradient), filter strip clipped to its row, original 4px separation, no overlap.
+
+## Release driver patch 340 (pipeline-only)
+
+- Requirement: R-MAIN-109. PATCH 339 -> 340; VERSION 0.8.03; Android versionCode 2026127340.

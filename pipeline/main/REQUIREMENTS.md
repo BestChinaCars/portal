@@ -618,3 +618,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-107: Advance the release driver to patch 339
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127339.
+
+## R-MAIN-108: Dashboard sticky header visual fix
+
+- Source: owner 28 Dec 02:24.
+- Status: patch 150; commit 193e7338.
+
+## R-MAIN-109: Advance the release driver to patch 340
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127340.
