@@ -411,3 +411,61 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-064: Advance the release driver to patch 332
 
 - Status: pipeline-only; Android versionCode 2026127332.
+
+
+## R-MAIN-065: Portal Space handoff 332 + header title removal + Space default
+
+- Source: owner Portal-Handoff.zip 27 Dec 16:20; «надпись портал-коннект … вообще убери»; «поставь галочку интерактивный параллакс прямо в строке темы, и пусть новая тема теперь будет умолчанием».
+- Status: patches 114, 123, 124; analyze clean; portal_space_stage_test 9/9.
+
+## R-MAIN-066: Windows minimize-to-tray default
+
+- Source: owner 27 Dec 16:23 «сворачивать при выходе на винде должно быть вкл по умолчанию, да».
+- Status: patch 115.
+
+## R-MAIN-067: restore_snapshot retires PortalHelperService (issue #10b)
+
+- Source: owner 27 Dec 16:23 «10б - чиним».
+- Status: patch 116.
+
+## R-MAIN-068: Simple-mode shade updates in place
+
+- Source: owner 27 Dec 16:23 «уведомление в "простом режиме" при смене сервера до сих пор перезагружается».
+- Status: patch 117.
+
+## R-MAIN-069: access list live-apply in rule mode (issue #11.2)
+
+- Source: owner 27 Dec 16:23 «11.2 - чиним».
+- Status: patch 118.
+
+## R-MAIN-070: Windows flag emoji fallback
+
+- Source: owner 27 Dec 16:23 «с4 - подключи фолбек, да, там эмодзи не подтягиваются».
+- Status: patch 119.
+
+## R-MAIN-071: desktop access tour one-time first run (issue #11.3)
+
+- Source: owner 27 Dec 16:26 «11.3 возвращаем одноразовый показ при первом запуске для тех кто не видел его ранее».
+- Status: patch 120.
+
+## R-MAIN-072: desktop app list running apps + skip uninstallers (issue #11.4)
+
+- Source: owner 27 Dec 16:26 «11.4 да, унинсталлеры убираем, а в первую очередь на десктопах в списке приложений должны быть запущенные приложения вообще».
+- Status: patch 121.
+
+## R-MAIN-073: desktop animations only gated on minimize/background
+
+- Source: owner 27 Dec 16:39 «на десктопах можно оставить анимации когда приложение не в фокусе, и гасить их только когда приложение свёрнуто в фон».
+- Status: patch 122.
+
+## R-MAIN-074: integration tests update
+
+- Status: patch 123.
+
+## R-MAIN-075: version 0.8.02
+
+- Status: patch 124.
+
+## R-MAIN-076: Advance the release driver to patch 333
+
+- Status: pipeline-only; Android versionCode 2026127333; VERSION 0.8.02.

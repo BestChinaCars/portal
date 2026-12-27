@@ -1,0 +1,377 @@
+diff --git a/lib/ui/text.dart b/lib/ui/text.dart
+index 5683b125..3b30c5bd 100644
+--- a/lib/ui/text.dart
++++ b/lib/ui/text.dart
+@@ -1,4 +1,7 @@
+ import 'package:emoji_regex/emoji_regex.dart';
++import 'package:fl_clash/ui/flag.dart';
++import 'package:flutter/foundation.dart'
++    show TargetPlatform, defaultTargetPlatform;
+ import 'package:fl_clash/ui/measure.dart';
+ import 'package:fl_clash/ui/text_style.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -51,6 +54,19 @@ class TooltipLabel extends StatelessWidget {
+ }
+ 
+ class EmojiText extends StatelessWidget {
++  // Windows' system emoji font does not compose regional indicators into flags.
++  // The app already bundles square SVG flags, so no font installation is needed.
++  static final _flagEmoji = RegExp(
++    '[\\u{1F1E6}-\\u{1F1FF}][\\u{1F1E6}-\\u{1F1FF}]',
++    unicode: true,
++  );
++  static const _flagWidth = 1.2;
++  static const _flagHeight = 0.9;
++
++  static String _countryCode(String flag) => String.fromCharCodes([
++    for (final rune in flag.runes) rune - 0x1F1E6 + 0x41,
++  ]);
++
+   final String text;
+   final TextStyle? style;
+   final int? maxLines;
+@@ -65,12 +81,30 @@ class EmojiText extends StatelessWidget {
+   });
+ 
+   /// The spans [EmojiText] lays [text] out in, emoji in their own font.
+-  static TextSpan spanOf(String text, TextStyle? style) {
+-    final List<TextSpan> spans = [];
+-    final matches = emojiRegex().allMatches(text);
++  /// On Windows, known country flags use bundled SVGs rather than OS glyphs.
++  static TextSpan spanOf(
++    String text,
++    TextStyle? style, {
++    TextScaler textScaler = TextScaler.noScaling,
++  }) {
++    final spans = <InlineSpan>[];
++    final windows = defaultTargetPlatform == TargetPlatform.windows;
++    final matches =
++        <({int start, int end, bool flag})>[
++          for (final match in emojiRegex().allMatches(text))
++            (start: match.start, end: match.end, flag: false),
++          if (windows)
++            for (final match in _flagEmoji.allMatches(text))
++              if (CountryFlag.has(_countryCode(match.group(0)!)))
++                (start: match.start, end: match.end, flag: true),
++        ]..sort((a, b) {
++          final order = a.start.compareTo(b.start);
++          return order != 0 ? order : (a.flag ? -1 : 1);
++        });
+ 
+-    int lastMatchEnd = 0;
++    var lastMatchEnd = 0;
+     for (final match in matches) {
++      if (match.start < lastMatchEnd) continue;
+       if (match.start > lastMatchEnd) {
+         spans.add(
+           TextSpan(
+@@ -79,38 +113,75 @@ class EmojiText extends StatelessWidget {
+           ),
+         );
+       }
+-      spans.add(
+-        TextSpan(
+-          text: match.group(0),
+-          style: (style ?? const TextStyle()).copyWith(
+-            fontFamily: FontFamily.twEmoji.value,
++      if (match.flag) {
++        final code = _countryCode(text.substring(match.start, match.end));
++        final size = textScaler.scale(style?.fontSize ?? 14);
++        spans.add(
++          WidgetSpan(
++            alignment: PlaceholderAlignment.middle,
++            child: Semantics(
++              label: code,
++              image: true,
++              child: SizedBox(
++                width: size * _flagWidth,
++                height: size * _flagHeight,
++                child: CountryFlag(countryCode: code),
++              ),
++            ),
+           ),
+-        ),
+-      );
++        );
++      } else {
++        spans.add(
++          TextSpan(
++            text: text.substring(match.start, match.end),
++            style: (style ?? const TextStyle()).copyWith(
++              fontFamily: FontFamily.twEmoji.value,
++            ),
++          ),
++        );
++      }
+       lastMatchEnd = match.end;
+     }
+     if (lastMatchEnd < text.length) {
+       spans.add(TextSpan(text: text.substring(lastMatchEnd), style: style));
+     }
+-
+     return TextSpan(children: spans);
+   }
+ 
+   /// The width [EmojiText] lays [text] out at on one line under [style].
+   static double widthOf(BuildContext context, String text, TextStyle style) {
++    final windows = defaultTargetPlatform == TargetPlatform.windows;
++    final effectiveStyle = windows
++        ? DefaultTextStyle.of(context).style.merge(style)
++        : style;
++    final textScaler = MediaQuery.textScalerOf(context);
++    final content = spanOf(
++      text,
++      windows ? effectiveStyle : null,
++      textScaler: textScaler,
++    );
++    final size = textScaler.scale(effectiveStyle.fontSize ?? 14);
+     final painter = TextPainter(
+       text: TextSpan(
+         style: MediaQuery.boldTextOf(context)
+-            ? style.merge(const TextStyle(fontWeight: FontWeight.bold))
+-            : style,
+-        children: [spanOf(text, null)],
++            ? effectiveStyle.merge(const TextStyle(fontWeight: FontWeight.bold))
++            : effectiveStyle,
++        children: [content],
+       ),
+       textDirection: Directionality.of(context),
+       textScaler: MediaQuery.textScalerOf(context),
+       locale: Localizations.maybeLocaleOf(context),
+       maxLines: 1,
+-    )..layout();
++    );
++    painter.setPlaceholderDimensions([
++      for (final _ in content.children!.whereType<WidgetSpan>())
++        PlaceholderDimensions(
++          size: Size(size * _flagWidth, size * _flagHeight),
++          alignment: PlaceholderAlignment.middle,
++        ),
++    ]);
+     try {
++      painter.layout();
+       return painter.maxIntrinsicWidth;
+     } finally {
+       painter.dispose();
+@@ -120,7 +191,13 @@ class EmojiText extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     return Text.rich(
+-      spanOf(text, style),
++      spanOf(
++        text,
++        defaultTargetPlatform == TargetPlatform.windows
++            ? (style ?? DefaultTextStyle.of(context).style)
++            : style,
++        textScaler: MediaQuery.textScalerOf(context),
++      ),
+       style: style,
+       maxLines: maxLines,
+       overflow: overflow ?? TextOverflow.clip,
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b22e9e16..eb02d595 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -5182,7 +5182,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                     fontWeight: widget.selected ? FontWeight.w600 : null,
+                   );
+                   if (under.isEmpty) {
+-                    return Text(
++                    return EmojiText(
+                       head,
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+@@ -5193,7 +5193,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                     crossAxisAlignment: CrossAxisAlignment.start,
+                     mainAxisSize: MainAxisSize.min,
+                     children: [
+-                      Text(
++                      EmojiText(
+                         head,
+                         maxLines: 1,
+                         overflow: TextOverflow.ellipsis,
+diff --git a/test/ui/emoji_text_test.dart b/test/ui/emoji_text_test.dart
+new file mode 100644
+index 00000000..9262a2c1
+--- /dev/null
++++ b/test/ui/emoji_text_test.dart
+@@ -0,0 +1,123 @@
++import 'package:fl_clash/ui/flag.dart';
++import 'package:fl_clash/ui/text.dart';
++import 'package:flutter/foundation.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  tearDown(() => debugDefaultTargetPlatformOverride = null);
++
++  testWidgets(
++    'Windows uses bundled flag images inline without changing the name',
++    (tester) async {
++      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
++      await tester.pumpWidget(
++        const MaterialApp(
++          home: Scaffold(
++            body: EmojiText(
++              '🇷🇺 Moscow · 🇩🇪 Berlin 😀',
++              style: TextStyle(fontSize: 20),
++            ),
++          ),
++        ),
++      );
++      final flags = tester
++          .widgetList<CountryFlag>(find.byType(CountryFlag))
++          .toList();
++      expect(flags.map((flag) => flag.countryCode), ['RU', 'DE']);
++      final text = tester.widget<Text>(
++        find.descendant(
++          of: find.byType(EmojiText),
++          matching: find.byType(Text),
++        ),
++      );
++      final spans = (text.textSpan! as TextSpan).children!;
++      expect(spans.whereType<WidgetSpan>(), hasLength(2));
++      expect(
++        spans.whereType<TextSpan>().map((span) => span.text).join(),
++        ' Moscow ·  Berlin 😀',
++      );
++      expect(tester.takeException(), isNull);
++      debugDefaultTargetPlatformOverride = null;
++    },
++  );
++
++  testWidgets('Windows leaves unknown flags in text and measures known flags', (
++    tester,
++  ) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
++    double? width;
++    double? plainWidth;
++    await tester.pumpWidget(
++      MaterialApp(
++        home: Builder(
++          builder: (context) {
++            width = EmojiText.widthOf(
++              context,
++              '🇷🇺 Moscow 🇩🇪',
++              const TextStyle(fontSize: 20),
++            );
++            plainWidth = EmojiText.widthOf(
++              context,
++              'Moscow',
++              const TextStyle(fontSize: 20),
++            );
++            return const EmojiText('🇿🇿 Unknown 🇷🇺 Known');
++          },
++        ),
++      ),
++    );
++    expect(width, greaterThan(plainWidth!));
++    expect(width!.isFinite, isTrue);
++    expect(find.byType(CountryFlag), findsOneWidget);
++    final text = tester.widget<Text>(
++      find.descendant(of: find.byType(EmojiText), matching: find.byType(Text)),
++    );
++    expect(
++      (text.textSpan! as TextSpan).children!
++          .whereType<TextSpan>()
++          .map((span) => span.text)
++          .join(),
++      contains('🇿🇿 Unknown'),
++    );
++    expect(tester.takeException(), isNull);
++    debugDefaultTargetPlatformOverride = null;
++  });
++
++  testWidgets('Windows flag assets follow accessibility text scaling', (
++    tester,
++  ) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
++    Widget page(double scale) => MaterialApp(
++      home: MediaQuery(
++        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
++        child: const Scaffold(body: EmojiText('🇷🇺 Moscow')),
++      ),
++    );
++    await tester.pumpWidget(page(1));
++    final normal = tester.getSize(find.byType(CountryFlag));
++    await tester.pumpWidget(page(2));
++    final enlarged = tester.getSize(find.byType(CountryFlag));
++    expect(enlarged.width, greaterThan(normal.width));
++    expect(enlarged.height, greaterThan(normal.height));
++    debugDefaultTargetPlatformOverride = null;
++  });
++
++  testWidgets('Other platforms keep the existing emoji font path', (
++    tester,
++  ) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
++    await tester.pumpWidget(const MaterialApp(home: EmojiText('🇷🇺 Moscow')));
++    expect(find.byType(CountryFlag), findsNothing);
++    final text = tester.widget<Text>(
++      find.descendant(of: find.byType(EmojiText), matching: find.byType(Text)),
++    );
++    final spans = (text.textSpan! as TextSpan).children!;
++    expect(spans.whereType<WidgetSpan>(), isEmpty);
++    expect(
++      spans.whereType<TextSpan>().map((span) => span.text).join(),
++      '🇷🇺 Moscow',
++    );
++    debugDefaultTargetPlatformOverride = null;
++  });
++}
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index e25eb3c5..7ad7eeec 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -9,6 +9,7 @@ import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/segmented_control.dart';
++import 'package:fl_clash/ui/flag.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:fl_clash/views/dashboard/portal_stage.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+@@ -16,6 +17,8 @@ import 'package:fl_clash/views/dashboard/widgets/auto_exclusion_tutorial.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter/foundation.dart'
++    show TargetPlatform, debugDefaultTargetPlatformOverride;
+ import 'package:flutter/rendering.dart' show RenderParagraph;
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -602,6 +605,34 @@ void main() {
+     },
+   );
+ 
++  testWidgets(
++    'Windows server rows render SVG flags and keep original selection',
++    (tester) async {
++      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
++      addTearDown(() => debugDefaultTargetPlatformOverride = null);
++      final container = _container(
++        mode: Mode.global,
++        engineAvailable: true,
++        xrayAvailable: true,
++        servers: _autoServers,
++      );
++      await _pump(tester, container, showServers: true);
++      await tester.pump(const Duration(milliseconds: 350));
++      final flag = find.byWidgetPredicate(
++        (widget) => widget is CountryFlag && widget.countryCode == 'RU',
++      );
++      expect(flag, findsOneWidget);
++      final row = find.ancestor(of: flag, matching: find.byType(ListTile));
++      expect(row, findsOneWidget);
++      await tester.tap(row);
++      await tester.pump();
++      expect(container.read(portalSelectionProvider).xray, '🇷🇺 Moscow');
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++      debugDefaultTargetPlatformOverride = null;
++    },
++  );
++
+   testWidgets(
+     'AUTO-excluded server still selects manually after editor closes',
+     (tester) async {

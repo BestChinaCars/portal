@@ -1,0 +1,859 @@
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index f995123d..edf08965 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -395,15 +395,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+       },
+       child: core,
+     );
+-    // A visible but unfocused window must not leave the sky sharply frozen:
+-    // while the gate is closed in the dimmed state the whole gateway is
+-    // rendered once through a static blur, so the portal reads as out of
+-    // focus instead of paused. One cheap raster: the clock is already
+-    // stopped, so ImageFiltered keeps a single still image and is dropped
+-    // again the moment focus returns. Held and hidden never blur: an
+-    // inactive app holds its last frame, a minimized window paints nothing.
+-    // A tunnel suspended by an excluded Wi-Fi network keeps its portal
+-    // running behind a blur, with the Wi-Fi off glyph on top (as before).
++    // A covered route, overlay or reduced-motion preference can dim the
++    // visible gateway: paint one static blur only while that motion gate is
++    // closed. Losing desktop focus alone does not dim or stop the gateway.
++    // Held and hidden never blur: a backgrounded app holds its last frame,
++    // a minimized window paints nothing. A tunnel suspended by an excluded
++    // Wi-Fi network still blurs, with the Wi-Fi off glyph on top.
+     final blurred =
+         widget.suspended ||
+         (_visualState == PortalVisualState.dimmed &&
+diff --git a/lib/views/dashboard/portal_visual_focus.dart b/lib/views/dashboard/portal_visual_focus.dart
+index 75d1ad09..2837b4c2 100644
+--- a/lib/views/dashboard/portal_visual_focus.dart
++++ b/lib/views/dashboard/portal_visual_focus.dart
+@@ -13,11 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ /// The shared gate has three closed shapes besides stopping every ticker:
+ ///
+ ///  * [active] — every decorative clock runs at full speed.
+-///  * [dimmed] — the window is visible but unfocused (desktop blur): the
+-///    picture freezes and is drawn once through a static blur/dim.
+-///  * [held] — the app is inactive/hidden/paused on Android, or has not
+-///    reported `resumed` yet. The last painted frame is held untouched:
+-///    no repaint, no visual-layer rebuild, no blur swap and no ticker.
++///  * [dimmed] — a visible foreground dashboard whose local motion gate is
++///    closed (covered route, overlay, inactive page or reduced motion).
++///  * [held] — the app is inactive on Android, hidden/paused on any platform,
++///    or has not reported a foreground lifecycle yet. The last painted frame
++///    is held untouched: no repaint, blur swap or ticker.
+ ///  * [hidden] — the native window is hidden/minimized: the whole dashboard
+ ///    subtree keeps its state and layout but paints nothing at all, and no
+ ///    hidden blur layer is created.
+@@ -32,7 +32,7 @@ enum PortalVisualState { active, dimmed, held, hidden }
+ /// rehydrates from the latest provider value in [onPortalVisualResumed].
+ /// The gate here is the data-eligibility gate ([PortalVisualFocusScope.dataListenableOf]):
+ /// a visible reduced-motion screen still receives data updates; only hiding,
+-/// backgrounding, blur, a covered route or an overlay pauses them.
++/// backgrounding, a covered route or an overlay pauses them.
+ mixin PortalVisualGateAware<T extends StatefulWidget> on State<T> {
+   ValueListenable<bool>? _portalGate;
+   bool _portalGateOpen = true;
+@@ -177,12 +177,13 @@ class _PortalOverlayPauseBoundaryState
+ /// The **animation** gate ([isActiveOf] / [activeListenableOf]) is open only
+ /// when ALL of the following hold:
+ ///
+-///  * the app is foreground: `AppLifecycleState.resumed`, strictly — the old
+-///    permissive `inactive` no longer counts;
+-///  * the native window is visible and focused: [WindowManager] publishes
+-///    focus/blur and visibility events into [portalWindowVisualProvider],
+-///    which starts active until the native window first reports and drops a
+-///    stale initial read behind any newer window event;
++///  * the app is foreground: Android (including TV) requires `resumed`;
++///    macOS/Windows/Linux also allow `inactive` while the window is visible
++///    (desktop blur alone must not stop motion);
++///  * the native window is visible: [WindowManager] publishes hide/show and
++///    minimize/restore events into [portalWindowVisualProvider], which starts
++///    visible until the native window first reports and drops a stale initial
++///    read behind any newer window event;
+ ///  * the dashboard is the active page ([PageActivityScope]) and no covering
+ ///    route (dialog, sheet) hides it on any enclosing navigator, and no
+ ///    covering root overlay (tour, simple intro, exclusion editor) holds a
+@@ -271,10 +272,10 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
+ 
+   /// Visual **data** eligibility for dashboard lanes (hub rate, connect/flow
+   /// state, server rows). This deliberately excludes animation-disabling
+-  /// conditions: a visible, focused dashboard with reduced motion still
+-  /// receives data updates while its animation clocks stay stopped. It
+-  /// requires the app resumed, the native window visible and focused, the
+-  /// dashboard page active, no covering route and no overlay pause.
++  /// conditions: a visible dashboard with reduced motion still receives data
++  /// updates while its animation clocks stay stopped. It requires the app
++  /// foreground, the native window visible (focus is not required on
++  /// desktop), the dashboard page active, no covering route or overlay pause.
+   ///
+   /// Registers an inherited dependency on the scope and on the page/route
+   /// conditions, so a builder using it rebuilds when data eligibility flips;
+@@ -367,7 +368,20 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+       ValueNotifier<PortalVisualState>(PortalVisualState.held);
+ 
+   AppLifecycleState? _lifecycleState;
+-  bool _appResumed = false;
++  bool _appForeground = false;
++
++  // Desktop Flutter can report `inactive` when another visible window gains
++  // focus. Only a hidden/paused/detached lifecycle or native window hide /
++  // minimize makes that desktop dashboard ineligible. Android (including TV)
++  // still requires `resumed`, so screen-off/background behavior is unchanged.
++  bool _foregroundFor(AppLifecycleState? state) =>
++      state == AppLifecycleState.resumed ||
++      (state == AppLifecycleState.inactive &&
++          switch (defaultTargetPlatform) {
++            TargetPlatform.macOS || TargetPlatform.windows ||
++            TargetPlatform.linux => true,
++            _ => false,
++          });
+ 
+   /// Dashboard-local conditions at the scope's own position, re-read with
+   /// dependency registration on every [didChangeDependencies].
+@@ -382,7 +396,7 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+   void initState() {
+     super.initState();
+     _lifecycleState = WidgetsBinding.instance.lifecycleState;
+-    _appResumed = _lifecycleState == AppLifecycleState.resumed;
++    _appForeground = _foregroundFor(_lifecycleState);
+     WidgetsBinding.instance.addObserver(this);
+     PortalOverlayPause.instance.listenable.addListener(_onOverlayPauseChanged);
+     _reconcile();
+@@ -433,28 +447,21 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     _lifecycleState = state;
+-    _appResumed = state == AppLifecycleState.resumed;
++    _appForeground = _foregroundFor(state);
+     _reconcile();
+   }
+ 
+-  /// What the closed gate looks like: visible-but-unfocused is a static
+-  /// blur; a minimized window paints nothing; a lifecycle that is not
+-  /// `resumed` while the window state is unchanged holds the last frame.
++  /// A minimized/hidden window paints nothing; a backgrounded app or
++  /// Android inactive/screen-off holds its last frame. Desktop blur alone
++  /// does not change the paint state while the window remains visible.
+   PortalVisualState _wantedVisualState(bool gateOpen) {
+     if (!_visual.visible) return PortalVisualState.hidden;
+-    final lifecycle = _lifecycleState;
+-    if (lifecycle == AppLifecycleState.hidden ||
+-        lifecycle == AppLifecycleState.paused ||
+-        lifecycle == AppLifecycleState.detached) {
+-      return PortalVisualState.held;
+-    }
+-    if (!_visual.focused) return PortalVisualState.dimmed;
+     if (gateOpen) return PortalVisualState.active;
+-    // A not-yet-reported or inactive lifecycle on a window that still
+-    // claims focus is Android inactive/screen-off: hold the last frame.
+-    if (!_appResumed) return PortalVisualState.held;
+-    // Resumed, visible and focused, yet the local gate closed (covered
+-    // route or overlay, inactive page, reduced motion): static blur.
++    // No lifecycle report, or Android inactive/screen-off: hold the last frame.
++    // This also covers hidden/paused/detached on every platform.
++    if (!_appForeground) return PortalVisualState.held;
++    // Foreground and visible, yet the local gate closed (covered route or
++    // overlay, inactive page, reduced motion): static blur.
+     return PortalVisualState.dimmed;
+   }
+ 
+@@ -462,9 +469,8 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+     // A sibling overlay can release its pause lease during unmount, after
+     // this scope's element is deactivated. Use the cached window snapshot
+     // instead of an ancestor lookup so that notification stays safe.
+-    final base = _appResumed &&
++    final base = _appForeground &&
+         _visual.visible &&
+-        _visual.focused &&
+         !_routeCovered &&
+         !PortalOverlayPause.instance.isPaused;
+     final wanted = base && _localConditions;
+diff --git a/test/views/dashboard/dashboard_visual_gate_test.dart b/test/views/dashboard/dashboard_visual_gate_test.dart
+index 1f3b7f58..ccac0984 100644
+--- a/test/views/dashboard/dashboard_visual_gate_test.dart
++++ b/test/views/dashboard/dashboard_visual_gate_test.dart
+@@ -126,20 +126,20 @@ void main() {
+       );
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+-      // Desktop blur: visible unfocused, still static.
++      // Desktop blur: visible unfocused, still animating.
+       container.read(portalWindowVisualProvider.notifier).setFocused(false);
+       await tester.pump();
+       expect(
+         TickerMode.valuesOf(tester.element(find.byType(DashboardEditor))).enabled,
+-        isFalse,
++        isTrue,
+       );
+       expect(
+         PortalVisualFocusScope.visualStateOf(
+           tester.element(find.byType(DashboardEditor)),
+         ),
+-        PortalVisualState.dimmed,
++        PortalVisualState.active,
+       );
+-      expect(tester.binding.transientCallbackCount, 0);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+       container.read(portalWindowVisualProvider.notifier).setFocused(true);
+       await tester.pump();
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index a19d530e..8c01f83f 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -805,20 +805,17 @@ void main() {
+       expect(find.text('1 · 6 KB/s'), findsOneWidget);
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+-      // Blur closes the gate. Let the gate-driven rebuild settle, then watch
++      // Hiding closes the gate. Let the gate-driven rebuild settle, then watch
+       // only for hidden traffic work.
+-      container.read(portalWindowVisualProvider.notifier).setFocused(false);
++      container.read(portalWindowVisualProvider.notifier).setVisible(false);
+       await tester.pump();
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 50));
+       expect(tester.binding.transientCallbackCount, 0);
+-      expect(find.text('6.0 KB/s'), findsOneWidget);
+-      expect(find.text(sessionText(initialTotal)), findsOneWidget);
+-      expect(find.text('1 · 6 KB/s'), findsOneWidget);
+       portalHeroProbe.reset();
+       portalDirectBusProbe.reset();
+ 
+-      // Traffic keeps arriving while blurred: none of the header controls or
++      // Traffic keeps arriving while hidden: none of the header controls or
+       // the bus may rebuild or paint, and the visible snapshot stays frozen.
+       clockNow = now.add(const Duration(seconds: 1));
+       flow.onTraffic({
+@@ -850,21 +847,11 @@ void main() {
+       expect(portalDirectBusProbe.paints, 0,
+           reason: 'hidden traffic must not repaint the bus');
+       expect(tester.binding.transientCallbackCount, 0);
+-      expect(
+-        find.descendant(
+-          of: find.byType(PortalFilterCircuit),
+-          matching: find.text('6.0 KB/s'),
+-        ),
+-        findsOneWidget,
+-        reason: 'the DIRECT card keeps its frozen last-active rate while hidden',
+-      );
+-      expect(find.text(sessionText(initialTotal)), findsOneWidget);
+-      expect(find.text('1 · 6 KB/s'), findsOneWidget);
+ 
+       // Reopen: the dashboard reads the latest DIRECT, session and live rates.
+       portalDirectBusProbe.reset();
+       portalHeroProbe.reset();
+-      container.read(portalWindowVisualProvider.notifier).setFocused(true);
++      container.read(portalWindowVisualProvider.notifier).setVisible(true);
+       await tester.pump();
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 100));
+@@ -2130,20 +2117,28 @@ void main() {
+       // A connected portal animates even at zero traffic.
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+-      // Window blur through the provider WindowManager owns: the one scope
+-      // closes the gate for both motion consumers at once.
++      // Window blur through the provider WindowManager owns: both motion
++      // consumers keep running until the window is actually minimized.
+       container.read(portalWindowVisualProvider.notifier).setFocused(false);
+       await tester.pump();
+       expect(
+         PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalGatewayCore))),
+-        isFalse,
++        isTrue,
+       );
+       expect(
+         PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalFilterCircuit))),
++        isTrue,
++      );
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++
++      container.read(portalWindowVisualProvider.notifier).setVisible(false);
++      await tester.pump();
++      expect(
++        PortalVisualFocusScope.isActiveOf(tester.element(find.byType(PortalGatewayCore))),
+         isFalse,
+       );
+       expect(tester.binding.transientCallbackCount, 0);
+-
++      container.read(portalWindowVisualProvider.notifier).setVisible(true);
+       container.read(portalWindowVisualProvider.notifier).setFocused(true);
+       await tester.pump();
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+diff --git a/test/views/dashboard/portal_direct_bus_test.dart b/test/views/dashboard/portal_direct_bus_test.dart
+index fac4b701..8d01ee2c 100644
+--- a/test/views/dashboard/portal_direct_bus_test.dart
++++ b/test/views/dashboard/portal_direct_bus_test.dart
+@@ -218,10 +218,10 @@ void main() {
+             await tester.pump(const Duration(milliseconds: 100));
+             expect(busPainter().phase.value, greaterThan(livePhase));
+ 
+-            // Window blur closes the gate. The scene freezes on its cache.
++            // Window hide closes the gate. The scene freezes on its cache.
+             container
+                 .read(portalWindowVisualProvider.notifier)
+-                .setFocused(false);
++                .setVisible(false);
+             await tester.pump();
+             await tester.pump();
+             expect(tester.binding.transientCallbackCount, 0);
+@@ -274,7 +274,7 @@ void main() {
+             portalDirectBusProbe.reset();
+             container
+                 .read(portalWindowVisualProvider.notifier)
+-                .setFocused(true);
++                .setVisible(true);
+             await tester.pump();
+             await tester.pump();
+             await tester.pump(const Duration(milliseconds: 100));
+diff --git a/test/views/dashboard/portal_filter_circuit_test.dart b/test/views/dashboard/portal_filter_circuit_test.dart
+index 0d551ed2..796dd732 100644
+--- a/test/views/dashboard/portal_filter_circuit_test.dart
++++ b/test/views/dashboard/portal_filter_circuit_test.dart
+@@ -15,7 +15,8 @@ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+-import 'package:flutter/foundation.dart' show ValueListenable;
++import 'package:flutter/foundation.dart'
++    show ValueListenable, debugDefaultTargetPlatformOverride;
+ import 'package:flutter/gestures.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter/rendering.dart' show debugOnProfilePaint;
+@@ -1603,9 +1604,10 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
+-  testWidgets('one shared gate stops circuit timer and portal ticker', (
++  testWidgets('one shared gate keeps circuit timer and portal ticker alive on desktop blur', (
+     tester,
+   ) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     final container = ProviderContainer();
+     addTearDown(container.dispose);
+@@ -1655,21 +1657,22 @@ void main() {
+           final firedWhileFocused = periodicFired;
+           expect(firedWhileFocused, greaterThanOrEqualTo(1));
+ 
+-          // Window blur: both the gateway ticker and the 1s expiry timer stop
+-          // at once, and no hidden timer keeps firing behind the window.
++          // Blur and desktop `inactive` leave both clocks running while the
++          // native window remains visible.
+           container.read(portalWindowVisualProvider.notifier).setFocused(false);
++          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+           await tester.pump();
+-          expect(tester.binding.transientCallbackCount, 0);
++          expect(tester.binding.transientCallbackCount, greaterThan(0));
+           final createdBeforeBlur = periodicCreated;
+           await tester.pump(const Duration(seconds: 3));
+-          expect(periodicFired, firedWhileFocused);
++          expect(periodicFired, greaterThan(firedWhileFocused));
+           expect(periodicCreated, createdBeforeBlur);
+ 
+-          // Focus returns: both resume, still through the single scope.
++          // Focus returns: neither clock needs a restart.
+           container.read(portalWindowVisualProvider.notifier).setFocused(true);
+           await tester.pump();
+           expect(tester.binding.transientCallbackCount, greaterThan(0));
+-          expect(periodicCreated, createdBeforeBlur + 1);
++          expect(periodicCreated, createdBeforeBlur);
+           await tester.pump(const Duration(seconds: 2));
+           expect(periodicFired, greaterThan(firedWhileFocused));
+         },
+@@ -1685,9 +1688,11 @@ void main() {
+         ),
+       );
+     } finally {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+       await tester.pumpWidget(const SizedBox.shrink());
+       container.dispose();
+       await tester.pump(const Duration(milliseconds: 1));
++      debugDefaultTargetPlatformOverride = null;
+     }
+   });
+ 
+@@ -2508,7 +2513,7 @@ void main() {
+         debugOnRebuildDirtyWidget = null;
+         debugOnProfilePaint = null;
+       });
+-      for (final hidden in ['blur', 'minimize']) {
++      for (final hidden in ['hide', 'minimize']) {
+         final container = ProviderContainer();
+         addTearDown(container.dispose);
+         var now = DateTime.now();
+@@ -2589,12 +2594,12 @@ void main() {
+             // hidden captureImage is not a valid baseline.
+             final cachedBeforeHide = await snapshot();
+ 
+-            // Close the one shared visual gate: blurred window or minimized
+-            // window. No timer/ticker may remain, and the circuit is static.
+-            if (hidden == 'blur') {
++            // Close the shared visual gate: hidden or minimized window.
++            // No timer/ticker may remain, and the circuit is static.
++            if (hidden == 'hide') {
+               container
+                   .read(portalWindowVisualProvider.notifier)
+-                  .setFocused(false);
++                  .setVisible(false);
+             } else {
+               container
+                   .read(portalWindowVisualProvider.notifier)
+@@ -2662,10 +2667,10 @@ void main() {
+ 
+             // Reopening reads the newest ledger state at once and resumes both
+             // the packet ticker and the one-second refresh timer.
+-            if (hidden == 'blur') {
++            if (hidden == 'hide') {
+               container
+                   .read(portalWindowVisualProvider.notifier)
+-                  .setFocused(true);
++                  .setVisible(true);
+             } else {
+               container
+                   .read(portalWindowVisualProvider.notifier)
+diff --git a/test/views/dashboard/portal_focus_pointer_test.dart b/test/views/dashboard/portal_focus_pointer_test.dart
+index 6e404b07..e3147e1d 100644
+--- a/test/views/dashboard/portal_focus_pointer_test.dart
++++ b/test/views/dashboard/portal_focus_pointer_test.dart
+@@ -778,9 +778,9 @@ void main() {
+         reason: 'the particle ticker stays off across time under reduced motion',
+       );
+ 
+-      // Hidden screen: background traffic must not wake the circuit; refocus
++      // Hidden screen: background traffic must not wake the circuit; restore
+       // reads the newest ledger state at once.
+-      container.read(portalWindowVisualProvider.notifier).setFocused(false);
++      container.read(portalWindowVisualProvider.notifier).setVisible(false);
+       await tester.pump();
+       expect(tester.binding.transientCallbackCount, 0);
+       now = now.add(const Duration(seconds: 1));
+@@ -794,7 +794,7 @@ void main() {
+         reason: 'blurred circuit must not wake for hidden traffic',
+       );
+       expect(find.text('↑ 8.0 · ↓ 0.0 KB/s'), findsNothing);
+-      container.read(portalWindowVisualProvider.notifier).setFocused(true);
++      container.read(portalWindowVisualProvider.notifier).setVisible(true);
+       await tester.pump();
+       expect(
+         find.text('↑ 8.0 · ↓ 0.0 KB/s'),
+diff --git a/test/views/dashboard/portal_gateway_ticker_test.dart b/test/views/dashboard/portal_gateway_ticker_test.dart
+index f334fb97..b32226cc 100644
+--- a/test/views/dashboard/portal_gateway_ticker_test.dart
++++ b/test/views/dashboard/portal_gateway_ticker_test.dart
+@@ -16,7 +16,7 @@ import '../../helpers/glyph_finders.dart';
+ 
+ /// The gateway runs its endless clock only while the shared visual gate is
+ /// open: foreground/resumed app, a window visual provider reporting a
+-/// visible AND focused native window, the dashboard active and uncovered,
++/// visible native window (desktop focus is not required), the dashboard active and uncovered,
+ /// tickers enabled, reduced motion off. An idle dark portal never ticks.
+ /// `transientCallbackCount` is the probe: a widget may paint nothing while
+ /// still registering frame callbacks, so a stopped picture must drop them
+@@ -169,7 +169,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('window blur stops gateway frames until focus returns', (
++  testWidgets('window blur keeps gateway frames running', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -178,10 +178,10 @@ void main() {
+       await _mount(tester, _hosted(container));
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+-      // A visible but unfocused window must not animate.
++      // A visible but unfocused window continues to animate.
+       _blur(container);
+       await tester.pump();
+-      expect(tester.binding.transientCallbackCount, 0);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+       _focus(container);
+       await tester.pump();
+@@ -416,8 +416,8 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 100));
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+-      // The window loses focus mid-iris: everything stops on that frame.
+-      _blur(container);
++      // Minimize mid-iris: everything stops on that frame.
++      _hide(container);
+       await tester.pump();
+       expect(tester.binding.transientCallbackCount, 0);
+ 
+@@ -425,7 +425,7 @@ void main() {
+       // the gate reopens after it ended: the final frame must be the plain
+       // off state, not the stale iris ring frozen mid-transition.
+       now += 5000;
+-      _focus(container);
++      _show(container);
+       await tester.pump();
+       await tester.pump();
+       expect(tester.binding.transientCallbackCount, 0);
+@@ -437,7 +437,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('endless phase never rewinds across focus and visibility pauses', (
++  testWidgets('endless phase keeps moving on blur and never rewinds across visibility pauses', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -528,10 +528,13 @@ void main() {
+         phase = advanced;
+       }
+ 
+-      await pauseAndResume(
+-        () async => _blur(container),
+-        () async => _focus(container),
+-      );
++      _blur(container);
++      await tester.pump(const Duration(milliseconds: 500));
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      expect(_gatewayTurn(tester), greaterThan(phase));
++      _focus(container);
++      await tester.pump();
++      phase = _gatewayTurn(tester);
+       await pauseAndResume(
+         () async => _hide(container),
+         () async => _show(container),
+@@ -568,7 +571,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('losing focus blurs the lit portal instead of freezing it sharply', (
++  testWidgets('losing focus leaves the lit portal animating sharply', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -578,20 +581,17 @@ void main() {
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+       expect(find.byType(ImageFiltered), findsNothing);
+ 
+-      // Window blur: the gate closes, the clock stops, and the portal turns
+-      // into one static out-of-focus picture instead of a frozen frame.
++      // A visible desktop blur is not a motion gate or a dimmed layer.
+       _blur(container);
+       await tester.pump();
+-      expect(tester.binding.transientCallbackCount, 0);
+-      expect(find.byType(ImageFiltered), findsOneWidget);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      expect(find.byType(ImageFiltered), findsNothing);
+ 
+-      // The blur is one static layer: time spent unfocused must neither
+-      // drop it nor wake any clock.
+       await tester.pump(const Duration(seconds: 5));
+-      expect(find.byType(ImageFiltered), findsOneWidget);
+-      expect(tester.binding.transientCallbackCount, 0);
++      expect(find.byType(ImageFiltered), findsNothing);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+-      // Refocus: unblur and resume the endless clock.
++      // Refocus: the same endless clock continues.
+       _focus(container);
+       await tester.pump();
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+@@ -737,7 +737,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('a visible unfocused window keeps one static blurred layer', (
++  testWidgets('a visible unfocused window keeps animating without blur', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -749,15 +749,13 @@ void main() {
+ 
+       _blur(container);
+       await tester.pump();
+-      expect(tester.binding.transientCallbackCount, 0);
+-      expect(find.byType(ImageFiltered), findsOneWidget);
+-      expect(_gatewayTurn(tester), before);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      expect(find.byType(ImageFiltered), findsNothing);
+ 
+-      // Unfocused time must neither drop the blur nor wake the clock.
+       await tester.pump(const Duration(seconds: 5));
+-      expect(find.byType(ImageFiltered), findsOneWidget);
+-      expect(tester.binding.transientCallbackCount, 0);
+-      expect(_gatewayTurn(tester), before);
++      expect(find.byType(ImageFiltered), findsNothing);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      expect(_gatewayTurn(tester), greaterThan(before));
+ 
+       _focus(container);
+       await tester.pump();
+@@ -862,7 +860,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('an unfocused portal creates and fires no periodic timers', (
++  testWidgets('a visible unfocused portal has frames but owns no periodic timer', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -879,13 +877,13 @@ void main() {
+ 
+           _blur(container);
+           await tester.pump();
+-          expect(tester.binding.transientCallbackCount, 0);
++          expect(tester.binding.transientCallbackCount, greaterThan(0));
+           await tester.pump(const Duration(seconds: 30));
+           await tester.pump(const Duration(seconds: 30));
+           expect(fired, isEmpty,
+-              reason: 'no periodic callback may wake a blurred portal');
++              reason: 'the gateway has no periodic callback even while unfocused');
+           expect(created, isEmpty,
+-              reason: 'offscreen time must not spawn a periodic timer');
++              reason: 'unfocused time must not spawn a periodic timer');
+         },
+         zoneSpecification: ZoneSpecification(
+           createPeriodicTimer: (zone, parent, zoneSpecification, period, callback) {
+diff --git a/test/views/dashboard/portal_space_stage_test.dart b/test/views/dashboard/portal_space_stage_test.dart
+index be54a400..f8c3f287 100644
+--- a/test/views/dashboard/portal_space_stage_test.dart
++++ b/test/views/dashboard/portal_space_stage_test.dart
+@@ -152,10 +152,9 @@ void main() {
+     );
+     window.setFocused(false);
+     await tester.pump();
+-    final frozen = frame(tester).time;
++    final blurred = frame(tester).time;
+     await tester.pump(const Duration(seconds: 2));
+-    expect(frame(tester).time, frozen);
+-    expect(tester.binding.transientCallbackCount, 0);
++    expect(frame(tester).time, greaterThan(blurred));
+     window.setFocused(true);
+     await tester.pump();
+     await tester.pumpWidget(host(on: true));
+diff --git a/test/views/dashboard/portal_visual_focus_test.dart b/test/views/dashboard/portal_visual_focus_test.dart
+index 914f852d..f4cd1013 100644
+--- a/test/views/dashboard/portal_visual_focus_test.dart
++++ b/test/views/dashboard/portal_visual_focus_test.dart
+@@ -3,7 +3,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/dashboard/widgets/auto_fastest_button.dart';
+-import 'package:flutter/foundation.dart' show ValueListenable;
++import 'package:flutter/foundation.dart' show ValueListenable, debugDefaultTargetPlatformOverride;
+ import 'package:flutter/material.dart' show MaterialApp, MaterialPageRoute, Scaffold;
+ import 'package:flutter/scheduler.dart' show Ticker;
+ import 'package:flutter/widgets.dart';
+@@ -12,10 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
+ import 'package:window/window.dart' show desktopWindow;
+ 
+ /// The shared visual gate: the dashboard may animate only while the app is
+-/// foreground/resumed, the window visual provider reports a visible AND
+-/// focused native window, the dashboard is the active page and no covering
+-/// route hides it, tickers are enabled and the reduced-motion preference is
+-/// off. `AppLifecycleState.inactive` is NOT eligible any more.
++/// foreground (Android requires `resumed`; desktop allows visible `inactive`),
++/// the native window is visible, the dashboard is active and uncovered,
++/// tickers are enabled and reduced motion is off.
+ ///
+ /// The scope consumes [portalWindowVisualProvider] — WindowManager owns the
+ /// native plugin — so these tests drive window state through the provider
+@@ -256,7 +255,8 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('inactive is not eligible; only resumed is', (tester) async {
++  testWidgets('Android inactive/hidden/paused are ineligible; only resumed is', (tester) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     final container = _newContainer();
+     try {
+@@ -290,28 +290,93 @@ void main() {
+     } finally {
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+       await tester.pumpWidget(const SizedBox.shrink());
++      debugDefaultTargetPlatformOverride = null;
+     }
+   });
+ 
+-  testWidgets('desktop window blur stops the gate and focus restores it', (
++  for (final platform in const [
++    TargetPlatform.macOS,
++    TargetPlatform.windows,
++    TargetPlatform.linux,
++  ]) {
++    testWidgets('$platform: window blur keeps a visible dashboard animating', (
++      tester,
++    ) async {
++      debugDefaultTargetPlatformOverride = platform;
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      final container = _newContainer();
++      final probe = _Probe(container);
++      try {
++        await _pump(tester, probe.build());
++        expect(_status(tester), 'active');
++
++        _blur(container);
++        tester.binding.handleAppLifecycleStateChanged(
++          AppLifecycleState.inactive,
++        );
++        await tester.pump();
++        expect(_status(tester), 'active');
++        expect(probe.listenable!.value, isTrue);
++        expect(probe.dataListenable!.value, isTrue);
++        expect(probe.tickerEnabled, isTrue);
++        expect(probe.visualState, PortalVisualState.active);
++
++        _hide(container);
++        expect(probe.listenable!.value, isFalse);
++        expect(probe.dataListenable!.value, isFalse);
++        _show(container);
++        expect(probe.listenable!.value, isTrue);
++
++        _focus(container);
++        tester.binding.handleAppLifecycleStateChanged(
++          AppLifecycleState.resumed,
++        );
++        await tester.pump();
++        expect(_status(tester), 'active');
++      } finally {
++        tester.binding.handleAppLifecycleStateChanged(
++          AppLifecycleState.resumed,
++        );
++        await tester.pumpWidget(const SizedBox.shrink());
++        debugDefaultTargetPlatformOverride = null;
++      }
++    });
++  }
++
++  testWidgets('desktop inactive with a visible blurred window keeps ticker callbacks', (
+     tester,
+   ) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+     final container = _newContainer();
+     try {
+-      await _pump(tester, _Probe(container).build());
+-      expect(_status(tester), 'active');
+-
++      await _pump(
++        tester,
++        UncontrolledProviderScope(
++          container: container,
++          child: const Directionality(
++            textDirection: TextDirection.ltr,
++            child: PortalVisualFocusScope(child: _Repeater()),
++          ),
++        ),
++      );
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+       _blur(container);
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      _hide(container);
+       await tester.pump();
+-      expect(_status(tester), 'inactive');
+-
+-      _focus(container);
++      expect(tester.binding.transientCallbackCount, 0);
++      _show(container); // still inactive and unfocused, but visible again
+       await tester.pump();
+-      expect(_status(tester), 'active');
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
++      expect(tester.binding.transientCallbackCount, 0);
+     } finally {
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+       await tester.pumpWidget(const SizedBox.shrink());
++      debugDefaultTargetPlatformOverride = null;
+     }
+   });
+ 
+@@ -450,7 +515,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('a window already blurred at mount stays ineligible until focus', (
++  testWidgets('a window already blurred at mount stays active', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -460,7 +525,7 @@ void main() {
+     try {
+       await _pump(tester, _Probe(container).build());
+       await tester.pump();
+-      expect(_status(tester), 'inactive');
++      expect(_status(tester), 'active');
+ 
+       _focus(container);
+       await tester.pump();
+@@ -517,7 +582,7 @@ void main() {
+ 
+       _blur(container);
+       await tester.pump();
+-      expect(probe.listenable!.value, isFalse);
++      expect(probe.listenable!.value, isTrue);
+ 
+       _focus(container);
+       await tester.pump();
+@@ -531,7 +596,7 @@ void main() {
+       await tester.pump();
+       expect(probe.listenable!.value, isTrue);
+ 
+-      expect(notifications, [false, true, false, true]);
++      expect(notifications, [false, true]);
+     } finally {
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+       await tester.pumpWidget(const SizedBox.shrink());
+@@ -610,12 +675,12 @@ void main() {
+       expect(probe.tickerEnabled, isTrue);
+       expect(probe.visualState, PortalVisualState.active);
+ 
+-      // Visible but unfocused: static dim/blur, tickers off.
++      // Visible but unfocused: tickers and paint state remain active.
+       _blur(container);
+       await tester.pump();
+-      expect(_status(tester), 'inactive');
+-      expect(probe.tickerEnabled, isFalse);
+-      expect(probe.visualState, PortalVisualState.dimmed);
++      expect(_status(tester), 'active');
++      expect(probe.tickerEnabled, isTrue);
++      expect(probe.visualState, PortalVisualState.active);
+ 
+       _focus(container);
+       await tester.pump();
+@@ -670,7 +735,7 @@ void main() {
+ 
+       _blur(container);
+       await tester.pump();
+-      expect(tester.binding.transientCallbackCount, 0);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+       _focus(container);
+       await tester.pump();
+@@ -740,7 +805,7 @@ void main() {
+ 
+       _blur(container);
+       await tester.pump();
+-      expect(tester.binding.transientCallbackCount, 0);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+ 
+       _focus(container);
+       await tester.pump();
+@@ -893,13 +958,13 @@ void main() {
+       expect(probe.dataVisible, isTrue);
+       expect(probe.dataListenable!.value, isTrue);
+ 
+-      // Hidden/blurred/backgrounded/covered screens close the data gate too.
++      // Blur remains live; hidden/backgrounded/covered screens close data.
+       await _pump(tester, probe.build());
+       expect(probe.dataVisible, isTrue);
+       _blur(container);
+       await tester.pump();
+-      expect(probe.dataVisible, isFalse);
+-      expect(probe.dataListenable!.value, isFalse);
++      expect(probe.dataVisible, isTrue);
++      expect(probe.dataListenable!.value, isTrue);
+ 
+       _focus(container);
+       await tester.pump();

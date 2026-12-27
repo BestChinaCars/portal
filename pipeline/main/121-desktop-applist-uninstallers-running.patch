@@ -1,0 +1,471 @@
+diff --git a/lib/plugins/desktop_packages.dart b/lib/plugins/desktop_packages.dart
+index b8c1ea4b..232f5be5 100644
+--- a/lib/plugins/desktop_packages.dart
++++ b/lib/plugins/desktop_packages.dart
+@@ -10,11 +10,10 @@ import 'package:path/path.dart' as p;
+ 
+ typedef _IconSource = ({String source, int index});
+ 
+-/// Installed desktop applications, discovered via Spotlight on
+-/// macOS, the registry through PowerShell on Windows, and `.desktop` files on
+-/// Linux. `packageName` carries the name the engine matches with
+-/// PROCESS-NAME — the executable basename — so a picked app is also the rule
+-/// it becomes.
++/// Desktop applications from installed metadata and running processes.
++/// Spotlight and NSWorkspace serve macOS, the registry and Get-Process serve
++/// Windows, and `.desktop` files and `/proc` serve Linux. `packageName` is the
++/// executable basename matched by the engine's PROCESS-NAME rule.
+ class DesktopPackages {
+   DesktopPackages._internal();
+ 
+@@ -69,15 +68,39 @@ class DesktopPackages {
+ 
+   Future<List<Package>> getPackages() async {
+     try {
+-      if (system.isMacOS) return _sortByName(await listMacOSApps());
++      if (system.isMacOS) {
++        List<Package> installed;
++        try {
++          installed = await listMacOSApps();
++        } catch (_) {
++          installed = [];
++        }
++        final running = await listMacOSRunningApps();
++        return _sortByName(_mergeApps(installed, running));
++      }
+       if (system.isWindows) return _sortByName(await listWindowsApps());
+-      if (system.isLinux) return _sortByName(_listLinuxApps());
++      if (system.isLinux) {
++        return _sortByName(
++          _mergeApps(_listLinuxApps(), listLinuxRunningApps()),
++        );
++      }
+     } catch (_) {
+       commonPrint.log('desktop app listing failed', logLevel: LogLevel.warning);
+     }
+     return [];
+   }
+ 
++  static List<Package> _mergeApps(
++    List<Package> installed,
++    List<Package> running,
++  ) {
++    final packages = <String, Package>{};
++    for (final app in [...installed, ...running]) {
++      packages.putIfAbsent(app.packageName, () => app);
++    }
++    return packages.values.toList();
++  }
++
+   static List<Package> _sortByName(List<Package> packages) {
+     final sorted = [...packages];
+     sorted.sort(
+@@ -130,6 +153,41 @@ class DesktopPackages {
+     return package;
+   }
+ 
++  @visibleForTesting
++  Future<List<Package>> listMacOSRunningApps() async {
++    final List<dynamic> entries;
++    try {
++      entries = await _channel.invokeListMethod<dynamic>('listRunning') ?? [];
++    } catch (_) {
++      // Older hosts may not have this method; preserve the installed list.
++      return [];
++    }
++    final apps = <Package>[];
++    for (final entry in entries.whereType<Map>()) {
++      final exe = entry['exe'];
++      if (exe is! String || exe.isEmpty || exe.contains('/')) continue;
++      final bundle = entry['bundle'];
++      final app = Package(
++        packageName: exe,
++        label: entry['name'] is String && (entry['name'] as String).isNotEmpty
++            ? entry['name'] as String
++            : exe,
++        system:
++            bundle is String &&
++            (bundle.startsWith('/System/') || bundle.startsWith('/Library/')),
++        internet: true,
++        lastUpdateTime: 0,
++      );
++      if (bundle is String &&
++          bundle.startsWith('/') &&
++          bundle.endsWith('.app')) {
++        _sources[app] = (source: bundle, index: 0);
++      }
++      apps.add(app);
++    }
++    return apps;
++  }
++
+   /// The executable name an app's processes run as, from its Info.plist —
+   /// the exact string PROCESS-NAME matches.
+   Future<String> _macOSExecutable(String appPath) async {
+@@ -176,6 +234,17 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
+   Get-ChildItem $paths | ForEach-Object {
+     [PSCustomObject]@{ exe = $_.PSChildName; icon = $_.GetValue('') }
+   }
++  # Include portable and currently running apps absent from Uninstall/App Paths.
++  Get-Process | ForEach-Object {
++    $processPath = $_.Path
++    if ($_.MainWindowHandle -ne 0 -or $processPath) {
++      $exeName = if ($processPath) { [IO.Path]::GetFileName($processPath) } else { "$($_.ProcessName).exe" }
++      $description = if ($processPath -and (Test-Path -LiteralPath $processPath)) {
++        try { [Diagnostics.FileVersionInfo]::GetVersionInfo($processPath).FileDescription } catch { $null }
++      }
++      [PSCustomObject]@{ exe = $exeName; name = $(if ($description) { $description } else { $_.ProcessName }); icon = $processPath; system = [bool]($processPath -and $processPath.StartsWith($env:SystemRoot + '\', [StringComparison]::OrdinalIgnoreCase)); running = $true }
++    }
++  }
+ } | ConvertTo-Json -Compress
+ ''';
+ 
+@@ -208,13 +277,17 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
+       // Keep a valid process even if the registry has only a bare filename.
+       final exe =
+           entry['exe'] ?? (path == null ? null : p.windows.basename(path));
+-      if (exe is! String || !_exeName.hasMatch(exe)) continue;
++      if (exe is! String ||
++          !_exeName.hasMatch(exe) ||
++          _windowsUninstaller.hasMatch(exe)) {
++        continue;
++      }
+       final package = packages.putIfAbsent(
+         exe.toLowerCase(),
+         () => Package(
+           packageName: exe,
+           label: entry['name'] is String ? entry['name'] : exe,
+-          system: false,
++          system: entry['system'] == true,
+           internet: true,
+           lastUpdateTime: 0,
+         ),
+@@ -231,6 +304,10 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
+     return packages.values.toList();
+   }
+ 
++  static final _windowsUninstaller = RegExp(
++    r'^(?:unins\d+|uninstall)\.exe$',
++    caseSensitive: false,
++  );
+   static final _exeName = RegExp(
+     r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
+     caseSensitive: false,
+@@ -242,7 +319,55 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
+   );
+   static final _localPath = RegExp(r'^[A-Za-z]:[\\/][^:]+$');
+ 
+-  // ---- Linux: .desktop entries, executables stripped of launch args ----
++  // ---- Linux: .desktop entries plus executables of live processes ----
++
++  @visibleForTesting
++  static List<Package> listLinuxRunningApps({String procRoot = '/proc'}) {
++    final apps = <Package>[];
++    try {
++      for (final process in Directory(
++        procRoot,
++      ).listSync().whereType<Directory>()) {
++        if (!RegExp(r'^\d+$').hasMatch(p.posix.basename(process.path))) {
++          continue;
++        }
++        try {
++          final executable = Link(
++            '${process.path}/exe',
++          ).resolveSymbolicLinksSync();
++          final app = parseLinuxRunningExecutable(executable);
++          if (app != null) apps.add(app);
++        } on FileSystemException {
++          // Processes exit while the list is read, and some are inaccessible.
++        }
++      }
++    } on FileSystemException {
++      // Preserve the installed list if /proc is unavailable.
++    }
++    return apps;
++  }
++
++  @visibleForTesting
++  static Package? parseLinuxRunningExecutable(String path) {
++    if (!path.startsWith('/') ||
++        path.startsWith('/proc/') ||
++        path.startsWith('/usr/lib/systemd/') ||
++        path.startsWith('/usr/sbin/') ||
++        p.posix.split(path).contains('..')) {
++      return null;
++    }
++    final name = p.posix.basename(path);
++    if (name.isEmpty || name == 'exe' || name.endsWith(' (deleted)')) {
++      return null;
++    }
++    return Package(
++      packageName: name,
++      label: name,
++      system: path.startsWith('/usr/') || path.startsWith('/bin/'),
++      internet: true,
++      lastUpdateTime: 0,
++    );
++  }
+ 
+   static List<Package> _listLinuxApps() {
+     final dirs = [
+diff --git a/macos/Runner/MainFlutterWindow.swift b/macos/Runner/MainFlutterWindow.swift
+index 98211ad2..fc99cf3d 100755
+--- a/macos/Runner/MainFlutterWindow.swift
++++ b/macos/Runner/MainFlutterWindow.swift
+@@ -42,6 +42,17 @@ private func registerDesktopIcons(_ messenger: FlutterBinaryMessenger) {
+     let queue = DispatchQueue(label: name, qos: .userInitiated)
+     FlutterMethodChannel(name: name, binaryMessenger: messenger)
+         .setMethodCallHandler { call, result in
++            if call.method == "listRunning" {
++                let apps: [[String: String]] = NSWorkspace.shared.runningApplications.compactMap { app in
++                    guard let executable = app.executableURL?.lastPathComponent,
++                          !executable.isEmpty,
++                          app.activationPolicy == .regular || app.bundleURL != nil else { return nil }
++                    return ["exe": executable,
++                            "name": app.localizedName ?? executable,
++                            "bundle": app.bundleURL?.path ?? ""]
++                }
++                return result(apps)
++            }
+             guard call.method == "load" else { return result(FlutterMethodNotImplemented) }
+             guard let args = call.arguments as? [String: Any],
+                   let path = args["source"] as? String else { return result(nil) }
+diff --git a/test/plugins/desktop_packages_test.dart b/test/plugins/desktop_packages_test.dart
+index a01c2483..857af33d 100644
+--- a/test/plugins/desktop_packages_test.dart
++++ b/test/plugins/desktop_packages_test.dart
+@@ -29,6 +29,67 @@ void main() {
+   });
+ 
+   group('macOS listing', () {
++    test(
++      'includes running bundles not found by Spotlight and keeps installed icons',
++      () async {
++        messenger.setMockMethodCallHandler(channel, (call) async {
++          calls.add(call);
++          if (call.method == 'listRunning') {
++            return [
++              {
++                'exe': 'Editor',
++                'name': 'Open Editor',
++                'bundle': '/Applications/Editor.app',
++              },
++              {
++                'exe': 'Portable',
++                'name': 'Portable App',
++                'bundle': '/Volumes/Apps/Portable.app',
++              },
++              {
++                'exe': '',
++                'name': 'Invalid',
++                'bundle': '/Volumes/Apps/Invalid.app',
++              },
++            ];
++          }
++          return null;
++        });
++        desktopPackages.runProcess = (executable, args) async {
++          if (executable == '/usr/bin/mdfind') {
++            return ProcessResult(1, 0, '/Applications/Editor.app\x00', '');
++          }
++          return ProcessResult(2, 0, 'Editor\n', '');
++        };
++        final packages = await desktopPackages.getPackages();
++        expect(packages.map((p) => p.packageName), ['Editor', 'Portable']);
++        expect(packages.map((p) => p.label), ['Editor', 'Portable App']);
++        await desktopPackages.iconFor(packages.last);
++        expect(calls.map((call) => call.method), contains('listRunning'));
++        expect(calls.last.arguments['source'], '/Volumes/Apps/Portable.app');
++      },
++      skip: !Platform.isMacOS,
++    );
++
++    test('still lists running apps when Spotlight fails', () async {
++      messenger.setMockMethodCallHandler(channel, (call) async {
++        if (call.method == 'listRunning') {
++          return [
++            {
++              'exe': 'Portable',
++              'name': 'Portable',
++              'bundle': '/Applications/Portable.app',
++            },
++          ];
++        }
++        return null;
++      });
++      desktopPackages.runProcess = (executable, args) async =>
++          throw const ProcessException('mdfind', []);
++      final packages = await desktopPackages.getPackages();
++      expect(packages.map((p) => p.packageName), ['Portable']);
++    }, skip: !Platform.isMacOS);
++
+     test('resolves each bundle separately from its executable', () async {
+       const bundles = [
+         "/Fixture/App's Folder/Editor.app",
+@@ -98,17 +159,21 @@ function Get-ChildItem {
+   [PSCustomObject]@{ PSChildName = 'Viewer.exe' } |
+     Add-Member -MemberType ScriptMethod -Name GetValue -Value { 'C:\Apps\View.exe' } -PassThru
+ }
++function Get-Process {
++  [PSCustomObject]@{ ProcessName = 'Portable'; Path = 'D:\Portable\Portable.exe'; MainWindowHandle = 123 }
++}
+ ''';
+       desktopPackages.runProcess = (command, args) =>
+           runProcess(command, [...args.take(3), '$fixture\n${args.last}']);
+       final packages = await desktopPackages.listWindowsApps();
+-      expect(packages.map((p) => p.label), ['Чат', 'Viewer.exe']);
++      expect(packages.map((p) => p.label), ['Чат', 'Viewer.exe', 'Portable']);
+       for (final package in packages) {
+         await desktopPackages.iconFor(package);
+       }
+       expect(calls.map((call) => call.arguments), [
+         {'source': r'C:\Apps, Inc\Chat.exe', 'index': 1},
+         {'source': r'C:\Apps\View.exe', 'index': 0},
++        {'source': r'D:\Portable\Portable.exe', 'index': 0},
+       ]);
+     }, skip: !Platform.isWindows);
+ 
+@@ -122,6 +187,8 @@ function Get-ChildItem {
+           expect(args.take(3), ['-NoProfile', '-NonInteractive', '-Command']);
+           expect(args.last, contains('DisplayIcon'));
+           expect(args.last, contains("GetValue('')"));
++          expect(args.last, contains('Get-Process'));
++          expect(args.last, contains('MainWindowHandle'));
+           expect(args.last, isNot(contains(exe)));
+           return ProcessResult(
+             1,
+@@ -176,6 +243,85 @@ function Get-ChildItem {
+       expect(DesktopPackages.parseWindowsAppsJson(''), isEmpty);
+     });
+ 
++    test('ignores uninstallers without dropping similarly named real apps', () {
++      final packages = DesktopPackages.parseWindowsAppsJson(
++        jsonEncode([
++          {'name': 'Editor', 'icon': r'C:\Apps\Editor\unins000.exe,0'},
++          {'name': 'Chat', 'icon': r'C:\Apps\Chat\Uninstall.exe'},
++          {'exe': 'UNINS001.EXE', 'icon': r'C:\Apps\unins001.exe'},
++          {'exe': 'uninstall.exe', 'icon': r'C:\Apps\uninstall.exe'},
++          {'name': 'Editor', 'icon': r'C:\Apps\Editor\Editor.exe'},
++          {'exe': 'UninstallTool.exe', 'name': 'Uninstall Tool'},
++        ]),
++      );
++      expect(packages.map((p) => p.packageName), [
++        'Editor.exe',
++        'UninstallTool.exe',
++      ]);
++    });
++
++    test(
++      'merges running processes with installed apps by executable',
++      () async {
++        final packages = DesktopPackages.parseWindowsAppsJson(
++          jsonEncode([
++            {
++              'exe': 'Chat.exe',
++              'name': 'Installed Chat',
++              'icon': r'C:\Apps\Chat.exe',
++            },
++            {
++              'exe': 'chat.EXE',
++              'name': 'Open Chat',
++              'icon': r'C:\Apps\Chat.exe',
++              'running': true,
++            },
++            {
++              'exe': 'Portable.exe',
++              'name': 'Portable Chat',
++              'icon': r'D:\Portable\Portable.exe',
++              'running': true,
++            },
++            {'exe': 'unins000.exe', 'name': 'Uninstaller', 'running': true},
++          ]),
++        );
++        expect(packages.map((p) => p.packageName), [
++          'Chat.exe',
++          'Portable.exe',
++        ]);
++        expect(packages.map((p) => p.label), [
++          'Installed Chat',
++          'Portable Chat',
++        ]);
++        expect(jsonEncode(packages), isNot(contains(r'D:\Portable')));
++        await desktopPackages.iconFor(packages.last);
++        expect(calls.last.arguments, {
++          'source': r'D:\Portable\Portable.exe',
++          'index': 0,
++        });
++      },
++    );
++
++    test('marks Windows system processes without hiding user applications', () {
++      final packages = DesktopPackages.parseWindowsAppsJson(
++        jsonEncode([
++          {
++            'exe': 'notepad.exe',
++            'name': 'Notepad',
++            'icon': r'C:\Windows\notepad.exe',
++            'system': true,
++          },
++          {
++            'exe': 'Portable.exe',
++            'name': 'Portable',
++            'icon': r'D:\Portable\Portable.exe',
++            'system': false,
++          },
++        ]),
++      );
++      expect(packages.map((p) => p.system), [true, false]);
++    });
++
+     test('parses the PowerShell JSON payload', () {
+       final packages = DesktopPackages.parseWindowsAppsJson(
+         '[{"exe":"WeChat.exe","name":"WeChat"},'
+@@ -202,6 +348,48 @@ function Get-ChildItem {
+   });
+ 
+   group('Linux listing', () {
++    test('discovers a live portable executable from proc entries', () {
++      final fixture = Directory.systemTemp.createTempSync('desktop-proc-');
++      addTearDown(() => fixture.deleteSync(recursive: true));
++      final executable = File('${fixture.path}/Portable App');
++      executable.createSync();
++      final process = Directory('${fixture.path}/123');
++      process.createSync();
++      Link('${process.path}/exe').createSync(executable.path);
++      final noise = Directory('${fixture.path}/not-a-pid');
++      noise.createSync();
++      Link('${noise.path}/exe').createSync(executable.path);
++      final apps = DesktopPackages.listLinuxRunningApps(procRoot: fixture.path);
++      expect(apps.map((p) => p.packageName), ['Portable App']);
++    });
++
++    test(
++      'recognizes running executable paths and ignores non-app binaries',
++      () {
++        final portable = DesktopPackages.parseLinuxRunningExecutable(
++          '/home/user/Apps/Portable Chat',
++        );
++        expect(portable?.packageName, 'Portable Chat');
++        expect(portable?.label, 'Portable Chat');
++        expect(
++          DesktopPackages.parseLinuxRunningExecutable(
++            '/usr/bin/editor',
++          )?.system,
++          isTrue,
++        );
++        expect(
++          DesktopPackages.parseLinuxRunningExecutable(
++            '/usr/lib/systemd/systemd',
++          ),
++          isNull,
++        );
++        expect(
++          DesktopPackages.parseLinuxRunningExecutable('/proc/self/exe'),
++          isNull,
++        );
++      },
++    );
++
+     test(
+       'takes local image files and theme names, not launch arguments',
+       () async {

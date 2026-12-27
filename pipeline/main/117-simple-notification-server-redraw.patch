@@ -1,0 +1,86 @@
+diff --git a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
+index c74ff52f..b8aa1941 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
+@@ -122,9 +122,21 @@ internal class NotificationModule(
+                 setTextViewText(R.id.notif_server, params.server)
+                 setViewVisibility(R.id.notif_server, if (params.server.isEmpty()) View.GONE else View.VISIBLE)
+                 setTextViewText(R.id.notif_latency, if (params.pingError.isNotEmpty()) params.pingError else params.latency)
++                if (previous.pingError != params.pingError && params.pingError.isEmpty()) {
++                    // A route change can clear a red Test failure without rebuilding the card.
++                    val colors = service.theme.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
++                    try {
++                        setTextColor(R.id.notif_latency, colors.getColor(0, 0xFFFFFFFF.toInt()))
++                    } finally {
++                        colors.recycle()
++                    }
++                }
+                 setViewVisibility(R.id.notif_latency, if (params.latency.isEmpty() && params.pingError.isEmpty()) View.GONE else View.VISIBLE)
+                 setViewVisibility(R.id.notif_ping, if (params.showPing && !params.pingInFlight) View.VISIBLE else View.GONE)
+                 setViewVisibility(R.id.notif_ping_progress, if (params.showPing && params.pingInFlight) View.VISIBLE else View.GONE)
++                val stats = notificationStatsDisplay(params.stats, params.startedAtMillis)
++                setChronometer(R.id.notif_stats, stats.base, stats.format, stats.started)
++                setViewVisibility(R.id.notif_stats, if (stats.format.isNotEmpty()) View.VISIBLE else View.GONE)
+             }
+             val collapsed = RemoteViews(service.packageName, R.layout.notification_portal_compact).apply {
+                 setTextViewText(R.id.notif_compact_server, params.server.ifEmpty { APP_NAME })
+diff --git a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt
+index 31129452..e255d591 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt
+@@ -4,13 +4,17 @@ import com.follow.clashx.service.models.NotificationParams
+ 
+ internal enum class NotificationUpdateKind { FULL, CONTENT }
+ 
+-/** Only Simple-portal server, latency and Test-progress mutations reuse the custom views. */
++/** Simple-portal display changes reuse the existing notification, even with live traffic. */
+ internal fun notificationUpdateKind(before: NotificationParams, after: NotificationParams): NotificationUpdateKind =
+     if (before.filter.isEmpty() && after.filter.isEmpty() &&
+         before != after && before.copy(
+             server = after.server,
+             latency = after.latency,
+             pingInFlight = after.pingInFlight,
++            stats = after.stats,
++            // Clearing a previous Test failure while changing servers is a route update,
++            // not a reason to startForeground again. A new failure still takes the full path.
++            pingError = if (before.server != after.server && after.pingError.isEmpty()) "" else before.pingError,
+         ) == after
+     ) NotificationUpdateKind.CONTENT else NotificationUpdateKind.FULL
+ 
+diff --git a/android/tests/service/NotificationRefreshGateTest.kt b/android/tests/service/NotificationRefreshGateTest.kt
+index 37254480..fcae8a23 100644
+--- a/android/tests/service/NotificationRefreshGateTest.kt
++++ b/android/tests/service/NotificationRefreshGateTest.kt
+@@ -2,6 +2,8 @@ package com.follow.clashx.service
+ 
+ import com.follow.clashx.service.models.NotificationParams
+ import com.follow.clashx.service.modules.NotificationRefreshGate
++import com.follow.clashx.service.modules.NotificationUpdateKind
++import com.follow.clashx.service.modules.notificationUpdateKind
+ import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertNull
+ import org.junit.Test
+@@ -80,7 +82,22 @@ class NotificationRefreshGateTest {
+         assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(pingInFlight = true)))
+         assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(pingError = "failed")))
+         assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(filter = "group")))
+-        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(stats = "active")))
++        val network = first.copy(filter = "group")
++        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(network, network.copy(server = "node-b", stats = "↓ 2KB")))
++    }
++
++    @Test
++    fun `simple portal server change with traffic keeps the content-only update`() {
++        val first = NotificationParams(server = "node-a", latency = "10 ms", stats = "↓ 1KB")
++        val next = first.copy(server = "node-b", latency = "", stats = "↓ 2KB")
++        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, next))
++        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(stats = "↓ 2KB")))
++    }
++
++    @Test
++    fun `simple portal server change clears old Test error without a full rebuild`() {
++        val first = NotificationParams(server = "node-a", pingError = "failed")
++        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(server = "node-b", pingError = "")))
+     }
+ 
+     @Test

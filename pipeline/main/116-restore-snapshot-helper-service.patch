@@ -1,0 +1,217 @@
+diff --git a/test/windows_upgrade_snapshot_test.dart b/test/windows_upgrade_snapshot_test.dart
+index d921e20f..0bcf2565 100644
+--- a/test/windows_upgrade_snapshot_test.dart
++++ b/test/windows_upgrade_snapshot_test.dart
+@@ -53,12 +53,126 @@ void main() {
+       },
+     );
+ 
++    test('restore retires the Helper before moving the failed installation', () {
++      final restore = File('windows/packaging/exe/restore_snapshot.ps1').readAsStringSync();
++      final verified = restore.indexOf('Snapshot file hash mismatch');
++      final helperStop = restore.indexOf('sc.exe stop PortalHelperService');
++      final helperDelete = restore.indexOf('sc.exe delete PortalHelperService');
++      final move = restore.indexOf('Move-Item -LiteralPath \$source');
++      expect(restore, contains('Get-CimInstance -ClassName Win32_Service'));
++      expect(restore, contains('PortalHelperService belongs to another installation'));
++      expect(restore, contains('sc.exe create PortalHelperService binPath='));
++      expect(verified, greaterThanOrEqualTo(0));
++      expect(helperStop, greaterThan(verified));
++      expect(helperDelete, greaterThan(helperStop));
++      expect(move, greaterThan(helperDelete));
++    });
++
+     group('PowerShell snapshot execution', () {
+       late Directory root;
+ 
+       setUp(() => root = scratchTempDir('upgrade_snapshot'));
+       tearDown(() => trashDir(root));
+ 
++      test(
++        'removes an installed running Helper before moving the failed upgrade',
++        () async {
++          final source = Directory(p.join(root.path, 'Portal'))
++            ..createSync(recursive: true);
++          File(p.join(source.path, 'PortalHelperService.exe'))
++              .writeAsStringSync('failed-upgrade-helper');
++          final vault = Directory(p.join(root.path, 'vault'))
++            ..createSync(recursive: true);
++          Directory(p.join(vault.path, 'files')).createSync();
++          File(p.join(vault.path, 'uninstall.reg')).writeAsStringSync('saved');
++          File(p.join(vault.path, 'COMPLETE.txt')).writeAsStringSync(
++            'Source=${source.path}\nService=PreviousHelperService\n',
++          );
++          File(p.join(vault.path, 'manifest.json'))
++              .writeAsStringSync('{"files":[]}');
++
++          // A fake SCM holds the installation until the Helper has both
++          // stopped and been removed. The Move-Item shim performs the real
++          // rename, then interrupts the unrelated registry/ACL restore work.
++          final harness = File(p.join(root.path, 'restore-harness.ps1'));
++          harness.writeAsStringSync(r'''
++param([string]$RestoreScript, [string]$Vault)
++$script:helperPresent = $true
++$script:helperStatus = 'Running'
++$script:actions = @()
++function Get-Service {
++  [CmdletBinding()]
++  param([string]$Name)
++  if ($Name -eq 'PortalHelperService' -and $script:helperPresent) {
++    return [pscustomobject]@{ Status = $script:helperStatus }
++  }
++  return $null
++}
++function Get-CimInstance {
++  [CmdletBinding()]
++  param([string]$ClassName, [string]$Filter)
++  return [pscustomobject]@{
++    PathName = '"' + (Join-Path (Split-Path $Vault -Parent) 'Portal\PortalHelperService.exe') + '"'
++  }
++}
++function sc.exe {
++  param([string]$Action, [string]$Name)
++  if ($Name -ne 'PortalHelperService') { return }
++  $script:actions += $Action
++  if ($Action -eq 'stop') { $script:helperStatus = 'Stopped' }
++  if ($Action -eq 'delete' -and $script:helperStatus -eq 'Stopped') {
++    $script:helperPresent = $false
++  }
++}
++function Move-Item {
++  [CmdletBinding()]
++  param([string]$LiteralPath, [string]$Destination)
++  if ($script:helperPresent) {
++    throw [IO.IOException]::new('Helper still holds the install directory')
++  }
++  Microsoft.PowerShell.Management\Move-Item -LiteralPath $LiteralPath -Destination $Destination -ErrorAction Stop
++  throw 'TEST_MOVE_SUCCEEDED'
++}
++try {
++  . $RestoreScript -Vault $Vault
++  throw 'Restore unexpectedly bypassed Move-Item'
++} catch {
++  if ($_.Exception.Message -ne 'TEST_MOVE_SUCCEEDED') { throw }
++}
++if (($script:actions -join ',') -ne 'config,stop,delete') {
++  throw "Unexpected Helper actions: $($script:actions -join ',')"
++}
++if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
++  throw 'Restore unexpectedly completed'
++}
++'helper-stopped-removed-before-move'
++''');
++          final result = await Process.run('powershell.exe', [
++            '-NoProfile',
++            '-NonInteractive',
++            '-ExecutionPolicy',
++            'Bypass',
++            '-File',
++            harness.path,
++            '-RestoreScript',
++            File('windows/packaging/exe/restore_snapshot.ps1').absolute.path,
++            '-Vault',
++            vault.path,
++          ]);
++          expect(result.exitCode, 0,
++              reason: 'stdout: ${result.stdout}\nstderr: ${result.stderr}');
++          expect('${result.stdout}', contains('helper-stopped-removed-before-move'));
++          expect(source.existsSync(), isFalse);
++          expect(
++            source.parent.listSync().whereType<Directory>().where(
++              (dir) => p.basename(dir.path).startsWith('Portal.failed-upgrade-'),
++            ),
++            hasLength(1),
++          );
++        },
++        skip: !Platform.isWindows,
++      );
++
+       test(
+         'snapshots a same-AppId HKLM installation with spaces and trailing backslash in Source',
+         () async {
+diff --git a/windows/packaging/exe/restore_snapshot.ps1 b/windows/packaging/exe/restore_snapshot.ps1
+index b1064c46..36e1e345 100644
+--- a/windows/packaging/exe/restore_snapshot.ps1
++++ b/windows/packaging/exe/restore_snapshot.ps1
+@@ -99,16 +99,77 @@ foreach ($entry in $manifestFiles) {
+ 
+ # Run this as administrator with Portal closed. Keep the replaced installation
+ # next to its original path; never delete it as part of rollback.
++$suffix = Get-Date -Format 'yyyyMMddHHmmss'
++$replaced = "$source.failed-upgrade-$suffix"
++if (Test-Path -LiteralPath $replaced) { throw 'Rollback destination already exists' }
++# The installer only touches services owned by {app}; rollback must not
++# delete (or stop) a same-named service from a different installation.
++$helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
++if ($null -ne $helper) {
++  $helperInfo = Get-CimInstance -ClassName Win32_Service -Filter "Name = 'PortalHelperService'" -ErrorAction Stop
++  $imagePath = if ($helperInfo.PathName -match '^\s*"([^"]+)"') {
++    $Matches[1]
++  } elseif ($helperInfo.PathName -match '^\s*(.+?\.exe)(?:\s|$)') {
++    $Matches[1]
++  } else { '' }
++  $imagePath = [Environment]::ExpandEnvironmentVariables($imagePath)
++  if (-not $imagePath.StartsWith(($source + '\'), [StringComparison]::OrdinalIgnoreCase)) {
++    throw 'PortalHelperService belongs to another installation'
++  }
++}
+ Invoke-Quiet { & sc.exe stop $service }
+ for ($attempt = 0; $attempt -lt 50; $attempt++) {
+   $svc = Get-Service -Name $service -ErrorAction SilentlyContinue
+   if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
+   Start-Sleep -Milliseconds 100
+ }
+-$suffix = Get-Date -Format 'yyyyMMddHHmmss'
+-$replaced = "$source.failed-upgrade-$suffix"
+-if (Test-Path -LiteralPath $replaced) { throw 'Rollback destination already exists' }
+-if (Test-Path -LiteralPath $source) { Move-Item -LiteralPath $source -Destination $replaced -ErrorAction Stop }
++
++# A failed upgrade may have installed a new Helper even when COMPLETE.txt
++# describes an older service. It can hold files inside $source open during the
++# rename. Disable it first to prevent SCM recovery from starting it again.
++if ($null -ne $helper) {
++  if ($helper.Status -ne 'Stopped') {
++    Invoke-Quiet { & sc.exe config PortalHelperService start= disabled }
++    Invoke-Quiet { & sc.exe stop PortalHelperService }
++    for ($attempt = 0; $attempt -lt 50; $attempt++) {
++      $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
++      if ($null -eq $helper -or $helper.Status -eq 'Stopped') { break }
++      Start-Sleep -Milliseconds 100
++    }
++    if ($null -ne $helper -and $helper.Status -ne 'Stopped') {
++      throw 'PortalHelperService did not stop before rollback'
++    }
++  }
++  Invoke-Quiet { & sc.exe delete PortalHelperService }
++  for ($attempt = 0; $attempt -lt 50; $attempt++) {
++    $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
++    if ($null -eq $helper) { break }
++    Start-Sleep -Milliseconds 100
++  }
++  if ($null -ne $helper) { throw 'PortalHelperService was not removed before rollback' }
++}
++
++try {
++  if (Test-Path -LiteralPath $source) { Move-Item -LiteralPath $source -Destination $replaced -ErrorAction Stop }
++} catch {
++  # If the rename failed, the failed upgrade still owns $source. Re-register
++  # its Helper best-effort so an unsuccessful rollback does not strand it.
++  if ((Test-Path -LiteralPath $source) -and $null -ne $helperInfo -and
++      $null -eq (Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue)) {
++    $serviceExport = Join-Path $Vault 'service.reg'
++    if ($service -eq 'PortalHelperService' -and (Test-Path -LiteralPath $serviceExport -PathType Leaf)) {
++      Invoke-Quiet { & $regExe import $serviceExport }
++    } else {
++      $startup = switch ($helperInfo.StartMode) {
++        'Auto' { 'auto' }
++        'Disabled' { 'disabled' }
++        default { 'demand' }
++      }
++      Invoke-Quiet { & sc.exe create PortalHelperService binPath= $helperInfo.PathName start= $startup }
++    }
++  }
++  throw
++}
+ New-Item -ItemType Directory -Path $source -ErrorAction Stop | Out-Null
+ & robocopy.exe $files $source /E /COPY:DATS /DCOPY:DAT /R:0 /W:0 /XJ /XJD /XJF |
+   Out-File -LiteralPath (Join-Path $Vault 'restore-copy.log') -Encoding UTF8

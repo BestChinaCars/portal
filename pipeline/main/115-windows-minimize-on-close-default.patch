@@ -1,0 +1,106 @@
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 81f1502a..2f312181 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -444,8 +444,18 @@ abstract class AppSettingProps with _$AppSettingProps {
+     String? appliedHeadersUpdate,
+   }) = _AppSettingProps;
+ 
+-  factory AppSettingProps.fromJson(Map<String, Object?> json) =>
+-      _applyAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
++  factory AppSettingProps.fromJson(
++    Map<String, Object?> json, {
++    bool? isWindows,
++  }) {
++    final parsed = _$AppSettingPropsFromJson(json);
++    return _applyAutoPingPolicy(
++      json,
++      json.containsKey('minimizeOnExit')
++          ? parsed
++          : parsed.copyWith(minimizeOnExit: isWindows ?? system.isWindows),
++    );
++  }
+ 
+   factory AppSettingProps.safeFromJson(Map<String, Object?>? json) {
+     if (json == null) {
+@@ -460,9 +470,11 @@ const autoPingPolicyVersion = 1;
+ /// The settings a fresh install starts with on this platform.
+ ///
+ /// The compile-time defaults are the stationary TV/desktop 120 s; an Android
+-/// phone starts at 600 s in both cores.
++/// phone starts at 600 s in both cores. Only Windows hides to the tray on close
++/// by default; a saved minimizeOnExit value always takes precedence.
+ AppSettingProps defaultPlatformAppSettingProps({
+   List<DashboardWidget>? dashboardWidgets,
++  bool? isWindows,
+ }) {
+   final seconds = autoPingDefaultSeconds(
+     mobile: system.isMobile,
+@@ -472,6 +484,7 @@ AppSettingProps defaultPlatformAppSettingProps({
+     dashboardWidgets: dashboardWidgets ?? defaultDashboardWidgets,
+     portalPingRulesInterval: seconds,
+     portalPingXrayInterval: seconds,
++    minimizeOnExit: isWindows ?? system.isWindows,
+   );
+ }
+ 
+diff --git a/test/models/config_test.dart b/test/models/config_test.dart
+index 62fee10a..fa6882eb 100644
+--- a/test/models/config_test.dart
++++ b/test/models/config_test.dart
+@@ -117,6 +117,55 @@ void main() {
+   });
+ 
+   group('AppSettingProps JSON round-trip', () {
++    test('Windows starts with minimize on close enabled', () {
++      expect(
++        defaultPlatformAppSettingProps(isWindows: true).minimizeOnExit,
++        isTrue,
++      );
++      expect(
++        AppSettingProps.fromJson({}, isWindows: true).minimizeOnExit,
++        isTrue,
++      );
++      expect(
++        Config.realFromJson(null).appSettingProps.minimizeOnExit,
++        Platform.isWindows,
++      );
++    });
++
++    test('non-Windows platforms still default to closing', () {
++      expect(
++        defaultPlatformAppSettingProps(isWindows: false).minimizeOnExit,
++        isFalse,
++      );
++      expect(
++        AppSettingProps.fromJson({}, isWindows: false).minimizeOnExit,
++        isFalse,
++      );
++    });
++
++    test('saved minimize on close choice wins on every platform', () {
++      for (final windows in [true, false]) {
++        for (final saved in [true, false]) {
++          final json = {'minimizeOnExit': saved};
++          expect(
++            AppSettingProps.fromJson(json, isWindows: windows).minimizeOnExit,
++            saved,
++            reason: 'windows=$windows saved=$saved',
++          );
++          expect(
++            AppSettingProps.fromJson(json).toJson()['minimizeOnExit'],
++            saved,
++          );
++        }
++      }
++      expect(
++        Config.realFromJson({
++          'appSettingProps': {'minimizeOnExit': false},
++        }).appSettingProps.minimizeOnExit,
++        isFalse,
++      );
++    });
++
+     test('default values survive round-trip', () {
+       const props = AppSettingProps();
+       final restored = roundTrip(

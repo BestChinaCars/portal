@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "9848c81fe8f29b8b429faf27acecd587dbb3f595",
+ "product_tree": "dbedd06d8a7397592478670b40a481bba7954527",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -657,7 +657,7 @@
   },
   {
    "file": "39-tile-drag-quick-settings-guide.patch",
-   "title": "Drag the \u041f tile upward in the Quick Settings guide",
+   "title": "Drag the П tile upward in the Quick Settings guide",
    "id": "tile-drag-quick-settings-guide",
    "sha256": "ef059fd2eb2498cf18d68950a8f8ed514aee6344f5ac4b405500cd750fd58af4",
    "bytes": 21808,
@@ -2064,7 +2064,7 @@
    "id": "visual-lifecycle-gates",
    "file": "99-visual-lifecycle-gates.patch",
    "title": "Dashboard visuals, polling and the tour follow timer stop while the UI is hidden",
-   "requirement": "R-MAIN-035: gate dashboard visual effects, active polling and the tutorial follow timer on actual foreground and window visibility \u2014 Android Activity resumed, desktop window visible and focused \u2014 so hidden, minimized or blurred UI mounts no tickers and runs no polls; register the two new dashboard view files in the lint baseline.",
+   "requirement": "R-MAIN-035: gate dashboard visual effects, active polling and the tutorial follow timer on actual foreground and window visibility — Android Activity resumed, desktop window visible and focused — so hidden, minimized or blurred UI mounts no tickers and runs no polls; register the two new dashboard view files in the lint baseline.",
    "paths": [
     "lib/pages/home.dart",
     "lib/providers/action.dart",
@@ -2110,7 +2110,7 @@
    "id": "dashboard-xray-ping-checklist",
    "file": "100-dashboard-xray-ping-checklist.patch",
    "title": "Dashboard focus/card fixes, Xray sweep budget, Motorola ping history and TV gateway focus",
-   "requirement": "R-MAIN-037: complete the owner 0.8.01 checklist fixes on the integrated tree \u2014 filter focus toggles off, no group icon in the Network portal centre, TV D-pad skips cards and returns to the gateway, Xray whole-list sweep shares one 120 s budget so every visible row gets a value or honest timeout, Motorola three-slot ping history keeps its applied scope and identity.",
+   "requirement": "R-MAIN-037: complete the owner 0.8.01 checklist fixes on the integrated tree — filter focus toggles off, no group icon in the Network portal centre, TV D-pad skips cards and returns to the gateway, Xray whole-list sweep shares one 120 s budget so every visible row gets a value or honest timeout, Motorola three-slot ping history keeps its applied scope and identity.",
    "paths": [
     "android/app/src/main/kotlin/com/follow/clashx/models/State.kt",
     "android/tests/app/ServiceStateMachineTest.kt",
@@ -2142,7 +2142,7 @@
    "id": "dashboard-side-bus-sky-notification",
    "file": "101-dashboard-side-bus-sky-notification.patch",
    "title": "Side bus, portal sky motion, notification screen-interactive gate, focus rim, route country, header readout",
-   "requirement": "R-MAIN-039: owner 0.8.01 defect fixes on the installed 319 \u2014 the edge bus with one wire per filter card into the corner buttons, planets leaving past the rim without shrinking and no survivor jump, nebulae visibly drifting, notification ping refreshing while the screen is interactive, a persistent focus rim, route country/flag from the actually selected outbound, and the connections button restored with DIRECT and its rate beside it.",
+   "requirement": "R-MAIN-039: owner 0.8.01 defect fixes on the installed 319 — the edge bus with one wire per filter card into the corner buttons, planets leaving past the rim without shrinking and no survivor jump, nebulae visibly drifting, notification ping refreshing while the screen is interactive, a persistent focus rim, route country/flag from the actually selected outbound, and the connections button restored with DIRECT and its rate beside it.",
    "paths": [
     "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
     "android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt",
@@ -2172,7 +2172,7 @@
    "id": "corner-bus-direction",
    "file": "102-corner-bus-direction.patch",
    "title": "Corner buttons flush at screen edges, vertical bus entry, no top sprouts, traffic-driven ball direction",
-   "requirement": "R-MAIN-041: owner 0.8.01 correction \u2014 gear and subscriptions buttons strictly in the screen corners, every bus wire enters its corner button vertically from below, upward sprouts from apps and connections buttons removed, packets roll only with the heavier direction.",
+   "requirement": "R-MAIN-041: owner 0.8.01 correction — gear and subscriptions buttons strictly in the screen corners, every bus wire enters its corner button vertically from below, upward sprouts from apps and connections buttons removed, packets roll only with the heavier direction.",
    "paths": [
     "lib/views/dashboard/hero.dart",
     "lib/views/dashboard/portal_direct_bus.dart",
@@ -2189,7 +2189,7 @@
    "id": "cards-direct-edge-wires",
    "file": "103-cards-direct-edge-wires.patch",
    "title": "5-card budget, single aggregated DIRECT card bottom-right, edge wires, common flow direction",
-   "requirement": "R-MAIN-043: owner correction 26 Dec 23:56/23:57 \u2014 at most five cards in the left column with overflow on the right above one aggregated DIRECT card bottom-right (a row per DIRECT service, total DIRECT rate); wires plug straight into the screen border, none into the header buttons and none at the top; download runs portal->card->wall, upload wall->card->portal; the plan card follows the shorter circuit.",
+   "requirement": "R-MAIN-043: owner correction 26 Dec 23:56/23:57 — at most five cards in the left column with overflow on the right above one aggregated DIRECT card bottom-right (a row per DIRECT service, total DIRECT rate); wires plug straight into the screen border, none into the header buttons and none at the top; download runs portal->card->wall, upload wall->card->portal; the plan card follows the shorter circuit.",
    "paths": [
     "lib/views/dashboard/hero.dart",
     "lib/views/dashboard/portal_direct_bus.dart",
@@ -2210,7 +2210,7 @@
    "id": "wifi-suspended-glyph",
    "file": "104-wifi-suspended-glyph.patch",
    "title": "Wi-Fi off glyph over the portal when the tunnel is suspended on an excluded network",
-   "requirement": "R-MAIN-045: owner regression report 27 Dec 00:48 \u2014 when the owner starts the portal while the phone is on a Wi-Fi network listed in the exceptions, the portal must show the Wi-Fi off glyph over it again (the suspended branch now precedes the connected-route-mark branch in the gateway core).",
+   "requirement": "R-MAIN-045: owner regression report 27 Dec 00:48 — when the owner starts the portal while the phone is on a Wi-Fi network listed in the exceptions, the portal must show the Wi-Fi off glyph over it again (the suspended branch now precedes the connected-route-mark branch in the gateway core).",
    "paths": [
     "lib/views/dashboard/portal_gateway.dart",
     "test/views/dashboard/portal_gateway_ticker_test.dart"
@@ -2222,7 +2222,7 @@
    "id": "polish-focus-suspend",
    "file": "105-polish-focus-suspend.patch",
    "title": "DIRECT footer, two-way card/chip focus, rounded wire corners, bolder session counter, suspended blur",
-   "requirement": "R-MAIN-047: owner final 0.8.01 edits of 27 Dec 00:55-01:04 \u2014 DIRECT card: Direct caption at the bottom with the sole aggregate kB/s opposite, no per-service rates; card tap selects its chip and a chip tap selects its card, blank tap clears both (TV cards stay inert); connection-line corners slightly rounded; the portal KB/MB session counter in a heavier, bolder face; a suspended tunnel blurs the portal over the Wi-Fi off glyph.",
+   "requirement": "R-MAIN-047: owner final 0.8.01 edits of 27 Dec 00:55-01:04 — DIRECT card: Direct caption at the bottom with the sole aggregate kB/s opposite, no per-service rates; card tap selects its chip and a chip tap selects its card, blank tap clears both (TV cards stay inert); connection-line corners slightly rounded; the portal KB/MB session counter in a heavier, bolder face; a suspended tunnel blurs the portal over the Wi-Fi off glyph.",
    "paths": [
     "lib/views/dashboard/portal_controls.dart",
     "lib/views/dashboard/portal_direct_bus.dart",
@@ -2240,7 +2240,7 @@
    "id": "suspend-resume-stars-scroll",
    "file": "106-suspend-resume-stars-scroll.patch",
    "title": "Park keeps the run and auto-resumes on leaving an excluded SSID; stars escape the portal rim; card tap reveals its filter chip",
-   "requirement": "R-MAIN-049: owner 27 Dec \u2014 excluded SSID park must not end the run so leaving the network resumes automatically; at least 50% of portal stars leave the portal frame instead of fading at its edge; tapping a card scrolls the filter strip to the matching chip.",
+   "requirement": "R-MAIN-049: owner 27 Dec — excluded SSID park must not end the run so leaving the network resumes automatically; at least 50% of portal stars leave the portal frame instead of fading at its edge; tapping a card scrolls the filter strip to the matching chip.",
    "paths": [
     "lib/providers/actions/setup.dart",
     "lib/views/dashboard/portal_controls.dart",
@@ -2319,7 +2319,7 @@
    "id": "dns-defaults-about-link",
    "file": "109-dns-defaults-about-link.patch",
    "title": "DNS fake-ip-filter defaults match the core spelling; About links the Portal repository again",
-   "requirement": "R-MAIN-055: owner 27 Dec 02:36 \u2014 model defaults fixed (msftncsi) and the About page shows the github.com/saved-j/portal link again.",
+   "requirement": "R-MAIN-055: owner 27 Dec 02:36 — model defaults fixed (msftncsi) and the About page shows the github.com/saved-j/portal link again.",
    "paths": [
     "lib/models/clash_config.dart",
     "lib/models/generated/clash_config.freezed.dart",
@@ -2350,7 +2350,7 @@
    "id": "space-restyle-auto-editor-shade-xray-traffic",
    "file": "111-space-restyle-auto-editor-shade-xray-traffic.patch",
    "title": "Portal Space keeps the Classic layout (style only), AUTO exclusion rows update live, Xray shade Test keeps its spinner and updates in place, Xray traffic accounting",
-   "requirement": "R-MAIN-059: owner 27 Dec 03:06-03:18 \u2014 Space = Classic layout with style only; AUTO exclusion editor live feedback; Xray shade Test feedback + in-place notification update; Xray-mode traffic counter.",
+   "requirement": "R-MAIN-059: owner 27 Dec 03:06-03:18 — Space = Classic layout with style only; AUTO exclusion editor live feedback; Xray shade Test feedback + in-place notification update; Xray-mode traffic counter.",
    "paths": [
     "android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt",
     "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
@@ -2411,7 +2411,7 @@
    "id": "space-styles",
    "file": "113-space-styles.patch",
    "title": "Portal Space palette styles + stage/hero/controls/auto-fastest/shader tweaks (owner Portal-Space.patch)",
-   "requirement": "R-MAIN-063: owner 27 Dec 04:44 \u2014 apply Portal-Space.patch (PortalPalette.dashboard + 5 build-time styles) to the 0.8.01 release for all platforms.",
+   "requirement": "R-MAIN-063: owner 27 Dec 04:44 — apply Portal-Space.patch (PortalPalette.dashboard + 5 build-time styles) to the 0.8.01 release for all platforms.",
    "paths": [
     "lib/manager/theme_manager.dart",
     "lib/ui/portal_palette.dart",
@@ -2423,6 +2423,175 @@
    ],
    "sha256": "2b6c91d92f0392e34f939e8383901ad05ebb5d87a219e5e8c22174d2460fc02a",
    "bytes": 20899
+  },
+  {
+   "id": "space-handoff-332",
+   "file": "114-space-handoff-332.patch",
+   "title": "Portal Space handoff 332: landmarks/scenery/parallax/SpaceTilt, header title removed, Space default theme, parallax toggle in the theme row",
+   "requirement": "R-MAIN-065: owner Portal-Handoff.zip (27 Dec 16:20) — apply Portal-332 visual handoff, remove profile title, Space default, parallax toggle in theme row.",
+   "paths": [
+    "android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/SpaceTilt.kt",
+    "docs/benchmarks/portal-energy-332-compare.md",
+    "lib/common/migration.dart",
+    "lib/common/task.dart",
+    "lib/models/config.dart",
+    "lib/models/generated/config.g.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_landmarks.dart",
+    "lib/views/dashboard/portal_parallax.dart",
+    "lib/views/dashboard/portal_scenery.dart",
+    "lib/views/dashboard/portal_stage.dart",
+    "lib/views/theme.dart",
+    "test/common/migration_test.dart",
+    "test/views/dashboard/portal_space_stage_test.dart",
+    "tool/energy_compare_analyze.py",
+    "tool/energy_compare_sample.py"
+   ],
+   "sha256": "c5ad7bd69e88a9a08b873f56848a1e0a4afb0128e94a5befd12afa6ad49329cd",
+   "bytes": 109221
+  },
+  {
+   "id": "windows-minimize-on-close-default",
+   "file": "115-windows-minimize-on-close-default.patch",
+   "title": "Windows: close action minimizes to tray by default",
+   "requirement": "R-MAIN-066: owner 27 Dec — Windows minimize-to-tray on close default ON, saved choice preserved.",
+   "paths": [
+    "lib/models/config.dart",
+    "test/models/config_test.dart"
+   ],
+   "sha256": "25f434b16229d1a0b79349d1ea32a5587799523170dfa24e4c680eec43e9afb7",
+   "bytes": 3602
+  },
+  {
+   "id": "restore-snapshot-helper-service",
+   "file": "116-restore-snapshot-helper-service.patch",
+   "title": "Windows restore_snapshot stops/removes PortalHelperService before Move-Item + test (issue #10b)",
+   "requirement": "R-MAIN-067: owner approved issue #10b — rollback retires the Helper service before moving files.",
+   "paths": [
+    "test/windows_upgrade_snapshot_test.dart",
+    "windows/packaging/exe/restore_snapshot.ps1"
+   ],
+   "sha256": "6c89aa73ecd5c565d5b7df63a6c763c9733090b72e6139daef1398c5c5602079",
+   "bytes": 9742
+  },
+  {
+   "id": "simple-notification-server-redraw",
+   "file": "117-simple-notification-server-redraw.patch",
+   "title": "Android Simple-mode shade updates in place on server change",
+   "requirement": "R-MAIN-068: owner — Simple (Xray) notification stops rebuilding the card on server change.",
+   "paths": [
+    "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
+    "android/service/src/main/java/com/follow/clashx/service/modules/NotificationRefreshGate.kt",
+    "android/tests/service/NotificationRefreshGateTest.kt"
+   ],
+   "sha256": "2fad9b96f591eb79c9467fba7e884b1d5f0927b3558b23deabda8372d249ddc8",
+   "bytes": 5970
+  },
+  {
+   "id": "access-live-apply-rule",
+   "file": "118-access-live-apply-rule.patch",
+   "title": "Desktop access list: live-apply profile in Network/rule mode (issue #11.2)",
+   "requirement": "R-MAIN-069: owner approved issue #11.2 option A.",
+   "paths": [
+    "lib/views/access.dart",
+    "test/views/access_route_test.dart"
+   ],
+   "sha256": "c9326ae00a6619a1c4dcbaf2341994d4c8df369c4b5a7b9a7b171a182eb7a813",
+   "bytes": 15763
+  },
+  {
+   "id": "windows-flag-emoji-fallback",
+   "file": "119-windows-flag-emoji-fallback.patch",
+   "title": "Windows: country flags rendered from bundled SVG assets (emoji fallback)",
+   "requirement": "R-MAIN-070: owner — Windows flag emoji fallback.",
+   "paths": [
+    "lib/ui/text.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "test/ui/emoji_text_test.dart",
+    "test/views/dashboard/portal_mode_control_test.dart"
+   ],
+   "sha256": "769e3bddb2407ec1e6caaff57e6a1e67b07fa35ae4b0b59c7e950463bc9a1c0e",
+   "bytes": 14055
+  },
+  {
+   "id": "access-tour-first-run",
+   "file": "120-access-tour-first-run.patch",
+   "title": "Desktop access tour: one-time first-run show for unseen users (issue #11.3)",
+   "requirement": "R-MAIN-071: owner approved issue #11.3 option A.",
+   "paths": [
+    "lib/models/config.dart",
+    "lib/views/dashboard/hero.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/desktop_tutorial_entry_test.dart",
+    "test/views/tutorial_first_launch_entry_test.dart"
+   ],
+   "sha256": "e33a883581ee9eac1d42e2e9229c9db4bb35a7b476d5600f0804d66ada1e9ae9",
+   "bytes": 6986
+  },
+  {
+   "id": "desktop-applist-uninstallers-running",
+   "file": "121-desktop-applist-uninstallers-running.patch",
+   "title": "Desktop app list: running apps included; uninstaller entries filtered (issue #11.4)",
+   "requirement": "R-MAIN-072: owner approved issue #11.4 and running-apps priority.",
+   "paths": [
+    "lib/plugins/desktop_packages.dart",
+    "macos/Runner/MainFlutterWindow.swift",
+    "test/plugins/desktop_packages_test.dart"
+   ],
+   "sha256": "a26885f5f3bf03c29486f00a2dc7cd989c5c0ad1caa5cd9ea0a1a231db787771",
+   "bytes": 18148
+  },
+  {
+   "id": "desktop-animations-only-when-minimized",
+   "file": "122-desktop-animations-only-when-minimized.patch",
+   "title": "Desktop: animations gated only on minimize/background, not focus loss",
+   "requirement": "R-MAIN-073: owner — keep desktop animations when unfocused but visible.",
+   "paths": [
+    "lib/views/dashboard/portal_gateway.dart",
+    "lib/views/dashboard/portal_visual_focus.dart",
+    "test/views/dashboard/dashboard_visual_gate_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_direct_bus_test.dart",
+    "test/views/dashboard/portal_filter_circuit_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_gateway_ticker_test.dart",
+    "test/views/dashboard/portal_space_stage_test.dart",
+    "test/views/dashboard/portal_visual_focus_test.dart"
+   ],
+   "sha256": "99911fb6ec343d8242a4d4b185efee838b9bf6a696152a291e6abe9989fffdb0",
+   "bytes": 40018
+  },
+  {
+   "id": "integration-test-updates",
+   "file": "123-integration-test-updates.patch",
+   "title": "Tests aligned to Space default, removed header title and first-run tour",
+   "requirement": "R-MAIN-074: tests for R-MAIN-065..073 behaviour changes.",
+   "paths": [
+    "lib/views/dashboard/portal_visual_focus.dart",
+    "test/common/backup_task_test.dart",
+    "test/lint/disposable_field_test.dart",
+    "test/plugins/desktop_packages_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_focus_pointer_test.dart",
+    "test/views/dashboard/portal_hub_hidden_gate_test.dart",
+    "test/views/dashboard/portal_palette_test.dart",
+    "test/views/dashboard/portal_ui317_integration_test.dart"
+   ],
+   "sha256": "425e9a83a2379541d41dc3260b9163e354db5f3783041e0351829699f6e36ceb",
+   "bytes": 26010
+  },
+  {
+   "id": "version-0.8.02",
+   "file": "124-version-0.8.02.patch",
+   "title": "Version 0.8.02",
+   "requirement": "R-MAIN-075: release 0.8.02.",
+   "paths": [
+    "pubspec.yaml"
+   ],
+   "sha256": "f53ef626dba5503b0d8a3a6eb0fe44ab47c1567605903fe16b073806518130dc",
+   "bytes": 375
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

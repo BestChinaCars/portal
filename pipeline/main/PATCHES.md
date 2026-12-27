@@ -382,3 +382,52 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 332 (pipeline-only)
 
 - Requirement: R-MAIN-064. PATCH 331 -> 332; Android versionCode 2026127332.
+
+## 114-space-handoff-332.patch
+
+- Requirement: R-MAIN-065. Owner Portal-Handoff.zip (Portal-332.patch) applied: landmarks/scenery/parallax/SpaceTilt, profile title line removed from the dashboard header, Space is the default theme, interactive-parallax toggle inside the theme-style row (Space only).
+- Verification: flutter analyze clean; portal_space_stage_test 9/9; integration suite (see 123).
+
+## 115-windows-minimize-on-close-default.patch
+
+- Requirement: R-MAIN-066. Windows default close action = minimize to tray; a saved choice wins. Tests: 148.
+
+## 116-restore-snapshot-helper-service.patch
+
+- Requirement: R-MAIN-067. restore_snapshot.ps1 stops/removes PortalHelperService before Move-Item (+mocked-service rollback test 7 passed).
+
+## 117-simple-notification-server-redraw.patch
+
+- Requirement: R-MAIN-068. Simple-mode shade updates in place on server change (service tests 64, app targeted 41).
+
+## 118-access-live-apply-rule.patch
+
+- Requirement: R-MAIN-069. Desktop access list save live-applies the profile in Network/rule mode (tests 26+143).
+
+## 119-windows-flag-emoji-fallback.patch
+
+- Requirement: R-MAIN-070. Windows flag emoji fallback from bundled SVG assets (50/50 focused tests).
+
+## 120-access-tour-first-run.patch
+
+- Requirement: R-MAIN-071. One-time first-run desktop access tour for unseen users (tutorial shard 39/39).
+
+## 121-desktop-applist-uninstallers-running.patch
+
+- Requirement: R-MAIN-072. Desktop app list includes running applications; Windows parser excludes uninsNNN.exe/Uninstall.exe (45 tests).
+
+## 122-desktop-animations-only-when-minimized.patch
+
+- Requirement: R-MAIN-073. Desktop dashboard animations stay on while visible-unfocused; gated on minimize/hide/background; Android still requires resumed (221 tests).
+
+## 123-integration-test-updates.patch
+
+- Requirement: R-MAIN-074. Tests aligned with Space default, removed header title, tour and parallax placement; full suite +6662 ~16 -14 (remaining 14 pre-existing on da298dbd).
+
+## 124-version-0.8.02.patch
+
+- Requirement: R-MAIN-075. pubspec version 0.8.02.
+
+## Release driver patch 333 (pipeline-only)
+
+- Requirement: R-MAIN-076. PATCH 332 -> 333; Android versionCode 2026127333; VERSION 0.8.02.

@@ -1,0 +1,3101 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt b/android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt
+index 362a35e9..6a86724a 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/MainActivity.kt
+@@ -11,6 +11,7 @@ import io.flutter.embedding.android.FlutterActivity
+ import io.flutter.embedding.engine.FlutterEngine
+ 
+ class MainActivity : FlutterActivity() {
++    private val spaceTilt by lazy { SpaceTilt(this) }
+     private val highRefreshRate by lazy { HighRefreshRate(this) }
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+@@ -23,16 +24,19 @@ class MainActivity : FlutterActivity() {
+ 
+     override fun onResume() {
+         super.onResume()
++        spaceTilt.resume()
+         highRefreshRate.pin()
+     }
+ 
+     override fun onPause() {
++        spaceTilt.pause()
+         highRefreshRate.release()
+         super.onPause()
+     }
+ 
+     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+         super.configureFlutterEngine(flutterEngine)
++        spaceTilt.attach(flutterEngine.dartExecutor.binaryMessenger)
+         flutterEngine.plugins.add(AppPlugin())
+         flutterEngine.plugins.add(BatteryPlugin())
+         flutterEngine.plugins.add(ServicePlugin())
+@@ -51,6 +55,7 @@ class MainActivity : FlutterActivity() {
+     }
+ 
+     override fun onDestroy() {
++        spaceTilt.close()
+         flutterEngine?.removeEngineLifecycleListener(stopVibrationOnRestart)
+         flutterEngine?.let(ServiceState::detachFlutterEngine)
+         super.onDestroy()
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/SpaceTilt.kt b/android/app/src/main/kotlin/com/follow/clashx/SpaceTilt.kt
+new file mode 100644
+index 00000000..97e7ce75
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/follow/clashx/SpaceTilt.kt
+@@ -0,0 +1,82 @@
++package com.follow.clashx
++
++import android.app.Activity
++import android.hardware.Sensor
++import android.hardware.SensorEvent
++import android.hardware.SensorEventListener
++import android.hardware.SensorManager
++import android.view.Surface
++import io.flutter.plugin.common.BinaryMessenger
++import io.flutter.plugin.common.EventChannel
++import kotlin.math.abs
++import kotlin.math.sign
++
++/** Only relative pitch and roll leave this object. No sensor runs without a visible listener. */
++internal class SpaceTilt(private val owner: Activity) :
++    EventChannel.StreamHandler, SensorEventListener {
++    private val sensors by lazy { owner.getSystemService(Activity.SENSOR_SERVICE) as SensorManager }
++    private var channel: EventChannel? = null
++    private var output: EventChannel.EventSink? = null
++    private var resumed = false
++    private var registered = false
++    private var orientation = -1
++    private val base = FloatArray(9)
++    private val matrix = FloatArray(9)
++    private var last = 0L
++
++    fun attach(messenger: BinaryMessenger) {
++        close()
++        channel = EventChannel(messenger, "io.portal.xfc/space_tilt").also { it.setStreamHandler(this) }
++    }
++    fun close() {
++        onCancel(null)
++        channel?.setStreamHandler(null)
++        channel = null
++    }
++    fun resume() { resumed = true; start() }
++    fun pause() { resumed = false; stop() }
++
++    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
++        stop()
++        output = events
++        start()
++    }
++    override fun onCancel(arguments: Any?) { output = null; stop() }
++    private fun start() {
++        if (!resumed || registered || output == null) return
++        val sensor = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
++            ?: sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return
++        registered = sensors.registerListener(this, sensor, 33333)
++    }
++    private fun stop() {
++        if (registered) sensors.unregisterListener(this)
++        registered = false
++        last = 0L
++        orientation = -1
++    }
++    private fun response(v: Float): Double =
++        (v.sign * ((abs(v) - .022f) / .285f).coerceIn(0f, 1f)).toDouble()
++
++    @Suppress("DEPRECATION")
++    override fun onSensorChanged(event: SensorEvent) {
++        if (!registered || !resumed || event.timestamp - last < 30000000L) return
++        last = event.timestamp
++        val rotation = owner.windowManager.defaultDisplay.rotation
++        SensorManager.getRotationMatrixFromVector(matrix, event.values)
++        if (orientation != rotation) {
++            orientation = rotation
++            matrix.copyInto(base)
++        }
++        // Current screen normal projected into the initial device basis.
++        fun axis(i: Int) = base[i]*matrix[2]+base[i+3]*matrix[5]+base[i+6]*matrix[8]
++        val x = response(axis(0))
++        val y = response(axis(1))
++        output?.success(when (rotation) {
++            Surface.ROTATION_90 -> listOf(y, x)
++            Surface.ROTATION_180 -> listOf(-x, y)
++            Surface.ROTATION_270 -> listOf(-y, -x)
++            else -> listOf(x, -y)
++        })
++    }
++    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
++}
+diff --git a/docs/benchmarks/portal-energy-332-compare.md b/docs/benchmarks/portal-energy-332-compare.md
+new file mode 100644
+index 00000000..e64ae16e
+--- /dev/null
++++ b/docs/benchmarks/portal-energy-332-compare.md
+@@ -0,0 +1,54 @@
++# Portal 0.8.01 (build 332) vs Happ vs Incy — CPU/GPU comparison
++
++27 December 2026, CST (UTC+08). **Partial comparison, not a two-phone/three-window verdict.** Samsung completed all three clients' dashboard and Home/screen-on windows and Incy's screen-off window. Samsung locked when the screen was deliberately put to sleep, preventing the remaining Portal and Happ screen-off windows. Motorola was visible as a USB device in macOS I/O Registry (`XT2071-4`, serial `ZY22BFXN4N`), but was **absent from `adb devices -l` throughout**; its unlocked state could not be verified and no Motorola client was touched or sampled. No product code, subscription, lock policy, brightness, or network settings were changed.
++
++## Identity and connection evidence
++
++| Phone | Client / package | Subscription / mode | VPN and HTTPS check |
++|---|---|---|---|
++| Samsung SM-S9280 `R5CX1361VPT` | Portal `io.portal.xfc` 0.8.01 / 2026127332 | Existing `portal-connect` card; **Portal network** button tapped before connection. Release logcat/status file did not independently expose the native Mihomo owner, so the intended mode is UI-directed rather than core-verified. | `VPN CONNECTED extra: VPN:io.portal.xfc`, network 574, validated; shell HTTPS probe to `https://www.gstatic.com/generate_204`: `204 EXIT=0`. |
++| Samsung | Happ `su.happ.proxyutility` 4.13.0 / 1773 | Existing `portal-connect` subscription shown with recent autoupdate and server list. | `VPN CONNECTED extra: VPN:su.happ.proxyutility`, network 575, validated; `204 EXIT=0`. |
++| Samsung | Incy `llc.itdev.incy` 4.0.8 / 408 | Existing `portal-connect` provider card and server list (verified from current UI semantics). | `VPN CONNECTED extra: VPN:llc.itdev.incy`, network 576, validated; `204 EXIT=0`. |
++| Motorola XT2071-4 `ZY22BFXN4N` | Portal 332, Happ, Incy (installed in earlier inspection) | **Not testable:** `adb: device 'ZY22BFXN4N' not found`; only Samsung was in `adb devices -l`. | No state or UI could be read this run. |
++
++The same named subscription was present in all three Samsung clients, but **identical selected nodes and equivalent routing were not independently established**. A successful shell request while the expected VPN network was connected and validated is a functional check, not a separately proven per-UID route trace. All comparisons below are on one USB-powered Samsung, sequentially, with the original brightness/network unchanged.
++
++## Samsung — matched windows
++
++Each screen-on window lasted 180 seconds (19 observations at ~10-second spacing, 18 valid CPU intervals); screen-off lasted 300 seconds (31 observations, 30 intervals). Values are **min / median / max**. CPU is summed over *all package processes* (100% = one CPU core); device busy is `/proc/stat` delta. RSS is summed process RSS in MiB. GPU is **device-wide** KGSL `gpubusy` ratio, not app-attributed. `GPU n/obs` counts only nonzero-total readings; `0 0` is censored, never interpreted as zero GPU activity. Battery temperature is °C.
++
++| Client / window | CPU intervals; GPU n/obs | App CPU % | Device busy % | KGSL GPU busy % | RSS MiB | Battery °C |
++|---|---:|---:|---:|---:|---:|---:|
++| Portal network / dashboard on | 18; 19/19 | 121.80 / 123.71 / 125.63 | 32.88 / 34.29 / 36.73 | 77.26 / 78.83 / 80.57 | 486.32 / 492.78 / 504.58 | 24.8 / 25.5 / 25.8 |
++| Happ / dashboard on | 18; 19/19 | 37.82 / 47.66 / 48.75 | 22.22 / 22.77 / 28.30 | 15.24 / 20.97 / 42.89 | 492.66 / 539.56 / 578.54 | 25.4 / 25.5 / 25.5 |
++| Incy / dashboard on | 18; 19/19 | 26.28 / 26.75 / 27.47 | 13.00 / 13.44 / 15.03 | 9.18 / 10.61 / 11.91 | 343.39 / 352.21 / 360.32 | 25.1 / 25.1 / 25.2 |
++| Portal network / Home on | 18; 6/19 | 0.10 / 0.80 / 5.59 | 3.89 / 4.29 / 12.25 | 1.41 / 6.47 / 22.30 | 493.22 / 493.55 / 493.80 | 25.2 / 25.5 / 25.9 |
++| Happ / Home on | 18; 9/19 | 0.00 / 0.30 / 1.00 | 4.90 / 5.57 / 8.54 | 1.23 / 2.88 / 25.46 | 432.70 / 498.93 / 582.61 | 25.1 / 25.3 / 25.5 |
++| Incy / Home on | 18; 5/19 | 0.00 / 0.00 / 0.40 | 3.91 / 4.38 / 6.93 | 1.28 / 1.49 / 16.86 | 293.76 / 294.55 / 358.94 | 24.8 / 24.9 / 25.1 |
++| Portal network / Home off | **N/A** | — | — | — | — | — |
++| Happ / Home off | **N/A** | — | — | — | — | — |
++| Incy / Home off / DOZE_SUSPEND | 30; 1/31 | 0.00 / 0.10 / 0.20 | 3.30 / 4.03 / 13.26 | 10.21 / 10.21 / 10.21* | 297.72 / 298.14 / 298.31 | 24.2 / 24.5 / 24.8 |
++
++*Incy's sole readable off-screen GPU observation was at the transition; the other 30 were `0 0`, so no off-screen GPU distribution can be estimated. Samsung reported `mWakefulness=Dozing`, built-in display `mScreenState=DOZE_SUSPEND`, not demonstrably full OFF throughout. GPU `gpuclk` was permission-denied; `devfreq/cur_freq` was readable (231 MHz in most Home windows, 310 MHz in Portal dashboard; frequency is not utilization).
++
++**CPU tails (largest 10-second interval, CST):** Portal dashboard 125.63% at 15:15:33; Happ dashboard 48.75% at 15:24:42; Incy dashboard 27.47% at 15:34:03. Portal Home-on 5.59% at 15:19:04 (second-highest 5.07% at 15:20:14); Happ Home-on 1.00% at 15:30:16; Incy Home-on 0.40% at 15:35:32; Incy off 0.20% at 15:40:45 and 15:41:25. Complete traces and p95/tail statistics are reproducible with the analyzer below.
++
++**Interpretation:** On the Samsung dashboard, Portal's median app CPU (123.71% of one core) and observable device-wide GPU busy (78.83%) exceeded both reference clients (Happ 47.66% / 20.97%, Incy 26.75% / 10.61%). All three fell markedly after Home; Portal's Home-on CPU median was 0.80% versus Happ 0.30% and Incy 0.00%, with Portal outliers up to 5.59%. This is a USB-powered CPU/GPU observation, **not battery drain or an energy-per-hour estimate**; sequential run order, thermal history, different client UI content/animation, unverified node equivalence, and censored KGSL readings limit attribution. No complete off-screen cross-client comparison or Motorola comparison exists.
++
++## Motorola — no valid rows
++
++| Intended Portal mode | Client | Dashboard on (3 min) | Home on (3 min) | Home off (5 min) |
++|---|---|---:|---:|---:|
++| Simple / Xray | Portal 332 | N/A (0 samples) | N/A (0) | N/A (0) |
++| — | Happ | N/A (0) | N/A (0) | N/A (0) |
++| — | Incy | N/A (0) | N/A (0) | N/A (0) |
++
++The USB device enumerated in `ioreg`, but ADB never offered its serial. No attempt was made to restart the shared ADB server (Samsung and an unrelated device were connected), guess a wireless endpoint, change Motorola's USB/debugging configuration, or bypass a lock. Owner-side USB debugging/authorization or transport recovery is needed before its unlocked state and subscription can be verified.
++
++## Raw data, state and continuation
++
++Raw JSONL: `/Users/saved/.hermes/cache/scratch/lane-energy-332-R5CX1361VPT-{io.portal.xfc,su.happ.proxyutility,llc.itdev.incy}-{dashboard-on,home-on,home-off}.jsonl` for the **seven existing** combinations (the two absent off-screen files do not exist). Sampler: `lane-energy-332-compare-sample.py`; analyzer: `lane-energy-332-compare-analyze.py`, both in the same scratch directory. Every record has host timestamp, `/proc` CPU, package process PID/start time and RSS, KGSL busy/frequency, battery temperature, wakefulness, focus and keyguard. Windows were sampled without other test-device UI actions; VPN ownership and shell HTTPS were checked around transitions. The prior build-331 report remains separate and must not be mixed into build-332 results.
++
++Samsung started unlocked (`mDreamingLockscreen=false`, `isKeyguardShowing=false`) and had no VPN. `svc power stayon usb` was applied while testing. The explicit `input keyevent 223` for Incy's off window put it into DOZE_SUSPEND and caused `mDreamingLockscreen=true`; waking it showed the secure keyguard, so no further UI taps or attempted unlock were made. The Incy VPN started by this test was stopped with `am force-stop llc.itdev.incy`, and no `VPN CONNECTED` row remained. As requested, **`svc power stayon false` was applied and verified** (`stay_on_while_plugged_in=0`, `mStayOn=false`). This differs from the pre-run global value `7`; it follows the explicit requested false state rather than restoring the original numeric mask. Samsung was last observed Dozing/locked. Motorola's stay-on flag was never changed because it was not an ADB device.
++
++Remaining work requires the owner to unlock Samsung again for Portal and Happ's 5-minute off-screen windows (each sleep will relock it), and to restore Motorola's authorized ADB transport for all nine windows. Do not infer the missing values from build 331 or from another client.
+\ No newline at end of file
+diff --git a/lib/common/migration.dart b/lib/common/migration.dart
+index 1eab0774..7fa4c07e 100644
+--- a/lib/common/migration.dart
++++ b/lib/common/migration.dart
+@@ -303,7 +303,7 @@ class Migration {
+ /// access-control preset is seeded at the call site, where the platform is
+ /// known.
+ Config _freshInstall(Config config) => config.copyWith(
+-  themeProps: config.themeProps.copyWith(style: ThemeStyle.enhanced),
++  themeProps: config.themeProps.copyWith(style: ThemeStyle.space),
+ );
+ 
+ Config _resetThemeColors(Config config) => config.copyWith(
+diff --git a/lib/common/task.dart b/lib/common/task.dart
+index 7cd1d456..be2df5e3 100644
+--- a/lib/common/task.dart
++++ b/lib/common/task.dart
+@@ -613,7 +613,7 @@ Future<MigrationData> migrateLegacyConfig({
+   if (appSettingProps['newDashboard'] == true) {
+     themeProps['style'] = ThemeStyle.enhanced.name;
+   } else {
+-    themeProps['style'] ??= ThemeStyle.original.name;
++    themeProps['style'] ??= ThemeStyle.space.name;
+   }
+   configMap['themeProps'] = themeProps;
+   configMap['proxiesStyleProps'] = configMap['proxiesStyle'];
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 81f1502a..5708af75 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -750,7 +750,7 @@ abstract class ThemeProps with _$ThemeProps {
+     int? primaryColor,
+     @Default(defaultPrimaryColors) List<int> primaryColors,
+     @Default(ThemeMode.system) ThemeMode themeMode,
+-    @Default(ThemeStyle.original) ThemeStyle style,
++    @Default(ThemeStyle.space) ThemeStyle style,
+     @Default(ColorStyle.vivid)
+     @JsonKey(readValue: _readColorStyle)
+     ColorStyle colorStyle,
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index 1a66be33..300ccb44 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -523,7 +523,7 @@ _ThemeProps _$ThemePropsFromJson(Map<String, dynamic> json) => _ThemeProps(
+       ThemeMode.system,
+   style:
+       $enumDecodeNullable(_$ThemeStyleEnumMap, json['style']) ??
+-      ThemeStyle.original,
++      ThemeStyle.space,
+   colorStyle:
+       $enumDecodeNullable(
+         _$ColorStyleEnumMap,
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index d2a99ac1..a26a5096 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -5,7 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
+ import 'package:collection/collection.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
+-import 'package:fl_clash/enum/enum.dart' show Mode, PageLabel;
++import 'package:fl_clash/enum/enum.dart'
++    show Mode, PageLabel, SimplePortalFormat;
+ import 'package:fl_clash/manager/theme_manager.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/outbound_ip.dart';
+@@ -26,6 +27,8 @@ import 'portal_filter_circuit.dart';
+ import 'portal_filter_flow.dart';
+ import 'portal_gateway.dart';
+ import 'portal_stage.dart';
++import 'portal_route_country.dart' show selectedRouteCountryCode;
++import 'package:fl_clash/core/auto_country_filter.dart' show serverCountryCode;
+ import 'portal_visual_focus.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -368,25 +371,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+         ),
+       ),
+     );
+-    final headers = profile.headers;
+     return Stack(
+       alignment: Alignment.center,
+       children: [
+-        Padding(
+-          padding: EdgeInsets.only(
+-            left: mode == Mode.global ? 112 : 96,
+-            right: mode == Mode.global ? 112 : 168,
+-          ),
+-          // Resolve the title colour inside the dashboard's own theme.
+-          child: Builder(
+-            builder: (context) => EmojiText(
+-              headers.displayName ?? headers.serviceName ?? PortalPalette.brand,
+-              maxLines: 1,
+-              overflow: TextOverflow.ellipsis,
+-              style: AppTextStyle.title3.of(context, emphasized: true),
+-            ),
+-          ),
+-        ),
+         Row(
+           children: [
+             SizedBox(
+@@ -574,12 +561,67 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+               : _gatewaySide;
+           final controls = buildControls(gateWidth);
+           final panel = widget.space
+-              ? PortalStage(
+-                  gateSize: Size(gateWidth, _gatewaySide),
+-                  wallInset: _heroSide,
+-                  powered: running,
+-                  suspended: suspended,
++              ? Consumer(
+                   child: controls,
++                  builder: (context, scope, child) {
++                    final live =
++                        running &&
++                        !suspended &&
++                        PortalVisualFocusScope.dataVisibleOf(context);
++                    final rate = live && mode == Mode.rule
++                        ? scope.watch(
++                            portalLiveProvider.select((v) => v.down + v.up),
++                          )
++                        : 0;
++                    String? region;
++                    if (live &&
++                        mode == Mode.global &&
++                        slots.simpleProfileFormat == SimplePortalFormat.xray) {
++                      final pick = scope.watch(
++                        portalSelectionProvider.select((s) => s.xray),
++                      );
++                      final server = scope
++                          .watch(xrayServersProvider)
++                          .value
++                          ?.firstWhereOrNull((v) => v.name == pick);
++                      if (server != null) {
++                        region =
++                            serverCountryCode(server) ??
++                            portalDisplayCountry(
++                              server.name,
++                              flag: server.flag,
++                            );
++                      }
++                    } else if (live && mode == Mode.global) {
++                      final groups = scope.watch(groupsProvider);
++                      final current = scope.watch(
++                        currentProfileProvider.select(
++                          (p) => p?.currentGroupName,
++                        ),
++                      );
++                      final selected =
++                          groups.firstWhereOrNull((g) => g.name == current) ??
++                          groups.firstWhereOrNull(
++                            (g) => !isBuiltinOutboundName(g.name),
++                          );
++                      if (selected != null) {
++                        region = selectedRouteCountryCode(
++                          selected.name,
++                          groups,
++                        );
++                      }
++                    }
++                    return PortalStage(
++                      country: mode == Mode.global ? (region ?? '') : null,
++                      bytesPerSecond: rate,
++                      gateSize: Size(gateWidth, _gatewaySide),
++                      wallInset: _heroSide,
++                      flight: mode == Mode.rule,
++                      powered: running,
++                      suspended: suspended,
++                      child: child!,
++                    );
++                  },
+                 )
+               : controls;
+           if (wide) {
+@@ -890,7 +932,9 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+       suspended: suspended,
+       runTime: runTime,
+       topText: sessionText,
+-      center: _mark,
++      center: space && PortalStage.hasLandmark(context)
++          ? const SizedBox(height: 56)
++          : _mark,
+       connections: live.connections,
+       rateText: live.connections == 0
+           ? null
+diff --git a/lib/views/dashboard/portal_landmarks.dart b/lib/views/dashboard/portal_landmarks.dart
+new file mode 100644
+index 00000000..8e8eaa1a
+--- /dev/null
++++ b/lib/views/dashboard/portal_landmarks.dart
+@@ -0,0 +1,1381 @@
++part of 'portal_stage.dart';
++
++// ISO/route code -> (label, silhouette recipe). Each part: motif, centre, width, height.
++// Labels are catalog metadata, never displayed over the user's counters.
++const portalAtlas = <String, List<(String, String)>>{
++  'AE': [
++    ('Дубай · Бурдж-Халифа', 'needle 50 40 99'),
++    ('Дубай · Бурдж-эль-Араб', 'sail 49 67 86'),
++  ],
++  'AL': [
++    ('Тирана · Пирамида', 'tirana 50 99 52'),
++    ('Круя · крепость', 'fort 50 89 47 keep 30 24 68 roof 67 30 55'),
++  ],
++  'AM': [('Ереван · Каскад', 'steps 50 89 73'), ('Гарни', 'temple 50 68 56')],
++  'AR': [
++    ('Буэнос-Айрес · Обелиск', 'obelisk 50 17 95'),
++    ('Буэнос-Айрес · Пуэнте-де-ла-Мухер', 'cable 50 116 64'),
++  ],
++  'AT': [
++    ('Вена · собор Святого Стефана', 'gabled 43 68 48 spire 69 20 97'),
++    ('Вена · Ризенрад', 'wheel 50 80 79'),
++  ],
++  'AU': [
++    ('Сидней · Оперный театр', 'shell 50 98 50'),
++    ('Сидней · Харбор-Бридж', 'bow 50 114 63 keep 10 10 47 keep 90 10 47'),
++  ],
++  'AZ': [
++    ('Баку · Пламенные башни', 'sail 23 32 61 sail 48 36 83 sail 73 32 53'),
++    ('Баку · Девичья башня', 'keep 45 45 76 taper 72 22 60'),
++  ],
++  'BA': [
++    ('Мостар · Старый мост', 'hump 50 94 48 keep 9 14 65 roof 90 18 58'),
++    ('Сараево · Себиль', 'kiosk 50 58 76'),
++  ],
++  'BD': [
++    ('Дакка · Национальный мемориал', 'pyramid 50 82 90'),
++    ('Дакка · розовый дворец', 'palace 50 106 39 dome 50 28 59'),
++  ],
++  'BE': [
++    ('Брюссель · Атомиум', 'atom 50 83 92'),
++    ('Брюссель · ратуша', 'palace 50 96 40 spire 46 19 97'),
++  ],
++  'BG': [
++    (
++      'София · собор Александра Невского',
++      'dome 26 36 42 dome 74 36 42 dome 50 44 66 bell 31 16 81',
++    ),
++    ('Шипка · памятник Свободы', 'taper 50 52 68 crown 50 37 75'),
++  ],
++  'BH': [
++    ('Манама · Всемирный торговый центр', 'twins 50 91 89'),
++    (
++      'Манама · мечеть Аль-Фатих',
++      'dome 50 62 62 minaret 12 7 82 minaret 88 7 82',
++    ),
++  ],
++  'BR': [
++    ('Рио · Христос-Искупитель', 'christ 50 86 87'),
++    ('Бразилиа · кафедральный собор', 'lotus 50 98 64'),
++  ],
++  'BY': [
++    ('Минск · Национальная библиотека', 'crystal 50 74 66'),
++    (
++      'Мирский замок',
++      'fort 50 90 38 roof 23 22 73 roof 78 22 73 roof 51 24 61',
++    ),
++  ],
++  'CA': [
++    ('Торонто · Си-Эн Тауэр', 'radio 49 35 99'),
++    ('Оттава · Башня мира', 'palace 50 96 30 clock 50 24 95'),
++  ],
++  'CH': [
++    ('Маттерхорн', 'peak 50 108 81'),
++    ('Люцерн · Капельбрюкке', 'hall 50 110 21 roof 37 26 69'),
++  ],
++  'CL': [
++    ('Сантьяго · Гран-Торре', 'peak 61 103 38 glass 41 28 90'),
++    ('Рапануи · моаи', 'moai 30 31 67 moai 66 40 87'),
++  ],
++  'CN': [
++    ('Пекин · Храм Неба', 'pagoda 50 78 79'),
++    ('Шанхай · Восточная жемчужина', 'pearl 50 45 97'),
++  ],
++  'CO': [
++    ('Картахена · Часовая башня', 'fort 50 97 24 clock 50 25 67'),
++    ('Богота · Монсеррате', 'peak 50 117 52 gabled 47 26 63 bell 53 8 73'),
++  ],
++  'CR': [
++    ('Ареналь', 'fuji 50 112 69'),
++    ('Сан-Хосе · Национальный театр', 'temple 50 82 49 dome 50 24 61'),
++  ],
++  'CY': [
++    ('Пафос · крепость', 'fort 50 78 45 keep 53 38 56'),
++    ('Ларнака · акведук Камарес', 'aqueduct 50 121 44'),
++  ],
++  'CZ': [
++    ('Прага · Тынский храм', 'gabled 50 49 49 spire 27 19 85 spire 73 19 85'),
++    ('Прага · Карлов мост', 'aqueduct 50 119 23 roof 32 28 73'),
++  ],
++  'DE': [
++    ('Берлин · Бранденбургские ворота', 'gate 50 97 55'),
++    ('Берлин · телебашня', 'radio 50 27 100'),
++  ],
++  'DK': [
++    (
++      'Копенгаген · Розенборг',
++      'palace 50 71 42 spire 21 14 65 spire 79 14 65 spire 50 20 88',
++    ),
++    ('Копенгаген · Круглая башня', 'keep 50 44 74 dome 50 16 84'),
++  ],
++  'DO': [
++    ('Санто-Доминго · маяк Колумба', 'steps 50 106 43'),
++    ('Санто-Доминго · Алькасар', 'aqueduct 50 88 47'),
++  ],
++  'DZ': [
++    ('Алжир · памятник Славы', 'lattice 50 67 91'),
++    ('Алжир · Нотр-Дам-д’Африк', 'dome 47 52 74 bell 81 15 63'),
++  ],
++  'EC': [
++    ('Митад-дель-Мундо', 'orb 50 57 74'),
++    (
++      'Кито · Базилика дель-Вото-Насиональ',
++      'gabled 50 53 56 spire 28 19 92 spire 72 19 92',
++    ),
++  ],
++  'EE': [
++    ('Таллин · Длинный Герман', 'fort 53 89 34 keep 37 25 81 mast 37 3 96'),
++    ('Таллин · церковь Олевисте', 'gabled 53 55 38 spire 34 21 98'),
++  ],
++  'EG': [
++    ('Гиза · пирамиды', 'pyramid 26 55 42 pyramid 76 48 38 pyramid 54 88 63'),
++    ('Каирская телебашня', 'lattice 50 30 88'),
++  ],
++  'ES': [
++    (
++      'Барселона · Саграда Фамилия',
++      'spire 16 14 66 spire 32 15 80 spire 50 18 98 spire 68 15 80 spire 84 14 66',
++    ),
++    ('Мадрид · Ворота Алькала', 'aqueduct 50 94 46 crown 50 31 57'),
++  ],
++  'EU': [
++    ('Брюссель · Атомиум', 'atom 50 79 88'),
++    ('Страсбург · Европарламент', 'oval 50 98 57'),
++  ],
++  'FI': [
++    (
++      'Хельсинки · кафедральный собор',
++      'temple 50 80 38 dome 50 40 75 dome 22 13 51 dome 78 13 51',
++    ),
++    ('Хельсинки · Олимпийский стадион', 'oval 51 84 23 glass 76 12 86'),
++  ],
++  'FR': [
++    ('Париж · Эйфелева башня', 'original'),
++    ('Париж · Триумфальная арка', 'original'),
++  ],
++  'GB': [
++    ('Лондон · Биг-Бен', 'palace 28 67 29 clock 63 26 95'),
++    ('Лондон · Тауэрский мост', 'lift 50 126 78'),
++  ],
++  'GE': [
++    ('Тбилиси · Нарикала', 'fort 50 96 32 keep 26 19 50 turret 58 22 68'),
++    (
++      'Гергети · Троицкая церковь',
++      'peak 50 110 44 gabled 52 42 53 turret 53 19 79',
++    ),
++  ],
++  'GR': [
++    ('Афины · Парфенон', 'temple 50 97 51'),
++    ('Санторини · синие купола', 'dome 63 43 58 bell 27 19 74 hall 34 51 24'),
++  ],
++  'HK': [
++    ('Гонконг · Банк Китая', 'diamond 55 40 97 glass 23 19 48'),
++    ('Гонконг · баухиния', 'flower 50 73 80'),
++  ],
++  'HR': [
++    ('Дубровник · стены', 'fort 50 110 39 keep 72 32 59'),
++    ('Пула · амфитеатр', 'colosseum 50 108 46'),
++  ],
++  'HU': [
++    (
++      'Будапешт · парламент',
++      'palace 50 111 33 dome 50 34 78 spire 18 10 56 spire 82 10 56',
++    ),
++    ('Будапешт · Цепной мост', 'lift 50 118 48'),
++  ],
++  'ID': [
++    ('Джакарта · Монас', 'liberty 50 42 94'),
++    ('Боробудур', 'stupa 50 102 74'),
++  ],
++  'IE': [
++    ('Дублин · Монумент света', 'obelisk 50 8 100 hall 19 36 24 hall 77 42 31'),
++    ('Кашел · скала королей', 'fort 53 85 39 roof 20 13 80 gabled 59 41 66'),
++  ],
++  'IL': [
++    ('Иерусалим · Купол Скалы', 'dome 50 62 68 fort 50 114 22'),
++    ('Тель-Авив · Азриэли', 'glass 20 26 63 glass 52 28 84 diamond 79 21 70'),
++  ],
++  'IN': [
++    (
++      'Агра · Тадж-Махал',
++      'minaret 9 8 59 minaret 91 8 59 hall 50 74 30 onion 50 44 82 dome 26 15 47 dome 74 15 47',
++    ),
++    ('Мумбаи · Ворота Индии', 'arch 50 70 54 turret 20 12 62 turret 80 12 62'),
++  ],
++  'IQ': [
++    ('Багдад · арка Победы', 'bow 50 91 79'),
++    ('Самарра · минарет Мальвия', 'steps 50 73 82'),
++  ],
++  'IS': [
++    ('Рейкьявик · Хадльгримскиркья', 'organ 50 84 93'),
++    ('Киркьюфетль', 'peak 43 94 57'),
++  ],
++  'IT': [
++    ('Рим · Колизей', 'rome 50 99 64'),
++    ('Пиза · падающая башня', 'lean 50 34 83'),
++  ],
++  'JO': [
++    ('Петра · Сокровищница', 'temple 50 72 54 turret 50 23 81'),
++    ('Амман · цитадель', 'temple 46 83 63'),
++  ],
++  'JP': [
++    ('Фудзи и тории', 'fuji 56 105 53 torii 37 55 66'),
++    ('Токио · Токийская башня', 'tokyo 50 65 96'),
++  ],
++  'KE': [
++    ('Найроби · KICC', 'keep 50 32 71 oval 50 48 82'),
++    ('Гора Кения', 'peak 42 108 78'),
++  ],
++  'KG': [
++    ('Бурана', 'taper 50 34 73'),
++    ('Бишкек · Манас на коне', 'horse 50 71 77'),
++  ],
++  'KH': [
++    ('Ангкор-Ват', 'stupa 21 29 55 stupa 79 29 55 stupa 50 43 84'),
++    ('Пномпень · Монумент независимости', 'pagoda 50 44 87'),
++  ],
++  'KR': [
++    ('Сеул · Намдэмун', 'fort 50 100 24 pagoda 50 74 65'),
++    ('Сеул · Lotte World Tower', 'spear 50 36 98'),
++  ],
++  'KW': [
++    ('Кувейтские башни', 'pearl 38 29 97 orb 69 26 74 mast 89 2 62'),
++    ('Эль-Кувейт · башня Освобождения', 'radio 50 41 98'),
++  ],
++  'KZ': [
++    ('Астана · Байтерек', 'orb 50 52 96'),
++    ('Астана · Хан Шатыр', 'tent 50 99 70'),
++  ],
++  'LB': [
++    (
++      'Бейрут · мечеть Мухаммада аль-Амина',
++      'dome 50 55 62 minaret 15 7 90 minaret 85 7 90',
++    ),
++    ('Баальбек · храм Вакха', 'temple 50 93 61'),
++  ],
++  'LK': [
++    ('Коломбо · Лотосовая башня', 'flower 50 42 100'),
++    ('Сигирия', 'mesa 50 88 66'),
++  ],
++  'LT': [
++    ('Вильнюс · башня Гедимина', 'keep 50 57 53 mast 50 3 75'),
++    ('Вильнюс · кафедральная площадь', 'temple 36 62 40 bell 82 17 80'),
++  ],
++  'LU': [
++    ('Люксембург · мост Адольфа', 'bow 50 117 45'),
++    (
++      'Люксембург · форт Тюнген',
++      'fort 50 84 34 turret 20 22 51 turret 50 22 51 turret 80 22 51',
++    ),
++  ],
++  'LV': [
++    ('Рига · памятник Свободы', 'liberty 50 36 96'),
++    ('Рига · Дом Черноголовых', 'guild 32 38 62 guild 68 38 73'),
++  ],
++  'MA': [
++    ('Касабланка · мечеть Хасана II', 'hall 43 71 32 minaret 78 15 96'),
++    ('Марракеш · Баб-Агнау', 'arch 50 85 61'),
++  ],
++  'MD': [
++    ('Кишинёв · Триумфальная арка', 'arch 50 59 65'),
++    (
++      'Сороки · крепость',
++      'fort 50 94 40 keep 15 22 50 keep 50 25 57 keep 85 22 50',
++    ),
++  ],
++  'ME': [
++    (
++      'Котор · собор Святого Трифона',
++      'hall 50 64 40 bell 23 20 69 bell 77 20 73',
++    ),
++    ('Ловчен · мавзолей', 'peak 50 110 46 temple 50 38 66'),
++  ],
++  'MK': [
++    ('Скопье · Каменный мост', 'aqueduct 50 112 32'),
++    ('Охрид · Святой Иоанн Канео', 'gabled 49 61 38 turret 52 26 69'),
++  ],
++  'MN': [
++    ('Улан-Батор · конный Чингисхан', 'horse 50 94 87'),
++    ('Улан-Батор · Гандан', 'pagoda 50 84 74'),
++  ],
++  'MT': [
++    ('Валлетта · Кармелитская базилика', 'dome 59 59 77 spire 20 13 83'),
++    ('Валлетта · форт Сант-Эльмо', 'fort 50 115 33 keep 73 23 42'),
++  ],
++  'MU': [
++    ('Ле-Морн-Брабан', 'mesa 50 92 65'),
++    ('Порт-Луи · цитадель', 'fort 50 102 37 keep 23 24 49'),
++  ],
++  'MX': [
++    ('Чичен-Ица · Кукулькан', 'steps 50 100 58'),
++    ('Мехико · Ангел независимости', 'liberty 50 41 89'),
++  ],
++  'MY': [
++    ('Куала-Лумпур · Петронас', 'twins 50 72 97'),
++    ('Куала-Лумпур · Менара', 'radio 50 38 91'),
++  ],
++  'NG': [
++    ('Лагос · мост Лекки-Икойи', 'cable 50 119 83'),
++    (
++      'Абуджа · национальная мечеть',
++      'dome 50 53 62 minaret 15 7 87 minaret 85 7 87',
++    ),
++  ],
++  'NL': [
++    ('Киндердейк · мельница', 'mill 50 87 86'),
++    (
++      'Амстердам · дома на канале',
++      'guild 18 29 60 guild 50 30 74 guild 82 27 55',
++    ),
++  ],
++  'NO': [
++    ('Осло · Оперный театр', 'slope 50 109 40'),
++    ('Тромсё · Арктический собор', 'pyramid 50 76 77'),
++  ],
++  'NP': [
++    ('Катманду · Боднатх', 'stupa 50 90 73'),
++    ('Эверест', 'peak 50 123 92'),
++  ],
++  'NZ': [
++    ('Окленд · Скай-Тауэр', 'radio 50 37 100'),
++    ('Таранаки', 'fuji 50 116 67'),
++  ],
++  'OM': [
++    ('Маскат · мечеть султана Кабуса', 'dome 46 62 65 minaret 84 10 92'),
++    ('Низва · форт', 'keep 45 75 54 fort 77 39 34'),
++  ],
++  'PA': [
++    ('Панама · мост Америк', 'bow 50 116 49'),
++    ('Панама · башня F&F', 'twist 50 36 99'),
++  ],
++  'PE': [
++    ('Мачу-Пикчу', 'peak 55 96 82 steps 41 88 27'),
++    ('Лима · кафедральный собор', 'hall 50 79 39 bell 20 17 71 bell 80 17 71'),
++  ],
++  'PH': [
++    ('Манила · памятник Рисалю', 'obelisk 50 22 79 steps 50 64 25'),
++    ('Манила · собор', 'gabled 47 56 48 dome 52 35 65 bell 82 17 81'),
++  ],
++  'PK': [
++    (
++      'Исламабад · мечеть Фейсала',
++      'tent 50 88 48 minaret 11 5 87 minaret 89 5 87',
++    ),
++    ('Лахор · Минар-э-Пакистан', 'lattice 50 43 94'),
++  ],
++  'PL': [
++    ('Варшава · Дворец культуры и науки', 'stepped 50 79 95'),
++    (
++      'Краков · Мариацкий костёл',
++      'gabled 50 46 50 spire 29 21 90 bell 70 22 71',
++    ),
++  ],
++  'PR': [
++    ('Сан-Хуан · Эль-Морро', 'fort 50 93 41 turret 76 15 64'),
++    ('Сан-Хуан · Капитолий', 'temple 50 93 37 dome 50 31 69'),
++  ],
++  'PT': [
++    ('Лиссабон · Белен', 'fort 47 86 29 keep 62 37 77'),
++    ('Лиссабон · мост 25 Апреля', 'lift 50 114 62'),
++  ],
++  'QA': [
++    ('Доха · Музей исламского искусства', 'steps 50 88 55 keep 50 24 71'),
++    ('Доха · Башня Торнадо', 'twist 50 51 89'),
++  ],
++  'RO': [
++    ('Бухарест · Дворец парламента', 'palace 50 105 54 palace 50 58 69'),
++    ('Замок Бран', 'fort 50 88 34 roof 25 23 57 roof 58 34 79 roof 80 14 56'),
++  ],
++  'RS': [
++    (
++      'Белград · храм Святого Саввы',
++      'dome 50 64 79 dome 21 22 46 dome 79 22 46',
++    ),
++    ('Белград · Авальская телебашня', 'radio 50 35 93'),
++  ],
++  'RU': [
++    ('Москва · собор Василия Блаженного', 'original'),
++    ('Москва · Спасская башня', 'original'),
++  ],
++  'SA': [
++    ('Эр-Рияд · Kingdom Centre', 'keyhole 50 49 90'),
++    ('Мекка · Часовая башня', 'stepped 50 84 54 clock 50 35 99'),
++  ],
++  'SE': [
++    ('Стокгольм · ратуша', 'hall 51 86 30 bell 76 21 88'),
++    ('Мальмё · Turning Torso', 'twist 50 34 89'),
++  ],
++  'SG': [
++    ('Сингапур · Marina Bay Sands', 'marina 50 97 67'),
++    (
++      'Сингапур · Сады у залива',
++      'garden 20 41 46 garden 77 44 57 garden 48 59 80',
++    ),
++  ],
++  'SI': [
++    ('Бледский остров', 'peak 50 86 27 gabled 43 36 43 spire 63 14 79'),
++    ('Люблянский град', 'fort 50 96 41 keep 66 24 66 mast 66 3 79'),
++  ],
++  'SK': [
++    ('Братиславский град', 'hall 50 80 47 roof 18 15 67 roof 82 15 67'),
++    ('Братислава · мост СНП', 'cable 50 117 58 oval 43 29 67'),
++  ],
++  'TH': [
++    ('Бангкок · Ват Арун', 'stupa 50 76 98'),
++    ('Бангкок · Большой дворец', 'pagoda 50 94 58 spire 64 9 86'),
++  ],
++  'TN': [
++    ('Карфаген · акведук', 'aqueduct 50 118 36'),
++    ('Кайруан · Великая мечеть', 'hall 51 96 24 taper 31 26 72'),
++  ],
++  'TR': [
++    ('Стамбул · Галатская башня', 'roof 50 42 86'),
++    (
++      'Стамбул · Голубая мечеть',
++      'minaret 9 6 85 minaret 91 6 85 dome 50 68 64 minaret 23 5 75 minaret 77 5 75',
++    ),
++  ],
++  'TW': [
++    ('Тайбэй 101', 'taipei 50 43 99'),
++    ('Тайбэй · мемориал Чан Кайши', 'pagoda 50 86 64'),
++  ],
++  'UA': [
++    ('Киев · Золотые ворота', 'arch 50 61 51 turret 50 24 83'),
++    (
++      'Киев · Софийский собор',
++      'hall 50 83 35 onion 26 21 60 onion 74 21 60 onion 50 27 79',
++    ),
++  ],
++  'US': [
++    ('Нью-Йорк · Статуя Свободы', 'original'),
++    ('Сан-Франциско · Золотые Ворота', 'original'),
++  ],
++  'UY': [
++    ('Монтевидео · Паласио Сальво', 'stepped 47 75 85 dome 47 17 95'),
++    ('Пунта-дель-Эсте · Ла Мано', 'hands 50 93 66'),
++  ],
++  'UZ': [
++    (
++      'Самарканд · Регистан',
++      'arch 50 48 70 dome 19 29 44 dome 81 29 44 minaret 6 6 72 minaret 94 6 72',
++    ),
++    ('Бухара · Калян', 'taper 50 28 93'),
++  ],
++  'VE': [
++    ('Каракас · башни Парке Сентраль', 'glass 28 30 89 glass 72 30 89'),
++    ('Маракайбо · мост Рафаэля Урданеты', 'cable 30 59 55 cable 75 59 55'),
++  ],
++  'VN': [
++    ('Дананг · Золотой мост', 'golden 50 109 52'),
++    ('Ханой · Башня Черепахи', 'pagoda 50 59 65'),
++  ],
++  'ZA': [
++    ('Кейптаун · Столовая гора', 'mesa 50 117 54'),
++    ('Йоханнесбург · башня Хиллброу', 'radio 50 25 88'),
++  ],
++};
++
++// Cache paths, not raster images. Coordinates are normalized to a 100-unit square.
++final _motifs = <String, Path>{};
++final _assemblies = <String, List<(Path, double, double, double)>>{};
++void _landmark(Canvas c, String recipe) {
++  final parts = _assemblies.putIfAbsent(recipe, () {
++    final a = recipe.split(' ');
++    return [
++      for (int n = 0; n < a.length; n += 4)
++        (
++          _motifs.putIfAbsent(a[n], () => _shape(a[n])),
++          double.parse(a[n + 1]),
++          double.parse(a[n + 2]),
++          double.parse(a[n + 3]),
++        ),
++    ];
++  });
++  final paint = Paint();
++  for (final (path, x, w, h) in parts) {
++    c.save();
++    c.translate(100 + (x - 50 - w / 2) * 1.62, 220 - h * 1.78);
++    c.scale(w * .0162, h * .0178);
++    c.drawPath(path, paint..color = const Color(0xff141451));
++    c.restore();
++  }
++}
++
++Path _shape(String kind) {
++  final p = Path();
++  void r(double x, double y, double w, double h) =>
++      p.addRect(Rect.fromLTWH(x, y, w, h));
++  void dot(double x, double y, double w, double h) =>
++      p.addOval(Rect.fromCenter(center: Offset(x, y), width: w, height: h));
++  void poly(List<double> v) {
++    final a = Path()..moveTo(v[0], v[1]);
++    for (int i = 2; i < v.length; i += 2) {
++      a.lineTo(v[i], v[i + 1]);
++    }
++    a.close();
++    p.addPath(a, Offset.zero);
++  }
++
++  void tip(double x, double y, double w, double h) =>
++      poly([x, y, x + w / 2, y - h, x + w, y]);
++  void cut(double x, double y, double w, double h) {
++    final orig = Path.from(p);
++    p.reset();
++    p.addPath(
++      Path.combine(
++        PathOperation.difference,
++        orig,
++        Path()..addRect(Rect.fromLTWH(x, y, w, h)),
++      ),
++      Offset.zero,
++    );
++  }
++
++  void hole(double x, double y, double w, double h) {
++    final orig = Path.from(p);
++    p.reset();
++    p.addPath(
++      Path.combine(
++        PathOperation.difference,
++        orig,
++        Path()..addOval(Rect.fromLTWH(x, y, w, h)),
++      ),
++      Offset.zero,
++    );
++  }
++
++  void pole(double x) {
++    r(x, 5, 6, 95);
++    r(x - 3, 13, 12, 4);
++  }
++
++  void rows(int n, int m, double top) {
++    for (int j = 0; j < m; j++) {
++      for (int k = 0; k < n; k++) {
++        cut(
++          9 + 82 * k / n,
++          top + j * (93 - top) / m,
++          40 / n,
++          (93 - top) * .48 / m,
++        );
++      }
++    }
++  }
++
++  switch (kind) {
++    case 'tirana':
++      poly([0, 91, 42, 18, 58, 18, 100, 91, 100, 100, 0, 100]);
++      r(48, 0, 3, 18);
++      for (int k = 0; k < 8; k++) {
++        final y = 28.0 + 8 * k;
++        cut(45.0 - 3 * k, y, 10.0 + 6 * k, 3);
++      }
++      for (int j = 0; j < 3; j++) {
++        cut(35 + j * 12, 77, 6, 24);
++      }
++    case 'crystal':
++      poly([4, 33, 27, 6, 73, 6, 96, 33, 87, 74, 65, 91, 35, 91, 13, 74]);
++      r(0, 89, 100, 11);
++      cut(18, 34, 64, 3);
++      cut(27, 65, 46, 3);
++      cut(31, 20, 2, 59);
++      cut(68, 20, 2, 59);
++    case 'rome':
++      p
++        ..moveTo(0, 100)
++        ..lineTo(0, 17)
++        ..quadraticBezierTo(10, 1, 39, 2)
++        ..lineTo(57, 2)
++        ..lineTo(57, 16)
++        ..lineTo(65, 16)
++        ..lineTo(65, 28)
++        ..lineTo(76, 28)
++        ..lineTo(76, 39)
++        ..lineTo(99, 43)
++        ..lineTo(99, 100)
++        ..close();
++      for (int n = 0; n < 9; n++) {
++        final x = 3.0 + 10.7 * n;
++        for (int j = 0; j < 3; j++) {
++          final y = 24.0 + 25 * j + .6 * (n - 4) * (n - 4);
++          if (n > 4 && j == 0) {
++            continue;
++          }
++          hole(x, y, 7, 13);
++          cut(x, y + 6, 7, 13);
++        }
++      }
++    case 'tokyo':
++      r(48, 0, 4, 36);
++      r(40, 29, 20, 5);
++      r(26, 57, 48, 6);
++      poly([
++        2,
++        100,
++        34,
++        60,
++        46,
++        30,
++        54,
++        30,
++        66,
++        60,
++        98,
++        100,
++        80,
++        100,
++        58,
++        65,
++        42,
++        65,
++        20,
++        100,
++      ]);
++      hole(30, 75, 40, 60);
++      cut(47, 42, 6, 12);
++    case 'garden':
++      dot(50, 9, 100, 16);
++      r(41, 36, 18, 64);
++      for (int k = 0; k < 7; k++) {
++        poly([k * 14.0, 9, k * 14.0 + 6, 9, 54, 54, 46, 54]);
++      }
++    case 'golden':
++      r(0, 40, 100, 7);
++      for (final x in [9.0, 59.0]) {
++        dot(x + 16, 69, 32, 63);
++        for (int j = 0; j < 5; j++) {
++          final y = 7 + (j - 2) * (j - 2) * 5.0;
++          r(x + 7 * j, y, 5, 69 - y);
++          dot(x + 7 * j + 2.5, y, 5, 9);
++        }
++      }
++    case 'horse':
++      poly([
++        4,
++        40,
++        48,
++        40,
++        62,
++        27,
++        75,
++        25,
++        76,
++        15,
++        82,
++        25,
++        98,
++        34,
++        94,
++        40,
++        80,
++        36,
++        73,
++        55,
++        59,
++        62,
++        34,
++        61,
++        24,
++        80,
++        17,
++        80,
++        21,
++        54,
++        10,
++        49,
++        1,
++        59,
++      ]);
++      poly([48, 54, 75, 58, 86, 75, 80, 75, 69, 65, 48, 64]);
++      dot(47, 10, 12, 13);
++      poly([43, 15, 52, 15, 55, 26, 67, 30, 65, 33, 51, 30, 47, 45, 34, 43]);
++      r(7, 80, 81, 20);
++    case 'lean':
++      for (int j = 0; j < 7; j++) {
++        final x = 31 - j * 4.0, y = 12 + j * 12.7;
++        r(x, y, 62, 13);
++        r(x - 4, y, 70, 2);
++        for (int n = 0; n < 5; n++) {
++          cut(x + 4 + n * 12, y + 4, 6, 6);
++        }
++      }
++      r(41, 2, 41, 12);
++      r(37, 1, 49, 3);
++    case 'needle':
++      for (int j = 0; j < 9; j++) {
++        r(3 + j * 5.7, 92 - j * 9, 93 - j * 10.4, 8 + j * 9);
++      }
++      r(49, 0, 3, 42);
++    case 'sail':
++      p
++        ..moveTo(28, 100)
++        ..lineTo(28, 0)
++        ..lineTo(32, 0)
++        ..lineTo(32, 8)
++        ..quadraticBezierTo(130, 58, 87, 100)
++        ..close();
++      r(7, 22, 44, 4);
++      r(0, 96, 98, 4);
++      for (int j = 0; j < 6; j++) {
++        cut(36, 39 + j * 9, 22 + j * 5, 2);
++      }
++    case 'pyramid':
++    case 'fuji':
++    case 'tent':
++      poly(
++        kind == 'fuji'
++            ? [0, 100, 24, 65, 44, 3, 56, 3, 76, 65, 100, 100]
++            : kind == 'tent'
++            ? [0, 100, 26, 69, 61, 0, 70, 53, 100, 100]
++            : [0, 100, 50, 0, 100, 100],
++      );
++      if (kind == 'pyramid') {
++        for (int k = -1; k <= 1; k++) {
++          p.addPath(
++            Path()..addRect(Rect.fromLTWH(45 + k * 8, 83, 4, 17)),
++            Offset.zero,
++          );
++        }
++      }
++    case 'peak':
++      poly([
++        0,
++        100,
++        12,
++        70,
++        22,
++        73,
++        44,
++        17,
++        53,
++        1,
++        69,
++        32,
++        74,
++        57,
++        80,
++        54,
++        100,
++        100,
++      ]);
++    case 'mesa':
++      poly([
++        0,
++        100,
++        12,
++        61,
++        23,
++        54,
++        27,
++        6,
++        39,
++        9,
++        65,
++        3,
++        73,
++        8,
++        79,
++        51,
++        87,
++        66,
++        100,
++        100,
++      ]);
++    case 'slope':
++      poly([0, 96, 22, 47, 45, 36, 45, 3, 74, 22, 74, 52, 100, 100, 0, 100]);
++    case 'fort':
++    case 'keep':
++    case 'crown':
++      r(4, 10, 92, 90);
++      for (int k = 0; k < 6; k++) {
++        r(2 + k * 17, 0, 10, 14);
++      }
++      r(0, 14, 100, 5);
++      rows(4, 2, 30);
++    case 'roof':
++    case 'turret':
++    case 'bell':
++    case 'spire':
++    case 'clock':
++      final y = kind == 'spire'
++          ? 55.0
++          : kind == 'clock'
++          ? 35.0
++          : 30.0;
++      r(14, y, 72, 100 - y);
++      tip(0, y, 100, y);
++      r(4, y + 4, 92, 3);
++      if (kind == 'bell' || kind == 'turret') {
++        dot(50, 22, 79, 29);
++        r(46, 0, 8, 12);
++      }
++      if (kind == 'clock') {
++        hole(23, 46, 54, 13);
++        r(49, 48, 3, 6);
++        r(49, 53, 16, 1);
++      } else {
++        cut(30, y + 11, 12, 11);
++        cut(58, y + 11, 12, 11);
++      }
++    case 'minaret':
++    case 'mast':
++      r(38, 1, 24, 99);
++      if (kind == 'minaret') {
++        tip(14, 22, 72, 22);
++        r(0, 24, 100, 4);
++        r(8, 41, 84, 3);
++        r(16, 25, 68, 75);
++      }
++    case 'lattice':
++    case 'taper':
++    case 'obelisk':
++      poly([5, 100, 33, 12, 50, 0, 67, 12, 95, 100]);
++      if (kind == 'lattice') {
++        r(13, 64, 74, 4);
++        hole(32, 76, 36, 50);
++        r(22, 39, 56, 4);
++      }
++      if (kind == 'taper') {
++        r(24, 7, 52, 8);
++        r(21, 24, 58, 3);
++      }
++    case 'shell':
++      for (int k = 0; k < 3; k++) {
++        final x = k * 28.0;
++        p
++          ..moveTo(x + 2, 97)
++          ..quadraticBezierTo(x, 65, x + 40, 4 + k * 13)
++          ..quadraticBezierTo(x + 24, 57, x + 33, 97)
++          ..close();
++      }
++      r(0, 94, 100, 6);
++    case 'bow':
++    case 'hump':
++      if (kind == 'hump') {
++        p
++          ..moveTo(0, 40)
++          ..quadraticBezierTo(50, -19, 100, 40)
++          ..lineTo(100, 100)
++          ..lineTo(0, 100)
++          ..close();
++        hole(10, 32, 80, 142);
++      } else {
++        dot(50, 79, 99, 150);
++        hole(6, 14, 88, 137);
++        cut(0, 96, 100, 65);
++        r(0, 66, 100, 9);
++        for (int k = 1; k < 10; k++) {
++          r(
++            k * 10,
++            15 + (k - 5) * (k - 5) * 1.43,
++            2,
++            52 - (k - 5) * (k - 5) * 1.43,
++          );
++        }
++      }
++    case 'lift':
++    case 'cable':
++      r(0, 74, 100, 7);
++      pole(24);
++      if (kind == 'lift') {
++        pole(72);
++        r(24, 19, 53, 6);
++      }
++      for (int k = 0; k < 10; k++) {
++        final x = k * 11.0;
++        final base = kind == 'lift' && k >= 5 ? 75.0 : 27.0;
++        poly([x, 76, x + 2, 76, base, 14]);
++      }
++    case 'gate':
++    case 'temple':
++    case 'hall':
++      for (int k = 0; k < 6; k++) {
++        r(8 + k * 15, 38, 9, 62);
++      }
++      r(2, 31, 96, 13);
++      r(0, 94, 100, 6);
++      if (kind == 'gate') {
++        r(0, 23, 100, 6);
++        r(10, 21, 80, 11);
++        for (int k = 0; k < 4; k++) {
++          dot(37 + k * 9, 14, 8, 17);
++        }
++        r(48, 0, 4, 22);
++      } else {
++        tip(0, 32, 100, 32);
++      }
++      if (kind == 'hall') {
++        r(2, 56, 96, 44);
++      }
++    case 'aqueduct':
++    case 'colosseum':
++    case 'arch':
++      r(0, 8, 100, 92);
++      r(0, 1, 100, 5);
++      if (kind == 'arch') {
++        hole(26, 35, 48, 48);
++        cut(26, 58, 48, 50);
++      } else {
++        for (int j = 0; j < 5; j++) {
++          hole(4 + j * 19, 28, 16, 45);
++          cut(4 + j * 19, 48, 16, 55);
++        }
++      }
++      if (kind == 'colosseum') {
++        r(0, 57, 100, 8);
++        r(0, 90, 100, 10);
++        rows(7, 1, 12);
++      }
++    case 'dome':
++    case 'onion':
++      r(8, 53, 84, 47);
++      dot(50, 53, 94, 76);
++      r(47, 1, 6, 17);
++      if (kind == 'onion') {
++        tip(10, 38, 80, 36);
++        r(21, 77, 58, 23);
++      }
++      rows(4, 1, 71);
++    case 'kiosk':
++      r(36, 41, 28, 59);
++      dot(50, 34, 93, 54);
++      r(0, 43, 100, 8);
++      r(22, 94, 56, 6);
++      r(48, 0, 4, 16);
++    case 'oval':
++      dot(50, 36, 100, 72);
++      r(8, 39, 84, 61);
++      rows(7, 2, 34);
++    case 'pagoda':
++    case 'stupa':
++    case 'steps':
++    case 'stepped':
++    case 'organ':
++    case 'taipei':
++      for (int k = 0; k < 6; k++) {
++        final w = kind == 'taipei' ? 80.0 : 98.0 - k * 14;
++        final y = 100.0 - k * 14;
++        r(50 - w * .45, y - 14, w * .9, 15);
++        if (kind == 'pagoda' || kind == 'taipei') {
++          poly([
++            50 - w * .52,
++            y - 13,
++            50,
++            y - 22,
++            50 + w * .52,
++            y - 13,
++            50 + w * .44,
++            y - 9,
++            50 - w * .44,
++            y - 9,
++          ]);
++        }
++        if (kind == 'organ') {
++          cut(8 + k * 6.8, y - 7, 2, 105 - y);
++          cut(90 - k * 6.8, y - 7, 2, 105 - y);
++        }
++      }
++      r(48, 0, 4, 16);
++      if (kind == 'steps') {
++        r(39, 6, 22, 12);
++      }
++    case 'gabled':
++    case 'guild':
++    case 'palace':
++      r(3, 34, 94, 66);
++      if (kind == 'guild') {
++        for (int j = 0; j < 4; j++) {
++          r(9 + j * 10, 27 - j * 7, 82 - j * 20, 10);
++        }
++      } else if (kind == 'palace') {
++        r(0, 26, 100, 9);
++        r(22, 12, 56, 17);
++        tip(29, 13, 42, 13);
++      } else {
++        tip(0, 36, 100, 36);
++      }
++      rows(kind == 'palace' ? 9 : 3, 3, 42);
++    case 'radio':
++    case 'pearl':
++    case 'orb':
++    case 'flower':
++    case 'tree':
++      r(42, 19, 16, 81);
++      r(48, 0, 4, 20);
++      poly([20, 100, 49, 66, 80, 100]);
++      if (kind == 'tree' || kind == 'flower') {
++        for (int j = -2; j <= 2; j++) {
++          poly([43, 57, 44 + j * 18, 16, 55 + j * 18, 9, 57, 57]);
++        }
++        dot(50, 12, 98, 18);
++      } else {
++        dot(50, 29, 79, kind == 'orb' ? 40 : 23);
++        if (kind == 'pearl') {
++          dot(50, 73, 92, 20);
++        }
++        if (kind == 'radio') {
++          r(3, 30, 94, 4);
++        }
++      }
++    case 'diamond':
++    case 'glass':
++    case 'spear':
++    case 'keyhole':
++    case 'twist':
++      if (kind == 'twist') {
++        for (int j = 0; j < 9; j++) {
++          r(14 + 12 * math.sin(j * .7), j * 11, 72, 10.5);
++        }
++      } else if (kind == 'spear') {
++        p
++          ..moveTo(4, 100)
++          ..quadraticBezierTo(0, 45, 62, 0)
++          ..quadraticBezierTo(97, 24, 94, 100)
++          ..close();
++      } else {
++        r(8, 17, 84, 83);
++        if (kind == 'diamond') {
++          poly([8, 18, 8, 1, 92, 17, 92, 20]);
++        } else {
++          r(8, 2, 84, 17);
++        }
++        if (kind == 'keyhole') {
++          hole(17, -30, 66, 65);
++        } else {
++          rows(3, 7, 24);
++        }
++      }
++    case 'marina':
++      for (int n = 0; n < 3; n++) {
++        r(9 + n * 32, 19, 16, 81);
++      }
++      dot(50, 14, 100, 22);
++      r(9, 18, 82, 10);
++    case 'twins':
++      for (final x in [24.0, 76.0]) {
++        r(x - 18, 34, 36, 66);
++        r(x - 13, 21, 26, 21);
++        tip(x - 10, 23, 20, 23);
++        for (int j = 0; j < 9; j++) {
++          r(x - 21, 35 + j * 7, 42, 2);
++        }
++      }
++      r(39, 57, 22, 5);
++    case 'wheel':
++    case 'atom':
++      if (kind == 'wheel') {
++        dot(50, 44, 87, 87);
++        hole(10, 4, 80, 80);
++      }
++      for (int j = 0; j < 8; j++) {
++        final a = j * math.pi / 4,
++            x = 50 + 39 * math.cos(a),
++            y = 45 + 39 * math.sin(a);
++        poly([49, 42, 51, 48, x + 1, y, x - 1, y]);
++        dot(x, y, kind == 'atom' ? 17 : 7, kind == 'atom' ? 17 : 7);
++      }
++      dot(50, 45, 17, 17);
++      poly([21, 100, 50, 45, 79, 100]);
++    case 'torii':
++      r(0, 9, 100, 8);
++      r(11, 26, 78, 6);
++      r(19, 15, 7, 85);
++      r(74, 15, 7, 85);
++      r(47, 15, 6, 15);
++    case 'mill':
++      poly([28, 100, 41, 46, 59, 46, 72, 100]);
++      for (int j = 0; j < 4; j++) {
++        final a = .68 + j * math.pi / 2;
++        final x = 50 + 48 * math.cos(a), y = 45 + 48 * math.sin(a);
++        poly([50, 45, x, y, x - 9 * math.sin(a), y + 9 * math.cos(a)]);
++      }
++    case 'christ':
++      dot(50, 9, 13, 15);
++      poly([0, 16, 100, 16, 96, 24, 60, 29, 65, 94, 35, 94, 40, 29, 4, 24]);
++      r(26, 91, 48, 9);
++    case 'moai':
++      poly([
++        16,
++        99,
++        28,
++        69,
++        16,
++        63,
++        12,
++        47,
++        2,
++        47,
++        17,
++        25,
++        13,
++        6,
++        71,
++        0,
++        75,
++        47,
++        65,
++        70,
++        98,
++        100,
++      ]);
++      cut(13, 22, 34, 6);
++    case 'hands':
++      for (int k = 0; k < 5; k++) {
++        final y = (k - 2) * (k - 2) * 7.0;
++        r(8 + k * 18, y + 9, 13, 91 - y);
++        dot(14 + k * 18, y + 9, 13, 16);
++      }
++      r(0, 66, 100, 10);
++    case 'rider':
++      dot(45, 50, 72, 34);
++      dot(45, 11, 14, 16);
++      r(38, 17, 17, 33);
++      poly([63, 48, 72, 13, 99, 35, 79, 34, 77, 52]);
++      r(17, 57, 7, 32);
++      r(66, 57, 7, 32);
++      r(7, 84, 84, 16);
++    case 'lotus':
++      for (int j = -2; j <= 2; j++) {
++        poly([32, 100, 50 + j * 24, 3 + 6 * j.abs().toDouble(), 68, 100]);
++      }
++    case 'liberty':
++      r(34, 39, 32, 61);
++      dot(50, 15, 18, 15);
++      poly([8, 7, 50, 24, 92, 7, 58, 36, 66, 60, 34, 60, 42, 36]);
++      r(12, 89, 76, 11);
++    default:
++      throw StateError('Unknown portal motif: $kind');
++  }
++  return p;
++}
++
++// Display only. Never change server selection, outbound names or routing.
++// Only exact labels are eligible. No guessing from the description or host.
++String? portalDisplayCountry(String name, {String flag = ''}) {
++  final key = name.trim().toLowerCase();
++  final iso = flag.trim().toUpperCase();
++  if (portalAtlas.containsKey(iso)) return iso;
++  if (portalAtlas.containsKey(name.trim())) return name.trim();
++  return _countryLabels[key];
++}
++
++const _countryLabels = <String, String>{
++  'оаэ': 'AE',
++  'албания': 'AL',
++  'австралия': 'AU',
++  'босния и герцеговина': 'BA',
++  'болгария': 'BG',
++  'бразилия': 'BR',
++  'канада': 'CA',
++  'швейцария': 'CH',
++  'чили': 'CL',
++  'китай': 'CN',
++  'чехия': 'CZ',
++  'германия': 'DE',
++  'эстония': 'EE',
++  'финляндия': 'FI',
++  'франция': 'FR',
++  'великобритания': 'GB',
++  'гонконг (сар)': 'HK',
++  'индия': 'IN',
++  'италия': 'IT',
++  'япония': 'JP',
++  'киргизия': 'KG',
++  'республика корея': 'KR',
++  'казахстан': 'KZ',
++  'латвия': 'LV',
++  'северная македония': 'MK',
++  'малайзия': 'MY',
++  'нидерланды': 'NL',
++  'польша': 'PL',
++  'румыния': 'RO',
++  'россия': 'RU',
++  'швеция': 'SE',
++  'сингапур': 'SG',
++  'турция': 'TR',
++  'тайвань': 'TW',
++  'соединенные штаты': 'US',
++  'вьетнам': 'VN',
++  'южно-африканская республика': 'ZA',
++  'аргентина': 'AR',
++  'австрия': 'AT',
++  'бельгия': 'BE',
++  'колумбия': 'CO',
++  'коста-рика': 'CR',
++  'хорватия': 'HR',
++  'кипр': 'CY',
++  'дания': 'DK',
++  'испания': 'ES',
++  'грузия': 'GE',
++  'греция': 'GR',
++  'венгрия': 'HU',
++  'исландия': 'IS',
++  'индонезия': 'ID',
++  'ирландия': 'IE',
++  'израиль': 'IL',
++  'литва': 'LT',
++  'люксембург': 'LU',
++  'мексика': 'MX',
++  'молдова': 'MD',
++  'новая зеландия': 'NZ',
++  'норвегия': 'NO',
++  'перу': 'PE',
++  'португалия': 'PT',
++  'сербия': 'RS',
++  'словакия': 'SK',
++  'словения': 'SI',
++  'таиланд': 'TH',
++  'украина': 'UA',
++  'армения': 'AM',
++  'азербайджан': 'AZ',
++  'бангладеш': 'BD',
++  'бахрейн': 'BH',
++  'беларусь': 'BY',
++  'камбоджа': 'KH',
++  'египет': 'EG',
++  'саудовская аравия': 'SA',
++  'катар': 'QA',
++  'кувейт': 'KW',
++  'оман': 'OM',
++  'пакистан': 'PK',
++  'филиппины': 'PH',
++  'шри-ланка': 'LK',
++  'непал': 'NP',
++  'монголия': 'MN',
++  'узбекистан': 'UZ',
++  'черногория': 'ME',
++  'мальта': 'MT',
++  'марокко': 'MA',
++  'кения': 'KE',
++  'нигерия': 'NG',
++  'алжир': 'DZ',
++  'тунис': 'TN',
++  'маврикий': 'MU',
++  'панама': 'PA',
++  'эквадор': 'EC',
++  'уругвай': 'UY',
++  'венесуэла': 'VE',
++  'доминиканская республика': 'DO',
++  'пуэрто-рико': 'PR',
++  'иордания': 'JO',
++  'ливан': 'LB',
++  'ирак': 'IQ',
++  'европейский союз': 'EU',
++  'united arab emirates': 'AE',
++  'albania': 'AL',
++  'australia': 'AU',
++  'bosnia & herzegovina': 'BA',
++  'bulgaria': 'BG',
++  'brazil': 'BR',
++  'canada': 'CA',
++  'switzerland': 'CH',
++  'chile': 'CL',
++  'china': 'CN',
++  'czechia': 'CZ',
++  'germany': 'DE',
++  'estonia': 'EE',
++  'finland': 'FI',
++  'france': 'FR',
++  'united kingdom': 'GB',
++  'hong kong sar china': 'HK',
++  'india': 'IN',
++  'italy': 'IT',
++  'japan': 'JP',
++  'kyrgyzstan': 'KG',
++  'south korea': 'KR',
++  'kazakhstan': 'KZ',
++  'latvia': 'LV',
++  'north macedonia': 'MK',
++  'malaysia': 'MY',
++  'netherlands': 'NL',
++  'poland': 'PL',
++  'romania': 'RO',
++  'russia': 'RU',
++  'sweden': 'SE',
++  'singapore': 'SG',
++  'türkiye': 'TR',
++  'taiwan': 'TW',
++  'united states': 'US',
++  'vietnam': 'VN',
++  'south africa': 'ZA',
++  'argentina': 'AR',
++  'austria': 'AT',
++  'belgium': 'BE',
++  'colombia': 'CO',
++  'costa rica': 'CR',
++  'croatia': 'HR',
++  'cyprus': 'CY',
++  'denmark': 'DK',
++  'spain': 'ES',
++  'georgia': 'GE',
++  'greece': 'GR',
++  'hungary': 'HU',
++  'iceland': 'IS',
++  'indonesia': 'ID',
++  'ireland': 'IE',
++  'israel': 'IL',
++  'lithuania': 'LT',
++  'luxembourg': 'LU',
++  'mexico': 'MX',
++  'moldova': 'MD',
++  'new zealand': 'NZ',
++  'norway': 'NO',
++  'peru': 'PE',
++  'portugal': 'PT',
++  'serbia': 'RS',
++  'slovakia': 'SK',
++  'slovenia': 'SI',
++  'thailand': 'TH',
++  'ukraine': 'UA',
++  'armenia': 'AM',
++  'azerbaijan': 'AZ',
++  'bangladesh': 'BD',
++  'bahrain': 'BH',
++  'belarus': 'BY',
++  'cambodia': 'KH',
++  'egypt': 'EG',
++  'saudi arabia': 'SA',
++  'qatar': 'QA',
++  'kuwait': 'KW',
++  'oman': 'OM',
++  'pakistan': 'PK',
++  'philippines': 'PH',
++  'sri lanka': 'LK',
++  'nepal': 'NP',
++  'mongolia': 'MN',
++  'uzbekistan': 'UZ',
++  'montenegro': 'ME',
++  'malta': 'MT',
++  'morocco': 'MA',
++  'kenya': 'KE',
++  'nigeria': 'NG',
++  'algeria': 'DZ',
++  'tunisia': 'TN',
++  'mauritius': 'MU',
++  'panama': 'PA',
++  'ecuador': 'EC',
++  'uruguay': 'UY',
++  'venezuela': 'VE',
++  'dominican republic': 'DO',
++  'puerto rico': 'PR',
++  'jordan': 'JO',
++  'lebanon': 'LB',
++  'iraq': 'IQ',
++  'european union': 'EU',
++  'дубай': 'AE',
++  'dubai': 'AE',
++  'uae': 'AE',
++  'emirates': 'AE',
++  'united states of america': 'US',
++  'usa': 'US',
++  'uk': 'GB',
++  'британия': 'GB',
++  'turkey': 'TR',
++  'hong kong': 'HK',
++  'гонконг': 'HK',
++  'южная корея': 'KR',
++  'молдавия': 'MD',
++  'македония': 'MK',
++  'босния': 'BA',
++  'кыргызстан': 'KG',
++};
+diff --git a/lib/views/dashboard/portal_parallax.dart b/lib/views/dashboard/portal_parallax.dart
+new file mode 100644
+index 00000000..b48b77e4
+--- /dev/null
++++ b/lib/views/dashboard/portal_parallax.dart
+@@ -0,0 +1,77 @@
++part of 'portal_stage.dart';
++
++const _pref = 'portal.space.interactive.v1';
++final _enabled = ValueNotifier(false);
++ValueListenable<bool> get portalParallax => _enabled;
++Future<void>? _loaded;
++Future<void> loadPortalParallax() => _loaded ??= _readInputSetting();
++Future<void> _readInputSetting() async {
++  try {
++    _enabled.value =
++        (await SharedPreferences.getInstance()).getBool(_pref) ?? true;
++  } catch (_) {
++    _enabled.value = true;
++  }
++}
++
++Future<void> setPortalParallax(bool value) async {
++  await loadPortalParallax();
++  _enabled.value = value;
++  try {
++    await (await SharedPreferences.getInstance()).setBool(_pref, value);
++  } catch (_) {
++    debugPrint('Space: could not persist parallax preference');
++  }
++}
++
++class _PortalInput {
++  static const _events = EventChannel('io.portal.xfc/space_tilt');
++  static final _stream = _events.receiveBroadcastStream();
++  StreamSubscription<dynamic>? _sub;
++  bool _listening = false;
++  Offset _target = Offset.zero, _current = Offset.zero;
++  void sync(bool enable) {
++    if (enable == _listening) return;
++    _listening = enable;
++    if (!enable) {
++      _target = Offset.zero;
++      unawaited(_sub?.cancel());
++      _sub = null;
++      return;
++    }
++    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
++      _sub = _stream.listen(
++        (dynamic data) {
++          if (data is List &&
++              data.length == 2 &&
++              data[0] is num &&
++              data[1] is num) {
++            aim((data[0] as num).toDouble(), (data[1] as num).toDouble());
++          }
++        },
++        onError: (Object error) {
++          _target = Offset.zero;
++        },
++      );
++    }
++  }
++
++  void aim(double x, double y) {
++    if (!_listening || !x.isFinite || !y.isFinite) return;
++    _target = Offset(x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0));
++  }
++
++  Offset advance(double dt) {
++    _current = Offset.lerp(
++      _current,
++      _target,
++      1 - math.exp(-dt.clamp(0.0, .1) / .18),
++    )!;
++    if ((_current - _target).distanceSquared < .00001) _current = _target;
++    return _current;
++  }
++
++  void reset() {
++    _current = _target = Offset.zero;
++  }
++}
+diff --git a/lib/views/dashboard/portal_scenery.dart b/lib/views/dashboard/portal_scenery.dart
+new file mode 100644
+index 00000000..216c2a76
+--- /dev/null
++++ b/lib/views/dashboard/portal_scenery.dart
+@@ -0,0 +1,617 @@
++part of 'portal_stage.dart';
++
++/// Camera distance integrates speed, so a change of rate never teleports objects.
++class PortalTravel {
++  static final codes = portalAtlas.keys.toSet();
++  Offset look = Offset.zero;
++  double distance = 0, speed = .18;
++  void advance(double dt, int bytesPerSecond) {
++    final target =
++        .18 +
++        3.3 *
++            (math.log(1 + math.max(0, bytesPerSecond) / 32768) / math.log(1025))
++                .clamp(0.0, 1.0);
++    final step = dt.clamp(0.0, .10);
++    speed +=
++        (target - speed) *
++        (1 - math.exp(-step / (target > speed ? .46 : 1.28)));
++    distance += speed * step;
++  }
++
++  static final _rng = math.Random(68473);
++  static final _stars = List.generate(185, (i) {
++    final a = _rng.nextDouble() * 2 * math.pi;
++    return (
++      dx: math.cos(a),
++      dy: math.sin(a),
++      phase: _rng.nextDouble(),
++      depth: .045 + .78 * _rng.nextDouble(),
++      drift: .125 + .105 * _rng.nextDouble(),
++      big: _rng.nextDouble() < .14,
++    );
++  });
++  static final _dust = List.generate(160, (i) {
++    final f = _rng.nextDouble();
++    final a = f * 5.2 + (i.isOdd ? math.pi : 0) + (_rng.nextDouble() - .5) * .8;
++    return Offset(56 * f * math.cos(a), 56 * f * math.sin(a));
++  });
++  static const _worlds = [
++    [Color(0xffffcc83), Color(0xff9f463a), Color(0xffffe2ac)],
++    [Color(0xff61ffdd), Color(0xff105880), Color(0xff9bfff2)],
++    [Color(0xffff9fd8), Color(0xff742894), Color(0xffffc4fe)],
++    [Color(0xff92acff), Color(0xff3839b6), Color(0xffb6eaff)],
++    [Color(0xfffc8b51), Color(0xff9f2849), Color(0xffffb684)],
++    [Color(0xffbb95ff), Color(0xff6937a4), Color(0xffe6d5ff)],
++  ];
++  void paint(Canvas c, {double time = 0}) {
++    final b = Paint()..strokeCap = StrokeCap.round;
++    final apex = Offset(
++      100 + look.dx * 22 + 11 * math.sin(distance * .41),
++      146 + look.dy * 27 + 7 * math.sin(distance * .27),
++    );
++    const area = Rect.fromLTWH(0, 0, 200, 300);
++    c.drawRect(
++      area,
++      b
++        ..shader = ui.Gradient.radial(
++          apex,
++          166,
++          const [
++            Color(0xff2e3e96),
++            Color(0xff171653),
++            Color(0xff080e47),
++            Color(0xff123e9d),
++          ],
++          [0, .32, .76, 1],
++        ),
++    );
++    b.shader = null;
++    // Background drifts independently of foreground velocity.
++    final far = time * .042 + distance * .013;
++    for (int j = 0; j < 7; j++) {
++      final o = Offset(
++        100 + 105 * math.sin(far + j * .73),
++        145 + 117 * math.cos(far * .77 + j * .83),
++      );
++      c.save();
++      c.translate(o.dx, o.dy);
++      c.rotate(-.64 + .3 * math.sin(far + j));
++      c.scale(1, .52);
++      c.drawCircle(
++        Offset.zero,
++        106,
++        b
++          ..shader = ui.Gradient.radial(Offset.zero, 106, [
++            const [
++              Color(0x99512ee6),
++              Color(0x885a1c96),
++              Color(0x77962db7),
++              Color(0x77168edc),
++            ][j % 4],
++            const Color(0x00050842),
++          ]),
++      );
++      c.restore();
++    }
++    for (int j = 0; j < 2; j++) {
++      c.save();
++      c.translate(
++        100 + 82 * math.cos(far + j * 3.1),
++        154 + 101 * math.sin(far * .87 + j * 3.3 - .9),
++      );
++      c.rotate(-.61 + j * 1.25);
++      c.scale(j == 0 ? 1.12 : .66, j == 0 ? .46 : .32);
++      c.drawCircle(
++        Offset.zero,
++        60,
++        b
++          ..shader = ui.Gradient.radial(
++            Offset.zero,
++            60,
++            const [Color(0xfff9efff), Color(0xa6c0aaff), Color(0x005346cb)],
++            [0, .21, 1],
++          ),
++      );
++      c.rotate(far * .52);
++      b
++        ..shader = null
++        ..color = const Color(0x92e1d8ff)
++        ..strokeWidth = 1.65;
++      c.drawPoints(ui.PointMode.points, _dust, b);
++      c.restore();
++    }
++    void stars(bool near) {
++      for (final s in _stars) {
++        if ((s.depth > .52) != near) continue;
++        final phase = distance * s.drift + s.phase;
++        final z = phase % 1;
++        final radius = s.depth * 110 / (1.14 - z);
++        final v = Offset(s.dx, s.dy);
++        final head = apex + v * radius;
++        if (!area.inflate(18).contains(head)) continue;
++        final opacity =
++            (z * 5).clamp(0.0, 1.0) * (1 - z).clamp(0.0, .08) * 12.5;
++        final tail = apex + v * (s.depth * 110 / (1.14 - z + .015 * speed));
++        final w = (s.big ? 1.55 : .64) + .86 * z;
++        c.drawLine(
++          tail,
++          head,
++          b
++            ..strokeWidth = w
++            ..color = Color.fromRGBO(116, 203, 255, opacity * .62),
++        );
++        c.drawCircle(
++          head,
++          w * .62,
++          b..color = Color.fromRGBO(231, 251, 255, opacity),
++        );
++      }
++    }
++
++    stars(false);
++    for (int j = 0; j < 2; j++) {
++      final u = distance / 10 + (j == 0 ? .58 : .10);
++      final z = u % 1;
++      final angle = (j == 0 ? -.51 : 2.22) + u.floor() * 2.17;
++      final scale = 1 / (1.09 - z);
++      final tint = _worlds[(2 * u.floor() + j) % _worlds.length];
++      final o = apex + Offset(math.cos(angle), math.sin(angle)) * 27 * scale;
++      final r = (j == 0 ? 16 : 10) * scale;
++      final a = (z * 7).clamp(0.0, 1.0);
++      c.save();
++      c.translate(o.dx, o.dy);
++      c.rotate(-.36);
++      final ring = Rect.fromCenter(
++        center: Offset.zero,
++        width: 4 * r,
++        height: .74 * r,
++      );
++      b
++        ..style = PaintingStyle.stroke
++        ..strokeWidth = 1.6
++        ..color = tint[2].withValues(alpha: .9 * a);
++      if (j == 0) c.drawArc(ring, math.pi, math.pi, false, b);
++      b.style = PaintingStyle.fill;
++      c.drawCircle(
++        Offset.zero,
++        r,
++        b
++          ..shader = ui.Gradient.radial(
++            Offset(-r * .38, -r * .54),
++            r * 1.46,
++            [
++              tint[0].withValues(alpha: a),
++              tint[1].withValues(alpha: a),
++              Color.fromRGBO(10, 9, 65, a),
++            ],
++            [0, .64, 1],
++          ),
++      );
++      b
++        ..shader = null
++        ..style = PaintingStyle.stroke
++        ..strokeWidth = 1.7
++        ..color = tint[2].withValues(alpha: a);
++      for (int k = 0; k < 32; k++) {
++        c.drawArc(
++          Rect.fromCircle(center: Offset.zero, radius: r),
++          k * math.pi / 16,
++          .129,
++          false,
++          b,
++        );
++      }
++      if (j == 0) c.drawArc(ring, 0, math.pi, false, b);
++      b.style = PaintingStyle.fill;
++      c.restore();
++    }
++    stars(true);
++    _veil(c, time, false, look);
++  }
++}
++
++void _veil(Canvas c, double t, bool city, Offset look) {
++  final b = Paint();
++  b.blendMode = BlendMode.plus;
++  for (int edge = 0; edge < 4; edge++) {
++    c.save();
++    if (edge.isOdd) {
++      c.translate(200, 300);
++      c.rotate(math.pi);
++    }
++    if (edge > 1) {
++      c.translate(200, 0);
++      c.rotate(math.pi / 2);
++    }
++    final length = edge > 1 ? 200.0 : 300.0;
++    final width = 34 + 6 * math.sin(t * 1.9 + edge);
++    c.drawRect(
++      Rect.fromLTWH(0, 0, width, length),
++      b
++        ..shader = ui.Gradient.linear(
++          Offset.zero,
++          Offset(width, 0),
++          const [Color(0xdd4efaff), Color(0x711292ff), Color(0x001152ff)],
++          [0, .22, 1],
++        ),
++    );
++    b.shader = null;
++    for (int j = 0; j < 18; j++) {
++      final phase =
++          t * (.34 + .31 * ((j * .359 + edge * .2) % 1)) +
++          j * .735 +
++          edge * .42;
++      final f = phase % 1;
++      final y = (j * 71.37 + edge * 17 + phase.floor() * 35) % length;
++      final o = Offset(3 + f * (12 + 26 * (j * .31 % 1)), y);
++      final a = math.sin(math.pi * f);
++      c.drawRect(
++        Rect.fromCircle(center: o, radius: 2 + (j % 4) * .85),
++        b..color = Color.fromRGBO(59, 196, 255, a * .78),
++      );
++    }
++    c.restore();
++  }
++  for (int n = 0; n < 48; n++) {
++    final phase = t * (.25 + .24 * (n * .371 % 1)) + n * .618;
++    final age = phase % 1;
++    final x = (n * 31.37 + phase.floor() * 73) % 200;
++    final y = (n * 71.72 + phase.floor() * 39) % 300;
++    final o = Offset(x + 7 * age, y - 22 * age) + look * 19;
++    final a =
++        math.pow(math.sin(age * math.pi), 6).toDouble() * (city ? .88 : .66);
++    final r = 1.4 + (n % 4) * .47;
++    c.drawRect(
++      Rect.fromCircle(center: o, radius: r),
++      b..color = Color.fromRGBO(139, 247, 255, a),
++    );
++    if (n % 4 == 0) {
++      b
++        ..strokeWidth = 1
++        ..color = Color.fromRGBO(220, 255, 255, a);
++      c.drawLine(o - Offset(7 * a, 0), o + Offset(7 * a, 0), b);
++      c.drawLine(o - Offset(0, 10 * a), o + Offset(0, 10 * a), b);
++    }
++  }
++  c.drawRect(
++    const Rect.fromLTWH(0, 0, 200, 300),
++    b
++      ..style = PaintingStyle.stroke
++      ..strokeWidth = 10
++      ..color = const Color(0x883edfff),
++  );
++}
++
++void _city(Canvas c, double t, String country, Offset look) {
++  final i = const {'US': 0, 'FR': 1, 'RU': 2}[country] ?? 3;
++  // Stagger view changes. Scene motion keeps its absolute phase during blends.
++  const ends = [33, 75, 111, 158, 197, 241, 277, 320, 359, 403];
++  final local = t % 403;
++  final shot = ends.indexWhere((v) => local < v);
++  final x = ((local - ends[shot] + 3.6) / 3.6).clamp(0.0, 1.0);
++  _view(c, t, i, shot, country, look);
++  if (x > 0) {
++    c.saveLayer(
++      const Rect.fromLTWH(0, 0, 200, 300),
++      Paint()..color = Color.fromRGBO(255, 255, 255, x * x * (3 - 2 * x)),
++    );
++    _view(c, t, i, (shot + 1) % ends.length, country, look);
++    c.restore();
++  }
++  _veil(c, t, true, look);
++}
++
++void _view(Canvas c, double t, int i, int shot, String country, Offset look) {
++  final alt = shot.isOdd;
++  final pan =
++      .66 * math.sin(t * .137 + shot * 1.73) + .34 * math.sin(t * .322 + shot);
++  final dusk = .5 + .5 * math.sin(t * .062 + shot * .23);
++  final zoom = 1 + .09 * (1 + math.sin(t * .098 + shot * 1.61));
++  c.save();
++  c.translate(100, 155);
++  c.scale(zoom);
++  c.translate(-100, -155);
++
++  const bounds = Rect.fromLTWH(0, 0, 200, 300);
++  c.drawRect(
++    bounds,
++    Paint()
++      ..shader = ui.Gradient.radial(
++        Offset(104 + pan * 3 + look.dx * 3, 181 + look.dy * 3),
++        155,
++        [
++          Color.lerp(const Color(0xff9afaff), const Color(0xffffb9dc), dusk)!,
++          Color.lerp(const Color(0xff398aee), const Color(0xff7442cf), dusk)!,
++          const Color(0xff101761),
++        ],
++        [0, .64, 1],
++      ),
++  );
++  final ink = Paint();
++  c.drawCircle(
++    Offset((alt ? 49 : 143) + pan * 5, 85 + 13 * math.cos(t * .063)),
++    23,
++    ink..color = const Color(0x779dfaff),
++  );
++  for (int n = 0; n < 6; n++) {
++    final y = 47 + n * 21.0;
++    final x = (t * (3 + n * .72) + n * 77) % 310 - 85;
++    c.drawRRect(
++      RRect.fromRectAndRadius(
++        Rect.fromLTWH(x, y, 48 + n * 6, 4),
++        const Radius.circular(2),
++      ),
++      ink..color = const Color(0x3165eaff),
++    );
++  }
++  void buildings(double shift, double base, Color tone, int seed) {
++    for (int n = 0; n < 24; n++) {
++      final x = n * 12.0 - 42 + shift;
++      final y = base + (n * seed % 41);
++      c.drawRect(Rect.fromLTWH(x, y, 13, 300 - y), ink..color = tone);
++      for (int k = 0; k < 4; k++) {
++        if ((n * 9 + k * 7) % 5 < 2) {
++          c.drawRect(
++            Rect.fromLTWH(x + 3, y + 5 + k * 8, 3, 3),
++            ink
++              ..color = Color.fromRGBO(
++                127,
++                221,
++                255,
++                .32 + .24 * math.sin(n + t + k),
++              ),
++          );
++        }
++      }
++    }
++  }
++
++  buildings(
++    pan * 4 + look.dx * 5,
++    139 + look.dy * 4,
++    const Color(0xff4376c5),
++    23,
++  );
++  buildings(
++    pan * 9 + look.dx * 9,
++    162 + look.dy * 7,
++    const Color(0xff2a459f),
++    17,
++  );
++  c.save();
++  c.translate(14 * pan + look.dx * 13, look.dy * 10);
++  void rect(double x, double y, double w, double h) =>
++      c.drawRect(Rect.fromLTWH(x, y, w, h), ink);
++  void poly(List<double> v) {
++    final p = Path()..moveTo(v[0], v[1]);
++    for (int n = 2; n < v.length; n += 2) {
++      p.lineTo(v[n], v[n + 1]);
++    }
++    c.drawPath(p..close(), ink);
++  }
++
++  ink.color = const Color(0xff131455);
++  final recipe = portalAtlas[country]?[alt ? 1 : 0].$2;
++  if (recipe != null && recipe != 'original') {
++    _landmark(c, recipe);
++  } else if (alt && i == 1) {
++    // Arc de Triomphe
++    final arch = Path()
++      ..fillType = PathFillType.evenOdd
++      ..addRect(const Rect.fromLTWH(36, 101, 128, 119))
++      ..moveTo(72, 221)
++      ..lineTo(72, 167)
++      ..cubicTo(72, 126, 128, 126, 128, 167)
++      ..lineTo(128, 221)
++      ..close();
++    c.drawPath(arch, ink);
++    rect(31, 96, 138, 9);
++    rect(34, 80, 132, 13);
++    rect(40, 90, 120, 9);
++    ink.color = const Color(0xff5655aa);
++    for (int n = 0; n < 12; n++) {
++      rect(41 + n * 10.0, 84, 7, 5);
++    }
++    for (final x in [41.0, 134.0]) {
++      rect(x, 120, 25, 5);
++      rect(x + 5, 137, 15, 51);
++      rect(x, 190, 25, 5);
++    }
++  } else if (alt && i == 0) {
++    // Golden Gate Bridge
++    for (final x in [43.0, 157.0]) {
++      rect(x - 12, 80, 6, 141);
++      rect(x + 6, 80, 6, 141);
++      for (int k = 0; k < 6; k++) {
++        rect(x - 9, 88 + k * 18.0, 18, 4);
++      }
++    }
++    rect(-24, 178, 250, 10);
++    final cable = Path()
++      ..moveTo(-28, 165)
++      ..quadraticBezierTo(12, 150, 43, 84)
++      ..quadraticBezierTo(100, 227, 157, 84)
++      ..quadraticBezierTo(188, 150, 228, 165);
++    c.drawPath(
++      cable,
++      Paint()
++        ..color = ink.color
++        ..strokeWidth = 4
++        ..style = PaintingStyle.stroke,
++    );
++    for (int k = -5; k <= 5; k++) {
++      final y = 155 - 2.2 * k * k;
++      rect(99 + k * 10.0, y, 2, 180 - y);
++    }
++  } else if (alt && i == 2) {
++    // Spasskaya tower
++    rect(67, 132, 66, 90);
++    rect(61, 131, 78, 9);
++    rect(76, 102, 48, 31);
++    poly([76, 101, 100, 47, 124, 101]);
++    rect(98, 36, 4, 30);
++    for (int k = 0; k < 4; k++) {
++      rect(82 + k * 10.0, 109, 5, 16);
++    }
++    final star = Path();
++    for (int k = 0; k < 10; k++) {
++      final a = k * math.pi / 5 - math.pi / 2;
++      final v =
++          const Offset(100, 42) +
++          Offset(math.cos(a), math.sin(a)) * (k.isEven ? 11 : 5);
++      if (k == 0) {
++        star.moveTo(v.dx, v.dy);
++      } else {
++        star.lineTo(v.dx, v.dy);
++      }
++    }
++    c.drawPath(star..close(), ink..color = const Color(0xffffab81));
++    c.drawCircle(
++      const Offset(100, 165),
++      19,
++      ink..color = const Color(0xffb7eaff),
++    );
++    ink
++      ..color = const Color(0xff131455)
++      ..strokeWidth = 3;
++    c.drawLine(const Offset(100, 165), const Offset(100, 151), ink);
++    c.drawLine(const Offset(100, 165), const Offset(110, 170), ink);
++    rect(0, 191, 200, 40);
++    for (int n = 0; n < 20; n++) {
++      if (n < 7 || n > 12) {
++        rect(n * 10.0, 184, 6, 9);
++      }
++    }
++  } else if (i == 0) {
++    rect(66, 207, 75, 10);
++    rect(73, 186, 61, 22);
++    rect(67, 181, 73, 6);
++    poly([
++      74,
++      181,
++      87,
++      136,
++      82,
++      111,
++      65,
++      84,
++      63,
++      69,
++      72,
++      68,
++      81,
++      89,
++      97,
++      102,
++      95,
++      89,
++      114,
++      89,
++      112,
++      104,
++      121,
++      110,
++      128,
++      102,
++      138,
++      109,
++      128,
++      136,
++      120,
++      141,
++      132,
++      181,
++    ]);
++    rect(64, 58, 6, 16);
++    rect(59, 61, 16, 5);
++    poly([61, 59, 61, 53, 70, 42, 69, 51, 74, 55, 72, 59]);
++    poly([
++      94,
++      95,
++      79,
++      91,
++      93,
++      89,
++      84,
++      78,
++      98,
++      85,
++      96,
++      72,
++      104,
++      83,
++      111,
++      72,
++      110,
++      85,
++      124,
++      77,
++      115,
++      89,
++      130,
++      91,
++      112,
++      95,
++    ]);
++  } else if (i == 1) {
++    final tower = Path()
++      ..moveTo(41, 217)
++      ..quadraticBezierTo(89, 157, 96, 69)
++      ..lineTo(104, 69)
++      ..quadraticBezierTo(111, 157, 159, 217)
++      ..lineTo(136, 217)
++      ..cubicTo(119, 176, 81, 176, 64, 217)
++      ..close();
++    tower.fillType = PathFillType.evenOdd;
++    tower.moveTo(81, 169);
++    tower.lineTo(100, 112);
++    tower.lineTo(119, 169);
++    tower.close();
++    c.drawPath(tower, ink);
++    rect(98, 49, 4, 24);
++    rect(92, 65, 16, 6);
++    rect(69, 145, 62, 7);
++    rect(56, 175, 88, 7);
++  } else if (i == 2) {
++    for (final (x, y, w) in [
++      (36.0, 146.0, 15.0),
++      (164.0, 146.0, 15.0),
++      (100.0, 91.0, 19.0),
++      (65.0, 126.0, 18.0),
++      (135.0, 126.0, 18.0),
++    ]) {
++      rect(x - w * .77, y, w * 1.54, 218 - y);
++      final d = Path()
++        ..moveTo(x - w * .66, y)
++        ..cubicTo(x - w * 1.68, y - 20, x - w * .18, y - 24, x, y - 41)
++        ..cubicTo(x + w * .18, y - 24, x + w * 1.68, y - 20, x + w * .66, y)
++        ..close();
++      c.drawPath(d, ink);
++      rect(x - 1.6, y - 49, 3.2, 12);
++      rect(x - 5, y - 46, 10, 2);
++      rect(x - w * .93, y + 5, w * 1.86, 5);
++    }
++    rect(20, 196, 160, 24);
++  }
++  c.restore();
++  buildings(
++    pan * 23 + look.dx * 17,
++    200 + look.dy * 13,
++    const Color(0xff14194e),
++    19,
++  );
++  c.drawRect(
++    const Rect.fromLTWH(0, 234, 200, 66),
++    ink..color = const Color(0xff0f1957),
++  );
++  ink.color = const Color(0x665592f9);
++  for (int n = 0; n < 28; n++) {
++    rect(
++      (n * 43 + t * 6) % 220 - 20,
++      235 + n * 2.0,
++      12 + 9 * math.sin(n + t),
++      1.6,
++    );
++  }
++  c.restore();
++}
+diff --git a/lib/views/dashboard/portal_stage.dart b/lib/views/dashboard/portal_stage.dart
+index 12396617..874bf653 100644
+--- a/lib/views/dashboard/portal_stage.dart
++++ b/lib/views/dashboard/portal_stage.dart
+@@ -2,13 +2,20 @@ import 'dart:async';
+ import 'dart:math' as math;
+ import 'dart:ui' as ui;
+ 
+-import 'package:flutter/foundation.dart' show ValueListenable;
++import 'package:flutter/foundation.dart'
++    show ValueListenable, defaultTargetPlatform, TargetPlatform, kIsWeb;
++import 'package:flutter/services.dart' show EventChannel;
++import 'package:shared_preferences/shared_preferences.dart';
+ import 'package:flutter/scheduler.dart';
+ import 'package:flutter/widgets.dart';
+ 
+ import 'portal_visual_focus.dart';
+ import '../../ui/portal_palette.dart';
+ 
++part 'portal_scenery.dart';
++part 'portal_landmarks.dart';
++part 'portal_parallax.dart';
++
+ /// Only descendants of the Space hero use its dark palette. Dialogs and other
+ /// routes keep the app's selected brightness and ordinary controls.
+ class PortalSpaceScope extends InheritedWidget {
+@@ -54,13 +61,22 @@ class PortalStage extends StatefulWidget {
+     super.key,
+     required this.gateSize,
+     this.wallInset = 0,
++    this.country,
++    this.bytesPerSecond = 0,
++    this.flight = false,
+     required this.powered,
+     required this.suspended,
+     required this.child,
+   });
+ 
+   final Size gateSize;
++  final String? country;
++  final int bytesPerSecond;
++  static bool hasLandmark(BuildContext context) =>
++      context.dependOnInheritedWidgetOfExactType<_PortalPower>()?.landmark ??
++      false;
+   final double wallInset;
++  final bool flight;
+   final bool powered;
+   final bool suspended;
+   final Widget child;
+@@ -74,12 +90,14 @@ class PortalStage extends StatefulWidget {
+ 
+ /// Only the readout follows the power ramp. Ambient motion never rebuilds it.
+ class _PortalPower extends InheritedWidget {
+-  const _PortalPower(this.value, {required super.child});
++  final bool landmark;
++  const _PortalPower(this.value, this.landmark, {required super.child});
+ 
+   final double value;
+ 
+   @override
+-  bool updateShouldNotify(_PortalPower oldWidget) => value != oldWidget.value;
++  bool updateShouldNotify(_PortalPower oldWidget) =>
++      value != oldWidget.value || landmark != oldWidget.landmark;
+ }
+ 
+ class _PortalStageState extends State<PortalStage>
+@@ -96,6 +114,15 @@ class _PortalStageState extends State<PortalStage>
+   ui.FragmentShader? _shader;
+   bool _requested = false;
+   bool _reducedMotion = false;
++  bool _tickerEnabled = false;
++  final _input = _PortalInput();
++  @override
++  void initState() {
++    super.initState();
++    portalParallax.addListener(_sync);
++    unawaited(loadPortalParallax());
++  }
++
+   bool _wasVisible = false;
+ 
+   Duration _epoch = Duration.zero;
+@@ -126,7 +153,8 @@ class _PortalStageState extends State<PortalStage>
+   @override
+   void didChangeDependencies() {
+     super.didChangeDependencies();
+-    final active = PortalVisualFocusScope.activeListenableOf(context);
++    final active = PortalVisualFocusScope.dataListenableOf(context);
++    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+     if (!identical(active, _active)) {
+       _active?.removeListener(_sync);
+       _active = active;
+@@ -156,7 +184,12 @@ class _PortalStageState extends State<PortalStage>
+     _sync();
+   }
+ 
++  final _travel = PortalTravel();
++  String? _lastRegion;
+   void _tick(Duration elapsed) {
++    final dt = (_epoch + elapsed - _clock.value).inMicroseconds / 1e6;
++    _travel.look = _input.advance(dt);
++    if (widget.flight) _travel.advance(dt, widget.bytesPerSecond);
+     _clock.value = _epoch + elapsed;
+     if (_power == _goal) return;
+     final t = (_clock.value - _since).inMicroseconds / _duration.inMicroseconds;
+@@ -167,7 +200,14 @@ class _PortalStageState extends State<PortalStage>
+   void _sync() {
+     // Stop both clocks synchronously, even when there is no next frame.
+     final animate =
+-        (_active?.value ?? false) && !_reducedMotion && !widget.suspended;
++        (_active?.value ?? false) && _tickerEnabled && !widget.suspended;
++    _input.sync(
++      animate && widget.powered && !_reducedMotion && portalParallax.value,
++    );
++    if (!animate) {
++      _input.reset();
++      _travel.look = Offset.zero;
++    }
+     if (!animate && portalGateOpen) _power = _goal;
+     final idle = animate && !widget.powered && _power == 0;
+     if (!idle) {
+@@ -193,6 +233,8 @@ class _PortalStageState extends State<PortalStage>
+ 
+   @override
+   void dispose() {
++    portalParallax.removeListener(_sync);
++    _input.sync(false);
+     _active?.removeListener(_sync);
+     _standby?.cancel();
+     _ticker.dispose();
+@@ -208,9 +250,16 @@ class _PortalStageState extends State<PortalStage>
+     final blurred =
+         widget.suspended ||
+         (visual == PortalVisualState.dimmed && !portalGateOpen);
++    if (portalGateOpen && !widget.suspended && widget.powered) {
++      _lastRegion = widget.country;
++    }
++    final country = widget.flight ? null : _lastRegion;
+     final scene = CustomPaint(
+       painter: PortalStagePainter(
+         shader: _shader,
++        flight: widget.flight,
++        travel: _travel,
++        country: country,
+         clock: _clock,
+         power: _power,
+       ),
+@@ -257,7 +306,25 @@ class _PortalStageState extends State<PortalStage>
+               ),
+             ),
+           ),
+-        _PortalPower(_power, child: widget.child),
++        _PortalPower(
++          _power,
++          PortalTravel.codes.contains(country),
++          child: MouseRegion(
++            opaque: false,
++            onHover: (event) {
++              final box = context.findRenderObject();
++              if (box is RenderBox && box.hasSize && !box.size.isEmpty) {
++                final pos = box.globalToLocal(event.position);
++                _input.aim(
++                  2 * pos.dx / box.size.width - 1,
++                  2 * pos.dy / gate.height - 1,
++                );
++              }
++            },
++            onExit: (_) => _input.aim(0, 0),
++            child: widget.child,
++          ),
++        ),
+       ],
+     );
+   }
+@@ -266,11 +333,17 @@ class _PortalStageState extends State<PortalStage>
+ class PortalStagePainter extends CustomPainter {
+   PortalStagePainter({
+     required this.shader,
++    this.travel,
++    this.country,
++    this.flight = false,
+     required this.clock,
+     required this.power,
+   }) : super(repaint: clock);
+ 
++  final PortalTravel? travel;
++  final String? country;
+   final ui.FragmentShader? shader;
++  final bool flight;
+   final ValueListenable<Duration> clock;
+   final double power;
+ 
+@@ -292,6 +365,22 @@ class PortalStagePainter extends CustomPainter {
+     canvas.save();
+     canvas.scale(size.width / 600, size.height / 600);
+     if (effect == null) _paintFallback(canvas);
++    if (power > .62 && (flight || country != null)) {
++      final k = ((power - .54) / .42).clamp(0.0, 1.0);
++      final opened = k * k * (3 - 2 * k);
++      canvas.save();
++      canvas.clipRect(
++        Rect.fromLTRB(203, math.max(200.0, 518 - 345 * opened), 397, 493),
++      );
++      canvas.translate(201, 198);
++      canvas.scale(.99);
++      if (flight) {
++        (travel ?? PortalTravel()).paint(canvas, time: time);
++      } else {
++        _city(canvas, time, country!, travel?.look ?? Offset.zero);
++      }
++      canvas.restore();
++    }
+     _signals(canvas);
+     canvas.restore();
+   }
+@@ -300,6 +389,9 @@ class PortalStagePainter extends CustomPainter {
+   bool shouldRepaint(PortalStagePainter oldDelegate) =>
+       oldDelegate.shader != shader ||
+       oldDelegate.clock != clock ||
++      oldDelegate.flight != flight ||
++      oldDelegate.country != country ||
++      oldDelegate.travel != travel ||
+       oldDelegate.power != power;
+ 
+   // Reuse the gated stage clock, including slow standby and reduced motion.
+diff --git a/lib/views/theme.dart b/lib/views/theme.dart
+index e5df1320..54cda1cf 100644
+--- a/lib/views/theme.dart
++++ b/lib/views/theme.dart
+@@ -14,6 +14,47 @@ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
++class _PortalTiltItem extends StatefulWidget {
++  const _PortalTiltItem();
++  @override
++  State<_PortalTiltItem> createState() => _PortalTiltItemState();
++}
++
++class _PortalTiltItemState extends State<_PortalTiltItem> {
++  @override
++  void initState() {
++    super.initState();
++    unawaited(loadPortalParallax());
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final ru = Localizations.localeOf(context).languageCode == 'ru';
++    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
++    return ValueListenableBuilder<bool>(
++      valueListenable: portalParallax,
++      builder: (context, value, child) => ListItem.toggle(
++        title: Text(
++          ru
++              ? 'Космос · интерактивный параллакс'
++              : 'Space · interactive parallax',
++        ),
++        subtitle: Text(
++          reduced
++              ? (ru
++                    ? 'Отключён системным уменьшением движения'
++                    : 'Disabled by system reduce motion')
++              : (ru
++                    ? 'Наклон Android-устройства или движение мыши'
++                    : 'Android tilt or mouse movement'),
++        ),
++        value: value,
++        onChanged: (v) => unawaited(setPortalParallax(v)),
++      ),
++    );
++  }
++}
++
+ class ThemeView extends StatelessWidget {
+   const ThemeView({super.key});
+ 
+@@ -133,6 +174,11 @@ class _ThemeStyleItem extends ConsumerWidget {
+                 .update((state) => state.copyWith(style: value));
+           },
+         ),
++        if (style == ThemeStyle.space) ...const [
++          SizedBox(height: 8),
++          _PortalTiltItem(),
++          SizedBox(height: 8),
++        ],
+         Padding(
+           padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
+           child: Text(
+diff --git a/test/common/migration_test.dart b/test/common/migration_test.dart
+index de8552f0..5ceebc08 100644
+--- a/test/common/migration_test.dart
++++ b/test/common/migration_test.dart
+@@ -462,7 +462,7 @@ void main() {
+             ('space', ThemeStyle.space),
+             ('enhanced', ThemeStyle.enhanced),
+             ('original', ThemeStyle.original),
+-            (null, ThemeStyle.original),
++            (null, ThemeStyle.space),
+           ]) {
+             final map = _createConfigMap();
+             final theme = map['themeProps']! as Map<String, Object?>;
+@@ -483,7 +483,7 @@ void main() {
+       );
+ 
+       test(
+-        'a new install starts on Portal Classic and records it once',
++        'a new install starts on Portal Space and records it once',
+         () async {
+           final store = _FakeMigrationStore(
+             configMap: null,
+@@ -495,9 +495,9 @@ void main() {
+ 
+           expect(
+             config.themeProps,
+-            defaultThemeProps.copyWith(style: ThemeStyle.enhanced),
++            defaultThemeProps.copyWith(style: ThemeStyle.space),
+           );
+-          expect(store.savedConfig?.themeProps.style, ThemeStyle.enhanced);
++          expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
+           expect(store.upgradeVersion, Migration.upgradeVersion);
+           expect(
+             store.events.where((event) => event == 'saveConfig'),
+diff --git a/test/views/dashboard/portal_space_stage_test.dart b/test/views/dashboard/portal_space_stage_test.dart
+index be54a400..61c52c84 100644
+--- a/test/views/dashboard/portal_space_stage_test.dart
++++ b/test/views/dashboard/portal_space_stage_test.dart
+@@ -6,11 +6,16 @@ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+ import 'package:fl_clash/views/dashboard/portal_stage.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:flutter/widgets.dart';
++import 'package:flutter/foundation.dart'
++    show debugDefaultTargetPlatformOverride, TargetPlatform;
++import 'package:flutter/services.dart' show MethodChannel;
++import 'package:shared_preferences/shared_preferences.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
++  SharedPreferences.setMockInitialValues({});
+   for (final fallback in [false, true]) {
+     final renderer = fallback ? 'fallback' : 'shader';
+     test('Space v3 $renderer paints standby, rail front and sweep', () async {
+@@ -88,7 +93,85 @@ void main() {
+   PortalStagePainter frame(WidgetTester tester) =>
+       tester.widget<CustomPaint>(stage).painter! as PortalStagePainter;
+ 
+-  testWidgets('Space v3 reduced motion snaps and disables both clocks', (
++  test('Country lookup uses explicit labels, not arbitrary notes', () {
++    expect(portalDisplayCountry('Dubai'), 'AE');
++    expect(portalDisplayCountry('Албания'), 'AL');
++    expect(portalDisplayCountry('Test', flag: 'lv'), 'LV');
++    expect(portalDisplayCountry('Youtube France service'), isNull);
++  });
++  testWidgets(
++    'Interactive input follows system preference and page visibility',
++    (tester) async {
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      debugDefaultTargetPlatformOverride = TargetPlatform.android;
++      const channel = MethodChannel('io.portal.xfc/space_tilt');
++      final calls = <String>[];
++      final messenger = tester.binding.defaultBinaryMessenger;
++      messenger.setMockMethodCallHandler(channel, (call) async {
++        calls.add(call.method);
++        return null;
++      });
++      try {
++        await setPortalParallax(true);
++        await tester.pumpWidget(host(on: true, reduced: true));
++        await tester.pump();
++        expect(calls, isEmpty);
++        await tester.pumpWidget(host(on: true));
++        await tester.pump();
++        expect(calls, ['listen']);
++        await tester.pumpWidget(host(on: true, reduced: true));
++        await tester.pump();
++        expect(calls, ['listen', 'cancel']);
++        await tester.pumpWidget(host(on: true));
++        await tester.pump();
++        await tester.pumpWidget(host(on: true, active: false));
++        await tester.pump();
++        expect(calls, ['listen', 'cancel', 'listen', 'cancel']);
++        await tester.pumpWidget(const SizedBox.shrink());
++      } finally {
++        debugDefaultTargetPlatformOverride = null;
++        messenger.setMockMethodCallHandler(channel, null);
++      }
++    },
++  );
++  test('Space atlas contains two scenes per route', () {
++    expect(portalAtlas.length, 101);
++    expect(
++      portalAtlas.keys,
++      containsAll(['AL', 'AE', 'EU', 'KG', 'MK', 'RU', 'FR', 'US']),
++    );
++    for (final entry in portalAtlas.entries) {
++      expect(entry.value.length, 2);
++      expect(entry.value.first.$1, isNot(entry.value.last.$1));
++      for (final t in [1, 31, 45]) {
++        final recorder = ui.PictureRecorder();
++        final clock = ValueNotifier(Duration(seconds: t));
++        PortalStagePainter(
++          shader: null,
++          country: entry.key,
++          clock: clock,
++          power: 1,
++        ).paint(Canvas(recorder), const Size.square(600));
++        recorder.endRecording().dispose();
++        clock.dispose();
++      }
++    }
++  });
++  test('Traffic changes velocity without moving backwards', () {
++    final travel = PortalTravel();
++    for (var n = 0; n < 60; n++) {
++      travel.advance(.05, 24000000);
++    }
++    final peak = travel.speed;
++    final atPeak = travel.distance;
++    for (var n = 0; n < 100; n++) {
++      travel.advance(.05, 0);
++    }
++    expect(peak, greaterThan(3));
++    expect(travel.speed, lessThan(.4));
++    expect(travel.distance, greaterThan(atPeak));
++  });
++  testWidgets('Space keeps scripted animation under reduced motion', (
+     tester,
+   ) async {
+     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+@@ -99,16 +182,19 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 450));
+     expect(frame(tester).power, closeTo(.2, .001));
+     await tester.pumpWidget(host(on: true, reduced: true));
++    expect(frame(tester).power, closeTo(.2, .001));
++    final before = frame(tester).time;
++    await tester.pump(const Duration(seconds: 3));
++    expect(frame(tester).time, greaterThan(before));
+     expect(frame(tester).power, 1);
+-    expect(tester.binding.transientCallbackCount, 0);
+     await tester.pumpWidget(host(reduced: true));
++    await tester.pump(const Duration(milliseconds: 750));
++    expect(frame(tester).power, inExclusiveRange(0, 1));
++    await tester.pump(const Duration(seconds: 2));
+     expect(frame(tester).power, 0);
+-    final time = frame(tester).time;
+-    await tester.pump(const Duration(seconds: 5));
+-    expect(frame(tester).time, time);
+-    await tester.pumpWidget(host(on: true, reduced: true));
+-    expect(frame(tester).power, 1);
+-    expect(tester.binding.transientCallbackCount, 0);
++    final standby = frame(tester).time;
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(frame(tester).time, greaterThan(standby));
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+diff --git a/tool/energy_compare_analyze.py b/tool/energy_compare_analyze.py
+new file mode 100644
+index 00000000..e8402fcc
+--- /dev/null
++++ b/tool/energy_compare_analyze.py
+@@ -0,0 +1,101 @@
++#!/usr/bin/env python3
++"""Summarize aligned 332 telemetry windows; exclude missing/replaced PIDs."""
++import json
++from pathlib import Path
++import re
++import statistics
++import sys
++
++ROOT = Path('/Users/saved/.hermes/cache/scratch')
++
++def section(text, marker):
++    start = '__' + marker + '__'
++    if start not in text:
++        return ''
++    return text.split(start, 1)[1].split('__', 1)[0].strip()
++
++def proc_stat(line):
++    m = re.match(r'^(\d+) \(.*\) (.*)$', line)
++    if not m:
++        return None
++    a = m.group(2).split()
++    return int(m.group(1)), int(a[11]) + int(a[12]), int(a[19])
++
++def device_cpu(s):
++    a = section(s, 'CPU').splitlines()
++    return [int(x) for x in a[0].split()[1:]] if a and a[0].startswith('cpu ') else None
++
++def observations(path):
++    rows = [json.loads(x) for x in path.read_text().splitlines()]
++    parsed = []
++    for r in rows:
++        text = r.get('stdout', '')
++        ps = {}
++        for line in section(text, 'PS').splitlines()[1:]:
++            a = line.split()
++            if len(a) >= 3 and a[0].isdigit() and (a[-1] == r['package'] or a[-1].startswith(r['package'] + ':')):
++                ps[int(a[0])] = (int(a[1]), a[-1])
++        stats = {}
++        for line in section(text, 'PROC').splitlines():
++            item = proc_stat(line)
++            if item and item[0] in ps:
++                stats[item[0]] = (item[1], item[2])
++        gpu = section(text, 'GPU').splitlines()
++        g = None
++        if gpu and re.fullmatch(r'\d+\s+\d+', gpu[0]):
++            busy, total = map(int, gpu[0].split())
++            if total > 0:
++                g = busy / total * 100
++        battery = section(text, 'BATTERY')
++        m = re.search(r'temperature: (\d+)', battery)
++        frequency = section(text, 'FREQ').splitlines()
++        clk = section(text, 'GPUCLK').splitlines()
++        parsed.append(dict(index=r['index'], time=r['host_time'], elapsed=r['elapsed_s'], exit=r.get('exit'),
++                           pids=stats, ps=ps, cpu=device_cpu(text), gpu=g, gpu_raw=gpu[0] if gpu else '',
++                           frequency=frequency[0] if frequency else '', gpuclk=clk[0] if clk else '',
++                           temp=int(m.group(1))/10 if m else None,
++                           screen=section(text, 'SCREEN').splitlines(), focus=section(text, 'FOCUS').splitlines(),
++                           lock=section(text, 'LOCK').splitlines()))
++    return parsed
++
++def summary(values):
++    if not values:
++        return None
++    v = sorted(values)
++    return dict(n=len(v), min=round(v[0], 2), median=round(statistics.median(v), 2), max=round(v[-1], 2),
++                p95=round(v[min(len(v)-1, int((len(v)-1)*.95))], 2))
++
++def analyze(path):
++    rows = observations(path)
++    intervals = []
++    for a,b in zip(rows, rows[1:]):
++        dt = b['elapsed'] - a['elapsed']
++        if dt <= 0 or dt > 30 or not a['pids'] or set(a['pids']) != set(b['pids']):
++            continue
++        if any(a['pids'][pid][1] != b['pids'][pid][1] for pid in a['pids']):
++            continue
++        ticks = sum(b['pids'][pid][0] - a['pids'][pid][0] for pid in a['pids'])
++        if ticks < 0 or not a['cpu'] or not b['cpu']:
++            continue
++        delta = [y-x for x,y in zip(a['cpu'], b['cpu'])]
++        total = sum(delta[:8]); idle = delta[3] + delta[4]
++        intervals.append(dict(end=b['time'], app=100*ticks/100/dt,
++                              busy=100*(total-idle)/total if total>0 else None))
++    gpu = [r['gpu'] for r in rows if r['gpu'] is not None]
++    temps = [r['temp'] for r in rows if r['temp'] is not None]
++    rss = [sum(v[0] for v in r['ps'].values()) / 1024 for r in rows if r['ps']]
++    return dict(file=str(path), observations=len(rows), interval_count=len(intervals),
++                span_s=round(rows[-1]['elapsed']-rows[0]['elapsed'],1) if rows else 0,
++                app_cpu=summary([x['app'] for x in intervals]), device_busy=summary([x['busy'] for x in intervals if x['busy'] is not None]),
++                gpu_busy=summary(gpu), gpu_censored=len(rows)-len(gpu), rss_mib=summary(rss), temp_c=summary(temps),
++                cpu_tails=sorted(intervals, key=lambda x:x['app'], reverse=True)[:3],
++                freq_unique=sorted(set(r['frequency'] for r in rows)), clk_unique=sorted(set(r['gpuclk'] for r in rows)),
++                screens=sorted(set(str(r['screen']) for r in rows)),
++                locks=sorted(set(str(r['lock']) for r in rows)),
++                focus=sorted(set(str(r['focus']) for r in rows)),
++                process_names=sorted(set(v[1] for r in rows for v in r['ps'].values())),
++                exit_codes=sorted(set(str(r['exit']) for r in rows)))
++
++if __name__ == '__main__':
++    for arg in sys.argv[1:]:
++        print(json.dumps(analyze(Path(arg)), ensure_ascii=False, indent=2))
+\ No newline at end of file
+diff --git a/tool/energy_compare_sample.py b/tool/energy_compare_sample.py
+new file mode 100644
+index 00000000..5eb59e19
+--- /dev/null
++++ b/tool/energy_compare_sample.py
+@@ -0,0 +1,61 @@
++#!/usr/bin/env python3
++"""Pinned-client Android CPU/GPU telemetry; no device settings changed."""
++import argparse
++import json
++import re
++from pathlib import Path
++import subprocess
++import time
++from datetime import datetime
++
++ADB = '/Applications/MacDroid.app/Contents/Resources/adb'
++OUT = Path('/Users/saved/.hermes/cache/scratch')
++SHELL = '''
++echo __PS__; ps -A -o PID,RSS,NAME
++echo __CPU__; sed -n '1p' /proc/stat
++echo __GPU__; cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>&1
++echo __FREQ__; cat /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq 2>&1
++echo __GPUCLK__; cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>&1
++echo __BATTERY__; dumpsys battery | grep -E '^  (level:|temperature:|status:|USB powered:)'
++echo __SCREEN__; dumpsys power | grep -m1 'mWakefulness='
++echo __FOCUS__; dumpsys window | grep -m1 'mCurrentFocus='
++echo __LOCK__; dumpsys window | grep -m1 'mDreamingLockscreen='
++echo __PROC__; for p in $(pidof __PACKAGE__); do cat /proc/$p/stat 2>/dev/null; done
++'''
++
++def sample(serial, package):
++    if not re.fullmatch(r'[A-Za-z0-9_.]+', package):
++        raise ValueError('invalid package')
++    p = subprocess.run([ADB, '-s', serial, 'shell', SHELL.replace('__PACKAGE__', package)], capture_output=True, text=True, timeout=25)
++    return {'stdout': p.stdout, 'stderr': p.stderr, 'exit': p.returncode}
++
++def main():
++    a = argparse.ArgumentParser()
++    a.add_argument('serial')
++    a.add_argument('package')
++    a.add_argument('stage')
++    a.add_argument('seconds', type=int)
++    args = a.parse_args()
++    path = OUT / f'lane-energy-332-{args.serial}-{args.package}-{args.stage}.jsonl'
++    start = time.monotonic()
++    count = args.seconds // 10 + 1
++    with path.open('w') as stream:
++        for i in range(count):
++            target = start + i * 10
++            if target > time.monotonic():
++                time.sleep(target - time.monotonic())
++            stamp = datetime.now().astimezone().isoformat(timespec='seconds')
++            try:
++                result = sample(args.serial, args.package)
++            except Exception as e:
++                result = {'error': str(e)}
++            record = {'serial': args.serial, 'package': args.package, 'stage': args.stage, 'index': i,
++                      'host_time': stamp, 'elapsed_s': round(time.monotonic() - start, 2), **result}
++            stream.write(json.dumps(record) + '\n')
++            stream.flush()
++            if i in (0, count - 1):
++                print(f'{args.serial} {args.package} {args.stage} {i}/{count-1} {stamp} {result.get("error", "ok")}', flush=True)
++    print('SAVED', path, flush=True)
++
++if __name__ == '__main__':
++    main()
+\ No newline at end of file

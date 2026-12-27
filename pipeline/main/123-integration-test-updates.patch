@@ -1,0 +1,606 @@
+diff --git a/lib/views/dashboard/portal_visual_focus.dart b/lib/views/dashboard/portal_visual_focus.dart
+index 2837b4c2..f56e7d67 100644
+--- a/lib/views/dashboard/portal_visual_focus.dart
++++ b/lib/views/dashboard/portal_visual_focus.dart
+@@ -112,6 +112,8 @@ class PortalOverlayPause {
+   static final PortalOverlayPause instance = PortalOverlayPause._();
+ 
+   final Set<PortalOverlayPauseToken> _tokens = <PortalOverlayPauseToken>{};
++  // Process-scoped with [instance]: overlays across routes and rebuilds share
++  // this notifier until process exit, so no widget owns or disposes it.
+   final ValueNotifier<bool> _paused = ValueNotifier<bool>(false);
+ 
+   ValueListenable<bool> get listenable => _paused;
+@@ -227,7 +229,8 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
+   ///
+   /// Returns false when no [PortalVisualFocusScope] encloses the context.
+   static bool isActiveOf(BuildContext context) {
+-    final scope = context.dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
++    final scope = context
++        .dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
+     if (scope == null) {
+       // No scope above: nobody approved this subtree for animation.
+       return false;
+@@ -283,7 +286,8 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
+   /// freeze data. Returns false when no [PortalVisualFocusScope] encloses
+   /// the context.
+   static bool dataVisibleOf(BuildContext context) {
+-    final scope = context.dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
++    final scope = context
++        .dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
+     if (scope == null) return false;
+     return scope.dataListenable.value && _locallyDataVisible(context);
+   }
+@@ -378,7 +382,8 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+       state == AppLifecycleState.resumed ||
+       (state == AppLifecycleState.inactive &&
+           switch (defaultTargetPlatform) {
+-            TargetPlatform.macOS || TargetPlatform.windows ||
++            TargetPlatform.macOS ||
++            TargetPlatform.windows ||
+             TargetPlatform.linux => true,
+             _ => false,
+           });
+@@ -469,7 +474,8 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+     // A sibling overlay can release its pause lease during unmount, after
+     // this scope's element is deactivated. Use the cached window snapshot
+     // instead of an ancestor lookup so that notification stays safe.
+-    final base = _appForeground &&
++    final base =
++        _appForeground &&
+         _visual.visible &&
+         !_routeCovered &&
+         !PortalOverlayPause.instance.isPaused;
+@@ -577,7 +583,9 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+ 
+   @override
+   void dispose() {
+-    PortalOverlayPause.instance.listenable.removeListener(_onOverlayPauseChanged);
++    PortalOverlayPause.instance.listenable.removeListener(
++      _onOverlayPauseChanged,
++    );
+     WidgetsBinding.instance.removeObserver(this);
+     _tickerModeValues = null;
+     _active.dispose();
+diff --git a/test/common/backup_task_test.dart b/test/common/backup_task_test.dart
+index 639d48fc..42603134 100644
+--- a/test/common/backup_task_test.dart
++++ b/test/common/backup_task_test.dart
+@@ -383,17 +383,19 @@ void main() {
+       ]);
+     });
+ 
+-    test('keeps a FlClashX 0.4 config without the hero flag on the standard '
+-        'page', () async {
+-      final data = await migrateLegacyConfig(
+-        configMap: legacyConfig(profiles: const []),
+-        sourcePath: source.path,
+-        targetPath: target.path,
+-      );
++    test(
++      'uses the Space default for FlClashX 0.4 without a hero flag',
++      () async {
++        final data = await migrateLegacyConfig(
++          configMap: legacyConfig(profiles: const []),
++          sourcePath: source.path,
++          targetPath: target.path,
++        );
+ 
+-      final config = Config.realFromJson(data.configMap);
+-      expect(config.themeProps.style, ThemeStyle.original);
+-    });
++        final config = Config.realFromJson(data.configMap);
++        expect(config.themeProps.style, ThemeStyle.space);
++      },
++    );
+ 
+     test(
+       'turns the FlClashX 0.4 override switches into owned settings',
+diff --git a/test/lint/disposable_field_test.dart b/test/lint/disposable_field_test.dart
+index 07d6e0c3..50aea30f 100644
+--- a/test/lint/disposable_field_test.dart
++++ b/test/lint/disposable_field_test.dart
+@@ -25,6 +25,9 @@ const _allowed = {
+   'lib/plugins/app.dart#floatingKeyboard',
+   // PortalRuntime is a process-wide singleton; its status remains live until exit.
+   'lib/plugins/portal_runtime.dart#status',
++  // PortalOverlayPause is a process-wide singleton; all overlays and visual
++  // scopes share this notifier until process exit, never a widget lifecycle.
++  'lib/views/dashboard/portal_visual_focus.dart#_paused',
+ };
+ 
+ final _declaration = RegExp(
+diff --git a/test/plugins/desktop_packages_test.dart b/test/plugins/desktop_packages_test.dart
+index 857af33d..16c3456a 100644
+--- a/test/plugins/desktop_packages_test.dart
++++ b/test/plugins/desktop_packages_test.dart
+@@ -2,6 +2,8 @@ import 'dart:async';
+ import 'dart:convert';
+ import 'dart:io';
+ 
++import '../helpers/scratch_temp.dart';
++
+ import 'package:fl_clash/common/constant.dart';
+ import 'package:fl_clash/plugins/desktop_packages.dart';
+ import 'package:flutter/services.dart';
+@@ -349,16 +351,16 @@ function Get-Process {
+ 
+   group('Linux listing', () {
+     test('discovers a live portable executable from proc entries', () {
+-      final fixture = Directory.systemTemp.createTempSync('desktop-proc-');
+-      addTearDown(() => fixture.deleteSync(recursive: true));
++      final fixture = scratchTempDir('desktop-proc-');
++      addTearDown(() => trashDir(fixture));
+       final executable = File('${fixture.path}/Portable App');
+       executable.createSync();
+       final process = Directory('${fixture.path}/123');
+       process.createSync();
+-      Link('${process.path}/exe').createSync(executable.path);
++      Link('${process.path}/exe').createSync(executable.absolute.path);
+       final noise = Directory('${fixture.path}/not-a-pid');
+       noise.createSync();
+-      Link('${noise.path}/exe').createSync(executable.path);
++      Link('${noise.path}/exe').createSync(executable.absolute.path);
+       final apps = DesktopPackages.listLinuxRunningApps(procRoot: fixture.path);
+       expect(apps.map((p) => p.packageName), ['Portable App']);
+     });
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index b103ce7e..5f098fa1 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -17,6 +17,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/focus.dart';
++import 'package:fl_clash/ui/portal_palette.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:flutter/services.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+@@ -315,7 +316,7 @@ void main() {
+   );
+ 
+   testWidgets(
+-    'Space shows the subscription header, Classic actions, flag and selected П',
++    'Space omits the profile title but keeps header actions, flag and selected П',
+     (tester) async {
+       setUp_(
+         profiles: [
+@@ -334,25 +335,15 @@ void main() {
+           .update((s) => s.copyWith(mode: Mode.rule));
+       await pump(tester, child: spaceDashboard, size: const Size(432, 910.5));
+       await tester.pump(const Duration(milliseconds: 600));
+-      final header = find.text('Trial').first;
+-      final title = tester.getRect(header);
+-      // The app around Space uses a light theme in this fixture.
+-      expect(
+-        tester.widget<Text>(header).style!.color,
+-        Theme.of(tester.element(header)).colorScheme.onSurface,
+-      );
+-      expect(
+-        tester.getCenter(find.byGlyph(AppGlyphs.appsList)).dx,
+-        lessThan(title.left),
+-      );
+-      expect(
+-        tester.getCenter(_connectionsButton()).dx,
+-        greaterThan(title.right),
+-      );
++      expect(find.text('Trial'), findsNothing);
++      final apps = tester.getRect(find.byGlyph(AppGlyphs.appsList));
++      final connections = tester.getRect(_connectionsButton());
++      expect(apps.center.dx, lessThan(connections.center.dx));
+       final portal = tester.getRect(find.byType(PortalGatewayCore));
+       expect(portal.center.dx, closeTo(216, 1));
+       expect(portal.size, const Size.square(168));
+-      expect(portal.top, greaterThan(title.bottom));
++      expect(portal.top, greaterThan(apps.bottom));
++      expect(portal.top, greaterThan(connections.bottom));
+       final plan = tester.getRect(find.byType(PortalPlanCard));
+       expect(plan.top, greaterThan(portal.bottom));
+       final selector = tester.getRect(
+@@ -1183,9 +1174,10 @@ void main() {
+     container.read(portalFilterFocusProvider.notifier).select('Auto');
+     await tester.pump();
+     expect(container.read(portalFilterFocusProvider), 'Auto');
+-    // Blank space far from the strip: just right of the header title.
+-    final title = tester.getRect(find.text('portal-connect'));
+-    await tester.tapAt(Offset(title.right + 10, title.center.dy));
++    // Blank header space between the remaining actions; no profile title is shown.
++    final apps = tester.getRect(find.byGlyph(AppGlyphs.appsList));
++    final connections = tester.getRect(_connectionsButton());
++    await tester.tapAt(Offset((apps.right + connections.left) / 2, apps.center.dy));
+     await tester.pump();
+     // Visual focus cleared; the group selection never moved.
+     expect(container.read(portalFilterFocusProvider), isNull);
+@@ -1943,9 +1935,16 @@ void main() {
+     );
+     await pump(tester);
+ 
+-    // The service name sits in the header and the plan card; the app's own name
+-    // yields to it. The support door is on the plan card, the "Update" door is gone.
+-    expect(find.text('Proxeyed', findRichText: true), findsWidgets);
++    // The title line is gone; the plan retains the service name and support
++    // door, while the old Update door stays absent.
++    expect(find.text('Proxeyed', findRichText: true), findsNothing);
++    expect(
++      find.descendant(
++        of: find.byType(PortalPlanCard),
++        matching: find.textContaining('Proxeyed'),
++      ),
++      findsOneWidget,
++    );
+     expect(find.text(appName), findsNothing);
+     expect(find.byTooltip('Support'), findsOneWidget);
+     expect(find.byTooltip('Update'), findsNothing);
+@@ -1955,17 +1954,24 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
+-  testWidgets('the app name stands in and the support button stays away', (
++  testWidgets('a bare subscription keeps the plan and omits the header title', (
+     tester,
+   ) async {
+     setUp_(profiles: [_profile()]);
+     await pump(tester);
+ 
+-    // A bare subscription has no service name, so the header falls back to the
+-    // portal's own label, and without a support-url there is no support door.
++    // Without a service name the plan shows its profile label; the header
++    // remains title-free and no support door is offered without a URL.
+     expect(find.text(appName), findsNothing);
+     expect(find.byTooltip('Support'), findsNothing);
+-    expect(find.text('portal-connect', findRichText: true), findsOneWidget);
++    expect(find.text('portal-connect', findRichText: true), findsNothing);
++    expect(
++      find.descendant(
++        of: find.byType(PortalPlanCard),
++        matching: find.textContaining('P1'),
++      ),
++      findsOneWidget,
++    );
+     expect(find.byTooltip('Open portal'), findsOneWidget);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+@@ -2047,7 +2053,7 @@ void main() {
+       expect(tester.widget<PortalGatewayCore>(gateway).spaceHeight, 168);
+       expect(
+         Theme.of(tester.element(gateway)).colorScheme.surface,
+-        const Color(0xff160337),
++        PortalPalette.dashboard.surface,
+       );
+ 
+       select(ThemeStyle.enhanced);
+diff --git a/test/views/dashboard/portal_bus_screenshot_test.dart b/test/views/dashboard/portal_bus_screenshot_test.dart
+index d335f9e7..ebdc59ca 100644
+--- a/test/views/dashboard/portal_bus_screenshot_test.dart
++++ b/test/views/dashboard/portal_bus_screenshot_test.dart
+@@ -89,6 +89,17 @@ Group _group(String name) => Group(
+ 
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
++  // SpaceTilt is a native event stream; the screenshot host has no platform
++  // implementation, so acknowledge subscriptions without inventing motion.
++  const tiltChannel = MethodChannel('io.portal.xfc/space_tilt');
++  setUp(() {
++    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
++        .setMockMethodCallHandler(tiltChannel, (call) async => null);
++  });
++  tearDown(() {
++    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
++        .setMockMethodCallHandler(tiltChannel, null);
++  });
+   setUpAll(() async {
+     // Use real glyphs in the review images. Ahem renders text as blocks.
+     final font = Platform.environment['PORTAL_PROOF_FONT'];
+@@ -306,6 +317,7 @@ void main() {
+             portalPingRulesEnabled: false,
+             portalPingXrayEnabled: false,
+             portalSimpleIntroSeen: true,
++            tutorialSeen: true,
+           ),
+         );
+     if (mode == Mode.global) {
+@@ -561,8 +573,8 @@ void main() {
+         expect(
+           classic,
+           containsAllInOrder([
+-            'Aurora',
+             '00:12:34',
++            startsWith('Aurora'),
+             '12GB / 100GB',
+             'Simple\nmode',
+             'Portal\nnetwork',
+@@ -578,7 +590,11 @@ void main() {
+             'VLESS',
+           ]),
+         );
+-        expect(await snapshot(ThemeStyle.space), classic);
++        final space = await snapshot(ThemeStyle.space);
++        // Space may add live scenery readouts, but the shared controls retain
++        // their Classic order, labels and geometry.
++        expect(space, containsAllInOrder(classic));
++        expect(space, contains('1 · 1 KB/s'));
+       },
+     );
+   }
+diff --git a/test/views/dashboard/portal_focus_pointer_test.dart b/test/views/dashboard/portal_focus_pointer_test.dart
+index e3147e1d..4e85247a 100644
+--- a/test/views/dashboard/portal_focus_pointer_test.dart
++++ b/test/views/dashboard/portal_focus_pointer_test.dart
+@@ -167,12 +167,16 @@ void main() {
+                 _group(name, ['Node $index'], now: 'Node $index'),
+             ],
+     );
+-    container.read(appSettingProvider.notifier).update(
+-      (s) => s.copyWith(
+-        portalPingRulesEnabled: false,
+-        portalPingXrayEnabled: false,
+-      ),
+-    );
++    container
++        .read(appSettingProvider.notifier)
++        .update(
++          (s) => s.copyWith(
++            portalPingRulesEnabled: false,
++            portalPingXrayEnabled: false,
++            // Focus tests model a returning user; first-run tour has its own tests.
++            tutorialSeen: true,
++          ),
++        );
+     container.read(runTimeProvider.notifier).value = 1;
+     container
+         .read(patchClashConfigProvider.notifier)
+@@ -185,11 +189,10 @@ void main() {
+         now.subtract(const Duration(seconds: 1)),
+       );
+       sink.onRequest(
+-        _connection(
+-          'b',
+-          ['Node B', 'Beta'],
+-          metadata: const Metadata(host: 'panel-host.example'),
+-        ),
++        _connection('b', [
++          'Node B',
++          'Beta',
++        ], metadata: const Metadata(host: 'panel-host.example')),
+         now.subtract(const Duration(seconds: 1)),
+       );
+       sink.onTraffic({
+@@ -394,13 +397,12 @@ void main() {
+         final stripRect = tester.getRect(
+           find.byKey(tutorialKeys[TutorialTarget.chipStrip]!),
+         );
+-        final titleRect = tester.getRect(find.text('portal-connect'));
+         final blanks = <Offset>[
+           if (kind == PointerDeviceKind.touch)
+             Offset(heroRect.center.dx, heroRect.bottom + 100),
+           Offset(circuitRect.center.dx, circuitRect.bottom - 10),
+           Offset(stripRect.right - 8, stripRect.center.dy),
+-          Offset(titleRect.right + 10, titleRect.center.dy),
++          Offset(heroRect.center.dx, heroRect.top + 32),
+         ];
+         for (final point in blanks) {
+           container.read(portalFilterFocusProvider.notifier).select('Beta');
+@@ -465,9 +467,9 @@ void main() {
+         expect(selectedChip('Beta'), isTrue);
+         expect(container.read(portalGroupProvider), 'Beta');
+         expect(centerIcon(), findsNothing);
+-        final title = tester.getRect(find.text('portal-connect'));
++        final header = tester.getRect(find.byType(HeroDashboard));
+         await tester.tapAt(
+-          Offset(title.right + 10, title.center.dy),
++          Offset(header.center.dx, header.top + 32),
+           kind: kind,
+         );
+         await tester.pump();
+@@ -591,8 +593,11 @@ void main() {
+ 
+         await tester.tapAt(tester.getCenter(chip('Beta')), kind: kind);
+         await tester.pump(const Duration(milliseconds: 400));
+-        expect(container.read(portalFilterFocusProvider), isNull,
+-            reason: '$size $kind: a repeated tap clears visual focus');
++        expect(
++          container.read(portalFilterFocusProvider),
++          isNull,
++          reason: '$size $kind: a repeated tap clears visual focus',
++        );
+         expect(container.read(portalGroupProvider), 'Beta');
+         expect(container.read(portalPendingProvider)['Beta'], 'Node B');
+         expect(
+@@ -621,10 +626,7 @@ void main() {
+         expect(container.read(portalGroupProvider), 'Auto');
+ 
+         Future<void> openPanel() async {
+-          await tester.longPressAt(
+-            tester.getCenter(card('Beta')),
+-            kind: kind,
+-          );
++          await tester.longPressAt(tester.getCenter(card('Beta')), kind: kind);
+           await tester.pump();
+           await tester.pump();
+         }
+@@ -661,9 +663,9 @@ void main() {
+           ),
+           findsNWidgets(2),
+         );
+-        final title = tester.getRect(find.text('portal-connect'));
++        final header = tester.getRect(find.byType(HeroDashboard));
+         await tester.tapAt(
+-          Offset(title.right + 10, title.center.dy),
++          Offset(header.center.dx, header.top + 32),
+           kind: kind,
+         );
+         await tester.pump();
+@@ -685,10 +687,7 @@ void main() {
+           ),
+           findsNWidgets(2),
+         );
+-        await tester.longPressAt(
+-          tester.getCenter(card('Beta')),
+-          kind: kind,
+-        );
++        await tester.longPressAt(tester.getCenter(card('Beta')), kind: kind);
+         await tester.pump();
+         await tester.pump();
+         expect(
+@@ -725,9 +724,7 @@ void main() {
+       expect(find.text('2.0 KB/s'), findsOneWidget);
+       Color borderOf(String name) {
+         final container = tester.widget<Container>(
+-          find
+-              .ancestor(of: card(name), matching: find.byType(Container))
+-              .first,
++          find.ancestor(of: card(name), matching: find.byType(Container)).first,
+         );
+         final decoration = container.decoration! as ShapeDecoration;
+         return (decoration.shape as RoundedSuperellipseBorder).side.color;
+@@ -749,7 +746,8 @@ void main() {
+       expect(
+         selected.a,
+         closeTo(1.0, 0.01),
+-        reason: 'the selected filter keeps its full contour under reduced motion',
++        reason:
++            'the selected filter keeps its full contour under reduced motion',
+       );
+       expect(
+         tester.binding.transientCallbackCount,
+@@ -775,7 +773,8 @@ void main() {
+       expect(
+         tester.binding.transientCallbackCount,
+         0,
+-        reason: 'the particle ticker stays off across time under reduced motion',
++        reason:
++            'the particle ticker stays off across time under reduced motion',
+       );
+ 
+       // Hidden screen: background traffic must not wake the circuit; restore
+diff --git a/test/views/dashboard/portal_hub_hidden_gate_test.dart b/test/views/dashboard/portal_hub_hidden_gate_test.dart
+index bb704f65..0542338a 100644
+--- a/test/views/dashboard/portal_hub_hidden_gate_test.dart
++++ b/test/views/dashboard/portal_hub_hidden_gate_test.dart
+@@ -102,9 +102,7 @@ void main() {
+           setupActionProvider.overrideWith(_RecordingSetupAction.new),
+           suspendProvider.overrideWithValue(false),
+           portalFilterClockProvider.overrideWithValue(() => now),
+-          viewSizeProvider.overrideWithBuild(
+-            (_, _) => const Size(450, 900),
+-          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
+           portalAvailabilityProvider.overrideWith(
+             (ref) => (
+               engine: (
+@@ -125,12 +123,15 @@ void main() {
+       container.read(groupsProvider.notifier).value = indexGroupMembers([
+         _group('Panel Filter', ['Node A'], now: 'Node A'),
+       ]);
+-      container.read(appSettingProvider.notifier).update(
+-        (s) => s.copyWith(
+-          portalPingRulesEnabled: false,
+-          portalPingXrayEnabled: false,
+-        ),
+-      );
++      container
++          .read(appSettingProvider.notifier)
++          .update(
++            (s) => s.copyWith(
++              portalPingRulesEnabled: false,
++              portalPingXrayEnabled: false,
++              tutorialSeen: true,
++            ),
++          );
+       container.read(runTimeProvider.notifier).value = 1;
+       container
+           .read(patchClashConfigProvider.notifier)
+@@ -166,11 +167,13 @@ void main() {
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 300));
+ 
+-      final card = find.ancestor(
+-        of: find.text('Direct'),
+-        matching: find.byType(Container),
+-      ).first;
+-      expect(find.descendant(of: card, matching: find.text('Direct')), findsOneWidget);
++      final card = find
++          .ancestor(of: find.text('Direct'), matching: find.byType(Container))
++          .first;
++      expect(
++        find.descendant(of: card, matching: find.text('Direct')),
++        findsOneWidget,
++      );
+       expect(
+         find.descendant(of: card, matching: find.text('6.0 KB/s')),
+         findsOneWidget,
+diff --git a/test/views/dashboard/portal_palette_test.dart b/test/views/dashboard/portal_palette_test.dart
+index cf2e4aa9..bc193706 100644
+--- a/test/views/dashboard/portal_palette_test.dart
++++ b/test/views/dashboard/portal_palette_test.dart
+@@ -111,7 +111,30 @@ void main() {
+               .read(themeSettingProvider.notifier)
+               .update((props) => props.copyWith(style: ThemeStyle.space));
+           await tester.pumpAndSettle();
+-          expect(rows(), classic);
++          final space = rows();
++          if (screen is ThemeView) {
++            // Space inserts its approved parallax switch beneath the style
++            // choices; later labels shift down, and the last row can scroll
++            // outside this fixed-height capture.
++            expect(space.take(4).toList(), classic.take(4).toList());
++            expect(space[4].$1, 'Space · interactive parallax');
++            expect(space[5].$1, 'Android tilt or mouse movement');
++            expect(space.last, classic.last); // fixed app bar title
++            final remaining = space.skip(6).take(space.length - 7).toList();
++            expect(
++              remaining.map((row) => row.$1),
++              classic.skip(4).take(remaining.length).map((row) => row.$1),
++            );
++            for (var index = 0; index < remaining.length; index++) {
++              expect(remaining[index].$2.dx, classic[index + 4].$2.dx);
++              expect(
++                remaining[index].$2.dy - classic[index + 4].$2.dy,
++                closeTo(78, .1),
++              );
++            }
++          } else {
++            expect(space, classic);
++          }
+           final item = find.text(label).first;
+           final theme = Theme.of(tester.element(item));
+           final scheme = theme.colorScheme;
+diff --git a/test/views/dashboard/portal_ui317_integration_test.dart b/test/views/dashboard/portal_ui317_integration_test.dart
+index 2371f4a2..1aa658c6 100644
+--- a/test/views/dashboard/portal_ui317_integration_test.dart
++++ b/test/views/dashboard/portal_ui317_integration_test.dart
+@@ -150,6 +150,7 @@ void main() {
+               (s) => s.copyWith(
+                 portalPingRulesEnabled: false,
+                 portalPingXrayEnabled: false,
++                tutorialSeen: true,
+               ),
+             );
+         container.read(runTimeProvider.notifier).value = 1;
+@@ -278,11 +279,9 @@ void main() {
+ 
+         // 3. Tap outside blank space: only visual focus clears; routing
+         // facts and the selected group stay put; no mark returns.
+-        final title = tester.getRect(find.text('portal-connect'));
+-        await tester.tapAt(
+-          Offset(title.right + 10, title.center.dy),
+-          kind: kind,
+-        );
++        final header = tester.getRect(find.byType(HeroDashboard));
++        final blankHeader = Offset(header.center.dx, header.top + 32);
++        await tester.tapAt(blankHeader, kind: kind);
+         await tester.pump(const Duration(milliseconds: 400));
+         expect(
+           container.read(portalFilterFocusProvider),
+@@ -322,10 +321,7 @@ void main() {
+ 
+         // 5. Tap outside the pinned panel on blank space: the panel closes,
+         // the blank clears visual focus, and the group selection survives.
+-        await tester.tapAt(
+-          Offset(title.right + 10, title.center.dy),
+-          kind: kind,
+-        );
++        await tester.tapAt(blankHeader, kind: kind);
+         await tester.pump(const Duration(milliseconds: 400));
+         expect(
+           panelCopies('Beta'),
