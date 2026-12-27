@@ -121,8 +121,9 @@ typedef ConfigRestoreTarget = ({
 Future<ConfigRestoreTarget?> readConfigRestoreTarget(
   String profilePath,
   String key,
-  String member,
-) async {
+  String member, {
+  void Function(DateTime)? onSnapshotWritten,
+}) async {
   if (!_isKnownMember(member) || member == 'endpoints.json') return null;
   final configSnapshot = await loadProfileRollback(profilePath, configKey: key);
   final snapshot = configSnapshot ?? await loadProfileRollback(profilePath);
@@ -145,6 +146,14 @@ Future<ConfigRestoreTarget?> readConfigRestoreTarget(
   if (await _type(live.path) != FileSystemEntityType.file) return null;
   final now = sha256.convert(await live.readAsBytes()).toString();
   if (now == sha256.convert(prior).toString()) return null;
+  // Display only. The validation and identity of the restore target stay unchanged.
+  if (onSnapshotWritten != null) {
+    final dir = configSnapshot == null
+        ? '$profilePath.rollback'
+        : configRollbackDirPath(profilePath, key);
+    final stat = await File('$dir/meta.json').stat();
+    if (stat.type == FileSystemEntityType.file) onSnapshotWritten(stat.modified);
+  }
   return (
     snapshotSha256: sha,
     liveSha256: now,

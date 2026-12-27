@@ -73,6 +73,7 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
     this.readHealth = readSubscriptionHealth,
     this.readVariantBody = readProfileVariantBody,
     this.ticketMode = false,
+    this.editing = false,
   });
   final Profile profile;
   final SubscriptionHealthReader readHealth;
@@ -80,6 +81,7 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
 
   /// Allow the release selector and its actions to wrap beside the QR.
   final bool ticketMode;
+  final bool editing;
 
   @override
   ConsumerState<SubscriptionFormatsLights> createState() =>
@@ -336,6 +338,13 @@ class _SubscriptionFormatsLightsState
         .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
         .trim();
     final uaText = ua.length > 32 ? '${ua.substring(0, 32)}…' : ua;
+    if (widget.ticketMode) {
+      final client = uaText.contains('/')
+          ? uaText.split(RegExp(r'\s+')).first
+          : uaText;
+      final label = client.isEmpty ? variant.format.name : client;
+      return '$label, ${context.appLocalizations.subscriptionTicketNodes(variant.serverCount)}';
+    }
     final count = context.appLocalizations.subscriptionFormatCount(
       variant.serverCount,
     );
@@ -372,6 +381,35 @@ class _SubscriptionFormatsLightsState
               ? theme.colorScheme.onSurface
               : theme.colorScheme.onSurfaceVariant)
         : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
+    final subtitle = widget.ticketMode
+        ? (variantLabel ??
+              '$coreLabel, ${context.appLocalizations.subscriptionTicketNodes(health.serverCount)}')
+        : coreLabel;
+    if (widget.ticketMode && widget.editing) {
+      return _BackupRow(
+        key: ValueKey((
+          widget.profile.id,
+          widget.profile.lastUpdateDate,
+          restoreKey,
+          busy,
+        )),
+        mode: modeLabel,
+        suffix: keySuffix,
+        config: restoreKey,
+        member: restoreMember,
+        id: widget.profile.id,
+        restore: busy
+            ? null
+            : (target) => unawaited(
+                _restoreConfig(
+                  restoreKey,
+                  restoreMember,
+                  variantLabel ?? coreLabel,
+                  target,
+                ),
+              ),
+      );
+    }
     final selector = Semantics(
       key: Key('format-option-$keySuffix'),
       container: true,
@@ -382,7 +420,7 @@ class _SubscriptionFormatsLightsState
       // Simple formats share one slot; Network is an independent choice.
       inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
       label: modeLabel,
-      value: coreLabel,
+      value: subtitle,
       hint: enabled ? null : _reason(context, health),
       onTap: canToggle ? () => onToggle(!selected) : null,
       child: ExcludeSemantics(
@@ -405,7 +443,7 @@ class _SubscriptionFormatsLightsState
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding: widget.ticketMode
-                    ? const EdgeInsets.symmetric(vertical: 4)
+                    ? const EdgeInsets.symmetric(vertical: 2)
                     : const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(
                   children: [
@@ -440,7 +478,7 @@ class _SubscriptionFormatsLightsState
                                 .copyWith(color: labelColor, height: 1.1),
                           ),
                           Text(
-                            coreLabel,
+                            subtitle,
                             maxLines: widget.ticketMode ? null : 1,
                             overflow: widget.ticketMode
                                 ? TextOverflow.visible
@@ -455,7 +493,17 @@ class _SubscriptionFormatsLightsState
                                   height: 1.1,
                                 ),
                           ),
-                          if (variantLabel != null)
+                          if (widget.ticketMode &&
+                              verdict == LaunchVerdict.failed)
+                            Text(
+                              context
+                                  .appLocalizations
+                                  .subscriptionFormatStartFailed,
+                              style: AppTextStyle.caption2
+                                  .of(context)
+                                  .copyWith(color: theme.colorScheme.error),
+                            ),
+                          if (!widget.ticketMode && variantLabel != null)
                             Text(
                               variantLabel,
                               maxLines: widget.ticketMode ? null : 1,
@@ -481,9 +529,8 @@ class _SubscriptionFormatsLightsState
         ),
       ),
     );
-    final actionSize = widget.ticketMode
-        ? const BoxConstraints.tightFor(width: 48, height: 48)
-        : const BoxConstraints(minWidth: 44, minHeight: 44);
+    if (widget.ticketMode) return selector;
+    const actionSize = BoxConstraints(minWidth: 44, minHeight: 44);
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -531,25 +578,7 @@ class _SubscriptionFormatsLightsState
         actions,
       ],
     );
-    if (!widget.ticketMode) return inline();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Preserve the original row where it fits. On phones the two actions
-        // wrap together rather than squeeze or truncate a mode or variant.
-        if (constraints.maxWidth >=
-            148 + MediaQuery.textScalerOf(context).scale(112)) {
-          return inline();
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            selector,
-            Center(child: actions),
-          ],
-        );
-      },
-    );
+    return inline();
   }
 
   @override
@@ -685,4 +714,99 @@ class _SubscriptionFormatsLightsState
       ],
     );
   }
+}
+
+class _BackupRow extends StatefulWidget {
+  const _BackupRow({
+    super.key,
+    required this.mode,
+    required this.suffix,
+    required this.config,
+    required this.member,
+    required this.id,
+    required this.restore,
+  });
+  final String mode, suffix, config, member;
+  final int id;
+  final ValueChanged<ConfigRestoreTarget>? restore;
+
+  @override
+  State<_BackupRow> createState() => _BackupRowState();
+}
+
+class _BackupRowState extends State<_BackupRow> {
+  DateTime? written;
+  late final Future<ConfigRestoreTarget?> target = _load();
+
+  Future<ConfigRestoreTarget?> _load() async {
+    final path = await appPath.getProfilePath(widget.id.toString());
+    return readConfigRestoreTarget(
+      path,
+      widget.config,
+      widget.member,
+      onSnapshotWritten: (date) => written = date.toLocal(),
+    );
+  }
+
+  String stamp(DateTime date) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.day)}.${two(date.month)}.${date.year} ${two(date.hour)}:${two(date.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ConfigRestoreTarget?>(
+    future: target,
+    builder: (context, result) {
+      final strings = context.appLocalizations;
+      final value = result.data;
+      final date = written;
+      final detail = result.connectionState != ConnectionState.done
+          ? '…'
+          : value == null
+          ? strings.ticketNoBackup
+          : '${strings.ticketLastBackup}\n${date == null ? '—' : stamp(date)}';
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(
+          children: [
+            IconButton(
+              key: Key('format-restore-${widget.suffix}'),
+              tooltip: value == null
+                  ? strings.subscriptionRestoreUnavailable
+                  : strings.restore,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: GlyphIcon(
+                AppGlyphs.undo,
+                size: 19,
+                color: value == null || widget.restore == null
+                    ? Theme.of(context).disabledColor
+                    : Theme.of(context).colorScheme.primary,
+              ),
+              onPressed: value == null || widget.restore == null
+                  ? null
+                  : () => widget.restore!(value),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.mode,
+                      style: AppTextStyle.caption1.of(
+                        context,
+                        emphasized: true,
+                      ),
+                    ),
+                    Text(detail, style: AppTextStyle.caption2.of(context)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }

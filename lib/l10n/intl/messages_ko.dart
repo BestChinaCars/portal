@@ -1886,6 +1886,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "복원할 이전 정상 구독이 없습니다.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",

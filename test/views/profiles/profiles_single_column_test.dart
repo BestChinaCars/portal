@@ -240,13 +240,13 @@ void main() {
     );
     expect(qr.left, greaterThanOrEqualTo(card.left));
     expect(qr.right, lessThan(refresh.left));
-    expect(refresh.right, lessThanOrEqualTo(gear.left));
+    expect(refresh.top, greaterThanOrEqualTo(gear.bottom));
     expect(gear.right, lessThanOrEqualTo(card.right));
     expect(find.byKey(Key('profile-delete-${profile.id}')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('gear overlays actions without shifting bottom-pinned tickets', (
+  testWidgets('gear slides actions from the right and returns the original ticket', (
     tester,
   ) async {
     final profile = _subscription(1);
@@ -263,19 +263,17 @@ void main() {
     await tester.tap(gear);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 45));
-    expect(_cardRects(tester, [profile]).single, card);
     final sliding = tester.getRect(details);
     await tester.pumpAndSettle();
-    expect(_cardRects(tester, [profile]).single, card);
-    expect(tester.getRect(gear), anchor);
-    expect(tester.getRect(find.byType(SubscriptionFormatsLights)), formats);
-    expect(sliding.top, lessThan(tester.getRect(details).top));
+    expect(tester.getRect(gear).left, lessThan(anchor.left));
+    expect(tester.getRect(find.byType(SubscriptionFormatsLights)).left, lessThan(formats.left));
+    expect(sliding.left, greaterThan(tester.getRect(details).left));
     final summary = tester.getRect(
       find.byKey(Key('profile-summary-${profile.id}')),
     );
     final first = tester.getRect(details);
     expect(first.overlaps(summary), isFalse);
-    expect(first.top, closeTo(summary.bottom, 8));
+    expect(first.left, greaterThanOrEqualTo(summary.right));
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(button.hitTestable(), findsOneWidget);
@@ -284,7 +282,7 @@ void main() {
       expect(bounds.right, closeTo(anchor.right, 8));
       expect(bounds.bottom, lessThanOrEqualTo(900));
     }
-    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.byType(Checkbox), findsNothing);
     await tester.tap(gear);
     await tester.pumpAndSettle();
     expect(details, findsNothing);
@@ -301,17 +299,12 @@ void main() {
     for (final profile in profiles) {
       await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
       await tester.pumpAndSettle();
-      expect(_cardRects(tester, profiles), cards);
-      final stub = tester.getRect(find.byKey(Key('profile-qr-${profile.id}')));
-      final details = tester.getRect(
-        find.byKey(Key('profile-details-${profile.id}')),
-      );
-      expect(details.left, greaterThanOrEqualTo(stub.right));
+      expect(find.byKey(Key('profile-qr-${profile.id}')), findsNothing);
       expect(
         find.byKey(Key('profile-details-${profile.id}')).hitTestable(),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('format-restore-mihomo')), findsNWidgets(2));
+      expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
     }
     expect(
       find.byKey(Key('profile-details-${profiles.first.id}')),
@@ -344,22 +337,18 @@ void main() {
     expect(qr.width, greaterThanOrEqualTo(before.height * .38));
     await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
     await tester.pumpAndSettle();
-    expect(_cardRects(tester, [profile]).single, before);
+    expect(find.byType(QrCodeView), findsNothing);
+    final restore = tester.getRect(find.byKey(const Key('format-restore-xray')));
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
-      expect(tester.getRect(button).overlaps(qr), isFalse);
+      expect(tester.getRect(button).left, greaterThanOrEqualTo(restore.right));
       expect(button.hitTestable(), findsOneWidget);
     }
-    final editingQR = tester.getRect(find.byType(QrCodeView));
-    final restore = tester.getRect(
-      find.byKey(const Key('format-restore-xray')),
-    );
-    expect(restore.left, greaterThanOrEqualTo(editingQR.right));
-    expect(editingQR, qr);
-    expect(find.byType(Checkbox), findsNWidgets(2));
-    await tester.tap(find.byKey(const Key('profile-qr-toggle')));
-    await tester.pump();
+    expect(find.byType(Checkbox), findsNothing);
+    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+    await tester.pumpAndSettle();
     expect(find.byType(QrCodeView), findsNothing);
+    expect(_cardRects(tester, [profile]).single, before);
     expect(tester.takeException(), isNull);
   });
 

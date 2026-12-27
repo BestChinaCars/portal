@@ -1921,6 +1921,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "復元できる以前の正常なサブスクリプションがありません。",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",

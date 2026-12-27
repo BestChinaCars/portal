@@ -1194,6 +1194,8 @@
   "formatModeNetwork": "포털 네트워크",
   "formatModeSimple": "간편 모드",
   "subscriptionLastConnected": "마지막 연결",
+  "ticketLastBackup": "마지막 백업:",
+  "ticketNoBackup": "백업 없음",
   "subscriptionTicketNodes": "{count}개 노드",
   "@subscriptionTicketNodes": {
     "placeholders": {

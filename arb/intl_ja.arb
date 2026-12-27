@@ -1194,6 +1194,8 @@
   "formatModeNetwork": "ポータルネットワーク",
   "formatModeSimple": "シンプルモード",
   "subscriptionLastConnected": "最終接続",
+  "ticketLastBackup": "前回のバックアップ：",
+  "ticketNoBackup": "バックアップなし",
   "subscriptionTicketNodes": "{count} ノード",
   "@subscriptionTicketNodes": {
     "placeholders": {

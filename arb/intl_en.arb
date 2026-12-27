@@ -1186,6 +1186,8 @@
   "formatModeNetwork": "Portal network",
   "formatModeSimple": "Simple mode",
   "subscriptionLastConnected": "Last connected",
+  "ticketLastBackup": "Last backup:",
+  "ticketNoBackup": "No backup available",
   "subscriptionTicketNodes": "{count} nodes",
   "@subscriptionTicketNodes": {
     "placeholders": {
