@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "8c7d2c1bedd09471a6957b33e719c8949007a68e",
+ "product_tree": "9fb642f2696e963e0dc92af72857686ae03e1f89",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -3236,6 +3236,42 @@
    ],
    "sha256": "10cdeb68a3c245d5554a10367788e09b571a91982059733fb942038fde258eac",
    "bytes": 24048
+  },
+  {
+   "id": "subscription-ticket-card-v5",
+   "file": "156-subscription-ticket-card-v5.patch",
+   "title": "Subscription ticket v5: real 0.8.02 wording/typography/selectors + large QR left with eye toggle, centered name and traffic/expiry line, gear dropdown (Подробнее → Расширение → Удалить → Редактировать) overlay",
+   "requirement": "R-MAIN-117: owner 28 Dec 03:34 — 0.8.02 content, new layout only.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/views/profiles/profiles.dart",
+    "lib/views/profiles/subscription_lights.dart",
+    "test/views/profiles/loopback_selection_test.dart",
+    "test/views/profiles/profiles_single_column_test.dart",
+    "test/views/profiles/selected_format_card_test.dart",
+    "test/views/profiles/subscription_card_layout_test.dart",
+    "test/views/profiles/subscription_format_truthfulness_test.dart",
+    "test/views/profiles/subscription_owner_card_test.dart",
+    "test/views/subscription_lights_test.dart",
+    "test/views/subscription_restore_test.dart",
+    "test/widgets/profile_focus_test.dart"
+   ],
+   "sha256": "4fd34ac86f2c453ba8b1f819149f66b36e89027115df4fc995d47d670b9763f7",
+   "bytes": 97460
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

@@ -656,3 +656,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-116: Advance the release driver to patch 342
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127342.
+
+## R-MAIN-117: Ticket card v5
+
+- Source: owner 28 Dec 03:34.
+- Status: patch 156; commit b6364ba1.
+
+## R-MAIN-118: Advance the release driver to patch 343
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127343.
