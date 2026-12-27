@@ -361,6 +361,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "このプロファイルは age で暗号化されており、復号には age 秘密鍵が必要です",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
+    "agentActive": MessageLookupByLibrary.simpleMessage("設定がオンの間は最小化しても有効"),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
     ),
@@ -369,7 +370,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
+      "この設定がオンの間は、Portal を最小化してもエージェントのアクセスは有効です。PIN はチャットではなく portalctl に入力してください。",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("共有"),
     "agentStop": MessageLookupByLibrary.simpleMessage("エージェントのアクセスを停止"),

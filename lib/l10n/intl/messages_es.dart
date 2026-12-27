@@ -431,6 +431,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Este perfil está cifrado con age y necesita una clave secreta de age para descifrarse",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Acceso del agente"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "Activo mientras esté habilitado, incluso minimizado",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
     ),
@@ -441,7 +444,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "Solo mientras esta ventana esté abierta. Introduce el PIN en portalctl, nunca en el chat.",
+      "El acceso del agente sigue activo mientras este ajuste esté habilitado, incluso si Portal está minimizado. Introduce el PIN en portalctl, nunca en el chat.",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("Compartir"),
     "agentStop": MessageLookupByLibrary.simpleMessage("Desconectar al agente"),

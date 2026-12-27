@@ -65,6 +65,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Active while enabled, even when minimized`
+  String get agentActive {
+    return Intl.message(
+      'Active while enabled, even when minimized',
+      name: 'agentActive',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Pair on this device`
   String get agentEnable {
     return Intl.message(
@@ -75,10 +85,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Only while this window is open. Enter the PIN in portalctl, never in chat.`
+  /// `Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.`
   String get agentPairHint {
     return Intl.message(
-      'Only while this window is open. Enter the PIN in portalctl, never in chat.',
+      'Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.',
       name: 'agentPairHint',
       desc: '',
       args: [],
