@@ -461,25 +461,33 @@ class ProfilesAction extends _$ProfilesAction {
       if (!_isCurrentUpdate(profile, request)) {
         return;
       }
-      if (updated.lastUpdateDate == profile.lastUpdateDate) {
-        // The subscription answered with the accepted generation unchanged: an
-        // accepted no-op. It clears the failure mark without touching any file,
-        // metadata or the running core.
-        await ref
-            .read(subscriptionRefreshFailuresProvider.notifier)
-            .markSucceeded(profile.id);
-        return;
-      }
       final newProfile = latest.copyWith(
         label: latest.label.takeFirstValid([updated.label]),
         url: updated.url,
-        subscriptionInfo: updated.subscriptionInfo,
+        subscriptionInfo:
+            updated.subscriptionInfo == const SubscriptionInfo() &&
+                latest.subscriptionInfo == null
+            ? null
+            : updated.subscriptionInfo,
         lastUpdateDate: updated.lastUpdateDate,
         providerHeaders: updated.providerHeaders,
         autoUpdateDuration:
             updated.headers.updateInterval ?? latest.autoUpdateDuration,
         subscriptionVariants: updated.subscriptionVariants,
       );
+      if (updated.lastUpdateDate == profile.lastUpdateDate) {
+        // The config is unchanged, but response headers are live account facts:
+        // expiry and traffic can change without a new YAML generation.
+        if (newProfile != latest) {
+          await ref.read(profilesProvider.notifier).putAwaiting(newProfile);
+          noticeDeviceHeaders(newProfile, before: latest, manual: showLoading);
+          unawaited(noticeSubscriptionExpiry(newProfile));
+        }
+        await ref
+            .read(subscriptionRefreshFailuresProvider.notifier)
+            .markSucceeded(profile.id);
+        return;
+      }
       try {
         // The snapshot is not offered as an undo until the matching metadata
         // has reached SQLite. A failed commit restores the outgoing files before
@@ -1112,7 +1120,9 @@ class ProfilesAction extends _$ProfilesAction {
       Map<String, List<String>> sent = const {};
       final body = await _core.fetchSubscription(
         url,
-        userAgent: headers['User-Agent'] ?? '',
+        // Match the stock HTTP fallback; Go's empty UA would advertise
+        // Go-http-client/1.1 and some panels omit subscription-userinfo.
+        userAgent: headers['User-Agent'] ?? globalState.ua,
         headers: headers,
         onHeaders: (value) => sent = value,
       );

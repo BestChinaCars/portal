@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/views/profiles/subscription_facts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/app_paths.dart';
@@ -159,6 +160,64 @@ void main() {
     expect(await saved(next), before);
     expect(xrayHealth(await next.readXrayFormat()).usable, isTrue);
   });
+
+  test('a fetched expiry survives save and is shown as a date', () async {
+    final expiry = DateTime.now().add(const Duration(days: 30));
+    final seconds = expiry.millisecondsSinceEpoch ~/ 1000;
+    final fetch = _Fetcher({
+      _primary: _answer(
+        'old',
+        headers: {
+          'subscription-userinfo':
+              'upload=1; download=2; total=100; expire=$seconds',
+        },
+      ),
+    });
+
+    final updated = await profile().update(validate: valid, fetch: fetch.call);
+    final restored = Profile.fromJson(
+      jsonDecode(jsonEncode(updated.toJson())) as Map<String, dynamic>,
+    );
+    final facts = SubscriptionFacts.of(restored);
+
+    expect(updated.subscriptionInfo?.expire, seconds);
+    expect(restored.subscriptionInfo?.expire, seconds);
+    expect(facts.mark, '✅');
+    expect(facts.expiry, isNot('—'));
+  });
+
+  test(
+    'an unchanged refresh updates newly supplied expiry and the card',
+    () async {
+      final first = await profile().update(
+        validate: valid,
+        fetch: _Fetcher({_primary: _answer('unchanged')}).call,
+      );
+      expect(SubscriptionFacts.of(first).mark, '⏳');
+
+      final seconds =
+          DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/
+          1000;
+      final refreshed = await first.update(
+        validate: valid,
+        fetch: _Fetcher({
+          _primary: _answer(
+            'unchanged',
+            headers: {
+              'subscription-userinfo':
+                  'upload=1; download=2; total=100; expire=$seconds',
+            },
+          ),
+        }).call,
+      );
+      final restored = Profile.fromJson(
+        jsonDecode(jsonEncode(refreshed.toJson())) as Map<String, dynamic>,
+      );
+      expect(restored.subscriptionInfo?.expire, seconds);
+      expect(SubscriptionFacts.of(restored).mark, '✅');
+      expect(SubscriptionFacts.of(restored).expiry, isNot('—'));
+    },
+  );
 
   test('a working host is the only one asked', () async {
     final fetch = _Fetcher({_primary: _answer('old')});
