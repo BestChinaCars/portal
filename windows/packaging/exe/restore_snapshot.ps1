@@ -99,16 +99,77 @@ foreach ($entry in $manifestFiles) {
 
 # Run this as administrator with Portal closed. Keep the replaced installation
 # next to its original path; never delete it as part of rollback.
+$suffix = Get-Date -Format 'yyyyMMddHHmmss'
+$replaced = "$source.failed-upgrade-$suffix"
+if (Test-Path -LiteralPath $replaced) { throw 'Rollback destination already exists' }
+# The installer only touches services owned by {app}; rollback must not
+# delete (or stop) a same-named service from a different installation.
+$helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
+if ($null -ne $helper) {
+  $helperInfo = Get-CimInstance -ClassName Win32_Service -Filter "Name = 'PortalHelperService'" -ErrorAction Stop
+  $imagePath = if ($helperInfo.PathName -match '^\s*"([^"]+)"') {
+    $Matches[1]
+  } elseif ($helperInfo.PathName -match '^\s*(.+?\.exe)(?:\s|$)') {
+    $Matches[1]
+  } else { '' }
+  $imagePath = [Environment]::ExpandEnvironmentVariables($imagePath)
+  if (-not $imagePath.StartsWith(($source + '\'), [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'PortalHelperService belongs to another installation'
+  }
+}
 Invoke-Quiet { & sc.exe stop $service }
 for ($attempt = 0; $attempt -lt 50; $attempt++) {
   $svc = Get-Service -Name $service -ErrorAction SilentlyContinue
   if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
   Start-Sleep -Milliseconds 100
 }
-$suffix = Get-Date -Format 'yyyyMMddHHmmss'
-$replaced = "$source.failed-upgrade-$suffix"
-if (Test-Path -LiteralPath $replaced) { throw 'Rollback destination already exists' }
-if (Test-Path -LiteralPath $source) { Move-Item -LiteralPath $source -Destination $replaced -ErrorAction Stop }
+
+# A failed upgrade may have installed a new Helper even when COMPLETE.txt
+# describes an older service. It can hold files inside $source open during the
+# rename. Disable it first to prevent SCM recovery from starting it again.
+if ($null -ne $helper) {
+  if ($helper.Status -ne 'Stopped') {
+    Invoke-Quiet { & sc.exe config PortalHelperService start= disabled }
+    Invoke-Quiet { & sc.exe stop PortalHelperService }
+    for ($attempt = 0; $attempt -lt 50; $attempt++) {
+      $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
+      if ($null -eq $helper -or $helper.Status -eq 'Stopped') { break }
+      Start-Sleep -Milliseconds 100
+    }
+    if ($null -ne $helper -and $helper.Status -ne 'Stopped') {
+      throw 'PortalHelperService did not stop before rollback'
+    }
+  }
+  Invoke-Quiet { & sc.exe delete PortalHelperService }
+  for ($attempt = 0; $attempt -lt 50; $attempt++) {
+    $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
+    if ($null -eq $helper) { break }
+    Start-Sleep -Milliseconds 100
+  }
+  if ($null -ne $helper) { throw 'PortalHelperService was not removed before rollback' }
+}
+
+try {
+  if (Test-Path -LiteralPath $source) { Move-Item -LiteralPath $source -Destination $replaced -ErrorAction Stop }
+} catch {
+  # If the rename failed, the failed upgrade still owns $source. Re-register
+  # its Helper best-effort so an unsuccessful rollback does not strand it.
+  if ((Test-Path -LiteralPath $source) -and $null -ne $helperInfo -and
+      $null -eq (Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue)) {
+    $serviceExport = Join-Path $Vault 'service.reg'
+    if ($service -eq 'PortalHelperService' -and (Test-Path -LiteralPath $serviceExport -PathType Leaf)) {
+      Invoke-Quiet { & $regExe import $serviceExport }
+    } else {
+      $startup = switch ($helperInfo.StartMode) {
+        'Auto' { 'auto' }
+        'Disabled' { 'disabled' }
+        default { 'demand' }
+      }
+      Invoke-Quiet { & sc.exe create PortalHelperService binPath= $helperInfo.PathName start= $startup }
+    }
+  }
+  throw
+}
 New-Item -ItemType Directory -Path $source -ErrorAction Stop | Out-Null
 & robocopy.exe $files $source /E /COPY:DATS /DCOPY:DAT /R:0 /W:0 /XJ /XJD /XJF |
   Out-File -LiteralPath (Join-Path $Vault 'restore-copy.log') -Encoding UTF8
