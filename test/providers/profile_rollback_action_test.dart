@@ -166,6 +166,7 @@ void main() {
 
     final action = container.read(profilesActionProvider.notifier);
     expect(await action.rollbackProfile(prepared.id), isTrue);
+    expect(container.read(profileDocumentChangesProvider)[prepared.id], 1);
 
     expect(await File(prepared.path).readAsString(), _yamlV1);
     final restored = container.read(profilesProvider).single;
@@ -200,6 +201,7 @@ void main() {
 
     final action = container.read(profilesActionProvider.notifier);
     expect(await action.rollbackProfile(prepared.id), isFalse);
+    expect(container.read(profileDocumentChangesProvider)[prepared.id], isNull);
 
     expect(await File(prepared.path).readAsString(), _yamlV2);
     final state = container.read(profilesProvider).single;
@@ -470,6 +472,10 @@ void main() {
               expected: target,
             ),
         sample.valid,
+      );
+      expect(
+        container.read(profileDocumentChangesProvider)[profile.id],
+        sample.valid ? 1 : null,
       );
       expect(
         await File(memberPath).readAsString(),

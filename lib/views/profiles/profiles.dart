@@ -22,6 +22,7 @@ import 'edit.dart';
 import 'subscription_facts.dart';
 import 'subscription_lights.dart';
 import 'preview.dart';
+import '../navigation.dart';
 
 const _infoGap = 4.0;
 
@@ -42,6 +43,7 @@ class ProfilesView extends ConsumerStatefulWidget {
     super.key,
     this.picker = false,
     this.readHealth = readSubscriptionHealth,
+    this.onApplyActiveProfile,
   });
 
   /// Clears the bar and opens at the top, for switching profiles from a sheet.
@@ -50,12 +52,127 @@ class ProfilesView extends ConsumerStatefulWidget {
   /// The format lights' reader, injectable so a test can show them without files.
   final SubscriptionHealthReader readHealth;
 
+  /// Test seam for the same forced apply used after leaving a changed profile.
+  final Future<bool> Function()? onApplyActiveProfile;
+
   @override
   ConsumerState<ProfilesView> createState() => _ProfilesViewState();
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
   bool _isUpdating = false;
+  bool _isApplying = false;
+  bool _revertingFailedApply = false;
+  late final Map<int, Profile> _openedProfiles;
+  late PortalProfileSlots _openedSlots;
+  late Map<int, int> _openedDocumentChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _openedProfiles = {
+      for (final profile in ref.read(profilesProvider)) profile.id: profile,
+    };
+    _openedSlots = ref.read(portalProfileSlotsProvider);
+    _openedDocumentChanges = ref.read(profileDocumentChangesProvider);
+    // The database can finish loading after the page mounts. Its first row is
+    // the baseline, not a user edit.
+    ref.listenManual(profilesProvider, (_, next) {
+      for (final profile in next) {
+        _openedProfiles.putIfAbsent(profile.id, () => profile);
+      }
+    });
+    // Sidebar/root switches replace the destination without popping a route.
+    ref.listenManual(currentPageLabelProvider, (previous, next) {
+      if (previous == PageLabel.profiles && next != PageLabel.profiles) {
+        unawaited(_applyOnRootExit());
+      } else if (next == PageLabel.profiles && previous != PageLabel.profiles) {
+        if (_revertingFailedApply) {
+          _revertingFailedApply = false;
+        } else if (!_isApplying) {
+          _resetBaseline();
+        }
+      }
+    });
+  }
+
+  void _resetBaseline() {
+    _openedProfiles
+      ..clear()
+      ..addEntries(ref.read(profilesProvider).map((p) => MapEntry(p.id, p)));
+    _openedSlots = ref.read(portalProfileSlotsProvider);
+    _openedDocumentChanges = ref.read(profileDocumentChangesProvider);
+  }
+
+  Future<void> _applyOnRootExit() async {
+    if (_isApplying || !_needsApply()) return;
+    setState(() => _isApplying = true);
+    try {
+      final applied = await globalState.safeRun(_applyActiveProfile);
+      if (!mounted) return;
+      if (applied == true) {
+        _resetBaseline();
+      } else if (ref.read(currentPageLabelProvider) != PageLabel.profiles) {
+        _revertingFailedApply = true;
+        ref.read(currentPageLabelProvider.notifier).toProfiles();
+      }
+    } finally {
+      if (mounted) setState(() => _isApplying = false);
+    }
+  }
+
+  bool _needsApply() {
+    final activeId = ref.read(currentProfileIdProvider);
+    if (activeId == null) return false;
+    if (ref.read(profileDocumentChangesProvider)[activeId] !=
+        _openedDocumentChanges[activeId]) {
+      return true;
+    }
+    final opened = _openedProfiles[activeId];
+    final current = ref.read(profilesProvider).getProfile(activeId);
+    if (opened != null && opened != current) return true;
+    final slots = ref.read(portalProfileSlotsProvider);
+    final mode = ref.read(patchClashConfigProvider).mode;
+    if (mode == Mode.rule) {
+      return slots.networkProfileId != _openedSlots.networkProfileId &&
+          (slots.networkProfileId == activeId ||
+              _openedSlots.networkProfileId == activeId);
+    }
+    return (slots.simpleProfileId != _openedSlots.simpleProfileId ||
+            slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
+            slots.simpleProfileVariantId !=
+                _openedSlots.simpleProfileVariantId) &&
+        (slots.simpleProfileId == activeId ||
+            _openedSlots.simpleProfileId == activeId);
+  }
+
+  Future<bool> _applyActiveProfile() async {
+    if (widget.onApplyActiveProfile case final apply?) return apply();
+    final setup = ref.read(setupActionProvider.notifier);
+    final simpleRunning =
+        ref.read(patchClashConfigProvider).mode == Mode.global &&
+        ref.read(isStartProvider);
+    // The Simple child has its own live document; applying only Mihomo leaves
+    // its previous revision running on the current tunnel. Do not leave after
+    // a refused child reload while the old document still serves traffic.
+    if (simpleRunning && !await setup.reapplyPortalDocument()) return false;
+    return setup.applyProfile(force: true, silence: true);
+  }
+
+  Future<void> _leave() async {
+    if (_isApplying) return;
+    if (_needsApply()) {
+      setState(() => _isApplying = true);
+      try {
+        final applied = await globalState.safeRun(_applyActiveProfile);
+        if (applied != true || !mounted) return;
+        _resetBaseline();
+      } finally {
+        if (mounted) setState(() => _isApplying = false);
+      }
+    }
+    if (mounted) closeRootDestination(context, ref, PageLabel.profiles)();
+  }
 
   Future<void> _updateProfiles(List<Profile> profiles) async {
     if (_isUpdating == true) {
@@ -118,42 +235,56 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final state = ref.watch(profilesStateProvider);
         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
         final picker = widget.picker;
-        return CommonScaffold(
-          isLoading: isLoading,
-          title: appLocalizations.profiles,
-          iconActions: picker ? const [] : _buildActions(state.profiles),
-          actions: state.profiles.isEmpty || picker
-              ? null
-              : [
-                  AddProfileMenu(
-                    builder: (open) => IconButton(
-                      tooltip: appLocalizations.addProfile,
-                      onPressed: open,
-                      icon: const GlyphIcon(AppGlyphs.addCircle),
+        ref.watch(portalProfileSlotsProvider);
+        ref.watch(profileDocumentChangesProvider);
+        ref.watch(patchClashConfigProvider.select((config) => config.mode));
+        final interceptBack =
+            _needsApply() || isRootDestination(ref, PageLabel.profiles);
+        return CommonPopScope(
+          onPop: interceptBack
+              ? (_) async {
+                  await _leave();
+                  return false;
+                }
+              : null,
+          child: CommonScaffold(
+            isLoading: isLoading || _isApplying,
+            backAction: interceptBack ? () => unawaited(_leave()) : null,
+            title: appLocalizations.profiles,
+            iconActions: picker ? const [] : _buildActions(state.profiles),
+            actions: state.profiles.isEmpty || picker
+                ? null
+                : [
+                    AddProfileMenu(
+                      builder: (open) => IconButton(
+                        tooltip: appLocalizations.addProfile,
+                        onPressed: open,
+                        icon: const GlyphIcon(AppGlyphs.addCircle),
+                      ),
                     ),
+                  ],
+            body: NullStatusSwitcher(
+              isEmpty: state.profiles.isEmpty,
+              nullStatus: NullStatus(
+                label: appLocalizations.nullTip(appLocalizations.profiles),
+                description: appLocalizations.nullProfileDesc,
+                illustration: NullStatusIllustration.profile,
+                action: AddProfileMenu(
+                  builder: (open) => TonalButton(
+                    size: TonalButtonSize.bar,
+                    glyph: AppGlyphs.addCircle,
+                    label: appLocalizations.addProfile,
+                    onPressed: open,
                   ),
-                ],
-          body: NullStatusSwitcher(
-            isEmpty: state.profiles.isEmpty,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.profiles),
-              description: appLocalizations.nullProfileDesc,
-              illustration: NullStatusIllustration.profile,
-              action: AddProfileMenu(
-                builder: (open) => TonalButton(
-                  size: TonalButtonSize.bar,
-                  glyph: AppGlyphs.addCircle,
-                  label: appLocalizations.addProfile,
-                  onPressed: open,
                 ),
               ),
-            ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-              revealsSelected: !picker,
-              readHealth: widget.readHealth,
+              child: _ProfilesGrid(
+                profiles: state.profiles,
+                currentProfileId: state.currentProfileId,
+                spacing: spacing,
+                revealsSelected: !picker,
+                readHealth: widget.readHealth,
+              ),
             ),
           ),
         );
