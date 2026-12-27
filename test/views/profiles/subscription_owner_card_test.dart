@@ -154,6 +154,10 @@ void main() {
       'format-info-mihomo',
       'format-info-xray',
       'profile-refresh-42',
+      'profile-qr-42',
+      'profile-delete-42',
+      'profile-edit-42',
+      'profile-settings-42',
       'format-restore-mihomo',
       'format-restore-xray',
     ]) {
@@ -192,6 +196,10 @@ void main() {
       'format-info-mihomo',
       'format-info-xray',
       'profile-refresh-42',
+      'profile-qr-42',
+      'profile-delete-42',
+      'profile-edit-42',
+      'profile-settings-42',
       'format-restore-mihomo',
       'format-restore-xray',
     ]) {
