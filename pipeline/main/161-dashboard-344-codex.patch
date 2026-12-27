@@ -1,0 +1,204 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 90d86a10..e4c74abc 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -513,9 +513,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+         gateway(gateWidth),
+-        const SizedBox(height: 12),
++        const SizedBox(height: _gap),
+         PortalPlanCard(key: portalPlanCardKey),
+-        SizedBox(height: withMode || system.isTV ? _gap : 4),
++        SizedBox(height: withMode || system.isTV ? _gap : _gap / 2),
+         if (withMode)
+           if (system.isTV)
+             Focus(
+@@ -699,15 +699,46 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                   ? subscriptionGroups.isNotEmpty
+                   : ref.watch(groupsProvider).isNotEmpty ||
+                       (ref.watch(profilePortalGroupsProvider).value?.isNotEmpty ?? false));
+-          Widget toolbar(Widget child) => PinnedHeaderSliver(
+-            child: ColoredBox(
+-              color: widget.space ? PortalPalette.page : Theme.of(context).scaffoldBackgroundColor,
+-              child: Padding(
+-                padding: const EdgeInsets.symmetric(horizontal: _heroSide, vertical: 6),
+-                child: child,
+-              ),
+-            ),
+-          );
++          Widget toolbar(Widget child, {bool strip = false}) {
++            final bar = Padding(
++              padding: EdgeInsets.symmetric(horizontal: strip ? 0 : _heroSide, vertical: _gap / 2),
++              child: child,
++            );
++            return SliverLayoutBuilder(builder: (context, geometry) {
++              // While scrolling in flow the actual wall is already behind us.
++              // At the pin point occlude servers with the same slice of wall.
++              final pinned = geometry.scrollOffset > 0;
++              return PinnedHeaderSliver(
++                child: Stack(children: [
++                  if (pinned)
++                    Positioned.fill(
++                      child: widget.space
++                          ? ClipRect(
++                              child: OverflowBox(
++                                alignment: Alignment.topCenter,
++                                minHeight: constraints.maxHeight,
++                                maxHeight: constraints.maxHeight,
++                                child: Transform.translate(
++                                  offset: Offset(0, -inset),
++                                  child: DecoratedBox(
++                                    decoration: BoxDecoration(
++                                      gradient: _spaceWallGradient(
++                                        Color(PortalPalette.wall.haze),
++                                        Color(PortalPalette.wall.sky),
++                                      ),
++                                    ),
++                                    child: const SizedBox.expand(),
++                                  ),
++                                ),
++                              ),
++                            )
++                          : ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
++                    ),
++                  SizedBox(width: double.infinity, child: bar),
++                ]),
++              );
++            });
++          }
+ 
+           return Padding(
+             padding: EdgeInsets.only(top: inset),
+@@ -741,7 +772,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                 else
+                   SliverToBoxAdapter(
+                     child: Padding(
+-                      padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
++                      padding: const EdgeInsets.fromLTRB(_heroSide, _gap / 2, _heroSide, _gap / 2),
+                       child: Column(
+                         crossAxisAlignment: CrossAxisAlignment.stretch,
+                         children: [
+@@ -774,12 +805,12 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                       ),
+                     ),
+                   ),
+-                if (pinFilters) toolbar(const PortalFilterStrip()),
++                if (pinFilters) toolbar(const PortalFilterStrip(), strip: true),
+                 SliverToBoxAdapter(
+                   child: Padding(
+                     padding: EdgeInsets.fromLTRB(
+                       _heroSide,
+-                      4,
++                      _gap / 2,
+                       _heroSide,
+                       // Keep the final server reachable above the floating control.
+                       _gap + padding.bottom + _scrollToggleHeight,
+@@ -985,6 +1016,7 @@ class _MiniPortal extends StatelessWidget {
+   Widget build(BuildContext context) {
+     final colors = Theme.of(context).colorScheme;
+     final accent = switch (phase) {
++      PortalPowerPhase.off => const Color(0xFFFF7889),
+       PortalPowerPhase.failed => colors.error,
+       PortalPowerPhase.connected => colors.primary,
+       PortalPowerPhase.starting || PortalPowerPhase.stopping => colors.tertiary,
+@@ -998,7 +1030,9 @@ class _MiniPortal extends StatelessWidget {
+         key: const ValueKey('portal-power-disc'),
+         decoration: BoxDecoration(
+           shape: BoxShape.circle,
+-          color: colors.surfaceContainerHigh,
++          color: phase == PortalPowerPhase.off
++              ? const Color(0xFF171329)
++              : colors.surfaceContainerHigh,
+           border: Border.all(color: accent.withValues(alpha: .65), width: 1.5),
+           boxShadow: [
+             const BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3)),
+@@ -1009,7 +1043,7 @@ class _MiniPortal extends StatelessWidget {
+         child: Stack(
+           alignment: Alignment.center,
+           children: [
+-            if (LiquidGlassScope.of(context))
++            if (LiquidGlassScope.of(context) && phase != PortalPowerPhase.off)
+               Positioned.fill(
+                 child: LiquidGlass(style: LiquidGlassStyle.regular(colors)),
+               ),
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 49cc8d93..ef402515 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -4423,13 +4423,6 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+         children: [
+         // A remote must be able to reach the filter editor from a tile.
+         if (system.isTV) const _PortalFilterButton(),
+-        if (!system.isTV)
+-          SizedBox(
+-            width: 14,
+-            child: _canBack
+-                ? GlyphIcon(AppGlyphs.chevronBack, size: 14, color: hint)
+-                : null,
+-          ),
+         Expanded(
+           child: GestureDetector(
+             key: _viewportKey,
+@@ -4707,11 +4700,42 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                           key: tutorialKeys[TutorialTarget.chipStrip],
+                           children: tiles,
+                         )
+-                      : SingleChildScrollView(
+-                          controller: _controller,
+-                          scrollDirection: Axis.horizontal,
+-                          key: tutorialKeys[TutorialTarget.chipStrip],
+-                          child: Row(children: tiles),
++                      : Stack(
++                          alignment: Alignment.center,
++                          children: [
++                            ShaderMask(
++                              blendMode: BlendMode.dstIn,
++                              shaderCallback: (bounds) {
++                                final fade = (26 / bounds.width).clamp(0.0, .45);
++                                return LinearGradient(
++                                  begin: AlignmentDirectional.centerStart,
++                                  end: AlignmentDirectional.centerEnd,
++                                  colors: [
++                                    _canBack ? Colors.transparent : Colors.white,
++                                    Colors.white, Colors.white,
++                                    _canForward ? Colors.transparent : Colors.white,
++                                  ],
++                                  stops: [0, fade, 1 - fade, 1],
++                                ).createShader(bounds, textDirection: Directionality.of(context));
++                              },
++                              child: SingleChildScrollView(
++                                controller: _controller,
++                                scrollDirection: Axis.horizontal,
++                                key: tutorialKeys[TutorialTarget.chipStrip],
++                                // Each tile already contributes 3 dp.
++                                padding: const EdgeInsets.symmetric(horizontal: 13),
++                                child: Row(children: tiles),
++                              ),
++                            ),
++                            if (_canBack)
++                              PositionedDirectional(start: 0, child: IgnorePointer(
++                                child: GlyphIcon(AppGlyphs.chevronBack, size: 16, color: hint),
++                              )),
++                            if (_canForward)
++                              PositionedDirectional(end: 0, child: IgnorePointer(
++                                child: GlyphIcon(AppGlyphs.chevronForward, size: 16, color: hint),
++                              )),
++                          ],
+                         );
+                 },
+               ),
+@@ -4725,13 +4749,6 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+             onPressed: _cycleDisplay,
+             icon: const GlyphIcon(AppGlyphs.palette, size: 18),
+           ),
+-        if (!system.isTV)
+-          SizedBox(
+-            width: 14,
+-            child: _canForward
+-                ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
+-                : null,
+-          ),
+         ],
+       ),
+     );

@@ -652,3 +652,17 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 345 (pipeline-only)
 
 - Requirement: R-MAIN-123. PATCH 344 -> 345; VERSION 0.8.03; Android versionCode 2026127345.
+
+## 160-tickets-344-codex.patch
+
+- Requirement: R-MAIN-124: owner 28 Dec 04:21 — Codex Tickets-344 patch.
+- Title: Codex Tickets-344: subscription ticket card layout/content updates (profiles.dart, subscription_lights.dart, locales, tests)
+
+## 161-dashboard-344-codex.patch
+
+- Requirement: R-MAIN-125: owner 28 Dec 04:21 — Codex Dashboard-344 patch.
+- Title: Codex Dashboard-344: toolbar pin backdrop slice, spacing tweaks in hero/portal controls
+
+## Release driver patch 346 (pipeline-only)
+
+- Requirement: R-MAIN-126. PATCH 345 -> 346; VERSION 0.8.03; Android versionCode 2026127346.
