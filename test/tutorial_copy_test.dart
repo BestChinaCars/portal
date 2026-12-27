@@ -415,22 +415,24 @@ void main() {
     },
   );
 
-  test('network intro confirms the active mode in every shipped locale', () async {
+  test('the original switch lesson explains the network in every shipped locale', () async {
     for (final locale in const [
       Locale('en'), Locale('ru'), Locale('zh', 'CN'), Locale('es'),
       Locale('fr'), Locale('ja'), Locale('ko'),
     ]) {
       final l = await AppLocalizations.load(locale);
-      expect(l.tutorialBody1Active, isNotEmpty, reason: '$locale');
+      expect(l.tutorialBody1, isNotEmpty, reason: '$locale');
+      expect(l.tutorialBody1Chips, isNotEmpty, reason: '$locale');
     }
     final ru = await AppLocalizations.load(const Locale('ru'));
-    expect(ru.tutorialBody1Active, contains('Сеть порталов'));
+    expect(ru.tutorialBody1, contains('Сеть Порталов'));
+    expect(ru.tutorialBody1Chips, isNotEmpty);
   });
 
   test(
     'stage 6 reads the phone copy on mobile and the desktop copy on desktop',
     () async {
-      expect(tutorialVersion, 66);
+      expect(tutorialVersion, 67);
       final step = tutorialSteps.firstWhere((s) => s.number == 6);
       expect(step.number, 6);
 

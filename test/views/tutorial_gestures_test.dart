@@ -135,6 +135,20 @@ void main() {
     });
   }
 
+  testWidgets('network-mode page one never offers an already-on confirmation', (tester) async {
+    final container = _container();
+    addTearDown(container.dispose);
+    container.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: Mode.rule),
+    );
+    await _pumpTour(tester, container, fromStep: 0);
+    expect(find.text('1 of 8'), findsOneWidget);
+    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
+    expect(find.textContaining('already active'), findsNothing);
+    expect(_ok, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('simple-mode switch lesson still waits for the real mode change', (tester) async {
     final container = _container();
     addTearDown(container.dispose);

@@ -7,11 +7,13 @@ import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
@@ -30,6 +32,21 @@ import '../helpers/test_profiles.dart';
 const _ip = '203.0.113.9';
 
 class _RecordingSetupAction extends SetupAction {
+  @override
+  Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
+    ref.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: mode),
+    );
+    return const PortalCoreResult.ok();
+  }
+
+  @override
+  Future<bool> applyProfile({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+  }) async => true;
+
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) {
     ref.read(runTimeProvider.notifier).value = running ? 1 : null;
@@ -99,7 +116,7 @@ void main() {
     int? tutorialVersion,
     int tutorialStep = 0,
     Mode mode = Mode.global,
-    bool portalSimpleIntroSeen = false,
+    bool portalSimpleIntroSeen = true,
   }) {
     _tutorialSeen = tutorialSeen;
     _tutorialVersion = tutorialVersion ?? 1;
@@ -293,7 +310,12 @@ void main() {
     tester,
   ) async {
     system.setAndroidForTesting(true);
-    setUpEnv(tutorialSeen: false, tutorialVersion: 1, tutorialStep: 0);
+    setUpEnv(
+      tutorialSeen: false,
+      tutorialVersion: 1,
+      tutorialStep: 0,
+      portalSimpleIntroSeen: false,
+    );
     await pumpHero(tester, lockScroll: false);
 
     expect(tourIsShowing, isFalse);
@@ -308,8 +330,31 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('network-mode desktop entry uses the real switch to select Network', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(false);
+    setUpEnv(tutorialSeen: false, mode: Mode.rule);
+    await pumpHero(tester);
+
+    final selector = find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!);
+    expect(find.text('1 of 8'), findsOneWidget);
+    expect(tester.widget<SegmentedControl<bool>>(selector).value, isFalse);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
+
+    final rect = tester.getRect(selector);
+    await tester.tapAt(Offset(rect.right - rect.width / 4, rect.center.dy));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(find.textContaining('Swipe left and right'), findsOneWidget);
+    expect(find.text('1 of 8'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets(
-    'first launch in the network mode starts on page one and advances without switching modes',
+    'network-mode first launch starts with Simple off and the switch enables the network',
     (tester) async {
       system.setAndroidForTesting(true);
       setUpEnv(
@@ -324,20 +369,30 @@ void main() {
       expect(find.byType(PortalTutorial), findsOneWidget);
       expect(find.text('Portal network'), findsOneWidget);
       expect(find.text('1 of 9'), findsOneWidget);
-      expect(find.textContaining('already active'), findsOneWidget);
+      expect(find.textContaining('already active'), findsNothing);
+      expect(find.textContaining('dynamic split tunnelling'), findsOneWidget);
       expect(find.byKey(simpleModeIntroKey), findsNothing);
-      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
-      expect(tourSimulatesSimple.value, isFalse);
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      expect(tourSimulatesSimple.value, isTrue);
+      expect(tester.widget<SegmentedControl<bool>>(
+        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+      ).value, isFalse);
+      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+      final switchRect = tester.getRect(
+        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+      );
+      await tester.tapAt(
+        Offset(switchRect.right - switchRect.width / 4, switchRect.center.dy),
+      );
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(find.text('1 of 9'), findsOneWidget);
       expect(find.textContaining('Swipe left and right'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'OK'));
       await tester.pump();
       expect(find.text('Tap to enable a filter'), findsOneWidget);
       expect(find.text('2 of 9'), findsOneWidget);
-      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
       expect(container.read(appSettingProvider).tutorialStep, 2);
       expect(container.read(appSettingProvider).tutorialVersion, tutorialVersion);
 
@@ -372,14 +427,17 @@ void main() {
       expect(find.byType(PortalTutorial), findsOneWidget);
       expect(find.text('Portal network'), findsOneWidget);
       expect(find.text('1 of 9'), findsOneWidget);
-      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
-      expect(tourSimulatesSimple.value, isFalse);
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      expect(tourSimulatesSimple.value, isTrue);
+      expect(tester.widget<SegmentedControl<bool>>(
+        find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+      ).value, isFalse);
 
       await unmount(tester);
     },
   );
 
-  testWidgets('network intro spotlight tap confirms without switching to simple', (
+  testWidgets('network intro spotlight does not confirm the Simple segment', (
     tester,
   ) async {
     system.setAndroidForTesting(true);
@@ -393,9 +451,10 @@ void main() {
       Offset(switchRect.left + switchRect.width / 4, switchRect.center.dy),
     );
     await tester.pump();
-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(find.textContaining('dynamic split tunnelling'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
     expect(find.text('1 of 9'), findsOneWidget);
-    expect(find.textContaining('Swipe left and right'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -416,6 +475,20 @@ void main() {
     expect(find.text('Tile view'), findsOneWidget);
     expect(find.text('3 of 9'), findsOneWidget);
 
+    await unmount(tester);
+  });
+
+  testWidgets('version 66 checkpoint keeps its displayed page on upgrade', (tester) async {
+    system.setAndroidForTesting(true);
+    setUpEnv(
+      tutorialSeen: false,
+      tutorialVersion: 66,
+      tutorialStep: 3,
+      mode: Mode.rule,
+    );
+    await pumpHero(tester);
+    expect(find.text('Tile view'), findsOneWidget);
+    expect(find.text('3 of 9'), findsOneWidget);
     await unmount(tester);
   });
 

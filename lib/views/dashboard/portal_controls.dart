@@ -1444,7 +1444,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
 
   void _maybeShowSimpleIntro({bool force = false}) {
     _introQueued = false;
-    if (!mounted || !portalGateOpen) return;
+    if (!mounted || !portalGateOpen || tourIsShowing) return;
+    // The tour temporarily selects Simple to teach the network switch. Its
+    // separate Simple intro must not open over that first lesson.
     // TV has neither the general touch tour nor the Simple-mode touch intro.
     // Keep this guard here as well as at the automatic entry: a replay request
     // must not open it on a television either.

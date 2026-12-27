@@ -164,7 +164,7 @@ class TutorialStep {
 /// from the list, so the numbering stays honest.
 /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
 /// is compared against it when the app starts.
-const tutorialVersion = 66;
+const tutorialVersion = 67;
 
 /// The page that teaches exceptions on the real Access screen. It sits just
 /// before the Android-only Quick Settings page, so a desktop walks it last and
@@ -179,9 +179,9 @@ const tutorialExceptionsStep = 10;
 bool Function() tutorialStage6IsMobile = () => system.isMobile;
 
 const tutorialSteps = <TutorialStep>[
-  // Page one introduces the mode switch. From Simple, the owner's own press turns the
-  // network on; from Network, the page confirms the active mode without switching it.
-  // Then the focus moves to the chips that have appeared (or were already present).
+  // Page one is the switch lesson in every fresh walk. The app enters the
+  // simulated Simple portal; the owner's own press turns the network on. The
+  // card then steps aside so the arriving chips can be explored on that page.
   TutorialStep(
     target: TutorialTarget.modeSwitch,
     number: 1,
@@ -274,7 +274,7 @@ int tutorialStartStep({
   // those existing checkpoints on the same page. New checkpoints store the
   // displayed page number (index + 1), including after an interrupted walk.
   if (version == 65) return step.clamp(0, visibleSteps - 1);
-  if (version < tutorialVersion) return 0;
+  if (version < 66) return 0;
   return (step - 1).clamp(0, visibleSteps - 1);
 }
 
@@ -322,7 +322,6 @@ class PortalTutorial extends ConsumerStatefulWidget {
 class _PortalTutorialState extends ConsumerState<PortalTutorial>
     with WidgetsBindingObserver {
   late int _index;
-  late final bool _startedInNetworkMode;
   final _interactionGate = TutorialInteractionGate();
 
   /// The page that asked for a gesture has seen it, and now says what happened.
@@ -519,7 +518,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // quick-settings step is Android-only, so a desktop `fromStep: 8` has no index 7. Clamp
     // against the filtered list, not the full `tutorialSteps` length, so the page never
     // indexes past the end of the pages that exist.
-    _startedInNetworkMode = ref.read(patchClashConfigProvider).mode == Mode.rule;
     _index = _steps.isEmpty
         ? 0
         : widget.fromStep.clamp(0, _steps.length - 1);
@@ -1317,17 +1315,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     });
   }
 
-  /// A network-mode entry has no switch gesture to perform; its first button
-  /// confirms the mode and reveals the already-present filter strip.
-  void _showNetworkChips() {
-    setState(() {
-      _stepStarted = true;
-      _showingChips = true;
-      _chipScrolls = 0;
-    });
-    tourScrollLocked.value = false;
-  }
-
   void _next() {
     _spotlightTapStarts.clear();
     _screenSpotlightDismissed = false;
@@ -1691,20 +1678,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
               ),
             ),
             ..._frameAround(rect, size),
-            // In an already-active network tour, the spotlight confirms the
-            // mode instead of sending a tap through to the Simple segment.
-            // In the simple-mode walk the real switch remains fully tappable.
-            if (step.number == 1 &&
-                _startedInNetworkMode &&
-                !_showingChips &&
-                rect != null)
-              Positioned.fromRect(
-                rect: rect.inflate(6),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _showNetworkChips,
-                ),
-              ),
           ],
           if (!_waiting && !_cardHidden)
           IgnorePointer(
@@ -1729,9 +1702,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
               step: step,
               index: _index,
               total: _steps.length,
-              bodyOverride: step.number == 1 && !_showingChips && _startedInNetworkMode
-                  ? context.appLocalizations.tutorialBody1Active
-                  : step.number == 3 && _confirmed
+              bodyOverride: step.number == 3 && _confirmed
                   ? (_tileEnabled
                       ? context.appLocalizations.tutorialChipOn
                       : context.appLocalizations.tutorialChipOff)
@@ -1746,11 +1717,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
               // row holds reveal the OK that introduces holding the bolt.
               isLast: _index == _steps.length - 1 && step.number != 7,
               holdsMore:
-                  (step.number == 1 && (_showingChips || _startedInNetworkMode)) ||
+                  (step.number == 1 && _showingChips) ||
                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
-              onNext: step.number == 1 && _startedInNetworkMode && !_showingChips
-                  ? _showNetworkChips
-                  : step.number == tutorialExceptionsStep
+              onNext: step.number == tutorialExceptionsStep
                   ? _openAccessLesson
                   : step.number == 7 && _showingPings
                       ? _showStage7Hold
@@ -2229,27 +2198,21 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
   if (system.isTV) return;
   tourIsShowing = true;
   final container = ProviderScope.containerOf(context, listen: false);
-  final mode = container.read(patchClashConfigProvider).mode;
-  // The walk teaches the network mode from the simple portal, so in the simple mode the switch
-  // must sit on it before the walk opens — whatever launched it — and the `tourSimulatesSimple`
-  // flag keeps a `noglobal` panel from pushing the rule mode back over the lesson mid-walk.
-  // A network-mode tour still starts with the mode page. The button on that page
-  // confirms the active mode without switching engines; saved indices are unchanged.
-  final simulatesSimple = mode != Mode.rule;
-  tourSimulatesSimple.value = simulatesSimple;
+  // Every fresh walk teaches the switch from the simulated Simple portal,
+  // regardless of the live mode at entry. A noglobal subscription must not
+  // force Network back on before the owner can press the real switch.
+  tourSimulatesSimple.value = true;
   // A press made before the tour opened (the owner switched to the simple portal, or any
   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
   TutorialBus.last.value = null;
-  if (simulatesSimple) {
-    if (fromStep == 0) {
-      container
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith(mode: Mode.global));
-      container
-          .read(proxiesActionProvider.notifier)
-          .updateCurrentGroupName(GroupName.GLOBAL.name);
-    }
+  if (fromStep == 0) {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    container
+        .read(proxiesActionProvider.notifier)
+        .updateCurrentGroupName(GroupName.GLOBAL.name);
   }
   final overlay = Overlay.of(context, rootOverlay: true);
   final pause = PortalOverlayPause.instance.acquire();
