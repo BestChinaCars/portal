@@ -1979,6 +1979,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "稲妻ボタンを長押しすると、サーバーへの遅延の測定方法を設定するオプションが開きます。\n\nトンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
     ),
+    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
+      "ポータルネットワークはすでに有効です。確認してフィルターを見てみましょう。",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
     ),

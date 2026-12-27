@@ -131,6 +131,32 @@ void main() {
     });
   }
 
+  testWidgets('simple-mode switch lesson still waits for the real mode change', (tester) async {
+    final container = _container();
+    addTearDown(container.dispose);
+    container.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: Mode.global),
+    );
+    await _pumpTour(tester, container, fromStep: 0);
+    expect(find.text('Portal network'), findsOneWidget);
+    expect(find.text('1 of 8'), findsOneWidget);
+    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
+    expect(_ok, findsNothing);
+
+    container.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: Mode.rule),
+    );
+    TutorialBus.fire(TutorialEvent.modeChanged);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('1 of 8'), findsOneWidget);
+    expect(find.textContaining('Swipe left and right'), findsOneWidget);
+    expect(_ok, findsOneWidget);
+    await tester.tap(_ok);
+    await tester.pump();
+    expect(find.text('2 of 8'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('close does not return on the second screen of stage 1', (tester) async {
     final container = _container();
     addTearDown(container.dispose);

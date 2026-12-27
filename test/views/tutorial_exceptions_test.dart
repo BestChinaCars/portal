@@ -218,8 +218,18 @@ void main() {
           step: 3,
           visibleSteps: visible.length,
         ),
+        2,
+        reason: 'a saved page number 3 resumes at zero-based index 2',
+      );
+      expect(
+        tutorialStartStep(
+          seen: false,
+          version: 65,
+          step: 3,
+          visibleSteps: visible.length,
+        ),
         3,
-        reason: 'an unfinished first-run tour resumes at its stored step',
+        reason: 'a pre-fix version 65 checkpoint keeps its original index',
       );
       expect(
         tutorialStartStep(
@@ -366,7 +376,7 @@ void main() {
         expect(find.text('9 of 9'), findsOneWidget);
         expect(_ok, findsOneWidget);
         expect(done, 0);
-        expect(container.read(appSettingProvider).tutorialStep, visible.length - 1);
+        expect(container.read(appSettingProvider).tutorialStep, visible.length);
 
         await tester.tap(_ok);
         await tester.pump();

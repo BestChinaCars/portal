@@ -91,10 +91,10 @@ void main() {
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     expect(tourIsShowing, isTrue);
     expect(find.byType(PortalTutorial), findsOneWidget);
-    // The network is already on: the replay starts on the first network lesson
-    // and never forces the simple portal back to teach the switch.
-    expect(find.text('Tap to enable a filter'), findsOneWidget);
-    expect(find.text('Portal network'), findsNothing);
+    // The network is already on: page one confirms it without forcing the
+    // simple portal back to teach the switch.
+    expect(find.text('Portal network'), findsOneWidget);
+    expect(find.text('1 of 8'), findsOneWidget);
     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
     expect(tourSimulatesSimple.value, isFalse);
     expect(tester.takeException(), isNull);
@@ -105,7 +105,7 @@ void main() {
   });
 
   testWidgets(
-    'desktop manual replay of a completed tour starts on the first network lesson',
+    'desktop manual replay of a completed tour starts on page one',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
@@ -180,11 +180,10 @@ void main() {
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     expect(tourIsShowing, isTrue);
     expect(find.byType(PortalTutorial), findsOneWidget);
-    // The replay belongs to the enabled mode: the network walk starts on its
-    // first network lesson, not on the switch page that teaches entering it.
-    expect(find.text('Tap to enable a filter'), findsOneWidget);
-    expect(find.text('2 of 8'), findsOneWidget);
-    expect(find.text('Portal network'), findsNothing);
+    // Manual replay of a completed network tour starts at page one even when
+    // an older saved step remains; the active network mode stays untouched.
+    expect(find.text('Portal network'), findsOneWidget);
+    expect(find.text('1 of 8'), findsOneWidget);
     expect(find.text('Adding exceptions'), findsNothing);
     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
     expect(tourSimulatesSimple.value, isFalse);

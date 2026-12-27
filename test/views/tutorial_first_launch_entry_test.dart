@@ -232,7 +232,8 @@ void main() {
 
     expect(tourIsShowing, isTrue);
     expect(find.byType(PortalTutorial), findsOneWidget);
-    expect(find.text('Tap to enable a filter'), findsOneWidget);
+    expect(find.text('Portal network'), findsOneWidget);
+    expect(find.text('1 of 8'), findsOneWidget);
 
     await tester.tap(find.byKey(tutorialCloseKey));
     await tester.pump(const Duration(milliseconds: 300));
@@ -308,7 +309,7 @@ void main() {
   });
 
   testWidgets(
-    'first launch in the network mode starts the walk on the first network lesson',
+    'first launch in the network mode starts on page one and advances without switching modes',
     (tester) async {
       system.setAndroidForTesting(true);
       setUpEnv(
@@ -321,14 +322,24 @@ void main() {
 
       expect(tourIsShowing, isTrue);
       expect(find.byType(PortalTutorial), findsOneWidget);
-      // The switch lesson is done by fact: the walk opens on the tile lesson and
-      // never forces the simple portal back just to teach the switch.
-      expect(find.text('Tap to enable a filter'), findsOneWidget);
-      expect(find.text('2 of 9'), findsOneWidget);
-      expect(find.text('Portal network'), findsNothing);
+      expect(find.text('Portal network'), findsOneWidget);
+      expect(find.text('1 of 9'), findsOneWidget);
+      expect(find.textContaining('already active'), findsOneWidget);
       expect(find.byKey(simpleModeIntroKey), findsNothing);
       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
       expect(tourSimulatesSimple.value, isFalse);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+      await tester.pump();
+      expect(find.text('1 of 9'), findsOneWidget);
+      expect(find.textContaining('Swipe left and right'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+      await tester.pump();
+      expect(find.text('Tap to enable a filter'), findsOneWidget);
+      expect(find.text('2 of 9'), findsOneWidget);
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+      expect(container.read(appSettingProvider).tutorialStep, 2);
+      expect(container.read(appSettingProvider).tutorialVersion, tutorialVersion);
 
       await unmount(tester);
     },
@@ -359,13 +370,34 @@ void main() {
 
       expect(tourIsShowing, isTrue);
       expect(find.byType(PortalTutorial), findsOneWidget);
-      expect(find.text('Tap to enable a filter'), findsOneWidget);
+      expect(find.text('Portal network'), findsOneWidget);
+      expect(find.text('1 of 9'), findsOneWidget);
       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
       expect(tourSimulatesSimple.value, isFalse);
 
       await unmount(tester);
     },
   );
+
+  testWidgets('network intro spotlight tap confirms without switching to simple', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    setUpEnv(tutorialSeen: false, mode: Mode.rule);
+    await pumpHero(tester);
+
+    final switchRect = tester.getRect(
+      find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+    );
+    await tester.tapAt(
+      Offset(switchRect.left + switchRect.width / 4, switchRect.center.dy),
+    );
+    await tester.pump();
+    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(find.text('1 of 9'), findsOneWidget);
+    expect(find.textContaining('Swipe left and right'), findsOneWidget);
+    await unmount(tester);
+  });
 
   testWidgets('unfinished first-run tutorial resumes at its saved step', (
     tester,
@@ -374,7 +406,7 @@ void main() {
     setUpEnv(
       tutorialSeen: false,
       tutorialVersion: tutorialVersion,
-      tutorialStep: 2,
+      tutorialStep: 3,
       mode: Mode.rule,
     );
     await pumpHero(tester);
@@ -384,6 +416,20 @@ void main() {
     expect(find.text('Tile view'), findsOneWidget);
     expect(find.text('3 of 9'), findsOneWidget);
 
+    await unmount(tester);
+  });
+
+  testWidgets('version 65 checkpoint resumes at its original index', (tester) async {
+    system.setAndroidForTesting(true);
+    setUpEnv(
+      tutorialSeen: false,
+      tutorialVersion: 65,
+      tutorialStep: 2,
+      mode: Mode.rule,
+    );
+    await pumpHero(tester);
+    expect(find.text('Tile view'), findsOneWidget);
+    expect(find.text('3 of 9'), findsOneWidget);
     await unmount(tester);
   });
 }

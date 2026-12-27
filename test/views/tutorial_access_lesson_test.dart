@@ -445,7 +445,7 @@ void main() {
       expect(find.text('Tile in the shade'), findsOneWidget);
       expect(find.text('9 of 9'), findsOneWidget);
       expect(done, 0);
-      expect(container.read(appSettingProvider).tutorialStep, visible.length - 1);
+      expect(container.read(appSettingProvider).tutorialStep, visible.length);
       expect(find.textContaining(l.intelligentSelected), findsNothing);
 
       await tester.tap(find.widgetWithText(FilledButton, 'OK'));

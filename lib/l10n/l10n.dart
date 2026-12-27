@@ -10046,6 +10046,16 @@ class AppLocalizations {
     return Intl.message('Next server', name: 'nextServer', desc: '', args: []);
   }
 
+  /// `Portal network is already active. Confirm to explore its filters.`
+  String get tutorialBody1Active {
+    return Intl.message(
+      'Portal network is already active. Confirm to explore its filters.',
+      name: 'tutorialBody1Active',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.`
   String get tutorialBody1Chips {
     return Intl.message(
