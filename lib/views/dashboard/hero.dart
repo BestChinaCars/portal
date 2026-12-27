@@ -713,12 +713,10 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                   ),
                 ),
               ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _StickyPortalControls(
+              PinnedHeaderSliver(
+                child: _StickyPortalControls(
                   network: mode == Mode.rule,
                   topInset: MediaQuery.paddingOf(context).top,
-                  textScale: MediaQuery.textScalerOf(context).scale(1),
                   gatewayFocusNode: _gatewayFocusNode,
                 ),
               ),
@@ -799,75 +797,59 @@ class _FloatingPortalToggle extends ConsumerWidget {
   }
 }
 
-class _StickyPortalControls extends SliverPersistentHeaderDelegate {
+class _StickyPortalControls extends StatelessWidget {
   const _StickyPortalControls({
     required this.network,
     required this.topInset,
-    required this.textScale,
     required this.gatewayFocusNode,
   });
 
   final bool network;
   final double topInset;
-  final double textScale;
   final FocusNode gatewayFocusNode;
 
   @override
-  double get minExtent => maxExtent;
-
-  @override
-  double get maxExtent =>
-      topInset + (network ? 150 : 78) * textScale.clamp(1, 2);
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: Material(
-        color: colors.surface,
-        elevation: overlapsContent ? 3 : 0,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+  Widget build(BuildContext context) {
+    // PinnedHeaderSliver measures this column's real height. A fixed
+    // SliverPersistentHeader extent left unused space below the filter tiles
+    // (and grew even farther apart at large text scales).
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (system.isTV)
+              Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (_, event) {
+                  if (event is! KeyDownEvent ||
+                      event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                    return KeyEventResult.ignored;
+                  }
+                  gatewayFocusNode.requestFocus();
+                  return KeyEventResult.handled;
+                },
+                child: const PortalModeSwitch(),
+              )
+            else
+              const PortalModeSwitch(),
+            if (network)
               if (system.isTV)
-                Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: (_, event) {
-                    if (event is! KeyDownEvent ||
-                        event.logicalKey != LogicalKeyboardKey.arrowUp) {
-                      return KeyEventResult.ignored;
-                    }
-                    gatewayFocusNode.requestFocus();
-                    return KeyEventResult.handled;
-                  },
-                  child: const PortalModeSwitch(),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 96),
+                  child: const SingleChildScrollView(child: PortalFilterStrip()),
                 )
               else
-                const PortalModeSwitch(),
-              if (network)
-                if (system.isTV)
-                  const Expanded(child: SingleChildScrollView(child: PortalFilterStrip()))
-                else
-                  const PortalFilterStrip(),
-            ],
-          ),
+                const PortalFilterStrip(),
+          ],
         ),
       ),
     );
   }
-
-  @override
-  bool shouldRebuild(covariant _StickyPortalControls oldDelegate) =>
-      network != oldDelegate.network ||
-      topInset != oldDelegate.topInset ||
-      textScale != oldDelegate.textScale;
 }
 
 class _EmptyHero extends StatelessWidget {
