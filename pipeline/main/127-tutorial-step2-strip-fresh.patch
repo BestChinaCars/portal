@@ -1,0 +1,458 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index fedd7035..c06548c4 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -184,7 +184,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+     // The overlay clears the lock while it is unmounting. Defer the rebuild:
+     // its listeners run while Flutter has the widget tree locked.
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+-      if (mounted && portalGateOpen) setState(() {});
++      // The tour holds an overlay pause lease, so portalGateOpen is false
++      // precisely when the scroll lock changes. Unlike live visual data,
++      // physics must rebuild even behind that overlay; this is a one-shot
++      // gesture-state update, not a background timer.
++      if (mounted) setState(() {});
+     });
+   }
+ 
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index f152efc0..1fb87331 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -4876,9 +4876,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+     final fullName = widget.proxy.name;
+     bool? draftExcluded;
+     if (server != null) {
+-      // The spotlight keeps these rows interactive while its pause lease
+-      // mutes TickerMode and ref.watch. Listen only for this row entering,
+-      // leaving or changing in the draft. Traffic and pings stay paused.
++      // Subscribe only to this row's draft exclusion bit. The foreground
++      // overlay keeps Riverpod rebuilds live, while the separate visual/data
++      // gate continues to pause traffic and decorative work.
+       final draft = autoExclusionEditorProvider.select(
+         (editor) => editor != null && editor.profileId == profileId
+             ? editor.excluded.contains(fullName)
+diff --git a/lib/views/dashboard/portal_visual_focus.dart b/lib/views/dashboard/portal_visual_focus.dart
+index f56e7d67..996ae248 100644
+--- a/lib/views/dashboard/portal_visual_focus.dart
++++ b/lib/views/dashboard/portal_visual_focus.dart
+@@ -197,9 +197,11 @@ class _PortalOverlayPauseBoundaryState
+ /// lifecycle/window/page/route/overlay condition WITHOUT the ambient
+ /// TickerMode and reduced-motion requirements: a visible reduced-motion
+ /// screen keeps receiving live hub/connect/flow data while its animation
+-/// clocks stay stopped. The subtree [TickerMode] follows this data gate (so
+-/// Riverpod's `ref.watch` subscriptions are paused only when the screen is
+-/// truly not visible), while motion consumers read the animation gate.
++/// clocks stay stopped. The subtree [TickerMode] follows physical visibility
++/// and page eligibility but deliberately ignores foreground overlay pauses:
++/// those dim the decorative/data gates while their exposed controls still
++/// need provider notifications and ballistic scrolling. Hidden, covered and
++/// suspended pages still mute [TickerMode] and Riverpod subscriptions.
+ ///
+ /// Android and TV mount no window manager to publish into the provider, so
+ /// it stays active there: lifecycle plus dashboard visibility gate them,
+@@ -513,8 +515,18 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+     _applyTickerModeNow();
+   }
+ 
++  // A foreground overlay pauses decorative/dashboard work through the visual
++  // and data gates, but its uncovered controls still need Riverpod rebuilds and
++  // Flutter's ballistic scroll tickers. TickerMode(false) also freezes both.
++  bool get _interactionTickerEnabled =>
++      _appForeground &&
++      _visual.visible &&
++      !_routeCovered &&
++      _localDataConditions &&
++      _ambientTickerEnabled;
++
+   void _applyTickerModeNow() {
+-    final enabled = _dataActive.value && _ambientTickerEnabled;
++    final enabled = _interactionTickerEnabled;
+     final valuesNotifier = _tickerModeValues;
+     final next = TickerModeData(enabled: enabled, forceFrames: false);
+     if (valuesNotifier is ValueNotifier<TickerModeData> &&
+@@ -564,12 +576,12 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+         maintainSemantics: false,
+         maintainInteractivity: false,
+         child: TickerMode(
+-          // TickerMode also pauses Riverpod's ref.watch subscriptions, so it
+-          // follows the DATA eligibility gate, not the animation gate:
+-          // reduced motion must keep live data updating while every
+-          // animation clock (gateway, circuit, bus, shimmer, sway) stops
+-          // through the animation gate/its own reduced-motion branch.
+-          enabled: dataActive,
++          // A covering overlay closes the dashboard's decorative and data
++          // gates, not its interaction clock: the tutorial strip must coast
++          // after a fling and both it and the exclusion editor must rebuild
++          // when a finger changes a provider. Hidden/covered/background pages
++          // still mute tickers and Riverpod subscriptions.
++          enabled: _interactionTickerEnabled,
+           child: Builder(
+             builder: (context) {
+               _tickerModeValues = TickerMode.getValuesNotifier(context);
+diff --git a/lib/views/dashboard/widgets/auto_fastest_button.dart b/lib/views/dashboard/widgets/auto_fastest_button.dart
+index 784fe601..996095e1 100644
+--- a/lib/views/dashboard/widgets/auto_fastest_button.dart
++++ b/lib/views/dashboard/widgets/auto_fastest_button.dart
+@@ -3,6 +3,7 @@ import 'dart:math' as math;
+ import 'package:fl_clash/ui/button.dart';
+ import 'package:fl_clash/ui/context.dart';
+ import 'package:fl_clash/ui/liquid_glass.dart';
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// The simple portal's AUTO control, now a two-line label.
+@@ -118,7 +119,13 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+     final enabled = widget.enabled;
+     // Reduced motion keeps the static green the old button always drew.
+     final reduceMotion = context.disableAnimations;
+-    final animate = enabled && !reduceMotion;
++    // TickerMode stays enabled under a foreground editor so its rows and the
++    // tutorial strip remain responsive. This decorative pulse still follows
++    // the dashboard's visual gate, including overlay pauses.
++    final gate = PortalVisualFocusScope.activeListenableOf(context);
++    final visuallyActive =
++        gate == null || PortalVisualFocusScope.isActiveOf(context);
++    final animate = enabled && !reduceMotion && visuallyActive;
+     _syncPulse(animate);
+ 
+     final onColor = widget.activeColor ?? AutoFastestButton.onColor;
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 5f098fa1..f18ca965 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -2157,6 +2157,57 @@ void main() {
+     }
+   });
+ 
++  testWidgets('Simple tutorial lock freezes the dashboard scroll beneath its mask', (
++    tester,
++  ) async {
++    setUp_(profiles: [_profile()]);
++    container.read(portalProfileSlotsProvider.notifier)
++        .selectSimple(1, SimplePortalFormat.xray);
++    container.read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    container.read(appSettingProvider.notifier).update(
++      (settings) => settings.copyWith(portalSimpleIntroSeen: true),
++    );
++    tourScrollLocked.value = false;
++    PortalOverlayPauseToken? pause;
++    try {
++      await pump(tester, size: const Size(360, 260));
++      final page = find.descendant(
++        of: find.byType(HeroDashboard),
++        matching: find.byType(SingleChildScrollView),
++      ).first;
++      expect(tester.widget<SingleChildScrollView>(page).physics,
++          isA<AlwaysScrollableScrollPhysics>());
++      pause = PortalOverlayPause.instance.acquire();
++      tourScrollLocked.value = true;
++      await tester.pump();
++      await tester.pump();
++      expect(tester.widget<SingleChildScrollView>(page).physics,
++          isA<NeverScrollableScrollPhysics>());
++      final scroll = tester.state<ScrollableState>(
++        find.descendant(of: page, matching: find.byType(Scrollable)),
++      );
++      expect(scroll.position.maxScrollExtent, greaterThan(0));
++      await tester.drag(page, const Offset(0, -180));
++      await tester.pump();
++      expect(scroll.position.pixels, 0);
++      pause.release();
++      tourScrollLocked.value = false;
++      await tester.pump();
++      await tester.pump();
++      expect(tester.widget<SingleChildScrollView>(page).physics,
++          isA<AlwaysScrollableScrollPhysics>());
++      await tester.drag(page, const Offset(0, -180));
++      await tester.pump();
++      expect(scroll.position.pixels, greaterThan(0));
++    } finally {
++      pause?.release();
++      tourScrollLocked.value = false;
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++    }
++  });
++
+   testWidgets('an open tutorial overlay pauses portal frames and the circuit timer immediately', (tester) async {
+     setUp_(running: true);
+     TutorialBus.last.value = null;
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 7ad7eeec..2ddec483 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -450,7 +450,9 @@ void main() {
+       await tester.pump();
+       await tester.pump();
+       expect(ok, findsOneWidget);
+-      expect(TickerMode.valuesOf(tester.element(row)).enabled, isFalse);
++      // A foreground overlay pauses the decorative gate, not the widget's
++      // interaction clock: its Riverpod row must repaint on every tap.
++      expect(TickerMode.valuesOf(tester.element(row)).enabled, isTrue);
+       for (final exclude in [true, false, true]) {
+         await tester.tap(row);
+         await tester.pump();
+diff --git a/test/views/dashboard/portal_visual_focus_test.dart b/test/views/dashboard/portal_visual_focus_test.dart
+index f4cd1013..abda4ecd 100644
+--- a/test/views/dashboard/portal_visual_focus_test.dart
++++ b/test/views/dashboard/portal_visual_focus_test.dart
+@@ -641,6 +641,105 @@ void main() {
+     }
+   });
+ 
++  testWidgets('a visible overlay leaves interactive scrolling and watched state live', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = _newContainer();
++    final scroll = ScrollController();
++    PortalOverlayPauseToken? token;
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            home: PortalVisualFocusScope(
++              child: Scaffold(
++                body: Consumer(
++                  builder: (context, ref, _) => Column(
++                    children: [
++                      Text('value=${ref.watch(runTimeProvider)}'),
++                      SizedBox(
++                        height: 80,
++                        child: ListView(
++                          controller: scroll,
++                          scrollDirection: Axis.horizontal,
++                          children: [
++                            for (var i = 0; i < 30; i++)
++                              SizedBox(width: 120, child: Text('tile $i')),
++                          ],
++                        ),
++                      ),
++                    ],
++                  ),
++                ),
++              ),
++            ),
++          ),
++        ),
++      );
++      token = PortalOverlayPause.instance.acquire();
++      await tester.pump();
++      container.read(runTimeProvider.notifier).value = 1;
++      await tester.pump();
++      expect(find.text('value=1'), findsOneWidget);
++
++      await tester.fling(find.byType(ListView), const Offset(-120, 0), 1800);
++      final atRelease = scroll.offset;
++      await tester.pump(); // start the ballistic ticker on its first frame
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(scroll.offset, greaterThan(atRelease), reason: 'fling must coast after release');
++      token.release();
++      scroll.jumpTo(500);
++      await tester.pump();
++      await tester.fling(find.byType(ListView), const Offset(120, 0), 1800);
++      final ordinaryRelease = scroll.offset;
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(scroll.offset, lessThan(ordinaryRelease),
++          reason: 'the same strip physics also coasts without an overlay');
++    } finally {
++      token?.release();
++      scroll.dispose();
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await tester.pumpWidget(const SizedBox.shrink());
++    }
++  });
++
++  testWidgets('overlay pauses AUTO decoration without muting interactive controls', (tester) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    final container = _newContainer();
++    PortalOverlayPauseToken? token;
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: MaterialApp(
++          home: PortalVisualFocusScope(
++            child: Scaffold(
++              body: AutoFastestButton(
++                primaryLabel: 'Auto',
++                secondaryLabel: 'Fastest',
++                enabled: true,
++                onTap: () {},
++                onLongPress: () {},
++              ),
++            ),
++          ),
++        ),
++      ));
++      await tester.pump();
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      token = PortalOverlayPause.instance.acquire();
++      await tester.pump();
++      expect(tester.binding.transientCallbackCount, 0);
++      token.release();
++      await tester.pump();
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++    } finally {
++      token?.release();
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await tester.pumpWidget(const SizedBox.shrink());
++    }
++  });
++
+   testWidgets('disposing an overlay boundary releases its lease', (tester) async {
+     final token = PortalOverlayPause.instance.acquire();
+     try {
+diff --git a/test/views/tutorial_gestures_test.dart b/test/views/tutorial_gestures_test.dart
+index f847ff7b..9ce315ff 100644
+--- a/test/views/tutorial_gestures_test.dart
++++ b/test/views/tutorial_gestures_test.dart
+@@ -15,6 +15,8 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
++    show PortalOverlayPause, PortalOverlayPauseToken, PortalVisualFocusScope;
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show
+         PortalFilterStrip,
+@@ -32,6 +34,8 @@ import 'package:material_ui/material_ui.dart';
+ import '../helpers/test_app.dart';
+ import '../helpers/test_profiles.dart';
+ 
++void _noop() {}
++
+ Group _group(String name, String server) => Group(
+   type: GroupType.Selector,
+   name: name,
+@@ -213,6 +217,129 @@ void main() {
+     ));
+   });
+ 
++  testWidgets('tutorial filter strip keeps ballistic motion after the finger lifts', (
++    tester,
++  ) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    tester.view.physicalSize = const Size(360, 800);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    final profile = Profile.normal(url: 'https://example.invalid/strip-fling');
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      groupsProvider.overrideWithValue([
++        for (var i = 0; i < 16; i++) _group('Filter $i', 'Server $i'),
++      ]),
++      portalAvailabilityProvider.overrideWith((ref) => (
++            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++          )),
++    ]);
++    globalState.container = container;
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    PortalOverlayPauseToken? pause;
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          locale: Locale('en'),
++          child: Stack(children: [
++            PortalVisualFocusScope(child: Scaffold(body: PortalFilterStrip())),
++            PortalTutorial(fromStep: 1, onDone: _noop),
++          ]),
++        ),
++      ));
++      pause = PortalOverlayPause.instance.acquire();
++      await tester.pump(const Duration(seconds: 1));
++      final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++      final scroll = tester.state<ScrollableState>(
++        find.descendant(of: strip, matching: find.byType(Scrollable)),
++      );
++      expect(scroll.position.maxScrollExtent, greaterThan(300));
++      await tester.fling(strip, const Offset(-110, 0), 1800);
++      final atRelease = scroll.position.pixels;
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(scroll.position.pixels, greaterThan(atRelease));
++    } finally {
++      pause?.release();
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
++  testWidgets('tutorial stage 2.2 repaints an enabled filter on the tap', (
++    tester,
++  ) async {
++    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++    tester.view.physicalSize = const Size(1200, 820);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    final profile = Profile.normal(url: 'https://example.invalid/toggle-repaint');
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      groupsProvider.overrideWithValue([
++        _group('Alpha', 'Server A'),
++        const Group(
++          type: GroupType.Selector,
++          name: 'Beta',
++          hidden: false,
++          now: 'DIRECT',
++          all: [Proxy(name: 'DIRECT', type: 'Direct'), Proxy(name: 'Server B', type: 'ss')],
++        ),
++      ]),
++      portalAvailabilityProvider.overrideWith((ref) => (
++            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++          )),
++    ]);
++    globalState.container = container;
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    PortalOverlayPauseToken? pause;
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          locale: Locale('en'),
++          child: Stack(children: [
++            PortalVisualFocusScope(child: Scaffold(body: PortalFilterStrip())),
++            PortalTutorial(fromStep: 1, onDone: _noop),
++          ]),
++        ),
++      ));
++      pause = PortalOverlayPause.instance.acquire();
++      await tester.pump(const Duration(seconds: 1));
++      await tester.pump(const Duration(milliseconds: 300));
++      final beta = find.text('Beta');
++      final chip = find.ancestor(of: beta, matching: find.byType(ChoiceChip));
++      double opacity() => tester.widget<Opacity>(
++        find.ancestor(of: chip, matching: find.byType(Opacity)).first,
++      ).opacity;
++      expect(opacity(), 0.45);
++      await tester.tap(beta, warnIfMissed: false);
++      await tester.pump(const Duration(milliseconds: 400));
++      expect(container.read(portalGroupProvider), 'Beta');
++      expect(tutorialTilePicked.value?.name, 'Beta');
++      await tester.tap(beta, warnIfMissed: false);
++      await tester.pump(const Duration(milliseconds: 400));
++      expect(container.read(portalPendingProvider)['Beta'], 'Server B');
++      expect(opacity(), 1);
++      expect(find.text('Server B'), findsOneWidget);
++    } finally {
++      pause?.release();
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
+   testWidgets('stage 3 advances only after three double taps', (tester) async {
+     final container = _container();
+     addTearDown(container.dispose);

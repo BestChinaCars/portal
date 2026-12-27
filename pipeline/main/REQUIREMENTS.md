@@ -484,3 +484,14 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-079: Advance the release driver to patch 334
 
 - Status: pipeline-only; Android versionCode 2026127334.
+
+
+## R-MAIN-080: tutorial step 2 strip/exclusion repaint/scroll-lock regression
+
+- Source: owner 27 Dec 19:21, 19:27, 19:30 (Motorola 334; regression since 0.7.84).
+- Root cause: 12dc31cd (TickerMode tied to overlay pause) + ea3563c2 (visual gate in scroll lock).
+- Status: patch 127; commit 9eb49f51.
+
+## R-MAIN-081: Advance the release driver to patch 335
+
+- Status: pipeline-only; Android versionCode 2026127335.

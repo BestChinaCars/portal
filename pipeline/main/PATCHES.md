@@ -443,3 +443,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 334 (pipeline-only)
 
 - Requirement: R-MAIN-079. PATCH 333 -> 334; Android versionCode 2026127334; VERSION 0.8.02.
+
+## 127-tutorial-step2-strip-fresh.patch
+
+- Requirement: R-MAIN-080. Root cause: 12dc31cd tied dashboard TickerMode to the overlay pause (froze fling ticker and Riverpod chip rebuilds); ea3563c2 kept a visual-gate check in the scroll-lock rebuild (Simple-mode scroll unlocked under mask). Fix: foreground overlays keep visual/data pause but leave interaction tickers and provider rebuilds active; AUTO shimmer follows the visual gate separately; scroll-lock physics rebuilds when the tour opens/closes. Tests: 279 tutorial/dashboard widget tests pass.
+
+## Release driver patch 335 (pipeline-only)
+
+- Requirement: R-MAIN-081. PATCH 334 -> 335; Android versionCode 2026127335; VERSION 0.8.02.
