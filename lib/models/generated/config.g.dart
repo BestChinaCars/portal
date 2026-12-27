@@ -144,6 +144,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
   menuBarMode: json['menuBarMode'] as bool? ?? false,
   hidden: json['hidden'] as bool? ?? false,
   developerMode: json['developerMode'] as bool? ?? false,
+  agentAccessEnabled: json['agentAccessEnabled'] as bool? ?? false,
   restoreStrategy:
       $enumDecodeNullable(_$RestoreStrategyEnumMap, json['restoreStrategy']) ??
       RestoreStrategy.compatible,
@@ -260,6 +261,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'menuBarMode': instance.menuBarMode,
   'hidden': instance.hidden,
   'developerMode': instance.developerMode,
+  'agentAccessEnabled': instance.agentAccessEnabled,
   'restoreStrategy': _$RestoreStrategyEnumMap[instance.restoreStrategy]!,
   'showTrayTitle': instance.showTrayTitle,
   'monochromeTrayIcon': instance.monochromeTrayIcon,

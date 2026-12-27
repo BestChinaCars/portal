@@ -539,11 +539,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-MAIN-099. PATCH 337 -> 338; VERSION 0.8.03; Android versionCode 2026127338.
 
-## PA-01–07 — desktop agent preview (feature branch only)
+## PA-01–07 — desktop agent access
 
 - Add opt-in Portal-owned Dart dispatcher, desktop adapters, consent UI and packaged `tool/portal_agent` loopback gateway + stdio client. See [contract, constraints and tests](../../docs/PORTAL_AGENT_API.md).
 - Check `test/agent_*_test.dart` and helper tests with `PORTAL_AGENT_INTEGRATION=1`. Keep installed desktop acceptance separate from fixture and cross-build evidence.
-- Disable with a clean build omitting `PORTAL_AGENT_API`; revert the feature commit for source rollback. No release driver, patch number or version change.
+- Owner correction (28 Dec 02:46): package the helper on all desktop builds. Replace the build and developer-mode gates with a saved Settings → Other checkbox; require a fresh pairing for every session. Unchecking revokes access, including during startup. Revert the settings follow-up to restore the previous build gate; no release driver or version change here.
 
 ## 143-windows-uninstaller-userdata-path.patch
 

@@ -242,7 +242,9 @@ abstract class Filter with _$Filter {
   factory Filter.fromJson(Map<String, Object?> json) => _$FilterFromJson(json);
 }
 
-@freezed
+// The platform-aware fromJson uses a block body, so Freezed cannot infer
+// serializer generation from the usual expression-bodied factory.
+@Freezed(fromJson: true, toJson: true)
 abstract class AppSettingProps with _$AppSettingProps {
   const factory AppSettingProps({
     String? locale,
@@ -419,6 +421,10 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(false) bool menuBarMode,
     @Default(false) bool hidden,
     @Default(false) bool developerMode,
+
+    /// Permit interactive desktop agent pairing. Never persist a grant, PIN,
+    /// session or listener; each pairing needs fresh on-device consent.
+    @Default(false) bool agentAccessEnabled,
     @Default(RestoreStrategy.compatible) RestoreStrategy restoreStrategy,
     @Default(true) bool showTrayTitle,
     @Default(true) bool monochromeTrayIcon,

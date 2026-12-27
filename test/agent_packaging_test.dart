@@ -4,40 +4,42 @@ import '../setup.dart' as setup;
 import 'helpers/scratch_temp.dart';
 
 void main() {
-  test('ordinary and mobile builds never enable the agent gateway', () {
-    for (final platform in ['windows', 'macos', 'linux']) {
-      expect(setup.includeAgent(platform, {}), isFalse);
-      expect(setup.includeAgent(platform, {'PORTAL_AGENT_API': '1'}), isTrue);
-    }
-    expect(setup.includeAgent('android', {'PORTAL_AGENT_API': '1'}), isFalse);
-  });
+  const desktop = ['windows', 'macos', 'linux'];
   test(
-    'desktop preview staging produces the executable in the signed directory',
+    'normal desktop builds always ship the agent; mobile builds never do',
+    () {
+      for (final platform in desktop) {
+        expect(setup.includeAgent(platform), isTrue);
+      }
+      for (final platform in ['android', 'ios']) {
+        expect(setup.includeAgent(platform), isFalse);
+      }
+    },
+  );
+
+  test(
+    'ordinary desktop staging replaces stale helpers before signing',
     () async {
       final dir = scratchTempDir('agent-stage-');
       addTearDown(() => trashDir(dir));
-      for (final platform in ['windows', 'macos', 'linux']) {
-        await setup.stagePortalAgent(
-          Directory.current.path,
-          platform,
-          'x64',
-          dir.absolute.path,
-          true,
-        );
+      for (final platform in desktop) {
         final file = File(
           '${dir.path}/portalctl${platform == 'windows' ? '.exe' : ''}',
         );
-        expect(file.lengthSync(), greaterThan(0));
-        await expectLater(
-          setup.stagePortalAgent(
+        // An incremental build may already contain the previous executable.
+        for (final arch in ['arm64', 'x64']) {
+          await setup.stagePortalAgent(
             Directory.current.path,
             platform,
-            'x64',
+            arch,
             dir.absolute.path,
-            false,
-          ),
-          throwsStateError,
-        );
+          );
+          expect(
+            setup.executableArchitecturesOf(await file.openRead(0, 512).first),
+            {arch},
+            reason: '$platform $arch',
+          );
+        }
       }
     },
     skip: Platform.environment['PORTAL_AGENT_INTEGRATION'] != '1',

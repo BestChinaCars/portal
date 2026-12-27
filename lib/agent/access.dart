@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/portal_window_visual.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 
@@ -21,8 +22,8 @@ Future<Process> _start() => Process.start(
   const ['gateway'],
 );
 
-/// Developer preview: lifetime is strictly shorter than the app. No listener
-/// on launch, automatic re-pairing, invisible authorization or background UI.
+/// Persist only permission to pair. The dialog owns the short-lived listener;
+/// restoring the checkbox never restores a session or opens a port.
 class AgentAccess extends ConsumerStatefulWidget {
   const AgentAccess({super.key, this.start = _start});
   final Future<Process> Function() start;
@@ -125,11 +126,19 @@ class _AccessState extends ConsumerState<AgentAccess>
     }
   }
 
+  bool get _enabled => ref.read(appSettingProvider).agentAccessEnabled;
+
   Future<void> _enable() async {
+    if (_starting ||
+        _stopped ||
+        !_enabled ||
+        !ref.read(portalWindowVisualProvider).visible) {
+      return;
+    }
     setState(() => _starting = true);
     try {
       final p = await widget.start();
-      if (!mounted || _stopped) {
+      if (!mounted || _stopped || !_enabled) {
         p.kill();
         return;
       }
@@ -138,6 +147,7 @@ class _AccessState extends ConsumerState<AgentAccess>
           mounted &&
           !_stopped &&
           _process == p &&
+          _enabled &&
           ref.read(portalWindowVisualProvider).visible;
       final desktop = DesktopAgent(
         ProviderScope.containerOf(context, listen: false).read,
@@ -152,7 +162,7 @@ class _AccessState extends ConsumerState<AgentAccess>
         }),
       );
       await for (final line
-          in p.stdout.transform(utf8.decoder).transform(const LineSplitter())) {
+          in utf8.decoder.bind(p.stdout).transform(const LineSplitter())) {
         if (!alive()) break;
         final event = jsonDecode(line) as Json;
         switch (event['event']) {
@@ -191,11 +201,34 @@ class _AccessState extends ConsumerState<AgentAccess>
     ref.listen(portalWindowVisualProvider, (_, next) {
       if (!next.visible) _lost();
     });
+    final setting = appSettingProvider.select((s) => s.agentAccessEnabled);
+    ref.listen(setting, (_, enabled) {
+      if (!enabled) _lost();
+    });
+    final enabled = ref.watch(setting);
     final l = AppLocalizations.of(context);
     final card = _card;
     final pending = _pending;
     return AlertDialog(
-      title: Text(l.agentAccess),
+      title: Row(
+        children: [
+          Expanded(child: Text(l.agentAccess)),
+          Checkbox(
+            key: const Key('agent-dialog-checkbox'),
+            semanticLabel: l.agentAccess,
+            value: enabled,
+            onChanged: !enabled
+                ? null
+                : (_) {
+                    _stop();
+                    ref
+                        .read(appSettingProvider.notifier)
+                        .update((s) => s.copyWith(agentAccessEnabled: false));
+                    Navigator.of(context).pop();
+                  },
+          ),
+        ],
+      ),
       scrollable: true,
       content: SizedBox(
         width: 470,
@@ -254,7 +287,7 @@ class _AccessState extends ConsumerState<AgentAccess>
           },
           child: Text(_starting ? l.agentStop : l.close),
         ),
-        if (!_starting && !_stopped)
+        if (enabled && !_starting && !_stopped)
           FilledButton(
             key: const Key('agent-enable'),
             onPressed: _enable,

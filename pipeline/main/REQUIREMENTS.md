@@ -580,11 +580,11 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127338.
 
-## PA-01–07 — local Agent API v1 (feature branch preview)
+## PA-01–07 — local Agent API v1
 
-- Owner request: desktop agent diagnostics and explicit control for Windows debugging, with a thin MCP adapter. Scope and operator instructions: [preview contract](../../docs/PORTAL_AGENT_API.md).
+- Owner request: desktop agent diagnostics and explicit control for Windows debugging, with a thin MCP adapter. Scope and operator instructions: [desktop contract](../../docs/PORTAL_AGENT_API.md).
 - Acceptance: default off; local-only pinned TLS, operator PIN and consent, scoped short-lived sessions, no raw secrets; report engine-specific evidence; require approval and safe readback for controls. Revoke without stopping the VPN.
-- Status: subset under developer build flag; real installed-client, engine and OS acceptance still required. Not a release assignment.
+- Owner correction (28 Dec 02:46): ship by default on desktop; the visible, persistent Agent access checkbox replaces both build-time opt-in and developer mode. It starts unchecked. Only the preference survives restart, never an authorization or listener. Verify checkbox, session revocation and normal staging in agent tests; real installed-client, engine and OS acceptance still required.
 
 ## R-MAIN-100: owner 28 Dec 02:05 — keep the RemoveUserData question but fix the path so it works (option B).
 
