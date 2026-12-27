@@ -392,15 +392,15 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// The release tag the user hid; automatic checks skip only that one.
     String? hiddenUpdate,
 
-    /// The first-run tour has been seen. It is shown once — on the first launch after
-    /// install — and never again unless the settings are cleared.
     /// The one-time explanation shown shortly after the first connection, when the numbers
     /// appear: what a delay is and what it is not.
     @Default(false) bool delayExplained,
+
+    /// Whether the general tour was completed or dismissed. Persisted so a
+    /// returning user is never auto-prompted again, including after an upgrade.
     @Default(false) bool tutorialSeen,
 
-    /// Bumped when the tour's own text or targets change: someone who walked an older tour
-    /// should see the new one once, not only a fresh install.
+    /// Only unfinished tours use this version to decide where to resume.
     @Default(1) int tutorialVersion,
 
     /// The step the tour stopped on, so a tour interrupted by a restart resumes where it was.

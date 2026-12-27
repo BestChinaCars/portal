@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../helpers/scratch_temp.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -215,6 +217,75 @@ void main() {
 
       await unmount(tester);
     }
+  });
+
+  testWidgets('desktop first run offers the network tour once, then remembers dismissal', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(false);
+    setUpEnv(
+      tutorialSeen: false,
+      tutorialVersion: 1,
+      mode: Mode.rule,
+    );
+    await pumpHero(tester);
+
+    expect(tourIsShowing, isTrue);
+    expect(find.byType(PortalTutorial), findsOneWidget);
+    expect(find.text('Tap to enable a filter'), findsOneWidget);
+
+    await tester.tap(find.byKey(tutorialCloseKey));
+    await tester.pump(const Duration(milliseconds: 300));
+    final saved = AppSettingProps.fromJson(
+      jsonDecode(jsonEncode(container.read(appSettingProvider).toJson()))
+          as Map<String, dynamic>,
+    );
+    expect(saved.tutorialSeen, isTrue);
+    expect(saved.tutorialVersion, tutorialVersion);
+    await unmount(tester);
+
+    // Reload the serialized setting on a second launch.
+    setUpEnv(
+      tutorialSeen: saved.tutorialSeen,
+      tutorialVersion: saved.tutorialVersion,
+      mode: Mode.rule,
+    );
+    await pumpHero(tester);
+    expect(tourIsShowing, isFalse);
+    expect(find.byType(PortalTutorial), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('desktop first run waits for the first network subscription', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(false);
+    setUpEnv(tutorialSeen: false, mode: Mode.rule);
+    (container.read(profilesProvider.notifier) as TestProfiles).replace([]);
+    await pumpHero(tester);
+    expect(tourIsShowing, isFalse);
+
+    container.read(profilesProvider.notifier).put(_profile());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(PortalTutorial), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('desktop users who saw an older tour are not prompted again', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(false);
+    setUpEnv(
+      tutorialSeen: true,
+      tutorialVersion: tutorialVersion - 1,
+      tutorialStep: 3,
+      mode: Mode.rule,
+    );
+    await pumpHero(tester);
+    expect(tourIsShowing, isFalse);
+    expect(find.byType(PortalTutorial), findsNothing);
+    await unmount(tester);
   });
 
   testWidgets('first launch in the simple mode shows only the simple intro', (

@@ -81,7 +81,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tourIsShowing, isFalse, reason: 'desktop must not auto-launch');
+    expect(tourIsShowing, isFalse, reason: 'dashboard is not mounted here');
     final entry = find.text('Tutorial');
     expect(entry, findsOneWidget);
     await tester.ensureVisible(entry);
@@ -169,7 +169,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tourIsShowing, isFalse, reason: 'desktop must not auto-launch');
+    expect(tourIsShowing, isFalse, reason: 'dashboard is not mounted here');
     final entry = find.text('Tutorial');
     expect(entry, findsOneWidget);
     await tester.ensureVisible(entry);
