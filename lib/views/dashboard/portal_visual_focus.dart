@@ -197,9 +197,11 @@ class _PortalOverlayPauseBoundaryState
 /// lifecycle/window/page/route/overlay condition WITHOUT the ambient
 /// TickerMode and reduced-motion requirements: a visible reduced-motion
 /// screen keeps receiving live hub/connect/flow data while its animation
-/// clocks stay stopped. The subtree [TickerMode] follows this data gate (so
-/// Riverpod's `ref.watch` subscriptions are paused only when the screen is
-/// truly not visible), while motion consumers read the animation gate.
+/// clocks stay stopped. The subtree [TickerMode] follows physical visibility
+/// and page eligibility but deliberately ignores foreground overlay pauses:
+/// those dim the decorative/data gates while their exposed controls still
+/// need provider notifications and ballistic scrolling. Hidden, covered and
+/// suspended pages still mute [TickerMode] and Riverpod subscriptions.
 ///
 /// Android and TV mount no window manager to publish into the provider, so
 /// it stays active there: lifecycle plus dashboard visibility gate them,
@@ -513,8 +515,18 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
     _applyTickerModeNow();
   }
 
+  // A foreground overlay pauses decorative/dashboard work through the visual
+  // and data gates, but its uncovered controls still need Riverpod rebuilds and
+  // Flutter's ballistic scroll tickers. TickerMode(false) also freezes both.
+  bool get _interactionTickerEnabled =>
+      _appForeground &&
+      _visual.visible &&
+      !_routeCovered &&
+      _localDataConditions &&
+      _ambientTickerEnabled;
+
   void _applyTickerModeNow() {
-    final enabled = _dataActive.value && _ambientTickerEnabled;
+    final enabled = _interactionTickerEnabled;
     final valuesNotifier = _tickerModeValues;
     final next = TickerModeData(enabled: enabled, forceFrames: false);
     if (valuesNotifier is ValueNotifier<TickerModeData> &&
@@ -564,12 +576,12 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
         maintainSemantics: false,
         maintainInteractivity: false,
         child: TickerMode(
-          // TickerMode also pauses Riverpod's ref.watch subscriptions, so it
-          // follows the DATA eligibility gate, not the animation gate:
-          // reduced motion must keep live data updating while every
-          // animation clock (gateway, circuit, bus, shimmer, sway) stops
-          // through the animation gate/its own reduced-motion branch.
-          enabled: dataActive,
+          // A covering overlay closes the dashboard's decorative and data
+          // gates, not its interaction clock: the tutorial strip must coast
+          // after a fling and both it and the exclusion editor must rebuild
+          // when a finger changes a provider. Hidden/covered/background pages
+          // still mute tickers and Riverpod subscriptions.
+          enabled: _interactionTickerEnabled,
           child: Builder(
             builder: (context) {
               _tickerModeValues = TickerMode.getValuesNotifier(context);

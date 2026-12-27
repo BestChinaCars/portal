@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_clash/ui/button.dart';
 import 'package:fl_clash/ui/context.dart';
 import 'package:fl_clash/ui/liquid_glass.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The simple portal's AUTO control, now a two-line label.
@@ -118,7 +119,13 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
     final enabled = widget.enabled;
     // Reduced motion keeps the static green the old button always drew.
     final reduceMotion = context.disableAnimations;
-    final animate = enabled && !reduceMotion;
+    // TickerMode stays enabled under a foreground editor so its rows and the
+    // tutorial strip remain responsive. This decorative pulse still follows
+    // the dashboard's visual gate, including overlay pauses.
+    final gate = PortalVisualFocusScope.activeListenableOf(context);
+    final visuallyActive =
+        gate == null || PortalVisualFocusScope.isActiveOf(context);
+    final animate = enabled && !reduceMotion && visuallyActive;
     _syncPulse(animate);
 
     final onColor = widget.activeColor ?? AutoFastestButton.onColor;

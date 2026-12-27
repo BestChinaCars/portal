@@ -4876,9 +4876,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     final fullName = widget.proxy.name;
     bool? draftExcluded;
     if (server != null) {
-      // The spotlight keeps these rows interactive while its pause lease
-      // mutes TickerMode and ref.watch. Listen only for this row entering,
-      // leaving or changing in the draft. Traffic and pings stay paused.
+      // Subscribe only to this row's draft exclusion bit. The foreground
+      // overlay keeps Riverpod rebuilds live, while the separate visual/data
+      // gate continues to pause traffic and decorative work.
       final draft = autoExclusionEditorProvider.select(
         (editor) => editor != null && editor.profileId == profileId
             ? editor.excluded.contains(fullName)

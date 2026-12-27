@@ -641,6 +641,105 @@ void main() {
     }
   });
 
+  testWidgets('a visible overlay leaves interactive scrolling and watched state live', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    final scroll = ScrollController();
+    PortalOverlayPauseToken? token;
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: PortalVisualFocusScope(
+              child: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => Column(
+                    children: [
+                      Text('value=${ref.watch(runTimeProvider)}'),
+                      SizedBox(
+                        height: 80,
+                        child: ListView(
+                          controller: scroll,
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (var i = 0; i < 30; i++)
+                              SizedBox(width: 120, child: Text('tile $i')),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      token = PortalOverlayPause.instance.acquire();
+      await tester.pump();
+      container.read(runTimeProvider.notifier).value = 1;
+      await tester.pump();
+      expect(find.text('value=1'), findsOneWidget);
+
+      await tester.fling(find.byType(ListView), const Offset(-120, 0), 1800);
+      final atRelease = scroll.offset;
+      await tester.pump(); // start the ballistic ticker on its first frame
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(scroll.offset, greaterThan(atRelease), reason: 'fling must coast after release');
+      token.release();
+      scroll.jumpTo(500);
+      await tester.pump();
+      await tester.fling(find.byType(ListView), const Offset(120, 0), 1800);
+      final ordinaryRelease = scroll.offset;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(scroll.offset, lessThan(ordinaryRelease),
+          reason: 'the same strip physics also coasts without an overlay');
+    } finally {
+      token?.release();
+      scroll.dispose();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('overlay pauses AUTO decoration without muting interactive controls', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final container = _newContainer();
+    PortalOverlayPauseToken? token;
+    try {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: PortalVisualFocusScope(
+            child: Scaffold(
+              body: AutoFastestButton(
+                primaryLabel: 'Auto',
+                secondaryLabel: 'Fastest',
+                enabled: true,
+                onTap: () {},
+                onLongPress: () {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      token = PortalOverlayPause.instance.acquire();
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      token.release();
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    } finally {
+      token?.release();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('disposing an overlay boundary releases its lease', (tester) async {
     final token = PortalOverlayPause.instance.acquire();
     try {
