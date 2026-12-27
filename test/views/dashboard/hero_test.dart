@@ -7,6 +7,7 @@ import '../../helpers/scratch_temp.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/core/xray_subscription.dart' show XrayServerConfig;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
@@ -18,6 +19,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/focus.dart';
 import 'package:fl_clash/ui/portal_palette.dart';
+import 'package:fl_clash/ui/liquid_glass.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
@@ -142,6 +144,7 @@ void main() {
   void setUp_({
     List<Profile> profiles = const [],
     List<Group> groups = const [],
+    List<XrayServerConfig>? xrayServers,
     bool running = false,
     String? logoPath,
     DateTime Function()? clock,
@@ -152,6 +155,8 @@ void main() {
         initProvider.overrideWithBuild((_, _) => true),
         panelLogoPathProvider.overrideWith((_, _) async => logoPath),
         profilesProvider.overrideWith(() => TestProfiles(profiles)),
+        if (xrayServers != null)
+          xrayServersProvider.overrideWith((ref) async => xrayServers),
         outboundIpProbeProvider.overrideWith(_Ips.new),
         ipQualityProvider.overrideWith(
           (_, ip) async => IpQuality(
@@ -413,6 +418,9 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 600));
+      // The server sliver is lazily mounted when it enters the viewport.
+      heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
+      await tester.pump();
       final row = find.widgetWithText(ListTile, '🇩🇪 Germany');
       expect(
         tester
@@ -1781,6 +1789,209 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('narrow network keeps mode and filter above scrolled servers', (
+    tester,
+  ) async {
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard);
+    final selector = find.byType(PortalModeSwitch);
+    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+    final selectorBefore = tester.getTopLeft(selector).dy;
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.getTopLeft(selector).dy, lessThanOrEqualTo(selectorBefore));
+    expect(tester.getTopLeft(selector).dy, greaterThanOrEqualTo(0));
+    expect(
+      tester.getTopLeft(strip).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(selector).dy),
+    );
+    expect(tester.getTopLeft(strip).dy, lessThan(240));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('scrolled mode switch replaces pinned filter strip without duplicate keys', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard);
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    await tester.pump();
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(find.byType(PortalFilterStrip), findsNothing);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await tester.pump();
+    expect(find.byType(PortalFilterStrip), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('pinned controls remain usable at large text scale', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 20; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(
+      tester,
+      child: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(4),
+          ),
+          child: spaceDashboard,
+        ),
+      ),
+    );
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(find.byType(PortalFilterStrip), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('floating Portal toggle appears past hero and hides on return', (
+    tester,
+  ) async {
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard);
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(fab, findsNothing);
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(fab, findsOneWidget);
+    expect(tester.getRect(fab).right, greaterThan(375));
+    expect(tester.getRect(fab).bottom, greaterThan(800));
+    await tester.tap(fab);
+    await tester.pump();
+    expect(container.read(isStartProvider), isFalse);
+    await tester.tap(fab);
+    await tester.pump();
+    expect(container.read(isStartProvider), isTrue);
+    heroScroll.jumpTo(0);
+    await tester.pump();
+    expect(fab, findsNothing, reason: 'returning to hero hides the toggle');
+    heroScroll.jumpTo(650);
+    await tester.pump();
+    expect(fab, findsOneWidget);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    expect(fab, findsNothing, reason: 'wide layout never floats over fixed controls');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('scroll toggle uses liquid glass only when enabled', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard);
+    heroScroll.jumpTo(650);
+    await tester.pump(const Duration(milliseconds: 400));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsNothing);
+    await pump(tester, child: const LiquidGlassScope(
+      enabled: true,
+      child: PortalVisualFocusScope(child: Scaffold(body: HeroDashboard(space: true))),
+    ));
+    heroScroll.jumpTo(650);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('simple mode pins selector without a filter strip', (tester) async {
+    setUp_(profiles: [_profile()], xrayServers: [
+      for (var i = 0; i < 45; i++)
+        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+    ]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    await pump(tester, child: spaceDashboard);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(find.byType(PortalFilterStrip), findsNothing);
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.getTopLeft(find.byType(PortalModeSwitch)).dy, greaterThanOrEqualTo(0));
+    expect(find.byType(PortalFilterStrip), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild', (tester) async {
+    setUp_(profiles: [_profile()], running: true, xrayServers: [
+      for (var i = 0; i < 45; i++)
+        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+    ]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    await pump(tester, child: spaceDashboard);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(fab, findsOneWidget);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    expect(fab, findsNothing);
+    expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
+        greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('wide simple mode omits the filter strip', (tester) async {
+    setUp_(profiles: [_profile()], size: const Size(1280, 800));
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(find.byType(PortalFilterStrip), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('desktop server scrolling keeps connection controls stationary', (
     tester,
   ) async {
@@ -2174,15 +2385,15 @@ void main() {
       await pump(tester, size: const Size(360, 260));
       final page = find.descendant(
         of: find.byType(HeroDashboard),
-        matching: find.byType(SingleChildScrollView),
+        matching: find.byType(CustomScrollView),
       ).first;
-      expect(tester.widget<SingleChildScrollView>(page).physics,
+      expect(tester.widget<CustomScrollView>(page).physics,
           isA<AlwaysScrollableScrollPhysics>());
       pause = PortalOverlayPause.instance.acquire();
       tourScrollLocked.value = true;
       await tester.pump();
       await tester.pump();
-      expect(tester.widget<SingleChildScrollView>(page).physics,
+      expect(tester.widget<CustomScrollView>(page).physics,
           isA<NeverScrollableScrollPhysics>());
       final scroll = tester.state<ScrollableState>(
         find.descendant(of: page, matching: find.byType(Scrollable)),
@@ -2195,7 +2406,7 @@ void main() {
       tourScrollLocked.value = false;
       await tester.pump();
       await tester.pump();
-      expect(tester.widget<SingleChildScrollView>(page).physics,
+      expect(tester.widget<CustomScrollView>(page).physics,
           isA<AlwaysScrollableScrollPhysics>());
       await tester.drag(page, const Offset(0, -180));
       await tester.pump();

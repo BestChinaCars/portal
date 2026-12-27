@@ -131,7 +131,20 @@ class PortalOverlayPause {
 
   void _release(PortalOverlayPauseToken token) {
     if (!_tokens.remove(token)) return;
-    if (_tokens.isEmpty) _paused.value = false;
+    if (_tokens.isNotEmpty) return;
+    // An overlay can be removed while Flutter is finalizing the tree (for
+    // example, when a narrow pinned control moves into the wide layout).
+    // Notifying the visual scope here would rebuild it while the tree is
+    // locked. Keep the lease count current, but publish the open gate after
+    // that frame; a new lease acquired meanwhile must keep it closed.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (_tokens.isEmpty) _paused.value = false;
+      });
+    } else {
+      _paused.value = false;
+    }
   }
 }
 

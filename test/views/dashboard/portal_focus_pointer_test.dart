@@ -376,6 +376,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('strip keeps exactly one selected tile when portal badge resets', (tester) async {
+    final container = await pumpHero(tester, size: const Size(450, 900));
+    final tiles = find.byType(ChoiceChip);
+    expect(tester.widgetList<ChoiceChip>(tiles).where((tile) => tile.selected).length, 1);
+    await tester.tapAt(tester.getCenter(chip('Beta')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(portalGroupProvider), 'Beta');
+    expect(tester.widgetList<ChoiceChip>(tiles).where((tile) => tile.selected).length, 1);
+    container.read(portalFilterFocusProvider.notifier).clear();
+    await tester.pump();
+    expect(container.read(portalFilterFocusProvider), isNull);
+    expect(tester.widgetList<ChoiceChip>(tiles).where((tile) => tile.selected).length, 1);
+    expect(tester.widget<ChoiceChip>(
+      find.ancestor(of: chip('Beta'), matching: tiles).first,
+    ).selected, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('hiding the active filter selects a visible tile', (tester) async {
+    final container = await pumpHero(
+      tester, size: const Size(450, 900), filterNames: ['Auto', 'Beta', 'Gamma'],
+    );
+    await tester.tapAt(tester.getCenter(chip('Beta')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(portalGroupProvider), 'Beta');
+    container.read(portalFiltersProvider.notifier).toggle('Beta');
+    await tester.pump();
+    await tester.pump();
+    expect(container.read(portalGroupProvider), 'Auto');
+    final selected = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip))
+        .where((tile) => tile.selected);
+    expect(selected.length, 1);
+    await close(tester);
+  });
+
   testWidgets(
     'blank taps clear only the visual focus on narrow touch and wide desktop',
     (tester) async {
@@ -399,7 +434,7 @@ void main() {
         );
         final blanks = <Offset>[
           if (kind == PointerDeviceKind.touch)
-            Offset(heroRect.center.dx, heroRect.bottom + 100),
+            Offset(heroRect.center.dx, heroRect.bottom - 16),
           Offset(circuitRect.center.dx, circuitRect.bottom - 10),
           Offset(stripRect.right - 8, stripRect.center.dy),
           Offset(heroRect.center.dx, heroRect.top + 32),
@@ -454,8 +489,8 @@ void main() {
           'Auto',
           reason: '$size $kind: card tap focuses its matching filter',
         );
-        expect(selectedChip('Auto'), isTrue);
-        expect(selectedChip('Beta'), isFalse);
+        expect(selectedChip('Auto'), isFalse);
+        expect(selectedChip('Beta'), isTrue);
         expect(
           container.read(portalGroupProvider),
           'Beta',
@@ -475,7 +510,7 @@ void main() {
         await tester.pump();
         expect(container.read(portalFilterFocusProvider), isNull);
         expect(selectedChip('Auto'), isFalse);
-        expect(selectedChip('Beta'), isFalse);
+        expect(selectedChip('Beta'), isTrue);
         expect(container.read(portalGroupProvider), 'Beta');
         await close(tester);
         container.dispose();

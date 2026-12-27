@@ -4384,9 +4384,17 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     final visibleNames = {for (final group in groups) group.name};
     _chipKeys.removeWhere((name, _) => !visibleNames.contains(name));
     final display = ref.watch(portalDisplayProvider);
-    final active = ref.watch(portalGroupProvider) ?? groups.firstOrNull?.name;
+    final selectedGroup = ref.watch(portalGroupProvider);
+    final active = groups.any((group) => group.name == selectedGroup)
+        ? selectedGroup
+        : groups.firstOrNull?.name;
+    if (selectedGroup != null && active != null && selectedGroup != active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(portalGroupProvider) != selectedGroup) return;
+        ref.read(portalGroupProvider.notifier).pick(active);
+      });
+    }
     final space = PortalSpaceScope.of(context);
-    final visualFocus = ref.watch(portalFilterFocusProvider);
     final bypassedNames = ref.watch(portalBypassProvider).keys.toSet();
     final pendingByGroup = ref.watch(portalPendingProvider);
     final hint = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
@@ -4525,9 +4533,9 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                             // alike. Turning a filter off is the hold below. A tile already
                             // on a server is a no-op for the route: the repeated tap does not
                             // move it and the tour must not hear a state change that did not
-                            // happen. The visual focus belongs to the same tap: tapping the
-                            // already focused selected filter clears only that highlight, and
-                            // tapping it without focus lights it — none of which moves traffic.
+                            // happen. The portal badge's focus belongs to the same tap: tapping
+                            // the already focused filter clears only its badge. The strip
+                            // tile remains selected, so the list's filter is still clear.
                             if (!bypassed) {
                               if (ref.read(portalFilterFocusProvider) ==
                                   item.name) {
@@ -4668,8 +4676,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                           );
                                         },
                                       ),
-                                      selected: item.name ==
-                                          (system.isTV ? active : visualFocus),
+                                      selected: item.name == active,
                                       onSelected: (_) => onTileTap(),
                                     ),
                                   ),
