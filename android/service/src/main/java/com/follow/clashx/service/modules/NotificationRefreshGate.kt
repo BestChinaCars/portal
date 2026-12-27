@@ -4,13 +4,17 @@ import com.follow.clashx.service.models.NotificationParams
 
 internal enum class NotificationUpdateKind { FULL, CONTENT }
 
-/** Only Simple-portal server, latency and Test-progress mutations reuse the custom views. */
+/** Simple-portal display changes reuse the existing notification, even with live traffic. */
 internal fun notificationUpdateKind(before: NotificationParams, after: NotificationParams): NotificationUpdateKind =
     if (before.filter.isEmpty() && after.filter.isEmpty() &&
         before != after && before.copy(
             server = after.server,
             latency = after.latency,
             pingInFlight = after.pingInFlight,
+            stats = after.stats,
+            // Clearing a previous Test failure while changing servers is a route update,
+            // not a reason to startForeground again. A new failure still takes the full path.
+            pingError = if (before.server != after.server && after.pingError.isEmpty()) "" else before.pingError,
         ) == after
     ) NotificationUpdateKind.CONTENT else NotificationUpdateKind.FULL
 
