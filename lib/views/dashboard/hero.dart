@@ -193,10 +193,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   void _onHeroScroll() {
     if (!mounted || !heroScroll.hasClients) return;
     final box = _heroAreaKey.currentContext?.findRenderObject();
-    final show = box is RenderBox &&
-        box.hasSize &&
-        heroScroll.offset >=
-            box.size.height - MediaQuery.paddingOf(context).top - 180;
+    final gate = tutorialKeys[TutorialTarget.start]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize ||
+        gate is! RenderBox || !gate.hasSize || !gate.attached) {
+      return;
+    }
+    final bottom = gate.localToGlobal(Offset(0, gate.size.height), ancestor: box).dy;
+    final show = heroScroll.offset >= bottom;
     if (_showScrollToggle != show) setState(() => _showScrollToggle = show);
   }
 
@@ -512,7 +515,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         gateway(gateWidth),
         const SizedBox(height: 12),
         PortalPlanCard(key: portalPlanCardKey),
-        const SizedBox(height: _gap),
+        SizedBox(height: withMode || system.isTV ? _gap : 4),
         if (withMode)
           if (system.isTV)
             Focus(
@@ -690,83 +693,102 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               ),
             );
           }
-          // The hero, mode selector and filter strip scroll together on narrow screens.
-          return CustomScrollView(
-            controller: heroScroll,
-            physics: physics,
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  key: _heroAreaKey,
-                  padding: EdgeInsets.only(top: padding.top),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      header,
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: _heroSide,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [const SizedBox(height: 8), panel],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+          final inset = system.isTV ? 0.0 : MediaQuery.paddingOf(context).top;
+          final pinFilters = mode == Mode.rule && !system.isTV &&
+              (networkOn
+                  ? subscriptionGroups.isNotEmpty
+                  : ref.watch(groupsProvider).isNotEmpty ||
+                      (ref.watch(profilePortalGroupsProvider).value?.isNotEmpty ?? false));
+          Widget toolbar(Widget child) => PinnedHeaderSliver(
+            child: ColoredBox(
+              color: widget.space ? PortalPalette.page : Theme.of(context).scaffoldBackgroundColor,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _heroSide, vertical: 6),
+                child: child,
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (system.isTV)
-                        Focus(
-                          canRequestFocus: false,
-                          skipTraversal: true,
-                          onKeyEvent: (_, event) {
-                            if (event is! KeyDownEvent ||
-                                event.logicalKey != LogicalKeyboardKey.arrowUp) {
-                              return KeyEventResult.ignored;
-                            }
-                            _gatewayFocusNode.requestFocus();
-                            return KeyEventResult.handled;
-                          },
-                          child: const PortalModeSwitch(),
-                        )
-                      else
-                        const PortalModeSwitch(),
-                      if (mode == Mode.rule) ...[
-                        const SizedBox(height: 4),
-                        if (system.isTV)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 96),
-                            child: const SingleChildScrollView(
-                              child: PortalFilterStrip(),
-                            ),
-                          )
-                        else
-                          const PortalFilterStrip(),
+            ),
+          );
+
+          return Padding(
+            padding: EdgeInsets.only(top: inset),
+            child: CustomScrollView(
+              controller: heroScroll,
+              physics: physics,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    key: _heroAreaKey,
+                    padding: EdgeInsets.only(top: padding.top - inset),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _heroSide,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [const SizedBox(height: 8), panel],
+                          ),
+                        ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    _heroSide,
-                    4,
-                    _heroSide,
-                    // Keep the final server reachable above the floating control.
-                    _gap + padding.bottom + _scrollToggleHeight,
+                if (!system.isTV && !pinFilters)
+                  toolbar(const PortalModeSwitch())
+                else
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (system.isTV)
+                            Focus(
+                              canRequestFocus: false,
+                              skipTraversal: true,
+                              onKeyEvent: (_, event) {
+                                if (event is! KeyDownEvent ||
+                                    event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                                  return KeyEventResult.ignored;
+                                }
+                                _gatewayFocusNode.requestFocus();
+                                return KeyEventResult.handled;
+                              },
+                              child: const PortalModeSwitch(),
+                            )
+                          else
+                            const PortalModeSwitch(),
+                          if (system.isTV && mode == Mode.rule) ...[
+                            const SizedBox(height: 4),
+                            ConstrainedBox(
+                                constraints: const BoxConstraints(maxHeight: 96),
+                                child: const SingleChildScrollView(
+                                  child: PortalFilterStrip(),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                  child: servers,
+                if (pinFilters) toolbar(const PortalFilterStrip()),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      _heroSide,
+                      4,
+                      _heroSide,
+                      // Keep the final server reachable above the floating control.
+                      _gap + padding.bottom + _scrollToggleHeight,
+                    ),
+                    child: servers,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -959,204 +981,80 @@ class _MiniPortal extends StatelessWidget {
 
   final PortalPowerPhase phase;
   final String? clock;
-  static final glyph = PortalGlyph(const Rect.fromLTWH(5, 3, 38, 42));
-
   @override
   Widget build(BuildContext context) {
-    final starting = phase == PortalPowerPhase.starting;
-    final stopping = phase == PortalPowerPhase.stopping;
-    final charge = switch (phase) {
-      PortalPowerPhase.connected => 1.0,
-      PortalPowerPhase.starting => .88,
-      PortalPowerPhase.stopping => .32,
-      _ => 0.0,
+    final colors = Theme.of(context).colorScheme;
+    final accent = switch (phase) {
+      PortalPowerPhase.failed => colors.error,
+      PortalPowerPhase.connected => colors.primary,
+      PortalPowerPhase.starting || PortalPowerPhase.stopping => colors.tertiary,
+      _ => colors.onSurfaceVariant,
     };
-    Widget frame(double value) =>
-        CustomPaint(painter: _MiniPortalPainter(phase, value));
-    final animate =
-        (starting || stopping) && PortalVisualFocusScope.isActiveOf(context);
+    final transition = (phase == PortalPowerPhase.starting ||
+        phase == PortalPowerPhase.stopping) && PortalVisualFocusScope.isActiveOf(context);
     return SizedBox.square(
       dimension: _scrollToggleHeight,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (LiquidGlassScope.of(context))
-            Positioned.fromRect(
-              rect: glyph.opening,
-              child: LiquidGlass(
-                style: LiquidGlassStyle.regular(Theme.of(context).colorScheme),
-                borderRadius: AppRadius.xs,
+      child: DecoratedBox(
+        key: const ValueKey('portal-power-disc'),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colors.surfaceContainerHigh,
+          border: Border.all(color: accent.withValues(alpha: .65), width: 1.5),
+          boxShadow: [
+            const BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3)),
+            if (clock != null)
+              BoxShadow(color: accent.withValues(alpha: .32), blurRadius: 12),
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (LiquidGlassScope.of(context))
+              Positioned.fill(
+                child: LiquidGlass(style: LiquidGlassStyle.regular(colors)),
               ),
-            ),
-          Positioned.fill(
-            child: animate
-                ? TweenAnimationBuilder<double>(
-                    key: ValueKey(phase),
-                    tween: Tween(begin: starting ? 0.0 : 1.0, end: charge),
-                    duration: const Duration(milliseconds: 1100),
-                    curve: Curves.easeInOut,
-                    builder: (_, value, _) => frame(value),
-                  )
-                : frame(charge),
-          ),
-          if (clock case final time?)
-            Positioned(
-              left: 3,
-              right: 3,
-              top: 21,
-              height: 18,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  time,
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(
-                        color: Colors.white,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        shadows: const [
-                          Shadow(color: Colors.black, blurRadius: 2),
-                        ],
-                      ),
+            if (transition)
+              Positioned.fill(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(phase),
+                  tween: Tween(begin: phase == PortalPowerPhase.starting ? 0 : 1,
+                      end: phase == PortalPowerPhase.starting ? .92 : .08),
+                  duration: const Duration(milliseconds: 1100),
+                  builder: (_, value, _) => CircularProgressIndicator(
+                    value: value, strokeWidth: 2, color: accent,
+                  ),
                 ),
               ),
-            )
-          else
-            Positioned.fromRect(
-              rect: glyph.opening,
-              child: Center(
-                child: GlyphIcon(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlyphIcon(
                   switch (phase) {
                     PortalPowerPhase.failed => AppGlyphs.warning,
                     PortalPowerPhase.suspended => AppGlyphs.wifiOff,
                     _ => AppGlyphs.power,
                   },
-                  size: 21,
-                  color: starting || phase == PortalPowerPhase.suspended
-                      ? Colors.white
-                      : const Color(0xFFFF687A),
+                  size: clock == null ? 24 : 18,
+                  color: accent,
                 ),
-              ),
+                if (clock case final time?)
+                  SizedBox(
+                    width: 34,
+                    height: 12,
+                    child: FittedBox(
+                      child: Text(time, style: AppTextStyle.footnote
+                          .of(context, emphasized: true)
+                          .copyWith(color: colors.onSurface,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                    ),
+                  ),
+              ],
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
-}
-
-class _MiniPortalPainter extends CustomPainter {
-  const _MiniPortalPainter(this.phase, this.charge);
-  final PortalPowerPhase phase;
-  final double charge;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final glyph = _MiniPortal.glyph;
-    final frame = glyph.frame;
-    final door = glyph.opening;
-    final light = switch (phase) {
-      PortalPowerPhase.connected ||
-      PortalPowerPhase.starting => const Color(0xFF66DDFF),
-      PortalPowerPhase.suspended => const Color(0xFFABB1C5),
-      _ => const Color(0xFFFF344E),
-    };
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(
-      frame,
-      edge
-        ..color = const Color(0xC0070B20)
-        ..strokeWidth = 3,
-    );
-    if (charge > 0) {
-      // A tiny stepped halo follows the frame without a backdrop blur.
-      canvas.drawPath(
-        frame,
-        edge
-          ..color = light.withValues(alpha: .18 * charge)
-          ..strokeWidth = 6,
-      );
-      canvas.drawPath(
-        frame,
-        edge
-          ..color = light.withValues(alpha: .5 * charge)
-          ..strokeWidth = 3,
-      );
-    }
-    // The light climbs the uprights and joins across the lintel. Stop at a
-    // partially lit frame until the owner actually confirms the connection.
-    final front = charge * 1.4 - .2;
-    canvas.drawPath(
-      frame,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Colors.white, light, const Color(0xFF202941)],
-          stops: [
-            (front - .18).clamp(0, 1),
-            front.clamp(0, 1),
-            (front + .18).clamp(0, 1),
-          ],
-        ).createShader(glyph.bounds),
-    );
-    canvas.drawPath(
-      frame,
-      edge
-        ..color = Color.lerp(const Color(0xFF808DAA), Colors.white, charge)!
-        ..strokeWidth = 1,
-    );
-    canvas.drawRect(
-      door,
-      Paint()
-        ..shader = RadialGradient(
-          radius: .85,
-          colors: [const Color(0xE3030614), light.withValues(alpha: .72)],
-          stops: const [.24, 1],
-        ).createShader(door),
-    );
-    final rim = Path()
-      ..moveTo(door.left, door.bottom)
-      ..lineTo(door.left, door.top)
-      ..lineTo(door.right, door.top)
-      ..lineTo(door.right, door.bottom);
-    canvas.drawPath(
-      rim,
-      edge
-        ..color = light.withValues(alpha: .25)
-        ..strokeWidth = 4,
-    );
-    canvas.drawPath(
-      rim,
-      edge
-        ..color = light
-        ..strokeWidth = 1.25,
-    );
-    if (phase == PortalPowerPhase.connected) {
-      // A soft recess keeps light digits readable over the white uprights.
-      const shade = Rect.fromLTWH(2, 19, 44, 23);
-      canvas.drawRect(
-        shade,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.transparent,
-              Color(0xFF091128),
-              Color(0xFF091128),
-              Colors.transparent,
-            ],
-            stops: [0, .25, .75, 1],
-          ).createShader(shade),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MiniPortalPainter oldDelegate) =>
-      oldDelegate.phase != phase || oldDelegate.charge != charge;
 }
 
 class _EmptyHero extends StatelessWidget {

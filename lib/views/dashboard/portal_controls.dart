@@ -1955,49 +1955,57 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
             // One measurement for the whole bar: the selector follows its own
             // labels, the globe follows the selector because it opens the mode's
             // own page, and sorting and the bolt keep the right edge.
+            final split = network && !system.isTV && constraints.maxWidth < 336;
             final selector = _measureModeSelector(
               context,
               labels: labels,
               rowWidth: constraints.hasBoundedWidth
                   ? constraints.maxWidth
                   : double.infinity,
-              // The globe is counted in every mode so the label type does not
-              // change size when the mode that shows it is entered.
-              actions: 3 + (system.isTV ? 1 : 0),
+              actions: split ? 0 : (network || system.isTV ? 4 : 3),
             );
-            return Row(
-              children: [
-                // The mode is a choice between two named states, not a power switch: the
-                // access panel's segmented control says which one is on and lets the owner
-                // move straight to the other, while the reason a side is unavailable stays
-                // on the control that would have taken it.
-                SizedBox(
-                  width: selector.width,
-                  child: Tooltip(
-                    message: bothUnavailable
-                        ? shownReason
-                        : (simple ? engineReason : xrayReason),
-                    child: ValueListenableBuilder<Mode?>(
-                      valueListenable: portalModeSwitchTarget,
-                      builder: (context, pending, _) => SegmentedControl<bool>(
-                        key: tutorialKeys[TutorialTarget.modeSwitch],
-                        labelFontSize: selector.labelSize,
-                        segments: [(false, labels[0]), (true, labels[1])],
-                        value: mode == Mode.rule,
-                        pendingValue: pending == null
-                            ? null
-                            : pending == Mode.rule,
-                        onChanged: switchRules,
-                      ),
-                    ),
+            final control = SizedBox(
+              width: selector.width,
+              child: Tooltip(
+                message: bothUnavailable
+                    ? shownReason
+                    : (simple ? engineReason : xrayReason),
+                child: ValueListenableBuilder<Mode?>(
+                  valueListenable: portalModeSwitchTarget,
+                  builder: (context, pending, _) => SegmentedControl<bool>(
+                    key: tutorialKeys[TutorialTarget.modeSwitch],
+                    labelFontSize: selector.labelSize,
+                    segments: [(false, labels[0]), (true, labels[1])],
+                    value: mode == Mode.rule,
+                    pendingValue: pending == null
+                        ? null
+                        : pending == Mode.rule,
+                    onChanged: switchRules,
                   ),
                 ),
-                ...modeActions,
-                const Spacer(),
-                const _PortalSortButton(),
-                ...delayActions,
-              ],
+              ),
             );
+            final actions = <Widget>[
+              ...modeActions,
+              if (network && !system.isTV) const _PortalFilterButton(),
+              if (!split) const Spacer(),
+              const _PortalSortButton(),
+              ...delayActions,
+            ];
+            if (split) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  control,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    // The initial gap separates inline actions from the selector.
+                    children: actions.skip(1).toList(),
+                  ),
+                ],
+              );
+            }
+            return Row(children: [control, ...actions]);
           },
         ),
         // One line, not a tooltip: a phone has to say why a control does not move without
@@ -2033,7 +2041,7 @@ class _PortalSortButton extends ConsumerWidget {
         ref.read(portalSortProvider.notifier).cycle();
       },
       icon: GlyphIcon(switch (sort) {
-        PortalSort.subscription => AppGlyphs.sliders,
+        PortalSort.subscription => AppGlyphs.rules,
         PortalSort.ping => AppGlyphs.sort,
         PortalSort.alphabet => AppGlyphs.textShort,
       }, size: 18),
@@ -2046,9 +2054,11 @@ class _PortalFilterButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Material(
-      type: MaterialType.transparency,
+    return Tooltip(
+      message: context.appLocalizations.tutorialTitle2,
+      triggerMode: TooltipTriggerMode.manual,
       child: InkWell(
+        customBorder: const CircleBorder(),
         onTap: () {
           HapticFeedback.selectionClick();
           TutorialBus.fire(TutorialEvent.filtersOpened);
@@ -2074,10 +2084,10 @@ class _PortalFilterButton extends ConsumerWidget {
             ).whenComplete(tutorialScreenPopped),
           );
         },
-        child: Padding(
+        child: SizedBox.square(
           key: tutorialKeys[TutorialTarget.filters],
-          padding: const EdgeInsets.only(right: 6),
-          child: const GlyphIcon(AppGlyphs.sliders, size: 20),
+          dimension: kMinInteractiveDimension,
+          child: const Center(child: GlyphIcon(AppGlyphs.sliders, size: 20)),
         ),
       ),
     );
@@ -4412,10 +4422,10 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
             : CrossAxisAlignment.center,
         children: [
         // A remote must be able to reach the filter editor from a tile.
-        const _PortalFilterButton(),
+        if (system.isTV) const _PortalFilterButton(),
         if (!system.isTV)
           SizedBox(
-            width: 18,
+            width: 14,
             child: _canBack
                 ? GlyphIcon(AppGlyphs.chevronBack, size: 14, color: hint)
                 : null,
@@ -4717,7 +4727,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
           ),
         if (!system.isTV)
           SizedBox(
-            width: 18,
+            width: 14,
             child: _canForward
                 ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
                 : null,

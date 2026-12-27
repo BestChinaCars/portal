@@ -797,7 +797,14 @@ void main() {
               find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
             );
             expect(toggle.left, greaterThanOrEqualTo(_phoneInset.left));
-            expect(toggle.right, lessThanOrEqualTo(globe.left));
+            if (size == _narrow) {
+              expect(toggle.bottom, lessThanOrEqualTo(globe.top));
+            } else {
+              expect(toggle.right, lessThanOrEqualTo(globe.left));
+            }
+            final filters = tester.getRect(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+            expect(filters.left, greaterThanOrEqualTo(globe.right));
+            expect(filters.right, lessThanOrEqualTo(bolt.left));
             expect(globe.right, lessThanOrEqualTo(bolt.left));
             expect(bolt.right, closeTo(size.width - _phoneInset.right, 2));
             expect(find.byType(Switch), findsNothing);
@@ -1455,14 +1462,14 @@ void main() {
 
       const labels = ['Простой\nрежим', 'Сеть\nпорталов'];
 
-      // The row offers a hard ceiling after the globe, sorting and the bolt;
+      // The row offers a hard ceiling after the globe, editor, sorting and the bolt;
       // the labels plus rounded-cap clearance should fit inside that ceiling.
       const gap = 4.0;
       final available =
           _motorola.width -
           _phoneInset.left -
           _phoneInset.right -
-          3 * kMinInteractiveDimension -
+          4 * kMinInteractiveDimension -
           gap;
       final selector = tester.getRect(find.byType(SegmentedControl<bool>));
       expect(

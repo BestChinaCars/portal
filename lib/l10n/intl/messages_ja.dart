@@ -2019,7 +2019,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+      "スライダーのボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
       "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",

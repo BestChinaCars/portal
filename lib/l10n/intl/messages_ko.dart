@@ -1986,7 +1986,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+      "슬라이더 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
       "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",

@@ -23,7 +23,6 @@ import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:fl_clash/ui/liquid_glass.dart';
 import 'package:fl_clash/ui/loading.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/profiles/add.dart';
@@ -1796,44 +1795,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('narrow network mode and filter scroll away with the page', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [_profile()],
-      running: true,
-      groups: [
-        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
-      ],
-    );
-    container
-        .read(patchClashConfigProvider.notifier)
-        .update((s) => s.copyWith(mode: Mode.rule));
-    await pump(tester, child: spaceDashboard);
-    final selector = find.byType(PortalModeSwitch);
-    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
-    expect(selector, findsOneWidget);
-    expect(strip, findsOneWidget);
-    expect(find.byType(PinnedHeaderSliver), findsNothing);
-    final selectorBefore = tester.getTopLeft(selector).dy;
-    final stripBefore = tester.getTopLeft(strip).dy;
-    expect(stripBefore, greaterThan(selectorBefore));
-    heroScroll.jumpTo(150);
-    await tester.pump();
-    expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore - 150, 1));
-    expect(tester.getTopLeft(strip).dy, closeTo(stripBefore - 150, 1));
-    heroScroll.jumpTo(650);
-    await tester.pump();
-    expect(selector, findsNothing);
-    expect(strip, findsNothing);
-    expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsOneWidget);
-    heroScroll.jumpTo(0);
-    await tester.pump();
-    expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore, 1));
-    expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 500));
-  });
+  for (final space in [false, true]) {
+    testWidgets('narrow network pins only filters (space=$space)', (
+      tester,
+    ) async {
+      setUp_(
+        profiles: [_profile()],
+        running: true,
+        groups: [
+          _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+        ],
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.rule));
+      await pump(tester, child: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: 32)),
+          child: PortalVisualFocusScope(child: Scaffold(body: HeroDashboard(space: space))),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 400));
+      final selector = find.byType(PortalModeSwitch);
+      final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+      expect(selector, findsOneWidget);
+      expect(strip, findsOneWidget);
+      expect(find.byType(PinnedHeaderSliver), findsOneWidget);
+      final selectorBefore = tester.getTopLeft(selector).dy;
+      final stripBefore = tester.getTopLeft(strip).dy;
+      expect(stripBefore, greaterThan(selectorBefore));
+      heroScroll.jumpTo(150);
+      await tester.pump();
+      expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore - 150, 1));
+      expect(tester.getTopLeft(strip).dy, closeTo(stripBefore - 150, 1));
+      heroScroll.jumpTo(650);
+      await tester.pump();
+      expect(selector, findsNothing);
+      expect(strip, findsOneWidget);
+      expect(tester.getTopLeft(strip).dy, inInclusiveRange(32, 48));
+      expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsOneWidget);
+      heroScroll.jumpTo(0);
+      await tester.pump();
+      expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore, 1));
+      expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
+  }
 
   testWidgets('wide filter entrance stays in its own row below the mode selector', (tester) async {
     setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
@@ -1942,7 +1951,7 @@ void main() {
     await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
     await tester.pump(const Duration(milliseconds: 350));
     expect(heroScroll.offset, greaterThan(0));
-    expect(tester.getTopLeft(find.byType(PortalModeSwitch)).dy, lessThan(before));
+    expect(tester.getTopLeft(find.byType(PortalFilterStrip)).dy, lessThan(before));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 500));
@@ -2389,59 +2398,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('scroll toggle charges from the feet to a glowing white lintel', (
-    tester,
-  ) async {
-    const tilt = MethodChannel('io.portal.xfc/space_tilt');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(tilt, (_) async => null);
-    addTearDown(() => messenger.setMockMethodCallHandler(tilt, null));
-    final previous = portalRuntime.status.value;
-    addTearDown(() => portalRuntime.status.value = previous);
+  testWidgets('scroll power button stays round in both states', (tester) async {
     final fab = await pumpScrollToggle(tester);
-    final symbol = find.byKey(const ValueKey('portal-scroll-symbol'));
-    // Sample the frame, doorway and the *outside* of the frame, not the
-    // foreground glyph (font-dependent) or an unrelated dashboard glow.
-    Future<({int foot, int top, int red, int halo})> sample() async {
-      final boundary = tester.renderObject<RenderRepaintBoundary>(symbol);
-      return (await tester.runAsync(() async {
-        final image = await boundary.toImage(pixelRatio: 2);
-        try {
-          final data = (await image.toByteData())!;
-          int channel(int x, int y, int c) =>
-              data.getUint8(4 * (2 * y * image.width + 2 * x) + c);
-          return (
-            foot: channel(8, 40, 0),
-            top: channel(24, 7, 0),
-            red: channel(24, 11, 0) - channel(24, 11, 2),
-            halo: channel(3, 7, 2),
-          );
-        } finally {
-          image.dispose();
-        }
-      }))!;
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final running in [true, false]) {
+      final disc = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('portal-power-disc')),
+      );
+      expect((disc.decoration as BoxDecoration).shape, BoxShape.circle);
+      expect(find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.power)), findsOneWidget);
+      if (running) {
+        await tester.tap(fab);
+        await tester.pump();
+      }
     }
-
-    // A fully transparent first reveal frame does not paint its subtree.
-    await tester.pump(const Duration(milliseconds: 250));
-    final on = await sample();
-    expect(on.top, greaterThan(230));
-    await tester.tap(fab);
-    await tester.pump();
-    final off = await sample();
-    expect(off.top, lessThan(70));
-    expect(off.red, greaterThan(100));
-    portalRuntime.status.value = const PortalRuntimeStatus(
-      generation: 2,
-      phase: 'Starting',
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 550));
-    final charging = await sample();
-    expect(charging.foot, greaterThan(charging.top + 100));
-    await tester.pump(const Duration(milliseconds: 650));
-    expect((await sample()).top, greaterThan(charging.top));
-    expect(on.halo, greaterThan(off.halo + 20));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 500));
   });
@@ -2468,7 +2438,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('narrow simple selector scrolls away without a filter strip', (tester) async {
+  testWidgets('narrow simple selector stays pinned without a filter strip', (tester) async {
     setUp_(profiles: [_profile()], xrayServers: [
       for (var i = 0; i < 45; i++)
         XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
@@ -2488,7 +2458,8 @@ void main() {
     expect(tester.getTopLeft(selector).dy, closeTo(before - 150, 1));
     heroScroll.jumpTo(650);
     await tester.pump();
-    expect(selector, findsNothing);
+    expect(selector, findsOneWidget);
+    expect(tester.getTopLeft(selector).dy, inInclusiveRange(0, 24));
     expect(find.byType(PortalFilterStrip), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 500));

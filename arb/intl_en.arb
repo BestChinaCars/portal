@@ -1141,7 +1141,7 @@
   "tutorialTitle1": "Portal network",
   "tutorialBody1": "The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called \"dynamic split tunnelling\".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.",
   "tutorialTitle2": "The filter list",
-  "tutorialBody2": "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+  "tutorialBody2": "The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
   "tutorialTitle3": "Tap to enable a filter",
   "tutorialBody3": "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
   "tutorialTitle4": "Tile view",

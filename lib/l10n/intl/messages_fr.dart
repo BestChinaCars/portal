@@ -2491,7 +2491,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+      "Le bouton avec les curseurs ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
       "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",

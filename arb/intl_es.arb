@@ -1083,7 +1083,7 @@
   "tutorialTitle1": "Red de portales",
   "tutorialBody1": "La aplicación Portal te permite aprovechar lo MEJOR de DOS mundos.\n\nModo simple (X-Ray) - admite métodos más modernos para eludir bloqueos.\nRed de Portales (Mihomo/Prizrak) - permite dividir el tráfico, enviando distintas aplicaciones por túneles a través de distintos países. Esto se llama \"tunelización dividida dinámica\".\n\nLa suscripción portal admite ambos modos. Otras suscripciones pueden admitir solo uno.",
   "tutorialTitle2": "La lista de filtros",
-  "tutorialBody2": "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+  "tutorialBody2": "El botón con deslizadores abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
   "tutorialTitle3": "Toca para activar un filtro",
   "tutorialBody3": "Estas fichas se activan con un toque y se desactivan manteniendo el dedo, en el ordenador igual que en el teléfono. Toca una para activar el filtro; mantén pulsado para desactivarlo. En TV se cambian con la tecla de selección, sin mantener pulsado, si también quieres instalar la aplicación en tu tele.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
   "tutorialTitle4": "Aspecto de los mosaicos",
