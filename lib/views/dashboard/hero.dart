@@ -27,7 +27,6 @@ import 'portal_filter_circuit.dart';
 import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
 import 'portal_stage.dart';
-import 'style.dart';
 import 'portal_route_country.dart' show selectedRouteCountryCode;
 import 'package:fl_clash/core/auto_country_filter.dart' show serverCountryCode;
 import 'portal_visual_focus.dart';
@@ -691,8 +690,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               ),
             );
           }
-          // The hero scrolls away; the controls live in one pinned sliver so
-          // their tutorial keys and filter selection have only one owner.
+          // The hero, mode selector and filter strip scroll together on narrow screens.
           return CustomScrollView(
             controller: heroScroll,
             physics: physics,
@@ -718,12 +716,42 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                   ),
                 ),
               ),
-              PinnedHeaderSliver(
-                child: _StickyPortalControls(
-                  network: mode == Mode.rule,
-                  topInset: MediaQuery.paddingOf(context).top,
-                  viewportHeight: constraints.maxHeight,
-                  gatewayFocusNode: _gatewayFocusNode,
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (system.isTV)
+                        Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          onKeyEvent: (_, event) {
+                            if (event is! KeyDownEvent ||
+                                event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                              return KeyEventResult.ignored;
+                            }
+                            _gatewayFocusNode.requestFocus();
+                            return KeyEventResult.handled;
+                          },
+                          child: const PortalModeSwitch(),
+                        )
+                      else
+                        const PortalModeSwitch(),
+                      if (mode == Mode.rule) ...[
+                        const SizedBox(height: 4),
+                        if (system.isTV)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 96),
+                            child: const SingleChildScrollView(
+                              child: PortalFilterStrip(),
+                            ),
+                          )
+                        else
+                          const PortalFilterStrip(),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               SliverToBoxAdapter(
@@ -1023,112 +1051,6 @@ class _MiniPortalPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MiniPortalPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.charge != charge;
-}
-
-class _PinnedWallBackdrop extends CustomPainter {
-  const _PinnedWallBackdrop({
-    required this.space,
-    required this.surface,
-    required this.haze,
-    required this.sky,
-    required this.viewportHeight,
-  });
-
-  final bool space;
-  final Color surface;
-  final Color haze;
-  final Color sky;
-  final double viewportHeight;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    if (space) {
-      // Match the wall's viewport-sized shader at the same screen pixels.
-      // A gradient sized to this short header changes color below the row.
-      paint.shader = _spaceWallGradient(haze, sky).createShader(
-        Rect.fromLTWH(0, 0, size.width, viewportHeight),
-      );
-    } else {
-      paint.color = surface;
-    }
-    canvas.drawRect(Offset.zero & size, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _PinnedWallBackdrop oldDelegate) =>
-      space != oldDelegate.space ||
-      surface != oldDelegate.surface ||
-      haze != oldDelegate.haze ||
-      sky != oldDelegate.sky ||
-      viewportHeight != oldDelegate.viewportHeight;
-}
-
-class _StickyPortalControls extends StatelessWidget {
-  const _StickyPortalControls({
-    required this.network,
-    required this.topInset,
-    required this.viewportHeight,
-    required this.gatewayFocusNode,
-  });
-
-  final bool network;
-  final double topInset;
-  final double viewportHeight;
-  final FocusNode gatewayFocusNode;
-
-  @override
-  Widget build(BuildContext context) {
-    // PinnedHeaderSliver measures this column's real height. A fixed
-    // SliverPersistentHeader extent left unused space below the filter tiles
-    // (and grew even farther apart at large text scales).
-    return CustomPaint(
-      painter: _PinnedWallBackdrop(
-        space: PortalSpaceScope.of(context),
-        surface: DashboardColors.of(context).page,
-        haze: Color(PortalPalette.wall.haze),
-        sky: Color(PortalPalette.wall.sky),
-        viewportHeight: viewportHeight,
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (system.isTV)
-              Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onKeyEvent: (_, event) {
-                  if (event is! KeyDownEvent ||
-                      event.logicalKey != LogicalKeyboardKey.arrowUp) {
-                    return KeyEventResult.ignored;
-                  }
-                  gatewayFocusNode.requestFocus();
-                  return KeyEventResult.handled;
-                },
-                child: const PortalModeSwitch(),
-              )
-            else
-              const PortalModeSwitch(),
-            if (network) ...[
-              const SizedBox(height: 4),
-              if (system.isTV)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 96),
-                  child: const ClipRect(
-                    child: SingleChildScrollView(child: PortalFilterStrip()),
-                  ),
-                )
-              else
-                const ClipRect(child: PortalFilterStrip()),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _EmptyHero extends StatelessWidget {
