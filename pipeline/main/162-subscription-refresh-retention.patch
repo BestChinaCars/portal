@@ -1,0 +1,831 @@
+diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
+index 06a23c95..7f35158c 100644
+--- a/lib/bootstrap.dart
++++ b/lib/bootstrap.dart
+@@ -5,6 +5,8 @@ import 'package:fl_clash/core/profile_generation.dart';
+ import 'package:fl_clash/core/profile_private_path.dart';
+ import 'package:fl_clash/core/profile_restore.dart';
+ import 'package:fl_clash/core/profile_rollback_rotation.dart';
++import 'package:fl_clash/core/retained_artifacts.dart';
++import 'package:fl_clash/core/subscription_refresh_failures.dart';
+ 
+ import 'package:dynamic_color/dynamic_color.dart';
+ import 'package:fl_clash/common/boot_guard.dart';
+@@ -177,6 +179,17 @@ class Bootstrap {
+         return restoreMetadataDigest(row);
+       },
+     );
++    // Recover every in-flight transaction before removing obsolete quarantine.
++    // This also clears archives left by older versions without requiring a new
++    // refresh or a profile update.
++    await pruneRetainedArtifactsBestEffort(await appPath.profilesPath);
++    // The failure-mark store may not be watched until the subscriptions page
++    // opens. Read it now so upgrades prune old archives on every cold launch,
++    // while preserving the oldest valid candidate if the live file is corrupt.
++    await SubscriptionRefreshFailuresStore(appPath.homeDirPath).read();
++    await pruneRefreshQuarantineBestEffort(
++      '${await appPath.homeDirPath}/refresh_quarantine',
++    );
+     final migrated = await migrateLegacyPortalSlots(container, profiles, (
+       profile,
+     ) async {
+diff --git a/lib/core/profile_generation.dart b/lib/core/profile_generation.dart
+index f5b9444e..ef1c1415 100644
+--- a/lib/core/profile_generation.dart
++++ b/lib/core/profile_generation.dart
+@@ -4,6 +4,7 @@ import 'dart:io';
+ import 'package:crypto/crypto.dart';
+ 
+ import 'profile_private_path.dart';
++import 'retained_artifacts.dart';
+ 
+ export 'profile_private_path.dart'
+     show ProfileGenerationAdapter, ProfileHostPlatform;
+@@ -74,7 +75,8 @@ Future<void> _retain(Directory journal) async {
+ 
+ /// Process-death recovery, before preferences, profiles, or engines are read.
+ /// A pending transaction always restores the old generation. Retirement of the
+-/// journal is the commit point. All backups remain in local quarantine.
++/// journal is the commit point. Recent backups remain in local quarantine;
++/// older completed journals are pruned. Pending journals are never pruned.
+ /// This does not promise power-loss durability (Dart lacks directory fsync).
+ Future<void> recoverProfileGenerations(
+   String profileDirectory, {
+@@ -95,6 +97,7 @@ Future<void> recoverProfileGenerations(
+         afterRename: afterRecoveryRename,
+       );
+     }
++    await pruneRetainedArtifactsBestEffort(root);
+   }, protectRoot: false);
+ }
+ 
+@@ -187,7 +190,7 @@ Future<void> ensureProfileGenerationReady(String profilePath) async {
+ }
+ 
+ /// Publishes validated flat files. Pending recovery prevents another
+-/// publication. No original or obsolete file is permanently removed.
++/// publication. Recent original files remain in bounded quarantine.
+ Future<void> publishProfileGeneration(
+   List<ProfileGenerationMember> members, {
+   required Future<bool> Function(String path) quarantine,
+@@ -273,6 +276,7 @@ Future<void> publishProfileGeneration(
+         await afterInstall?.call(i + 1);
+       }
+       await _retain(pending);
++      await pruneRetainedArtifactsBestEffort(root);
+     } catch (_) {
+       await _recover(pending, policy);
+       rethrow;
+diff --git a/lib/core/profile_restore.dart b/lib/core/profile_restore.dart
+index e32d796d..3abf4f8b 100644
+--- a/lib/core/profile_restore.dart
++++ b/lib/core/profile_restore.dart
+@@ -8,6 +8,7 @@ import 'package:fl_clash/models/models.dart';
+ import 'profile_private_path.dart';
+ import 'profile_rollback.dart';
+ import 'profile_rollback_rotation.dart';
++import 'retained_artifacts.dart';
+ 
+ /// A manual Restore is a transaction over two stores: the live profile files
+ /// (main, the xray sibling, the endpoint cache and every `.simple.<id>.txt`
+@@ -16,7 +17,7 @@ import 'profile_rollback_rotation.dart';
+ ///
+ ///  1. a durable intent marker is written before any live file changes;
+ ///  2. the files are published through a journal that keeps the previous bytes
+-///     and retires (never deletes) every member the snapshot records as absent;
++///     and quarantines every member the snapshot records as absent;
+ ///  3. the SQLite metadata write is the commit point;
+ ///  4. the intent is retired only after both stores are verified to be the
+ ///     restored generation (success) or the original generation (failure).
+@@ -425,11 +426,12 @@ Future<void> clearProfileRestoreIntent(String profilePath) async {
+   await File(path).rename('$path.retained.${_token()}');
+ }
+ 
+-/// Retires the journal directory; the previous and displaced bytes inside are
+-/// retained, never deleted.
++/// Retires the journal directory. The five newest completed journals per
++/// profile remain available for diagnosis; older ones are pruned.
+ Future<void> _retireJournal(String profilePath, Directory journal) async {
+   if (await _type(journal.path) == FileSystemEntityType.notFound) return;
+   await journal.rename('$profilePath.restore.retained.${_token()}');
++  await pruneRetainedArtifactsBestEffort(journal.parent.path);
+ }
+ 
+ /// Restores the generation the journal captured: every member is returned to
+@@ -1040,8 +1042,9 @@ Future<void> recoverProfileRestoreIntents(
+   // Orphan journals (no intent): a crash before the intent was written, so no
+   // live file was replaced. Retain them without touching anything.
+   for (final owner in journalOwners) {
+-    await Directory('$root/$owner.restore.pending')
+-        .rename('$root/$owner.restore.retained.${_token()}');
++    await Directory(
++      '$root/$owner.restore.pending',
++    ).rename('$root/$owner.restore.retained.${_token()}');
+   }
+ }
+ 
+diff --git a/lib/core/profile_rollback_rotation.dart b/lib/core/profile_rollback_rotation.dart
+index d401bdf1..e4c44223 100644
+--- a/lib/core/profile_rollback_rotation.dart
++++ b/lib/core/profile_rollback_rotation.dart
+@@ -4,6 +4,8 @@ import 'dart:typed_data';
+ 
+ import 'package:crypto/crypto.dart';
+ 
++import 'retained_artifacts.dart';
++
+ /// File identity only. A database metadata commit is outside this protocol.
+ typedef RollbackFiles = ({
+   Uint8List main,
+@@ -85,9 +87,9 @@ Future<Map<String, Uint8List>> liveRollbackVariants(String profilePath) async {
+   final prefix = '$base.simple.';
+   const suffix = '.txt';
+   final variants = <String, Uint8List>{};
+-  final entries = await File(profilePath).parent
+-      .list(followLinks: false)
+-      .toList();
++  final entries = await File(
++    profilePath,
++  ).parent.list(followLinks: false).toList();
+   for (final entity in entries) {
+     final name = _base(entity.path);
+     if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue;
+@@ -125,14 +127,11 @@ Future<Map<String, Object>> _liveIdentity(String path) async {
+ 
+   final main = await read('main');
+   if (main == null) throw StateError('live profile main absent');
+-  return rollbackFileIdentity(
+-    (
+-      main: main,
+-      xray: await read('xray.txt'),
+-      endpoints: await read('endpoints.json'),
+-    ),
+-    variants: await liveRollbackVariants(path),
+-  );
++  return rollbackFileIdentity((
++    main: main,
++    xray: await read('xray.txt'),
++    endpoints: await read('endpoints.json'),
++  ), variants: await liveRollbackVariants(path));
+ }
+ 
+ /// Seal a fully staged snapshot. Presence flags and SHA-256 cover the fixed
+@@ -401,6 +400,7 @@ Future<void> recoverRollbackRotations(String profileDirectory) async {
+     }
+     await _retain(entry.path, root, owner);
+   }
++  await pruneRetainedArtifactsBestEffort(root);
+ }
+ 
+ bool _same(Map<String, Object> a, Map<String, Object> b) =>
+diff --git a/lib/core/profile_rollback_working.dart b/lib/core/profile_rollback_working.dart
+index 09e586c0..a89f65d3 100644
+--- a/lib/core/profile_rollback_working.dart
++++ b/lib/core/profile_rollback_working.dart
+@@ -6,6 +6,7 @@ import 'package:fl_clash/common/trash.dart';
+ import 'package:fl_clash/models/profile.dart';
+ 
+ import 'profile_private_path.dart';
++import 'retained_artifacts.dart';
+ import 'profile_rollback.dart';
+ import 'profile_rollback_rotation.dart';
+ 
+@@ -86,6 +87,7 @@ Future<void> recordRollbackWorking(
+     await target.rename('${target.path}.retained.${_token()}');
+   }
+   await staging.rename(target.path);
++  await pruneRetainedArtifactsBestEffort(target.parent.path);
+ }
+ 
+ /// Reads the persisted verdict, but only when it still certifies the snapshot
+@@ -174,6 +176,7 @@ Future<void> recordLiveWorking(
+     await target.rename('${target.path}.retained.${_token()}');
+   }
+   await staged.rename(target.path);
++  await pruneRetainedArtifactsBestEffort(target.parent.path);
+ }
+ 
+ Future<String?> captureLiveWorkingDigest(String profilePath) =>
+@@ -203,7 +206,8 @@ Future<void> clearLiveWorking(String profilePath) async {
+   if (await File(path).exists()) await moveToTrash(path);
+   final parent = File(profilePath).parent;
+   if (!await parent.exists()) return;
+-  final prefix = '${File(profilePath).uri.pathSegments.last}.rollback.live-config.';
++  final prefix =
++      '${File(profilePath).uri.pathSegments.last}.rollback.live-config.';
+   await for (final entry in parent.list(followLinks: false)) {
+     final name = entry.uri.pathSegments.last;
+     if (!name.startsWith(prefix) || !name.endsWith('.json')) {
+@@ -303,6 +307,7 @@ Future<bool> recordLiveConfigWorking(
+     await marker.rename('${marker.path}.retained.${_token()}');
+   }
+   await staged.rename(marker.path);
++  await pruneRetainedArtifactsBestEffort(marker.parent.path);
+   return true;
+ }
+ 
+@@ -364,8 +369,8 @@ Future<bool> hasLiveConfigWorking(String profilePath, Profile profile) async {
+     for (final variant in profile.subscriptionVariants)
+       'simple:${variant.format.name}:${variant.id}':
+           variant.id == ProfileExtension.primaryXrayVariantId
+-              ? 'xray'
+-              : rollbackVariantMemberName(variant.id),
++          ? 'xray'
++          : rollbackVariantMemberName(variant.id),
+   };
+   for (final entry in members.entries) {
+     if (await readLiveConfigWorking(profilePath, entry.key, entry.value)) {
+diff --git a/lib/core/refresh_generation.dart b/lib/core/refresh_generation.dart
+index 82c55ee0..7352e03c 100644
+--- a/lib/core/refresh_generation.dart
++++ b/lib/core/refresh_generation.dart
+@@ -2,9 +2,11 @@ import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'profile_private_path.dart';
++import 'retained_artifacts.dart';
+ 
+ /// A pending directory is the recovery marker for a multi-file refresh.
+-/// Old members remain in the retained directory after commit or recovery.
++/// Old members remain in a retained directory; completed journals are bounded
++/// to five generations per profile after commit or recovery.
+ class RefreshGeneration {
+   static final _busy = <String>{};
+ 
+@@ -43,6 +45,7 @@ class RefreshGeneration {
+     if (!_busy.add(main)) throw StateError('Refresh already in progress');
+     try {
+       await _restore(main, pending);
++      await pruneRetainedArtifactsBestEffort(File(main).parent.path);
+     } finally {
+       _busy.remove(main);
+     }
+@@ -115,6 +118,7 @@ class RefreshGeneration {
+           await afterInstall?.call(i + 1);
+         }
+         await pending.rename('$main.refresh-retained-$token');
++        await pruneRetainedArtifactsBestEffort(File(main).parent.path);
+       } catch (_) {
+         await _restore(main, pending);
+         rethrow;
+diff --git a/lib/core/retained_artifacts.dart b/lib/core/retained_artifacts.dart
+new file mode 100644
+index 00000000..0be02336
+--- /dev/null
++++ b/lib/core/retained_artifacts.dart
+@@ -0,0 +1,123 @@
++import 'dart:io';
++
++import 'package:fl_clash/common/print.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:path/path.dart' show basename, join;
++
++/// Cleanup is maintenance, never a reason to fail a successful commit or boot.
++Future<void> pruneRetainedArtifactsBestEffort(String directory) async {
++  try {
++    await pruneRetainedArtifacts(directory);
++  } catch (error) {
++    commonPrint.log(
++      'retained artifact prune failed: ${compactError(error)}',
++      logLevel: LogLevel.warning,
++    );
++  }
++}
++
++/// Rejected refresh staging names contain a fresh random id on each attempt;
++/// therefore the quarantine is bounded globally rather than per source name.
++Future<void> pruneRefreshQuarantine(String path, {int keep = 10}) async {
++  if (keep < 1) throw ArgumentError.value(keep);
++  final dir = Directory(path);
++  if (!await dir.exists()) return;
++  final files = <({File file, int time})>[];
++  await for (final entity in dir.list(followLinks: false)) {
++    if (await FileSystemEntity.type(entity.path, followLinks: false) !=
++        FileSystemEntityType.file) {
++      continue;
++    }
++    final match = RegExp(
++      r'^.+\.tmp\.([0-9]+)$',
++    ).firstMatch(basename(entity.path));
++    if (match == null) continue;
++    files.add((file: File(entity.path), time: int.parse(match.group(1)!)));
++  }
++  files.sort((a, b) => b.time.compareTo(a.time));
++  for (final old in files.skip(keep)) {
++    await old.file.delete();
++  }
++}
++
++Future<void> pruneRefreshQuarantineBestEffort(String directory) async {
++  try {
++    await pruneRefreshQuarantine(directory);
++  } catch (error) {
++    commonPrint.log(
++      'refresh quarantine prune failed: ${compactError(error)}',
++      logLevel: LogLevel.warning,
++    );
++  }
++}
++
++/// Quarantine is crash recovery, not an unlimited archive. Keep a short history
++/// for each original name, including directories of displaced profile files.
++/// Only recognized, completed retirement names are eligible; pending/staging,
++/// live files, symlinks and unrelated user files are never touched.
++Future<void> pruneRetainedArtifacts(
++  String directory, {
++  int keepPerName = 5,
++  String? preserve,
++}) async {
++  if (keepPerName < 1) throw ArgumentError.value(keepPerName);
++  final root = Directory(directory);
++  if (!await root.exists()) return;
++  final groups =
++      <String, List<({FileSystemEntity entity, int time, int seq})>>{};
++  await for (final entity in root.list(followLinks: false)) {
++    final type = await FileSystemEntity.type(entity.path, followLinks: false);
++    if (type != FileSystemEntityType.file &&
++        type != FileSystemEntityType.directory) {
++      continue;
++    }
++    final name = basename(entity.path);
++    final match = RegExp(
++      r'^(.+\.retained\.|.+\.refresh-(?:retained|recovered)-)([0-9]+(?:[-_][0-9]+)*)$',
++    ).firstMatch(name);
++    if (match == null) continue;
++    final token = match.group(2)!;
++    final numbers = token.split(RegExp('[-_]')).map(int.parse).toList();
++    // Profile tokens are pid_micros_seq; refresh markers are micros[-seq].
++    final time = token.contains('_') && numbers.length > 1
++        ? numbers[1]
++        : numbers.first;
++    (groups[match.group(1)!] ??= []).add((
++      entity: entity,
++      time: time,
++      seq: numbers.last,
++    ));
++  }
++  for (final groupEntry in groups.entries) {
++    final prefix = groupEntry.key;
++    // Legacy restore recovery can reattach the *uniquely matching* archived
++    // journal while an intent exists. Keep every candidate until it resolves.
++    if (prefix.endsWith('.restore.retained.') &&
++        await File(
++          join(
++            directory,
++            '${prefix.substring(0, prefix.length - '.retained.'.length)}.intent.json',
++          ),
++        ).exists()) {
++      continue;
++    }
++    final group = groupEntry.value;
++    group.sort((a, b) {
++      final byTime = b.time.compareTo(a.time);
++      return byTime != 0 ? byTime : b.seq.compareTo(a.seq);
++    });
++    if (preserve != null) {
++      final index = group.indexWhere(
++        (candidate) => candidate.entity.path == preserve,
++      );
++      if (index > 0) group.insert(0, group.removeAt(index));
++    }
++    for (final old in group.skip(keepPerName)) {
++      if (old.entity is Directory) {
++        await (old.entity as Directory).delete(recursive: true);
++      } else {
++        await (old.entity as File).delete();
++      }
++    }
++  }
++}
+diff --git a/lib/core/subscription_refresh_failures.dart b/lib/core/subscription_refresh_failures.dart
+index f4a93ce9..c95a7f53 100644
+--- a/lib/core/subscription_refresh_failures.dart
++++ b/lib/core/subscription_refresh_failures.dart
+@@ -5,6 +5,8 @@ import 'package:fl_clash/common/print.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:path/path.dart' show basename, join;
+ 
++import 'retained_artifacts.dart';
++
+ /// Persisted per-profile background-refresh failure marks, ids only.
+ ///
+ /// The mark must survive a process death (R-060 "until a successful refresh"),
+@@ -15,8 +17,9 @@ import 'package:path/path.dart' show basename, join;
+ ///   interleave;
+ /// - crash-recoverable: a live file that is missing or corrupt falls back to
+ ///   the newest retained candidate;
+-/// - never destructive: nothing is ever deleted or unlinked, and no secret —
+-///   url, header, key or body — is ever written.
++/// - bounded quarantine: keep recent crash-recovery candidates, not an
++///   unlimited history of obsolete markers; no secret — url, header, key or
++///   body — is ever written.
+ class SubscriptionRefreshFailuresStore {
+   SubscriptionRefreshFailuresStore(this.homePath);
+ 
+@@ -41,7 +44,8 @@ class SubscriptionRefreshFailuresStore {
+   }
+ 
+   static String _livePath(String home) => join(home, _fileName);
+-  static String _retainedPrefix(String home) => join(home, '$_fileName.retained.');
++  static String _retainedPrefix(String home) =>
++      join(home, '$_fileName.retained.');
+ 
+   Future<void> write(Set<int> ids) {
+     final task = _writing.then((_) {
+@@ -72,16 +76,39 @@ class SubscriptionRefreshFailuresStore {
+       await live.rename(retained.path);
+     }
+     await staged.rename(live.path);
++    // Only prune after promotion: while live is absent, the retired file is
++    // the only recoverable copy of the current marks.
++    await _prune(home);
++  }
++
++  Future<void> _prune(String home, {String? preserve}) async {
++    try {
++      await pruneRetainedArtifacts(home, preserve: preserve);
++    } catch (error) {
++      commonPrint.log(
++        'refresh failures quarantine prune failed: ${compactError(error)}',
++        logLevel: LogLevel.warning,
++      );
++    }
+   }
+ 
+   Future<Set<int>?> read() async {
+     final home = await homePath;
+     final fromLive = await _tryRead(File(_livePath(home)));
+-    if (fromLive != null) return fromLive;
++    if (fromLive != null) {
++      await _prune(home);
++      return fromLive;
++    }
+     for (final retained in await _retainedCandidates(home)) {
+       final recovered = await _tryRead(retained);
+-      if (recovered != null) return recovered;
++      if (recovered != null) {
++        // A corrupt run may exceed the archive limit. Keep the candidate we
++        // actually recovered from, even when it predates the newest five.
++        await _prune(home, preserve: retained.path);
++        return recovered;
++      }
+     }
++    await _prune(home);
+     return null;
+   }
+ 
+@@ -123,8 +150,6 @@ class SubscriptionRefreshFailuresStore {
+     return candidates;
+   }
+ 
+-  static String _encode(Set<int> ids) => jsonEncode({
+-    'version': 1,
+-    'failed': ids.toList()..sort(),
+-  });
++  static String _encode(Set<int> ids) =>
++      jsonEncode({'version': 1, 'failed': ids.toList()..sort()});
+ }
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 8307709c..a450161a 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -10,6 +10,7 @@ import 'package:fl_clash/core/panel_api.dart';
+ import 'package:fl_clash/core/proxy_endpoints.dart';
+ import 'package:fl_clash/core/refresh_content.dart';
+ import 'package:fl_clash/core/refresh_generation.dart';
++import 'package:fl_clash/core/retained_artifacts.dart';
+ import 'package:fl_clash/core/profile_rollback.dart';
+ import 'package:fl_clash/core/profile_rollback_rotation.dart';
+ import 'package:fl_clash/core/profile_restore.dart';
+@@ -859,6 +860,7 @@ extension ProfileExtension on Profile {
+         await file.rename(
+           '${retained.path}/${file.uri.pathSegments.last}.${DateTime.now().microsecondsSinceEpoch}',
+         );
++        await pruneRefreshQuarantineBestEffort(retained.path);
+       }
+     } on FileSystemException {
+       // The staging file remains available for inspection; it is never removed.
+diff --git a/lib/providers/state/subscription_refresh.dart b/lib/providers/state/subscription_refresh.dart
+index 4eb00633..8b9d2e03 100644
+--- a/lib/providers/state/subscription_refresh.dart
++++ b/lib/providers/state/subscription_refresh.dart
+@@ -5,8 +5,8 @@ part of '../state.dart';
+ /// The mark must outlive a process death: "marks the subscription icon until a
+ /// successful refresh" is not satisfied if a cold launch silently clears the
+ /// icon. This notifier seeds itself from an app-owned file and writes back
+-/// through [SubscriptionRefreshFailuresStore], which serializes writes, retires
+-/// instead of deleting, and recovers from a retained candidate after a crash.
++/// through [SubscriptionRefreshFailuresStore], which serializes writes, keeps
++/// a bounded crash-recovery quarantine, and recovers after a crash.
+ class SubscriptionRefreshFailuresNotifier extends Notifier<Set<int>> {
+   late final Future<void> _loaded;
+   late final SubscriptionRefreshFailuresStore _store;
+diff --git a/test/core/profile_rollback_working_test.dart b/test/core/profile_rollback_working_test.dart
+index b7918926..9ace96d4 100644
+--- a/test/core/profile_rollback_working_test.dart
++++ b/test/core/profile_rollback_working_test.dart
+@@ -60,6 +60,27 @@ void main() {
+   tearDownAll(() => trashDir(tempDir));
+ 
+   group('working verdict', () {
++    test(
++      'repeated live-working updates keep only five archived markers',
++      () async {
++        final path = '${tempDir.path}/bounded-working.yaml';
++        final profile = Profile.normal(label: 'bounded');
++        await File(path).writeAsString('main');
++        final digest = (await captureLiveWorkingDigest(path))!;
++        for (var i = 0; i < 8; i++) {
++          await recordLiveWorking(path, profile, expectedDigest: digest);
++        }
++        expect(await File(liveWorkingPath(path)).exists(), isTrue);
++        expect(
++          tempDir.listSync().where(
++            (entry) =>
++                entry.path.startsWith('${liveWorkingPath(path)}.retained.'),
++          ),
++          hasLength(5),
++        );
++      },
++    );
++
+     test(
+       'a changed variant cannot inherit a whole-generation success',
+       () async {
+@@ -317,4 +338,4 @@ void main() {
+       },
+     );
+   });
+-}
++}
+\ No newline at end of file
+diff --git a/test/core/retained_artifacts_test.dart b/test/core/retained_artifacts_test.dart
+new file mode 100644
+index 00000000..33ebe03d
+--- /dev/null
++++ b/test/core/retained_artifacts_test.dart
+@@ -0,0 +1,157 @@
++import 'dart:io';
++
++import 'package:fl_clash/core/retained_artifacts.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:path/path.dart' show basename;
++
++import '../helpers/scratch_temp.dart';
++
++void main() {
++  late Directory root;
++  setUp(() => root = scratchTempDir('retained_artifacts_test'));
++  tearDown(() => trashDir(root));
++
++  test(
++    'bounds each profile quarantine family independently, files and directories',
++    () async {
++      for (var i = 0; i < 8; i++) {
++        final token = '123_${(1000 + i)}_$i';
++        await File(
++          '${root.path}/a.yaml.rollback.live.json.retained.$token',
++        ).writeAsString('$i');
++        final journal = Directory(
++          '${root.path}/a.yaml.restore.retained.$token',
++        );
++        await journal.create();
++        await File('${journal.path}/old.0').writeAsString('sensitive $i');
++        await Directory(
++          '${root.path}/b.yaml.rollback.retained.$token',
++        ).create();
++      }
++      await File('${root.path}/a.yaml.restore.pending').writeAsString('active');
++      await File('${root.path}/a.yaml').writeAsString('live');
++      await File(
++        '${root.path}/a.yaml.restore.retained.broken',
++      ).writeAsString('unrecognized');
++
++      await pruneRetainedArtifacts(root.path);
++
++      final names = root
++          .listSync()
++          .map((entry) => basename(entry.path))
++          .toList();
++      for (final prefix in [
++        'a.yaml.rollback.live.json.retained.',
++        'a.yaml.restore.retained.',
++        'b.yaml.rollback.retained.',
++      ]) {
++        expect(
++          names.where((name) => name.startsWith(prefix)),
++          hasLength(prefix.contains('restore') ? 6 : 5),
++        );
++        expect(names, contains('${prefix}123_1007_7'));
++        expect(names, isNot(contains('${prefix}123_1000_0')));
++      }
++      expect(await File('${root.path}/a.yaml').readAsString(), 'live');
++      expect(names, contains('a.yaml.restore.pending'));
++      await pruneRetainedArtifacts(root.path);
++      expect(root.listSync().length, names.length);
++    },
++  );
++
++  test('pending restore intent protects archived recovery journals', () async {
++    for (var i = 0; i < 8; i++) {
++      await Directory(
++        '${root.path}/a.yaml.restore.retained.1_${1000 + i}_$i',
++      ).create();
++    }
++    final intent = File('${root.path}/a.yaml.restore.intent.json');
++    await intent.writeAsString('pending');
++    await pruneRetainedArtifacts(root.path);
++    expect(
++      root.listSync().where((e) => e.path.contains('.restore.retained.')),
++      hasLength(8),
++    );
++    await intent.delete();
++    await pruneRetainedArtifacts(root.path);
++    expect(
++      root.listSync().where((e) => e.path.contains('.restore.retained.')),
++      hasLength(5),
++    );
++  });
++
++  test(
++    'a symlink named as a retained artifact is not followed or removed',
++    () async {
++      final outside = Directory('${root.path}/outside');
++      await outside.create();
++      await File('${outside.path}/keep.txt').writeAsString('keep');
++      for (var i = 0; i < 7; i++) {
++        await Directory(
++          '${root.path}/a.yaml.restore.retained.1_${1000 + i}_$i',
++        ).create();
++      }
++      final link = Link('${root.path}/a.yaml.restore.retained.1_999_0');
++      await link.create(outside.path);
++      await pruneRetainedArtifacts(root.path);
++      expect(await link.exists(), isTrue);
++      expect(await File('${outside.path}/keep.txt').readAsString(), 'keep');
++    },
++  );
++
++  test('refresh quarantine keeps ten newest rejected staged files', () async {
++    final quarantine = Directory('${root.path}/refresh_quarantine');
++    await quarantine.create();
++    for (var i = 0; i < 13; i++) {
++      await File(
++        '${quarantine.path}/a.yaml.unique$i.tmp.${1000 + i}',
++      ).writeAsString('$i');
++    }
++    await File(
++      '${quarantine.path}/notes.txt',
++    ).writeAsString('not a staged file');
++    await pruneRefreshQuarantine(quarantine.path);
++    expect(
++      quarantine.listSync().where((e) => e.path.contains('.tmp.')),
++      hasLength(10),
++    );
++    expect(
++      await File('${quarantine.path}/a.yaml.unique12.tmp.1012').exists(),
++      isTrue,
++    );
++    expect(
++      await File('${quarantine.path}/a.yaml.unique0.tmp.1000').exists(),
++      isFalse,
++    );
++    expect(await File('${quarantine.path}/notes.txt').exists(), isTrue);
++    await pruneRefreshQuarantine(quarantine.path);
++    expect(quarantine.listSync(), hasLength(11));
++  });
++
++  test('refresh and generation journals have a bounded history', () async {
++    for (var i = 0; i < 7; i++) {
++      await Directory(
++        '${root.path}/a.yaml.refresh-retained-${1000 + i}',
++      ).create();
++      await Directory(
++        '${root.path}/a.yaml.refresh-recovered-${1000 + i}',
++      ).create();
++      await Directory(
++        '${root.path}/.generation.retained.7_${1000 + i}_$i',
++      ).create();
++    }
++    await pruneRetainedArtifacts(root.path);
++    expect(
++      root.listSync().where((e) => e.path.contains('refresh-retained-')),
++      hasLength(5),
++    );
++    expect(
++      root.listSync().where((e) => e.path.contains('refresh-recovered-')),
++      hasLength(5),
++    );
++    expect(
++      root.listSync().where((e) => e.path.contains('.generation.retained.')),
++      hasLength(5),
++    );
++  });
++}
+diff --git a/test/core/subscription_refresh_failures_test.dart b/test/core/subscription_refresh_failures_test.dart
+index 51bf96b5..a8eda34c 100644
+--- a/test/core/subscription_refresh_failures_test.dart
++++ b/test/core/subscription_refresh_failures_test.dart
+@@ -99,6 +99,95 @@ void main() {
+     expect(await store.read(), {5});
+   });
+ 
++  test('writes keep only the five newest retained failure markers', () async {
++    final dir = home().path;
++    final store = SubscriptionRefreshFailuresStore(Future.value(dir));
++    for (var id = 0; id < 8; id++) {
++      await store.write({id});
++    }
++
++    final retained =
++        Directory(dir)
++            .listSync()
++            .whereType<File>()
++            .where((file) => file.path.contains('.retained.'))
++            .toList()
++          ..sort((a, b) => a.path.compareTo(b.path));
++    expect(retained, hasLength(5));
++    expect(
++      retained.map(
++        (file) => (jsonDecode(file.readAsStringSync()) as Map)['failed'],
++      ),
++      [
++        [2],
++        [3],
++        [4],
++        [5],
++        [6],
++      ],
++    );
++    expect(await store.read(), {7});
++  });
++
++  test(
++    'read prunes old leftovers but leaves an under-limit archive intact',
++    () async {
++      final dir = home().path;
++      final store = SubscriptionRefreshFailuresStore(Future.value(dir));
++      for (var id = 0; id < 7; id++) {
++        await File(
++          '$dir/subscription_refresh_failures.json.retained.${id.toString().padLeft(6, '0')}',
++        ).writeAsString(
++          jsonEncode({
++            'version': 1,
++            'failed': [id],
++          }),
++        );
++      }
++      await store.read();
++      final retained =
++          Directory(dir)
++              .listSync()
++              .whereType<File>()
++              .where((file) => file.path.contains('.retained.'))
++              .toList()
++            ..sort((a, b) => a.path.compareTo(b.path));
++      expect(retained, hasLength(5));
++      expect(retained.first.path, endsWith('.000002'));
++      await store.read();
++      expect(
++        Directory(
++          dir,
++        ).listSync().where((file) => file.path.contains('.retained.')),
++        hasLength(5),
++      );
++    },
++  );
++
++  test(
++    'an older recoverable marker survives five newer corrupt candidates',
++    () async {
++      final dir = home().path;
++      final store = SubscriptionRefreshFailuresStore(Future.value(dir));
++      final prefix = '$dir/subscription_refresh_failures.json.retained.';
++      await File('${prefix}1000-000000').writeAsString(
++        jsonEncode({
++          'version': 1,
++          'failed': [42],
++        }),
++      );
++      for (var i = 1; i < 8; i++) {
++        await File('$prefix${1000 + i}-000000').writeAsString('corrupt');
++      }
++      expect(await store.read(), {42});
++      expect(await store.read(), {42});
++      expect(
++        Directory(dir).listSync().where((e) => e.path.contains('.retained.')),
++        hasLength(5),
++      );
++    },
++  );
++
+   test('a fresh app directory without a marker starts with no failures', () async {
+     final missing = Directory('${root.path}/missing_${caseNo++}');
+     expect(missing.existsSync(), isFalse);
+@@ -129,4 +218,4 @@ void main() {
+ 
+     expect(await store.read(), {1, 2, 3});
+   });
+-}
++}
+\ No newline at end of file

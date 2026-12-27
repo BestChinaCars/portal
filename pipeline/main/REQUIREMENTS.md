@@ -698,3 +698,72 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-126: Advance the release driver to patch 346
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127346.
+
+## R-MAIN-127: Retention: bound subscription_refresh_failures.json.retained.* (5 newest, prune on write/startup), restore/rollback/refresh archives bounded, rejected staging keeps 10
+
+- Source: owner 28 Dec 04:15 — retention fix (thousands of .retained files, 243 MB).
+- Status: patch 162; merge cad0ba6b.
+
+## R-MAIN-128: Import choices: no dialog for clean single-format subscriptions; owner portal-connect recognized and imported silently
+
+- Source: owner 28 Dec 04:33 — do not ask when a subscription is a normal mihomo or xray one.
+- Status: patch 163; merge 34333c7b.
+
+## R-MAIN-129: Ticket menu icons centered; duplicate Outbound mode removed from portals list; unrelated toolbar actions hidden during tutorial step 5
+
+- Source: owner 28 Dec 04:33 — center sliding menu icons; remove outbound mode control; tour must survive it.
+- Status: patch 164; merge f0fd5dbf.
+
+## R-MAIN-130: Tutorial step 7 on Windows: portal animation stays lit after connection starts; spotlight clipped to visible viewport under pinned header; portals navigation blocked during the tour except on its lesson
+
+- Source: owner 28 Dec 04:42 — three tutorial step-7 bugs on Windows.
+- Status: patch 165; merge 5c8695ae.
+
+## R-MAIN-131: Agent access UI: short clickable link (copies address), sha256 hidden in Share button, PIN selectable with Copy button; 7 locales updated
+
+- Source: owner 28 Dec 04:38 — keep agent access visuals clean; PIN must be copyable.
+- Status: patch 166; merge 60e3cb20.
+
+## R-MAIN-132: Cold start/refresh: dashboard reads saved profiles Network/Simple rows before opening so the server list is never empty while the refresh and core start
+
+- Source: owner 28 Dec 04:43 — after app start there are no servers for ~34 s.
+- Status: patch 167; merge af33dab4.
+
+## R-MAIN-133: Subscription import: choices dialog removed entirely; Mihomo fills Network, Xray/WireGuard fill Simple, both fill both slots silently, all service groups default; no questions
+
+- Source: owner 28 Dec 05:03 — never ask for client-adapted subscriptions; wireguard goes to Simple, mihomo only works in Network.
+- Status: patch 168; merge dd23a693.
+
+## R-MAIN-134: Agent access lifetime follows the setting checkbox: gateway owned by the app, survives closing the dialog and minimizing/background; stops on uncheck/Stop/app exit; wording updated in all locales and docs
+
+- Source: owner 28 Dec 04:52 — agent access must work with the window closed or minimized; remove the "Only while this window is open" wording.
+- Status: patch 169; merge 7944179c.
+
+## R-MAIN-135: Reconcile 9 stale tests after the 0.8.03 merges (subscription card tooltips, compact mode control, TV traversal, tutorial pause lease, Windows ACL expected scripts)
+
+- Source: internal — keep the merged 0.8.03 test suite green.
+- Status: patch 170; merge dc29c068.
+
+## R-MAIN-136: Agent API: remove the 30-minute grant cap; access stays valid while Agent access is on and Portal runs (auto-refresh bearer); PIN expiry for pairing and stop rules kept; Go+Dart+docs+locales
+
+- Source: owner 28 Dec 04:58 — access must not be limited to 30 minutes.
+- Status: patch 171; merge 3af4c36d.
+
+## R-MAIN-137: Full suite: schema version 25 expectations and v24->v25 migration test; regenerated 24 tour goldens; tutorial copy version 68; ticket v5 widget test updates
+
+- Source: internal — keep the full 0.8.03 test suite green.
+- Status: patch 172; merge deff6d72.
+
+## R-MAIN-138: Restore the design lint contract across lib: superellipse corners, CommonCircleLoading, AppGlyphs, AppTextStyle, commonProxyDecorator, clickable cursors, sheet scroll, platform layering, design package, trash-safe fixtures
+
+- Source: internal — make the test/lint suite green after 0.8.03 merges.
+- Status: patch 173; merge 743eacd3.
+
+## R-MAIN-139: Refresh 24 tour golden screenshots after the lint contract fixes (superellipse corners, glyphs, loaders)
+
+- Source: internal — keep tour_shots green after the lint merge.
+- Status: patch 174; merge 89bf801d.
+
+## R-MAIN-140: Advance the release driver to patch 347
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127347.

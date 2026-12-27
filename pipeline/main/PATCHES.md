@@ -666,3 +666,72 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 346 (pipeline-only)
 
 - Requirement: R-MAIN-126. PATCH 345 -> 346; VERSION 0.8.03; Android versionCode 2026127346.
+
+## 162-subscription-refresh-retention.patch
+
+- Requirement: R-MAIN-127 — owner 28 Dec 04:15 — retention fix (thousands of .retained files, 243 MB).
+- Title: Retention: bound subscription_refresh_failures.json.retained.* (5 newest, prune on write/startup), restore/rollback/refresh archives bounded, rejected staging keeps 10.
+
+## 163-import-choices-only-when-ambiguous.patch
+
+- Requirement: R-MAIN-128 — owner 28 Dec 04:33 — do not ask when a subscription is a normal mihomo or xray one.
+- Title: Import choices: no dialog for clean single-format subscriptions; owner portal-connect recognized and imported silently.
+
+## 164-ticket-menu-center-and-tour-outbound.patch
+
+- Requirement: R-MAIN-129 — owner 28 Dec 04:33 — center sliding menu icons; remove outbound mode control; tour must survive it.
+- Title: Ticket menu icons centered; duplicate Outbound mode removed from portals list; unrelated toolbar actions hidden during tutorial step 5.
+
+## 165-tutorial-step7-windows.patch
+
+- Requirement: R-MAIN-130 — owner 28 Dec 04:42 — three tutorial step-7 bugs on Windows.
+- Title: Tutorial step 7 on Windows: portal animation stays lit after connection starts; spotlight clipped to visible viewport under pinned header; portals navigation blocked during the tour except on its lesson.
+
+## 166-agent-access-ui-short-link-copy-pin.patch
+
+- Requirement: R-MAIN-131 — owner 28 Dec 04:38 — keep agent access visuals clean; PIN must be copyable.
+- Title: Agent access UI: short clickable link (copies address), sha256 hidden in Share button, PIN selectable with Copy button; 7 locales updated.
+
+## 167-windows-empty-server-list-on-start.patch
+
+- Requirement: R-MAIN-132 — owner 28 Dec 04:43 — after app start there are no servers for ~34 s.
+- Title: Cold start/refresh: dashboard reads saved profiles Network/Simple rows before opening so the server list is never empty while the refresh and core start.
+
+## 168-import-choices-no-dialog.patch
+
+- Requirement: R-MAIN-133 — owner 28 Dec 05:03 — never ask for client-adapted subscriptions; wireguard goes to Simple, mihomo only works in Network.
+- Title: Subscription import: choices dialog removed entirely; Mihomo fills Network, Xray/WireGuard fill Simple, both fill both slots silently, all service groups default; no questions.
+
+## 169-agent-access-lives-while-enabled.patch
+
+- Requirement: R-MAIN-134 — owner 28 Dec 04:52 — agent access must work with the window closed or minimized; remove the "Only while this window is open" wording.
+- Title: Agent access lifetime follows the setting checkbox: gateway owned by the app, survives closing the dialog and minimizing/background; stops on uncheck/Stop/app exit; wording updated in all locales and docs.
+
+## 170-tests-after-347-merges.patch
+
+- Requirement: R-MAIN-135 — internal — keep the merged 0.8.03 test suite green.
+- Title: Reconcile 9 stale tests after the 0.8.03 merges (subscription card tooltips, compact mode control, TV traversal, tutorial pause lease, Windows ACL expected scripts).
+
+## 171-agent-access-no-grant-cap.patch
+
+- Requirement: R-MAIN-136 — owner 28 Dec 04:58 — access must not be limited to 30 minutes.
+- Title: Agent API: remove the 30-minute grant cap; access stays valid while Agent access is on and Portal runs (auto-refresh bearer); PIN expiry for pairing and stop rules kept; Go+Dart+docs+locales.
+
+## 172-full-suite-db-widget-tests.patch
+
+- Requirement: R-MAIN-137 — internal — keep the full 0.8.03 test suite green.
+- Title: Full suite: schema version 25 expectations and v24->v25 migration test; regenerated 24 tour goldens; tutorial copy version 68; ticket v5 widget test updates.
+
+## 173-full-suite-lint.patch
+
+- Requirement: R-MAIN-138 — internal — make the test/lint suite green after 0.8.03 merges.
+- Title: Restore the design lint contract across lib: superellipse corners, CommonCircleLoading, AppGlyphs, AppTextStyle, commonProxyDecorator, clickable cursors, sheet scroll, platform layering, design package, trash-safe fixtures.
+
+## 174-tour-goldens-after-lint.patch
+
+- Requirement: R-MAIN-139 — internal — keep tour_shots green after the lint merge.
+- Title: Refresh 24 tour golden screenshots after the lint contract fixes (superellipse corners, glyphs, loaders).
+
+## Release driver patch 347 (pipeline-only)
+
+- Requirement: R-MAIN-140. PATCH 346 -> 347; VERSION 0.8.03; Android versionCode 2026127347.

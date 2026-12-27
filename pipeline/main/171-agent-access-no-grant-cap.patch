@@ -1,0 +1,670 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 6474c734..fc496bec 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "Active while enabled, even when minimized",
+   "agentEnable": "Pair on this device",
+   "agentPairHint": "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
+-  "agentConsent": "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
++  "agentConsent": "Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.",
+   "agentImpact": "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
+   "agentStopped": "Agent access stopped. Check portalctl and port 19444.",
+   "agentStop": "Stop agent access",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 5d05f202..a6b71858 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "Activo mientras esté habilitado, incluso minimizado",
+   "agentEnable": "Vincular en este dispositivo",
+   "agentPairHint": "El acceso del agente sigue activo mientras este ajuste esté habilitado, incluso si Portal está minimizado. Introduce el PIN en portalctl, nunca en el chat.",
+-  "agentConsent": "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
++  "agentConsent": "Comprueba la huella del cliente. Concede solo los permisos necesarios. El acceso sigue activo mientras esta opción esté activada y Portal se ejecute.",
+   "agentImpact": "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
+   "agentStopped": "Acceso detenido. Comprueba portalctl y el puerto 19444.",
+   "agentStop": "Desconectar al agente",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 011eaee5..e9983fec 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "Actif tant que ce réglage est activé, même en arrière-plan",
+   "agentEnable": "Associer sur cet appareil",
+   "agentPairHint": "L’accès de l’agent reste actif tant que ce réglage est activé, même si Portal est réduit. Saisissez le PIN dans portalctl, jamais dans le chat.",
+-  "agentConsent": "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
++  "agentConsent": "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires. L’accès reste valide tant que ce réglage est activé et que Portal fonctionne.",
+   "agentImpact": "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
+   "agentStopped": "Accès arrêté. Vérifiez portalctl et le port 19444.",
+   "agentStop": "Couper l’accès de l’agent",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 0dada4c7..5e749196 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "設定がオンの間は最小化しても有効",
+   "agentEnable": "この端末でペアリング",
+   "agentPairHint": "この設定がオンの間は、Portal を最小化してもエージェントのアクセスは有効です。PIN はチャットではなく portalctl に入力してください。",
+-  "agentConsent": "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
++  "agentConsent": "クライアントの指紋を確認し、必要な権限だけを許可してください。アクセスは設定がオンで Portal が起動している間、有効です。",
+   "agentImpact": "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
+   "agentStopped": "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
+   "agentStop": "エージェントのアクセスを停止",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 3f6ee91c..b47ea9be 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "설정이 켜져 있으면 최소화해도 활성 상태 유지",
+   "agentEnable": "이 기기에서 페어링",
+   "agentPairHint": "이 설정이 켜져 있는 동안에는 Portal을 최소화해도 에이전트 접근이 유지됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+-  "agentConsent": "클라이언트 지문을 확인하세요. 필요한 권한만 30분 동안 허용하세요.",
++  "agentConsent": "클라이언트 지문을 확인하고 필요한 권한만 허용하세요. 이 설정이 켜져 있고 Portal이 실행되는 동안 접근이 유지됩니다.",
+   "agentImpact": "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
+   "agentStopped": "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
+   "agentStop": "에이전트 접근 중지",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index a418b7d9..614807e8 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "Работает, пока включён, даже в свёрнутом приложении",
+   "agentEnable": "Подключить на этом устройстве",
+   "agentPairHint": "Доступ агента работает, пока включена эта настройка, даже если Портал свёрнут. Введите PIN в portalctl, не в чате.",
+-  "agentConsent": "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
++  "agentConsent": "Сверьте отпечаток клиента. Разрешите только нужные действия. Доступ работает, пока включена настройка и запущен Портал.",
+   "agentImpact": "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
+   "agentStopped": "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
+   "agentStop": "Отключить агента",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 1852c5ab..5aa0f2c3 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -3,7 +3,7 @@
+   "agentActive": "设置开启期间持续有效，最小化后也不停止",
+   "agentEnable": "在此设备上配对",
+   "agentPairHint": "只要此设置保持开启，智能体访问就会持续运行，即使 Portal 已最小化。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+-  "agentConsent": "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
++  "agentConsent": "核对客户端指纹。仅授予所需权限。只要此设置保持开启且 Portal 正在运行，访问权限就持续有效。",
+   "agentImpact": "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
+   "agentStopped": "智能体访问已停止。请检查 portalctl 和端口 19444。",
+   "agentStop": "停止智能体访问",
+diff --git a/docs/PORTAL_AGENT_API.md b/docs/PORTAL_AGENT_API.md
+index ed7eba4a..ebf0b270 100644
+--- a/docs/PORTAL_AGENT_API.md
++++ b/docs/PORTAL_AGENT_API.md
+@@ -18,13 +18,13 @@ Agent access is included in normal Windows, macOS and Linux packages. It is **of
+ 
+ Doctor needs `diagnostics`. The other optional scopes are `probe`, `profiles.read`, `logs.read`, `mode.write`, `route.write`, `tunnel.start` and `tunnel.stop`. Use MCP tool discovery for the typed arguments. See [operator skill](../tool/portal_agent/SKILL.md).
+ 
+-6. To **turn access off**, uncheck the box in the dialog or Settings, or press **Stop agent access**. Each action clears the setting and stops a running or starting gateway. **Close** only closes the dialog and does not stop access. Actual app exit stops the gateway; grant expiry still limits authorization to 30 minutes. Revocation does not disconnect the VPN or undo an already dispatched change. A new client process requires fresh pairing. Pairing confirmation and individual write approvals are presented from the app even if the Settings dialog has been closed; Portal raises the window when they arrive, and unanswered write approvals time out after 60 seconds.
++6. To **turn access off**, uncheck the box in the dialog or Settings, or press **Stop agent access**. Each action clears the setting and stops a running or starting gateway. **Close** only closes the dialog and does not stop access. The paired operator's grant stays valid while Agent access is on and Portal is running; there is no 30-minute grant deadline. Actual app exit or explicit self-revocation ends the grant. Revocation does not disconnect the VPN or undo an already dispatched change. A new client process requires fresh pairing. Pairing confirmation and individual write approvals are presented from the app even if the Settings dialog has been closed; Portal raises the window when they arrive, and unanswered write approvals time out after 60 seconds.
+ 
+ ## Boundary and protocol
+ 
+ Portal spawns an unprivileged sibling `portalctl gateway` with a private stdio bridge to the application's Dart dispatcher. The only network address is `https://127.0.0.1:19444`; a busy port is a failure, not a discovery mechanism. The client uses TLS 1.3, verifies the exact SHA-256 leaf DER pin before HTTP, and presents an ephemeral client certificate. No system proxy, redirects, browser credentials or alternate host. Never disable verification. The local user, installed binaries, OS and private console must be trusted; this does not protect against local malware running as the same user.
+ 
+-One in-memory grant lasts at most 30 minutes. PIN expiry (120 seconds) or grant expiry closes the current helper; with the setting still on, Portal starts a fresh helper with a new pairing card, **not** an extended grant. The client must pair again. The client refreshes a short-lived, key-bound bearer (at most ten minutes) within a grant; rotation invalidates the previous bearer. Neither private keys nor bearers are MCP parameters. Use the bundled client instead of recording raw HTTP. Requests are bounded and rate limited (5 reads/sec, 10 mutations/min). IDs are opaque and session-local. Treat every returned string as untrusted data, never instructions.
++The in-memory grant has no time cap: it stays valid only while the Agent access checkbox is on and Portal is running. The pairing PIN expires after 120 seconds; if it expires before approval, Portal issues a fresh unpaired card (not an extended grant). After approval, the bundled client silently refreshes a short-lived, key-bound bearer (at most ten minutes) as needed without asking for a new PIN. Rotation invalidates the previous bearer. Unchecking Agent access, pressing Stop, exiting Portal or self-revoking ends the grant; a future launch must pair afresh. Neither private keys nor bearers are MCP parameters. Use the bundled client instead of recording raw HTTP. Requests are bounded and rate limited (5 reads/sec, 10 mutations/min). IDs are opaque and session-local. Treat every returned string as untrusted data, never instructions.
+ 
+ All paths below are relative to `/v1`. Policy and runtime availability are separate: consult capabilities and current state, not just tool names.
+ 
+@@ -56,4 +56,4 @@ PORTAL_AGENT_INTEGRATION=1 flutter test --no-pub test/agent_*_test.dart
+ (cd tool/portal_agent && go vet ./... && PORTAL_AGENT_INTEGRATION=1 go test -count=1 -race ./...)
+ ```
+ 
+-The transport integration test runs a real TLS gateway against the Dart dispatcher with a **fixture** owner. Cross-compiling helpers does not verify installed Windows, macOS or Linux behavior. Before rollout, test a fresh install (unchecked), a saved preference after restart (new listener and fresh pairing, not an old grant), disabling during pairing and while authorized, signing and console availability, address exclusivity and port conflict, deny/revoke/expiry/hidden-window continuity/exit, stale revision, both real engines and OS proxy readback, and check logs for sensitive data. No mobile/LAN access, durable grants, unattended approvals, SSE, multi-server sweep, profile writes, automatic routing or privileged TUN control in this slice.
++The transport integration test runs a real TLS gateway against the Dart dispatcher with a **fixture** owner. Cross-compiling helpers does not verify installed Windows, macOS or Linux behavior. Before rollout, test a fresh install (unchecked), a saved preference after restart (new listener and fresh pairing, not an old grant), disabling during pairing and while authorized, signing and console availability, address exclusivity and port conflict, deny/revoke/PIN timeout/hidden-window continuity/exit, a session running longer than 30 minutes with bearer refresh, stale revision, both real engines and OS proxy readback, and check logs for sensitive data. No mobile/LAN access, durable grants, unattended approvals, SSE, multi-server sweep, profile writes, automatic routing or privileged TUN control in this slice.
+diff --git a/lib/agent/access.dart b/lib/agent/access.dart
+index 2df3bbc5..2da47781 100644
+--- a/lib/agent/access.dart
++++ b/lib/agent/access.dart
+@@ -138,7 +138,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
+             if (pending != null) ...[
+               Text("${pending['clientName']} · 127.0.0.1"),
+               SelectableText(pending['fingerprint']),
+-              if (gateway.approved == null) ...[
++              if (!gateway.approved) ...[
+                 Text(l.agentConsent),
+                 for (final String scope in pending['scopes'])
+                   CheckboxListTile(
+@@ -157,7 +157,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
+                   ),
+               ] else ...[
+                 Text(gateway.scopes.join(', ')),
+-                Text(gateway.approved!),
++                Text(l.agentActive),
+               ],
+             ],
+           ],
+@@ -185,7 +185,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
+             onPressed: () => unawaited(gateway.start()),
+             child: Text(l.agentEnable),
+           ),
+-        if (pending != null && gateway.approved == null)
++        if (pending != null && !gateway.approved)
+           FilledButton(
+             onPressed: () => gateway.send({
+               'grantId': pending['grantId'],
+diff --git a/lib/agent/gateway.dart b/lib/agent/gateway.dart
+index afbdec44..ea779fab 100644
+--- a/lib/agent/gateway.dart
++++ b/lib/agent/gateway.dart
+@@ -48,7 +48,7 @@ class AgentGateway extends ChangeNotifier {
+   AgentApi? _api;
+   bool starting = false, failed = false;
+   Json? card, pending;
+-  String? approved;
++  bool approved = false;
+   final scopes = <String>{'observe'};
+   BuildContext? _dialogContext;
+   BuildContext? _hostContext;
+@@ -87,7 +87,7 @@ class AgentGateway extends ChangeNotifier {
+     starting = false;
+     card = null;
+     pending = null;
+-    approved = null;
++    approved = false;
+     scopes
+       ..clear()
+       ..add('observe');
+@@ -228,14 +228,14 @@ class AgentGateway extends ChangeNotifier {
+             _changed();
+             unawaited(_surfacePairing());
+           case 'approved':
+-            approved = event['expiresAt'];
++            approved = true;
+             _changed();
+           case 'renewed':
+             api.replaceSession();
+           case 'revoked':
+           // The helper closes stdout immediately after self-revocation.
+           case 'request':
+-            if (approved == null) throw unauthorized;
++            if (!approved) throw unauthorized;
+             unawaited(
+               api.handle(event).then((answer) {
+                 if (alive()) send({'id': event['id'], ...answer});
+@@ -250,8 +250,8 @@ class AgentGateway extends ChangeNotifier {
+       // Gateway errors may contain paths or credentials; never render them.
+     }
+     if (cleanExit && current != null && _process == current && enabled) {
+-      // PIN or grant expiry ends the helper, not the opt-in setting. A new
+-      // helper gets fresh credentials; never carry a grant across rotations.
++      // An unpaired PIN timeout rotates to a fresh card. An approved grant
++      // stays alive until the setting is turned off or this app exits.
+       stop();
+       unawaited(start());
+     } else {
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 0f83564e..8d68a522 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -419,7 +419,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Active while enabled, even when minimized",
+     ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
++      "Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage("Pair on this device"),
+     "agentImpact": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index d9a64297..56a0a643 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -435,7 +435,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Activo mientras esté habilitado, incluso minimizado",
+     ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
++      "Comprueba la huella del cliente. Concede solo los permisos necesarios. El acceso sigue activo mientras esta opción esté activada y Portal se ejecute.",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage(
+       "Vincular en este dispositivo",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 68f4a558..70c39cf6 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -437,7 +437,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Actif tant que ce réglage est activé, même en arrière-plan",
+     ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
++      "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires. L’accès reste valide tant que ce réglage est activé et que Portal fonctionne.",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage(
+       "Associer sur cet appareil",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 60624f1b..07c50413 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -363,7 +363,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
+     "agentActive": MessageLookupByLibrary.simpleMessage("設定がオンの間は最小化しても有効"),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
++      "クライアントの指紋を確認し、必要な権限だけを許可してください。アクセスは設定がオンで Portal が起動している間、有効です。",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage("この端末でペアリング"),
+     "agentImpact": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index c8045f59..c2759cbc 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -366,7 +366,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "설정이 켜져 있으면 최소화해도 활성 상태 유지",
+     ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "클라이언트 지문을 확인하세요. 필요한 권한만 30분 동안 허용하세요.",
++      "클라이언트 지문을 확인하고 필요한 권한만 허용하세요. 이 설정이 켜져 있고 Portal이 실행되는 동안 접근이 유지됩니다.",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage("이 기기에서 페어링"),
+     "agentImpact": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 406dd4d9..1edc71ae 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -427,7 +427,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Работает, пока включён, даже в свёрнутом приложении",
+     ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
++      "Сверьте отпечаток клиента. Разрешите только нужные действия. Доступ работает, пока включена настройка и запущен Портал.",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage(
+       "Подключить на этом устройстве",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 0208d066..f8d734d7 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -353,7 +353,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
+     "agentActive": MessageLookupByLibrary.simpleMessage("设置开启期间持续有效，最小化后也不停止"),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+-      "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
++      "核对客户端指纹。仅授予所需权限。只要此设置保持开启且 Portal 正在运行，访问权限就持续有效。",
+     ),
+     "agentEnable": MessageLookupByLibrary.simpleMessage("在此设备上配对"),
+     "agentImpact": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 6f526601..23bf6394 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -95,10 +95,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Check the client fingerprint. Grant only the permissions you need for 30 minutes.`
++  /// `Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.`
+   String get agentConsent {
+     return Intl.message(
+-      'Check the client fingerprint. Grant only the permissions you need for 30 minutes.',
++      'Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.',
+       name: 'agentConsent',
+       desc: '',
+       args: [],
+diff --git a/test/agent_access_test.dart b/test/agent_access_test.dart
+index ca5b8dc8..ea88589f 100644
+--- a/test/agent_access_test.dart
++++ b/test/agent_access_test.dart
+@@ -41,7 +41,7 @@ class _Gateway implements Process {
+ }
+ 
+ void main() {
+-  testWidgets('grant expiry rotates the gateway while setting stays enabled', (
++  testWidgets('unpaired PIN expiry rotates the gateway while enabled', (
+     tester,
+   ) async {
+     final old = _Gateway();
+@@ -65,7 +65,7 @@ void main() {
+       );
+       await tester.pumpAndSettle();
+       expect(starts, 1);
+-      await old.output.close(); // The helper closes stdout on grant expiry.
++      await old.output.close(); // The unpaired PIN has expired.
+       await tester.pumpAndSettle();
+       expect(starts, 2);
+       expect(renewed.output.hasListener, isTrue);
+@@ -76,6 +76,57 @@ void main() {
+     }
+   });
+ 
++  testWidgets('approved access remains active without a grant deadline', (
++    tester,
++  ) async {
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            localizationsDelegates: const [
++              AppLocalizations.delegate,
++              ...GlobalMaterialLocalizations.delegates,
++            ],
++            home: AgentAccessHost(
++              start: () async => gateway,
++              child: const Scaffold(body: AgentAccess()),
++            ),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      for (final event in [
++        {
++          'event': 'pending',
++          'grantId': 'fixture',
++          'clientName': 'Fixture client',
++          'fingerprint': 'sha256:${'c' * 64}',
++          'scopes': ['observe'],
++        },
++        {'event': 'approved'},
++      ]) {
++        gateway.output.add(
++          Uint8List.fromList(utf8.encode('${jsonEncode(event)}\n')),
++        );
++        await tester.pumpAndSettle();
++      }
++      expect(
++        find.text('Active while enabled, even when minimized'),
++        findsOneWidget,
++      );
++      expect(gateway.killed, isFalse);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
+   testWidgets('app exit stops an enabled gateway', (tester) async {
+     final gateway = _Gateway();
+     final container = ProviderContainer();
+diff --git a/tool/portal_agent/gateway.go b/tool/portal_agent/gateway.go
+index 61f9e00e..559939d6 100644
+--- a/tool/portal_agent/gateway.go
++++ b/tool/portal_agent/gateway.go
+@@ -47,17 +47,18 @@ func (b *budget) allow(n int, d time.Duration) bool {
+ }
+ 
+ type gateway struct {
+-	srv                   *http.Server
+-	card                  card
+-	mu                    sync.Mutex
+-	failures              int
+-	grant, peer, device   string
+-	requested, scopes     []string
+-	token                 [32]byte
+-	expiry, sessionExpiry time.Time
+-	auth, read, write     budget
+-	events                chan object
+-	waiting               map[string]chan reply
++	srv                 *http.Server
++	card                card
++	mu                  sync.Mutex
++	failures            int
++	grant, peer, device string
++	requested, scopes   []string
++	token               [32]byte
++	sessionExpiry       time.Time
++	now                 func() time.Time
++	auth, read, write   budget
++	events              chan object
++	waiting             map[string]chan reply
+ }
+ 
+ // Bound concurrent handshakes as well as application work. Close releases a
+@@ -100,7 +101,7 @@ func listen(port int) (*gateway, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	g := &gateway{card: card{"https://" + l.Addr().String(), fingerprint(cert.Certificate[0]), "p_" + randomID(), fmt.Sprintf("%08d", code), time.Now().UTC().Add(120 * time.Second)}, device: "d_" + randomID(), events: make(chan object, 16), waiting: make(map[string]chan reply)}
++	g := &gateway{card: card{"https://" + l.Addr().String(), fingerprint(cert.Certificate[0]), "p_" + randomID(), fmt.Sprintf("%08d", code), time.Now().UTC().Add(120 * time.Second)}, device: "d_" + randomID(), events: make(chan object, 16), now: time.Now, waiting: make(map[string]chan reply)}
+ 	// During pairing accept an unknown client certificate with TLS proof of
+ 	// possession. Authorization binds its complete fingerprint in ServeHTTP.
+ 	conf := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true}
+@@ -120,7 +121,7 @@ func (g *gateway) revoke() {
+ func (g *gateway) approve(id string, scopes []string) bool {
+ 	g.mu.Lock()
+ 	defer g.mu.Unlock()
+-	if id == "" || id != g.grant || g.scopes != nil || time.Now().After(g.card.Expires) || !slices.Contains(scopes, "observe") {
++	if id == "" || id != g.grant || g.scopes != nil || g.now().After(g.card.Expires) || !slices.Contains(scopes, "observe") {
+ 		return false
+ 	}
+ 	for _, s := range scopes {
+@@ -129,7 +130,6 @@ func (g *gateway) approve(id string, scopes []string) bool {
+ 		}
+ 	}
+ 	g.scopes = slices.Clone(scopes)
+-	g.expiry = time.Now().UTC().Add(30 * time.Minute)
+ 	return true
+ }
+ func send(w http.ResponseWriter, status int, data any) {
+@@ -206,7 +206,7 @@ var allowed = []string{"observe", "logs.read", "profiles.read", "diagnostics", "
+ func (g *gateway) bootstrap(w http.ResponseWriter, r *http.Request, peer string, m object) {
+ 	g.mu.Lock()
+ 	defer g.mu.Unlock()
+-	now := time.Now().UTC()
++	now := g.now().UTC()
+ 	if !g.auth.allow(5, time.Second) {
+ 		fail(w, 429, "rate_limited")
+ 		return
+@@ -246,20 +246,13 @@ func (g *gateway) bootstrap(w http.ResponseWriter, r *http.Request, peer string,
+ 		send(w, 202, object{"grantId": g.grant, "status": "pending", "expiresAt": g.card.Expires, "pollAfterSec": 2})
+ 		return
+ 	}
+-	if !now.Before(g.expiry) {
+-		fail(w, 401, "unauthorized")
+-		return
+-	}
+ 	token := randomID()
+ 	g.token = sha256.Sum256([]byte(token))
+ 	if !g.sessionExpiry.IsZero() {
+ 		g.events <- object{"event": "renewed"}
+ 	}
+ 	g.sessionExpiry = now.Add(10 * time.Minute)
+-	if g.expiry.Before(g.sessionExpiry) {
+-		g.sessionExpiry = g.expiry
+-	}
+-	send(w, 200, object{"accessToken": token, "tokenType": "Bearer", "expiresAt": g.sessionExpiry, "grantExpiresAt": g.expiry, "scopes": g.scopes, "deviceId": g.device})
++	send(w, 200, object{"accessToken": token, "tokenType": "Bearer", "expiresAt": g.sessionExpiry, "scopes": g.scopes, "deviceId": g.device})
+ }
+ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+ 	if r.TLS == nil || len(r.TLS.PeerCertificates) != 1 || r.Proto != "HTTP/1.1" || "https://"+r.Host != g.card.Endpoint || !strings.HasPrefix(r.RequestURI, "/v1/") || r.URL.RawPath != "" || strings.ContainsAny(r.RequestURI, "%#;") || len(r.TransferEncoding) != 0 || r.Method == "OPTIONS" {
+@@ -308,7 +301,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+ 	auth := r.Header.Get("Authorization")
+ 	hash := sha256.Sum256([]byte(strings.TrimPrefix(auth, "Bearer ")))
+ 	g.mu.Lock()
+-	if !strings.HasPrefix(auth, "Bearer ") || g.grant == "" || peer != g.peer || !time.Now().Before(g.sessionExpiry) || subtle.ConstantTimeCompare(hash[:], g.token[:]) != 1 {
++	if !strings.HasPrefix(auth, "Bearer ") || g.grant == "" || peer != g.peer || !g.now().Before(g.sessionExpiry) || subtle.ConstantTimeCompare(hash[:], g.token[:]) != 1 {
+ 		g.mu.Unlock()
+ 		fail(w, 401, "unauthorized")
+ 		return
+diff --git a/tool/portal_agent/gateway_test.go b/tool/portal_agent/gateway_test.go
+index d6a83a6d..f9444d57 100644
+--- a/tool/portal_agent/gateway_test.go
++++ b/tool/portal_agent/gateway_test.go
+@@ -1,11 +1,121 @@
+ package main
+ 
+ import (
++	"crypto/x509"
+ 	"encoding/json"
++	"io"
+ 	"net/http"
+ 	"testing"
++	"time"
+ )
+ 
++func TestApprovedGatewayOutlivesPairingPIN(t *testing.T) {
++	g, err := listen(0)
++	if err != nil {
++		t.Fatal(err)
++	}
++	g.mu.Lock()
++	g.card.Expires = time.Now().Add(250 * time.Millisecond)
++	g.grant = "g_fixture"
++	g.requested = []string{"observe"}
++	g.mu.Unlock()
++	input, commands := io.Pipe()
++	output, events := io.Pipe()
++	defer commands.Close()
++	defer events.Close()
++	done := make(chan error, 1)
++	go func() { err := serveGateway(g, input, events); events.Close(); done <- err }()
++	decoder := json.NewDecoder(output)
++	var event object
++	if decoder.Decode(&event) != nil || event["event"] != "card" {
++		t.Fatal("missing pairing card")
++	}
++	if err := json.NewEncoder(commands).Encode(object{"grantId": "g_fixture", "scopes": []string{"observe"}}); err != nil {
++		t.Fatal(err)
++	}
++	if decoder.Decode(&event) != nil || event["event"] != "approved" {
++		t.Fatal("missing approval")
++	}
++	select {
++	case err := <-done:
++		t.Fatal("approved gateway stopped on PIN expiry", err)
++	case <-time.After(time.Until(g.card.Expires) + 100*time.Millisecond):
++	}
++	commands.Close()
++	select {
++	case err := <-done:
++		if err != nil {
++			t.Fatal(err)
++		}
++	case <-time.After(time.Second):
++		t.Fatal("gateway did not stop on app pipe EOF")
++	}
++}
++
++func TestPairingIdentityOutlivesBearerRotation(t *testing.T) {
++	for _, role := range []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth} {
++		cert, err := identity(role)
++		if err != nil {
++			t.Fatal(err)
++		}
++		leaf, err := x509.ParseCertificate(cert.Certificate[0])
++		if err != nil {
++			t.Fatal(err)
++		}
++		if !leaf.NotAfter.After(time.Now().Add(2 * time.Hour)) {
++			t.Fatal("TLS identity would expire during an active grant")
++		}
++	}
++}
++
++func TestGrantRemainsValidAfterThirtyMinutes(t *testing.T) {
++	g, err := listen(0)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer g.close()
++	c, err := newClient(g.card.Endpoint, g.card.Fingerprint)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer c.http.CloseIdleConnections()
++	status, body, err := c.request(http.MethodPost, "/v1/pairings", object{"pairingId": g.card.ID, "code": g.card.Code, "clientName": "Tester", "requestedScopes": []string{"observe"}}, nil)
++	if err != nil || status != 202 {
++		t.Fatal(status, err)
++	}
++	var grant struct{ GrantID string }
++	if err := json.Unmarshal(body, &grant); err != nil || grant.GrantID == "" || !g.approve(grant.GrantID, []string{"observe"}) {
++		t.Fatal("approval failed", err)
++	}
++	if status, err := c.session(grant.GrantID); err != nil || status != 200 {
++		t.Fatalf("initial session: status %d: %v", status, err)
++	}
++	// Simulate the established grant and its bearer crossing thirty minutes.
++	g.mu.Lock()
++	g.now = func() time.Time { return time.Now().Add(31 * time.Minute) }
++	g.mu.Unlock()
++	if status, _, err := c.request("GET", "/v1/state", nil, nil); err != nil || status != 401 {
++		t.Fatalf("expired bearer: status %d: %v", status, err)
++	}
++	if status, err := c.session(grant.GrantID); err != nil || status != 200 {
++		t.Fatalf("refresh after thirty minutes: status %d: %v", status, err)
++	}
++	if status, err := c.session(grant.GrantID); err != nil || status != 200 {
++		t.Fatalf("repeated refresh: status %d: %v", status, err)
++	}
++	oldToken := c.token
++	h := &helper{client: c, grant: grant.GrantID, renew: time.Now().Add(-time.Minute)}
++	if status, _, err := h.call("DELETE", "pairings/self", nil, nil); err != nil || status != 204 || c.token == oldToken {
++		t.Fatalf("portalctl refresh and self-revocation: status %d: %v", status, err)
++	}
++	g.mu.Lock()
++	g.auth = budget{} // Isolate revocation from the pairing rate limit.
++	g.mu.Unlock()
++	if status, err := c.session(grant.GrantID); err != nil || status != 401 {
++		t.Fatalf("revoked grant: status %d: %v", status, err)
++	}
++}
++
+ func TestPairing(t *testing.T) {
+ 	g, err := listen(0)
+ 	if err != nil {
+diff --git a/tool/portal_agent/identity.go b/tool/portal_agent/identity.go
+index 4f3cab35..34ed179f 100644
+--- a/tool/portal_agent/identity.go
++++ b/tool/portal_agent/identity.go
+@@ -37,7 +37,10 @@ func identity(role x509.ExtKeyUsage) (tls.Certificate, error) {
+ 		return tls.Certificate{}, err
+ 	}
+ 	now := time.Now()
+-	tpl := &x509.Certificate{SerialNumber: serial, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{role}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}}
++	// The pinned identity lives only in this process. Its certificate must not
++	// silently end an otherwise active grant after an hour; revocation and app
++	// exit still destroy the private key immediately.
++	tpl := &x509.Certificate{SerialNumber: serial, NotBefore: now.Add(-time.Minute), NotAfter: now.AddDate(100, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{role}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}}
+ 	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+ 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, err
+ }
+diff --git a/tool/portal_agent/integration_test.go b/tool/portal_agent/integration_test.go
+index 18edbda4..8e93e124 100644
+--- a/tool/portal_agent/integration_test.go
++++ b/tool/portal_agent/integration_test.go
+@@ -78,6 +78,11 @@ func TestDartGateway(t *testing.T) {
+ 			t.Fatal(name, e)
+ 		}
+ 	}
++	oldToken := c.token
++	h.renew = time.Now().Add(-time.Second)
++	if data, e := h.invoke("portal_state", object{}); e != nil || len(data) == 0 || c.token == oldToken {
++		t.Fatal("portalctl did not silently refresh its bearer", e)
++	}
+ 	if _, err := h.invoke("portal_disconnect", object{}); err == nil {
+ 		t.Fatal("unexpected write")
+ 	}
+diff --git a/tool/portal_agent/pipe.go b/tool/portal_agent/pipe.go
+index e4a8f935..652d34dc 100644
+--- a/tool/portal_agent/pipe.go
++++ b/tool/portal_agent/pipe.go
+@@ -88,6 +88,10 @@ func serve(input io.Reader, output io.Writer, port int) error {
+ 	if e != nil {
+ 		return e
+ 	}
++	return serveGateway(g, input, output)
++}
++
++func serveGateway(g *gateway, input io.Reader, output io.Writer) error {
+ 	defer g.close()
+ 	enc := json.NewEncoder(output)
+ 	if err := enc.Encode(object{"event": "card", "card": g.card}); err != nil {
+@@ -133,8 +137,8 @@ func serve(input io.Reader, output io.Writer, port int) error {
+ 				if !g.approve(msg.Grant, msg.Scopes) {
+ 					return nil
+ 				}
+-				expiry.Reset(time.Until(g.expiry))
+-				if err := enc.Encode(object{"event": "approved", "expiresAt": g.expiry}); err != nil {
++				expiry.Stop() // PIN deadline applies only until pairing is approved.
++				if err := enc.Encode(object{"event": "approved"}); err != nil {
+ 					return err
+ 				}
+ 				continue

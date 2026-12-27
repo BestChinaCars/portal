@@ -1,0 +1,663 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 29614fe8..5bfff1ac 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
+   "agentStopped": "Agent access stopped. Check portalctl and port 19444.",
+   "agentStop": "Stop agent access",
++  "agentShare": "Share",
+   "rule": "Rule",
+   "rules": "Portal network",
+   "global": "Simple portal",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 34187b47..8d7e752b 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
+   "agentStopped": "Acceso detenido. Comprueba portalctl y el puerto 19444.",
+   "agentStop": "Desconectar al agente",
++  "agentShare": "Compartir",
+   "rule": "Regla",
+   "rules": "Reglas",
+   "global": "Global",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index ee031dc8..10c562b1 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
+   "agentStopped": "Accès arrêté. Vérifiez portalctl et le port 19444.",
+   "agentStop": "Couper l’accès de l’agent",
++  "agentShare": "Partager",
+   "rule": "Règle",
+   "rules": "Règles",
+   "global": "Global",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 02841ece..26f678a1 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
+   "agentStopped": "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
+   "agentStop": "エージェントのアクセスを停止",
++  "agentShare": "共有",
+   "rule": "ルール",
+   "rules": "ルール",
+   "global": "グローバル",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 4d1a47b7..e24076e1 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
+   "agentStopped": "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
+   "agentStop": "에이전트 접근 중지",
++  "agentShare": "공유",
+   "rule": "규칙",
+   "rules": "규칙",
+   "global": "전역",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 81e9b082..ea0dbc48 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
+   "agentStopped": "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
+   "agentStop": "Отключить агента",
++  "agentShare": "Поделиться",
+   "rule": "Правило",
+   "rules": "Сеть порталов",
+   "global": "Простой портал",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index b66666d4..098acbfa 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -6,6 +6,7 @@
+   "agentImpact": "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
+   "agentStopped": "智能体访问已停止。请检查 portalctl 和端口 19444。",
+   "agentStop": "停止智能体访问",
++  "agentShare": "分享",
+   "rule": "规则",
+   "rules": "门户网络",
+   "global": "简单门户",
+diff --git a/docs/PORTAL_AGENT_API.md b/docs/PORTAL_AGENT_API.md
+index 650069f3..31b55f7a 100644
+--- a/docs/PORTAL_AGENT_API.md
++++ b/docs/PORTAL_AGENT_API.md
+@@ -7,7 +7,7 @@ Agent access is included in normal Windows, macOS and Linux packages. It is **of
+ 1. Open **Settings → Other → Agent access** and check the box. No developer mode, special build or environment variable is needed. The checkbox opens the pairing dialog. If already checked, click the row to reopen it.
+ 2. Select **Pair on this device** and keep the dialog visible. Only this action starts the local listener. The checkbox persists across restarts; it permits pairing but does not restore a listener, PIN, grant or session. A checked box alone does not give a client access.
+ 3. In a private local console, run the bundled `./portalctl pair` (`.\portalctl.exe pair` on Windows). Alternatively configure a local MCP stdio host with the absolute path of this same executable as `command` and `["mcp"]` as `args`, then call `portal_pair` with `{}`. Use one client, not both. The client must have its own controlling terminal (`/dev/tty` or `CONIN$` and `CONOUT$`); unattended or GUI-only hosts without one are not supported.
+-4. The **operator** enters the public `sha256:… p_…` line from Portal in that terminal, chooses space-separated scopes (blank for `observe`), then types the eight-digit code at the hidden prompt. Never send the code to a model or put it in a command, environment variable, file or MCP argument. Compare the full client fingerprint on both screens. Deny on mismatch. In Portal approve only the required scopes. The PIN expires after 120 seconds and five failed attempts lock the pairing.
++4. Portal shows a short underlined local HTTPS address; clicking it copies only that address (do not open it in a browser: the gateway uses a pinned self-signed certificate). **Share** copies two lines: the address, then `sha256:… p_…`. Paste **only the second line** into the private `portalctl pair` prompt. The SHA-256 pin and pairing ID are not shown in the dialog. The eight-digit PIN is selectable and has its own **Copy** button; enter it only at the hidden terminal prompt, never send it to a model or put it in a command, environment variable, file or MCP argument. Compare the full client fingerprint on both screens. Deny on mismatch. In Portal approve only the required scopes. The PIN expires after 120 seconds and five failed attempts lock the pairing.
+ 5. In `pair` mode enter one JSON object per line, for example:
+ 
+ ```jsonl
+diff --git a/lib/agent/access.dart b/lib/agent/access.dart
+index 3a613cba..a55307f3 100644
+--- a/lib/agent/access.dart
++++ b/lib/agent/access.dart
+@@ -6,6 +6,7 @@ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/portal_window_visual.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:path/path.dart' as path;
+ 
+@@ -240,11 +241,56 @@ class _AccessState extends ConsumerState<AgentAccess>
+             const SizedBox(height: 12),
+             if (_failed) Text(l.agentStopped, key: const Key('agent-error')),
+             if (card != null) ...[
+-              Text('${card['app']} · ${card['expiresAt']}'),
+-              SelectableText("${card['fingerprint']} ${card['pairingId']}"),
+-              Text(
+-                "PIN  ${card['code']}",
+-                style: Theme.of(context).textTheme.headlineSmall,
++              Text('${card['expiresAt']}'),
++              Wrap(
++                spacing: 12,
++                crossAxisAlignment: WrapCrossAlignment.center,
++                children: [
++                  Tooltip(
++                    message: l.copyLink,
++                    child: InkWell(
++                      key: const Key('agent-short-link'),
++                      onTap: () => Clipboard.setData(
++                        ClipboardData(text: card['app'] as String),
++                      ),
++                      child: Text(
++                        card['app'] as String,
++                        style: TextStyle(
++                          color: Theme.of(context).colorScheme.primary,
++                          decoration: TextDecoration.underline,
++                        ),
++                      ),
++                    ),
++                  ),
++                  TextButton(
++                    key: const Key('agent-share'),
++                    onPressed: () => Clipboard.setData(
++                      ClipboardData(
++                        text:
++                            '${card['app']}\n${card['fingerprint']} ${card['pairingId']}',
++                      ),
++                    ),
++                    child: Text(l.agentShare),
++                  ),
++                ],
++              ),
++              Wrap(
++                spacing: 12,
++                crossAxisAlignment: WrapCrossAlignment.center,
++                children: [
++                  const Text('PIN'),
++                  SelectableText(
++                    card['code'] as String,
++                    style: Theme.of(context).textTheme.headlineSmall,
++                  ),
++                  TextButton(
++                    key: const Key('agent-pin-copy'),
++                    onPressed: () => Clipboard.setData(
++                      ClipboardData(text: card['code'] as String),
++                    ),
++                    child: Text(l.copy),
++                  ),
++                ],
+               ),
+             ],
+             if (pending != null) ...[
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index f55fbbcd..8db2df8e 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -425,6 +425,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "Only while this window is open. Enter the PIN in portalctl, never in chat.",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("Share"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("Stop agent access"),
+     "agentStopped": MessageLookupByLibrary.simpleMessage(
+       "Agent access stopped. Check portalctl and port 19444.",
+@@ -2221,8 +2222,6 @@ class MessageLookup extends MessageLookupByLibrary {
+       "No previous working subscription is available to restore.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Roll back"),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Last backup:"),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("No backup available"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "Subscription update failed. The last accepted configuration was kept.",
+@@ -2275,6 +2274,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Last backup:"),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
++      "No backup available",
++    ),
+     "tight": MessageLookupByLibrary.simpleMessage("Tight"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Time"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 7bfe4ba4..4a698229 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -443,6 +443,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "Solo mientras esta ventana esté abierta. Introduce el PIN en portalctl, nunca en el chat.",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("Compartir"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("Desconectar al agente"),
+     "agentStopped": MessageLookupByLibrary.simpleMessage(
+       "Acceso detenido. Comprueba portalctl y el puerto 19444.",
+@@ -2377,8 +2378,6 @@ class MessageLookup extends MessageLookupByLibrary {
+       "No hay una suscripción anterior en funcionamiento para restaurar.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Revertir"),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Última copia:"),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("Sin copia disponible"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "No se pudo actualizar la suscripción. Se conservó la última configuración aceptada.",
+@@ -2435,6 +2434,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Última copia:"),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
++      "Sin copia disponible",
++    ),
+     "tight": MessageLookupByLibrary.simpleMessage("Ajustado"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Hora"),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 3228b571..9a8615cf 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -445,6 +445,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "Uniquement pendant que cette fenêtre est ouverte. Saisissez le PIN dans portalctl, jamais dans le chat.",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("Partager"),
+     "agentStop": MessageLookupByLibrary.simpleMessage(
+       "Couper l’accès de l’agent",
+     ),
+@@ -2379,8 +2380,6 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage(
+       "Revenir en arrière",
+     ),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Dernière sauvegarde :"),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("Aucune sauvegarde disponible"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "La mise à jour de l\'abonnement a échoué. La dernière configuration acceptée a été conservée.",
+@@ -2439,6 +2438,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
++      "Dernière sauvegarde :",
++    ),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
++      "Aucune sauvegarde disponible",
++    ),
+     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
+     "time": MessageLookupByLibrary.simpleMessage("Heure"),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 62f6d55a..5da124f8 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -371,6 +371,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("共有"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("エージェントのアクセスを停止"),
+     "agentStopped": MessageLookupByLibrary.simpleMessage(
+       "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
+@@ -1921,8 +1922,6 @@ class MessageLookup extends MessageLookupByLibrary {
+       "復元できる以前の正常なサブスクリプションがありません。",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",
+@@ -1969,6 +1968,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
+     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
+     "time": MessageLookupByLibrary.simpleMessage("時刻"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index ef4690c9..ad3e4145 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -372,6 +372,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "이 창이 열려 있는 동안만 사용됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("공유"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("에이전트 접근 중지"),
+     "agentStopped": MessageLookupByLibrary.simpleMessage(
+       "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
+@@ -1886,8 +1887,6 @@ class MessageLookup extends MessageLookupByLibrary {
+       "복원할 이전 정상 구독이 없습니다.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",
+@@ -1936,6 +1935,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
+     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
+     "time": MessageLookupByLibrary.simpleMessage("시간"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 8f885dca..8aa72f12 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -435,6 +435,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "Только пока открыто это окно. Введите PIN в portalctl, не в чате.",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("Поделиться"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("Отключить агента"),
+     "agentStopped": MessageLookupByLibrary.simpleMessage(
+       "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
+@@ -2307,8 +2308,6 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Нет предыдущей рабочей подписки для восстановления.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Откатить"),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Последний бэкап:"),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("Нет доступной копии"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "Не удалось обновить подписку. Сохранена последняя принятая конфигурация.",
+@@ -2369,6 +2368,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
++      "Последний бэкап:",
++    ),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
++      "Нет доступной копии",
++    ),
+     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
+     "time": MessageLookupByLibrary.simpleMessage("Время"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index fdc2e0a9..12366438 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -361,6 +361,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+       "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+     ),
++    "agentShare": MessageLookupByLibrary.simpleMessage("分享"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("停止智能体访问"),
+     "agentStopped": MessageLookupByLibrary.simpleMessage(
+       "智能体访问已停止。请检查 portalctl 和端口 19444。",
+@@ -1733,8 +1734,6 @@ class MessageLookup extends MessageLookupByLibrary {
+       "没有可恢复的上一个可用订阅。",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
+-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
+-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
+     "subscriptionTicketNodes": m106,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "订阅更新失败。已保留上次有效的配置。",
+@@ -1779,6 +1778,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
+     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
++    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
++    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
+     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
+     "time": MessageLookupByLibrary.simpleMessage("时间"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index ea7e16a8..12583015 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -125,6 +125,11 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Share`
++  String get agentShare {
++    return Intl.message('Share', name: 'agentShare', desc: '', args: []);
++  }
++
+   /// `Rule`
+   String get rule {
+     return Intl.message('Rule', name: 'rule', desc: '', args: []);
+@@ -9876,10 +9881,6 @@ class AppLocalizations {
+     );
+   }
+ 
+-  String get ticketLastBackup => Intl.message('Last backup:', name: 'ticketLastBackup');
+-
+-  String get ticketNoBackup => Intl.message('No backup available', name: 'ticketNoBackup');
+-
+   /// `Use subscription for:`
+   String get subscriptionUsageModes {
+     return Intl.message(
+@@ -9930,6 +9931,26 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Last backup:`
++  String get ticketLastBackup {
++    return Intl.message(
++      'Last backup:',
++      name: 'ticketLastBackup',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `No backup available`
++  String get ticketNoBackup {
++    return Intl.message(
++      'No backup available',
++      name: 'ticketNoBackup',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `{count} nodes`
+   String subscriptionTicketNodes(int count) {
+     return Intl.message(
+diff --git a/test/agent_access_test.dart b/test/agent_access_test.dart
+index ec0edf0b..8ee78e2d 100644
+--- a/test/agent_access_test.dart
++++ b/test/agent_access_test.dart
+@@ -1,7 +1,6 @@
+ import 'dart:async';
+ import 'dart:convert';
+ import 'dart:io';
+-import 'dart:typed_data';
+ 
+ import 'package:fl_clash/agent/access.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -10,6 +9,7 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/tools.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+@@ -40,6 +40,195 @@ class _Gateway implements Process {
+ }
+ 
+ void main() {
++  testWidgets('pairing shows a short clickable endpoint without the SHA-256', (
++    tester,
++  ) async {
++    tester.view.physicalSize = const Size(320, 700);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    String? copied;
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      SystemChannels.platform,
++      (call) async {
++        if (call.method == 'Clipboard.setData') {
++          copied = (call.arguments as Map)['text'] as String;
++        }
++        return null;
++      },
++    );
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            localizationsDelegates: const [AppLocalizations.delegate],
++            home: Scaffold(body: AgentAccess(start: () async => gateway)),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const Key('agent-enable')));
++      await tester.pump();
++      gateway.output.add(
++        Uint8List.fromList(
++          utf8.encode(
++            '${jsonEncode({
++              'event': 'card',
++              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
++            })}\n',
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      expect(find.text('https://127.0.0.1:19444'), findsOneWidget);
++      expect(
++        tester
++            .widget<Text>(find.text('https://127.0.0.1:19444'))
++            .style
++            ?.decoration,
++        TextDecoration.underline,
++      );
++      expect(find.byTooltip('Copy link'), findsOneWidget);
++      expect(find.textContaining('sha256:'), findsNothing);
++      await tester.tap(find.byKey(const Key('agent-short-link')));
++      await tester.pump();
++      expect(copied, 'https://127.0.0.1:19444');
++    } finally {
++      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        SystemChannels.platform,
++        null,
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
++  testWidgets('Share copies the endpoint and portalctl pairing card, never PIN', (
++    tester,
++  ) async {
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    String? copied;
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      SystemChannels.platform,
++      (call) async {
++        if (call.method == 'Clipboard.setData') {
++          copied = (call.arguments as Map)['text'] as String;
++        }
++        return null;
++      },
++    );
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            localizationsDelegates: const [AppLocalizations.delegate],
++            home: Scaffold(body: AgentAccess(start: () async => gateway)),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const Key('agent-enable')));
++      await tester.pump();
++      gateway.output.add(
++        Uint8List.fromList(
++          utf8.encode(
++            '${jsonEncode({
++              'event': 'card',
++              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
++            })}\n',
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const Key('agent-share')));
++      await tester.pump();
++      expect(
++        copied,
++        'https://127.0.0.1:19444\nsha256:${'a' * 64} p_${'b' * 43}',
++      );
++      expect(copied, isNot(contains('12345678')));
++      expect(find.textContaining('sha256:'), findsNothing);
++    } finally {
++      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        SystemChannels.platform,
++        null,
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
++  testWidgets('PIN is selectable and has an explicit copy action', (
++    tester,
++  ) async {
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    String? copied;
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      SystemChannels.platform,
++      (call) async {
++        if (call.method == 'Clipboard.setData') {
++          copied = (call.arguments as Map)['text'] as String;
++        }
++        return null;
++      },
++    );
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            localizationsDelegates: const [AppLocalizations.delegate],
++            home: Scaffold(body: AgentAccess(start: () async => gateway)),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const Key('agent-enable')));
++      await tester.pump();
++      gateway.output.add(
++        Uint8List.fromList(
++          utf8.encode(
++            '${jsonEncode({
++              'event': 'card',
++              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
++            })}\n',
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      expect(
++        find.byWidgetPredicate(
++          (widget) => widget is SelectableText && widget.data == '12345678',
++        ),
++        findsOneWidget,
++      );
++      await tester.tap(find.byKey(const Key('agent-pin-copy')));
++      await tester.pump();
++      expect(copied, '12345678');
++    } finally {
++      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        SystemChannels.platform,
++        null,
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
+   for (final lateStart in [false, true]) {
+     testWidgets(
+       'disabling fences a ${lateStart ? 'starting' : 'running'} gateway',

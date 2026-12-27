@@ -1,0 +1,833 @@
+diff --git a/lib/core/subscription_import_rules.dart b/lib/core/subscription_import_rules.dart
+index ab434ad7..7b48cc51 100644
+--- a/lib/core/subscription_import_rules.dart
++++ b/lib/core/subscription_import_rules.dart
+@@ -1,3 +1,66 @@
++import 'package:yaml/yaml.dart';
++
++import 'subscription_availability.dart' show parseShareLinks;
++import 'subscription_formats.dart'
++    show SubscriptionFormat, detectFormat, isClientConfig;
++
++/// A generated Mihomo document for the same Xray links is not an independent
++/// Network subscription. Compare its default route and every endpoint before
++/// assigning the Network slot; panel-provided Mihomo documents stay distinct.
++bool isPlainXrayLinkList(String networkBody, String? simpleBody) {
++  if (simpleBody == null ||
++      detectFormat(simpleBody) != SubscriptionFormat.xray ||
++      isClientConfig(simpleBody)) {
++    return false;
++  }
++  try {
++    final document = loadYaml(networkBody);
++    if (document is! Map ||
++        document.keys.toSet().difference({
++          'proxies',
++          'proxy-groups',
++          'rules',
++        }).isNotEmpty) {
++      return false;
++    }
++    final proxies = document['proxies'];
++    final groups = document['proxy-groups'];
++    final rules = document['rules'];
++    if (proxies is! List ||
++        proxies.isEmpty ||
++        groups is! List ||
++        groups.length != 1 ||
++        groups.single is! Map ||
++        rules is! List ||
++        rules.length != 1) {
++      return false;
++    }
++    final group = groups.single as Map;
++    if (group['type'] != 'select' ||
++        group['name'] is! String ||
++        rules.single != 'MATCH,${group['name']}' ||
++        group['proxies'] is! List ||
++        (group['proxies'] as List).join('\u0000') !=
++            proxies
++                .map((node) => node is Map ? node['name'] : null)
++                .join('\u0000')) {
++      return false;
++    }
++    final links = parseShareLinks(simpleBody);
++    if (links.length != proxies.length) return false;
++    String endpoint(Map node) => '${node['server']}:${node['port']}';
++    final fromLinks = [for (final node in links) endpoint(node)]..sort();
++    final fromNetwork = [
++      for (final node in proxies)
++        if (node is Map) endpoint(node),
++    ]..sort();
++    return fromNetwork.length == proxies.length &&
++        fromLinks.join('\u0000') == fromNetwork.join('\u0000');
++  } catch (_) {
++    return false;
++  }
++}
++
+ /// A link list has nodes but no routing policy. Give its Mihomo conversion
+ /// one explicit default group/rule; never use this for a panel-owned YAML or
+ /// Xray client document (those policies belong to the subscription).
+@@ -20,9 +83,9 @@ Map<String, dynamic> shareLinksMihomoDocument(
+   };
+ }
+ 
+-/// Service-specific Mihomo rules are opt-in at import; the panel's original
+-/// document, groups, providers and default route remain unchanged on disk.
+-/// Only optional named-group rules are omitted from the applied copy.
++/// Legacy service-specific Mihomo selections remain readable on existing
++/// profiles. New imports leave this unset and keep every panel rule by default.
++/// Only optional named-group rules are omitted from a legacy applied copy.
+ List<String> subscriptionServiceGroups(Map<String, dynamic> document) {
+   final groups = document['proxy-groups'];
+   final rules = document['rules'];
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index 96bc77ae..e3baa4f6 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -16,7 +16,6 @@ import 'package:fl_clash/core/auto_ping_interval.dart';
+ import 'package:fl_clash/core/auto_country_filter.dart';
+ import 'package:fl_clash/core/auto_node_exclusions.dart';
+ import 'package:fl_clash/core/portal_document.dart';
+-import 'package:fl_clash/core/portal_feed.dart';
+ import 'package:fl_clash/core/xray_shade_catalog.dart';
+ import 'package:fl_clash/core/profile_restore.dart';
+ import 'package:fl_clash/core/profile_restore_validation.dart';
+@@ -45,7 +44,6 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/ui.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+-import 'package:fl_clash/views/profiles/import_choices.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+     show tourSimulatesSimple;
+ import 'package:material_ui/material_ui.dart';
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index f7adbbe7..3a40b19d 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -848,52 +848,19 @@ class ProfilesAction extends _$ProfilesAction {
+         title: currentAppLocalizations.addProfile,
+       );
+       if (profile != null) {
+-        final choice = link.isShareLink ? null : await _importChoices(profile);
+-        var selectedProfile = profile;
+-        var networkChosen = choice?.network ?? false;
+-        if (networkChosen &&
+-            !mihomoHealth(await (await profile.file).readAsString()).usable) {
+-          final converted = await globalState.loadingRun(
+-            tag: LoadingTag.profiles,
+-            () => _convertXrayToNetwork(selectedProfile),
+-            title: currentAppLocalizations.import,
++        // Per-client User-Agents can return independent Mihomo and Simple
++        // documents for the same subscription. Each usable format fills its
++        // own free slot; service groups stay at the panel's full defaults.
++        putProfile(profile);
++        _selectDefaultSimpleVariant(profile);
++        if (!link.isShareLink) {
++          await _selectDefaultNetworkProfile(
++            profile,
++            libraryWasEmpty: libraryWasEmpty,
+           );
+-          if (converted == null) {
+-            networkChosen = false;
+-          } else {
+-            selectedProfile = converted;
+-          }
+         }
+-        putProfile(selectedProfile);
+-        if (choice == null) {
+-          _selectDefaultSimpleVariant(selectedProfile);
+-          if (!link.isShareLink) {
+-            await _selectDefaultNetworkProfile(
+-              selectedProfile,
+-              libraryWasEmpty: libraryWasEmpty,
+-            );
+-          }
+-        } else {
+-          if (networkChosen) {
+-            ref
+-                .read(portalProfileSlotsProvider.notifier)
+-                .selectNetwork(selectedProfile.id);
+-          }
+-          if (choice.simple) {
+-            final variant = selectedProfile.bestSimpleVariant();
+-            if (variant != null) {
+-              ref
+-                  .read(portalProfileSlotsProvider.notifier)
+-                  .selectSimple(
+-                    selectedProfile.id,
+-                    variant.format,
+-                    variantId: variant.id,
+-                  );
+-            }
+-          }
+-        }
+-        noticeDeviceHeaders(selectedProfile, manual: true);
+-        return selectedProfile;
++        noticeDeviceHeaders(profile, manual: true);
++        return profile;
+       }
+       return null;
+     } finally {
+@@ -901,42 +868,6 @@ class ProfilesAction extends _$ProfilesAction {
+     }
+   }
+ 
+-  /// Explicitly requested, node-only Xray → Mihomo conversion. The original
+-  /// Xray sibling and its reserve policy remain byte-for-byte unchanged.
+-  Future<Profile> _convertXrayToNetwork(Profile profile) async {
+-    final source = await (await profile.file).readAsString();
+-    if (!isClientConfig(source)) {
+-      throw const FormatException('Not an Xray client document');
+-    }
+-    final decoded = await _core.decodeShareLinks([source]);
+-    final proxies = [for (final item in decoded) ...item];
+-    if (proxies.isEmpty) {
+-      throw const FormatException(
+-        'No Mihomo-compatible nodes in Xray document',
+-      );
+-    }
+-    final yaml = await encodeYamlTask(shareLinksMihomoDocument(proxies));
+-    if (!mihomoHealth(yaml).usable) {
+-      throw const FormatException('Xray nodes cannot be converted to Network');
+-    }
+-    final original = await profile.readXrayFormat();
+-    final saved = await profile
+-        .copyWith(convertXrayToNetwork: true)
+-        .saveFile(
+-          Uint8List.fromList(utf8.encode(yaml)),
+-          validate: (path, _) => _core.validateConfig(path),
+-          xrayBody: original == null
+-              ? null
+-              : Uint8List.fromList(utf8.encode(original)),
+-          variants: [
+-            for (final variant in profile.subscriptionVariants) (variant, null),
+-          ],
+-          requireNodes: true,
+-        );
+-    portalFeeds.note(PortalFeed.engine, ok: true);
+-    return saved;
+-  }
+-
+   Future<bool> _isPlainXrayLinkList(Profile profile, String source) async {
+     if (profile.bestSimpleVariant()?.format != SimplePortalFormat.xray) {
+       return false;
+@@ -948,39 +879,6 @@ class ProfilesAction extends _$ProfilesAction {
+     }
+   }
+ 
+-  /// The same choice is reached by the add form and the deep-link path.
+-  /// Only actually saved, usable formats can claim a slot; undecidable formats
+-  /// are left unassigned rather than advertising a tunnel that cannot start.
+-  Future<SubscriptionImportChoice?> _importChoices(Profile profile) async {
+-    final context = globalState.navigatorKey.currentContext;
+-    if (context == null || !context.mounted) return null;
+-    String? source;
+-    try {
+-      source = await (await profile.file).readAsString();
+-    } catch (_) {
+-      return null;
+-    }
+-    final network = mihomoHealth(source).usable;
+-    final simple = profile.bestSimpleVariant() != null;
+-    final convertedLinkList =
+-        network && simple && await _isPlainXrayLinkList(profile, source);
+-    if (!shouldAskSubscriptionImportChoice(
+-      networkAvailable: network && !convertedLinkList,
+-      simpleAvailable: simple,
+-      ownerProvider: isOwnerSubscription(profile.headers),
+-    )) {
+-      return null;
+-    }
+-    // Both runnable formats exist: offer both slots without changing the
+-    // panel's routing policy or requesting service-rule approval.
+-    if (!context.mounted) return null;
+-    return showSubscriptionImportDialog(
+-      context,
+-      networkAvailable: network,
+-      simpleAvailable: simple,
+-    );
+-  }
+-
+   /// A refusal the panel put in its headers: told on a manual download,
+   /// otherwise only once, when an answer first carries it.
+   void noticeDeviceHeaders(
+diff --git a/lib/views/profiles/import_choices.dart b/lib/views/profiles/import_choices.dart
+deleted file mode 100644
+index 363ad109..00000000
+--- a/lib/views/profiles/import_choices.dart
++++ /dev/null
+@@ -1,178 +0,0 @@
+-import 'package:fl_clash/common/common.dart';
+-import 'package:fl_clash/core/subscription_availability.dart';
+-import 'package:fl_clash/core/subscription_formats.dart';
+-import 'package:fl_clash/models/provider_headers.dart';
+-import 'package:material_ui/material_ui.dart';
+-import 'package:yaml/yaml.dart';
+-
+-/// The saved Mihomo body may be an automatic reading of the *same* Xray link
+-/// list, not a second panel-owned format. Check the generated policy and every
+-/// endpoint, so an independent YAML document still prompts for a slot.
+-bool isPlainXrayLinkList(String networkBody, String? simpleBody) {
+-  if (simpleBody == null ||
+-      detectFormat(simpleBody) != SubscriptionFormat.xray ||
+-      isClientConfig(simpleBody)) {
+-    return false;
+-  }
+-  try {
+-    final document = loadYaml(networkBody);
+-    if (document is! Map ||
+-        document.keys.toSet().difference({
+-          'proxies',
+-          'proxy-groups',
+-          'rules',
+-        }).isNotEmpty) {
+-      return false;
+-    }
+-    final proxies = document['proxies'];
+-    final groups = document['proxy-groups'];
+-    final rules = document['rules'];
+-    if (proxies is! List ||
+-        proxies.isEmpty ||
+-        groups is! List ||
+-        groups.length != 1 ||
+-        groups.single is! Map ||
+-        rules is! List ||
+-        rules.length != 1) {
+-      return false;
+-    }
+-    final group = groups.single as Map;
+-    if (group['type'] != 'select' ||
+-        group['name'] is! String ||
+-        rules.single != 'MATCH,${group['name']}' ||
+-        group['proxies'] is! List ||
+-        (group['proxies'] as List).join('\u0000') !=
+-            proxies
+-                .map((node) => node is Map ? node['name'] : null)
+-                .join('\u0000')) {
+-      return false;
+-    }
+-    final links = parseShareLinks(simpleBody);
+-    if (links.length != proxies.length) return false;
+-    String endpoint(Map node) => '${node['server']}:${node['port']}';
+-    final fromLinks = [for (final node in links) endpoint(node)]..sort();
+-    final fromNetwork = [
+-      for (final node in proxies)
+-        if (node is Map) endpoint(node),
+-    ]..sort();
+-    return fromNetwork.length == proxies.length &&
+-        fromLinks.join('\u0000') == fromNetwork.join('\u0000');
+-  } catch (_) {
+-    return false;
+-  }
+-}
+-
+-/// Recognize the owner's panel by its public branding, never by a credential URL.
+-/// Its profile-title contains usage/status after the exact `portal-connect` name;
+-/// the public web-page header is an independent fallback when the title changes.
+-bool isOwnerSubscription(ProviderHeaders headers) {
+-  final name = headers.displayName?.toLowerCase();
+-  final site = Uri.tryParse(headers.webPageUrl ?? '')?.host.toLowerCase();
+-  return name == 'portal-connect' ||
+-      site == 'portal-connect.io' ||
+-      (site?.endsWith('.portal-connect.io') ?? false);
+-}
+-
+-/// Routing-group availability is not a format ambiguity. A single usable
+-/// format keeps the downloaded document and its default rules without a prompt.
+-bool shouldAskSubscriptionImportChoice({
+-  required bool networkAvailable,
+-  required bool simpleAvailable,
+-  bool ownerProvider = false,
+-}) => !ownerProvider && networkAvailable && simpleAvailable;
+-
+-/// The chosen slots. A null result means the user dismissed the dialog.
+-class SubscriptionImportChoice {
+-  const SubscriptionImportChoice({required this.network, required this.simple});
+-
+-  final bool network;
+-  final bool simple;
+-}
+-
+-/// Ask only when two usable target formats exist; service routing is preserved.
+-Future<SubscriptionImportChoice?> showSubscriptionImportDialog(
+-  BuildContext context, {
+-  required bool networkAvailable,
+-  required bool simpleAvailable,
+-  bool convertibleToNetwork = false,
+-}) {
+-  return showDialog<SubscriptionImportChoice>(
+-    context: context,
+-    builder: (context) => _ImportChoicesDialog(
+-      networkAvailable: networkAvailable,
+-      simpleAvailable: simpleAvailable,
+-      convertibleToNetwork: convertibleToNetwork,
+-    ),
+-  );
+-}
+-
+-class _ImportChoicesDialog extends StatefulWidget {
+-  const _ImportChoicesDialog({
+-    required this.networkAvailable,
+-    required this.simpleAvailable,
+-    required this.convertibleToNetwork,
+-  });
+-
+-  final bool networkAvailable;
+-  final bool simpleAvailable;
+-  final bool convertibleToNetwork;
+-
+-  @override
+-  State<_ImportChoicesDialog> createState() => _ImportChoicesDialogState();
+-}
+-
+-class _ImportChoicesDialogState extends State<_ImportChoicesDialog> {
+-  late bool network = widget.networkAvailable && !widget.convertibleToNetwork;
+-  late bool simple = widget.simpleAvailable;
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final l10n = context.appLocalizations;
+-    return AlertDialog(
+-      title: Text(l10n.import),
+-      content: SizedBox(
+-        width: 400,
+-        child: SingleChildScrollView(
+-          child: Column(
+-            mainAxisSize: MainAxisSize.min,
+-            crossAxisAlignment: CrossAxisAlignment.stretch,
+-            children: [
+-              if (widget.networkAvailable)
+-                CheckboxListTile(
+-                  title: Text(l10n.formatModeNetwork),
+-                  subtitle: const Text('Mihomo'),
+-                  value: network,
+-                  onChanged: (value) =>
+-                      setState(() => network = value ?? false),
+-                ),
+-              if (widget.convertibleToNetwork)
+-                Text(l10n.subscriptionNodeConversionWarning),
+-              if (widget.simpleAvailable)
+-                CheckboxListTile(
+-                  title: Text(l10n.formatModeSimple),
+-                  subtitle: const Text('Xray / WireGuard'),
+-                  value: simple,
+-                  onChanged: (value) => setState(() => simple = value ?? false),
+-                ),
+-            ],
+-          ),
+-        ),
+-      ),
+-      actions: [
+-        TextButton(
+-          onPressed: () => Navigator.pop(context),
+-          child: Text(l10n.cancel),
+-        ),
+-        FilledButton(
+-          onPressed: network || simple
+-              ? () => Navigator.pop(
+-                  context,
+-                  SubscriptionImportChoice(network: network, simple: simple),
+-                )
+-              : null,
+-          child: Text(l10n.import),
+-        ),
+-      ],
+-    );
+-  }
+-}
+diff --git a/test/core/subscription_import_rules_test.dart b/test/core/subscription_import_rules_test.dart
+index ef263dbb..26266c86 100644
+--- a/test/core/subscription_import_rules_test.dart
++++ b/test/core/subscription_import_rules_test.dart
+@@ -48,6 +48,33 @@ void main() {
+     expect(result['rules'], ['MATCH,PORTAL']);
+   });
+ 
++  test('a generated link-list body is not an independent Network format', () {
++    const yaml = '''proxies:
++  - name: Node
++    type: vless
++    server: node.example
++    port: 443
++proxy-groups:
++  - name: PORTAL
++    type: select
++    proxies: [Node]
++rules:
++  - MATCH,PORTAL
++''';
++    const links =
++        'vless://00000000-0000-4000-8000-000000000001@node.example:443#Node';
++    expect(isPlainXrayLinkList(yaml, links), isTrue);
++    expect(
++      isPlainXrayLinkList(
++        yaml,
++        links.replaceAll('node.example', 'other.example'),
++      ),
++      isFalse,
++    );
++    expect(isPlainXrayLinkList(yaml, null), isFalse);
++    expect(isPlainXrayLinkList('$yaml\nport: 1', links), isFalse);
++  });
++
+   test('chosen rules apply without modifying the source or proxy groups', () {
+     final applied = applyImportedServiceGroups(source, {'Video'});
+     expect(applied['rules'], [
+diff --git a/test/providers/profiles_action_test.dart b/test/providers/profiles_action_test.dart
+index 83b63668..886bf9f5 100644
+--- a/test/providers/profiles_action_test.dart
++++ b/test/providers/profiles_action_test.dart
+@@ -152,6 +152,26 @@ class _MihomoOnlyImportAction extends _ReadyImportAction {
+   )).copyWith(subscriptionVariants: []);
+ }
+ 
++class _NoRulesImportAction extends _ReadyImportAction {
++  @override
++  Future<Profile> download(
++    Profile profile, {
++    bool Function()? isCurrent,
++  }) async {
++    final saved = await super.download(profile, isCurrent: isCurrent);
++    final file = await saved.file;
++    final yaml = await file.readAsString();
++    await file.writeAsString(
++      yaml.replaceFirst(
++        'rules:\n  - DOMAIN-SUFFIX,video.example,Video\n'
++            '  - DOMAIN,bank.example,Banking\n  - MATCH,Main\n',
++        '',
++      ),
++    );
++    return saved;
++  }
++}
++
+ class _OwnerImportAction extends _ReadyImportAction {
+   @override
+   Future<Profile> download(
+@@ -430,6 +450,39 @@ void main() {
+     );
+   });
+ 
++  testWidgets(
++    'subscription without network rules imports silently into Simple',
++    (tester) async {
++      container.dispose();
++      container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(TestProfiles.new),
++          profilesActionProvider.overrideWith(_NoRulesImportAction.new),
++        ],
++      );
++      globalState.container = container;
++      await pumpHost(tester);
++      late Future<Profile?> pending;
++      await tester.runAsync(() async {
++        pending = container
++            .read(profilesActionProvider.notifier)
++            .addProfileFromLink('https://sub.example.com/no-rules');
++        await Future<void>.delayed(const Duration(milliseconds: 100));
++      });
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.text('Mihomo'), findsNothing);
++      expect(find.text('Xray / WireGuard'), findsNothing);
++      final profile = await tester.runAsync(
++        () => pending.timeout(const Duration(seconds: 2)),
++      );
++      expect(profile, isNotNull);
++      expect(profile!.importedServiceGroups, isNull);
++      final slots = container.read(portalProfileSlotsProvider);
++      expect(slots.networkProfileId, isNull);
++      expect(slots.simpleProfileId, profile.id);
++    },
++  );
++
+   testWidgets('owner dual-format subscription imports without confirmation', (
+     tester,
+   ) async {
+@@ -560,55 +613,57 @@ void main() {
+     });
+   });
+ 
+-  testWidgets('mixed link list with independent YAML asks for slots only', (
+-    tester,
+-  ) async {
+-    container.dispose();
+-    container = ProviderContainer(
+-      overrides: [
+-        profilesProvider.overrideWith(TestProfiles.new),
+-        profilesActionProvider.overrideWith(_MixedLinksImportAction.new),
+-      ],
+-    );
+-    globalState.container = container;
+-    await tester.pumpWidget(
+-      UncontrolledProviderScope(
+-        container: container,
+-        child: MaterialApp(
+-          navigatorKey: globalState.navigatorKey,
+-          localizationsDelegates: const [
+-            AppLocalizations.delegate,
+-            fm.DefaultMaterialLocalizations.delegate,
+-            fm.DefaultWidgetsLocalizations.delegate,
+-          ],
+-          home: const StatusManager(child: Scaffold(body: SizedBox())),
++  testWidgets(
++    'third-party dual-format subscription silently fills both slots',
++    (tester) async {
++      container.dispose();
++      container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(TestProfiles.new),
++          profilesActionProvider.overrideWith(_MixedLinksImportAction.new),
++        ],
++      );
++      globalState.container = container;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            navigatorKey: globalState.navigatorKey,
++            localizationsDelegates: const [
++              AppLocalizations.delegate,
++              fm.DefaultMaterialLocalizations.delegate,
++              fm.DefaultWidgetsLocalizations.delegate,
++            ],
++            home: const StatusManager(child: Scaffold(body: SizedBox())),
++          ),
+         ),
+-      ),
+-    );
+-    late Future<Profile?> pending;
+-    await tester.runAsync(() async {
+-      pending = container
+-          .read(profilesActionProvider.notifier)
+-          .addProfileFromLink('https://sub.example.com/mixed');
+-      await Future<void>.delayed(const Duration(milliseconds: 100));
+-    });
+-    await tester.pump();
+-    await tester.pump(const Duration(milliseconds: 300));
+-    expect(find.text('Mihomo'), findsOneWidget);
+-    expect(find.text('Xray / WireGuard'), findsOneWidget);
+-    expect(find.text('Video'), findsNothing);
+-    await tester.tap(find.text('Simple mode'));
+-    await tester.tap(find.text('Import').last);
+-    await tester.pump();
+-    await tester.pump(const Duration(milliseconds: 350));
+-    final profile = await tester.runAsync(
+-      () => pending.timeout(const Duration(seconds: 2)),
+-    );
+-    expect(profile?.importedServiceGroups, isNull);
+-    final slots = container.read(portalProfileSlotsProvider);
+-    expect(slots.networkProfileId, profile?.id);
+-    expect(slots.simpleProfileId, isNull);
+-  });
++      );
++      late Future<Profile?> pending;
++      await tester.runAsync(() async {
++        pending = container
++            .read(profilesActionProvider.notifier)
++            .addProfileFromLink('https://sub.example.com/mixed');
++        await Future<void>.delayed(const Duration(milliseconds: 100));
++      });
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.text('Mihomo'), findsNothing);
++      expect(find.text('Xray / WireGuard'), findsNothing);
++      final profile = await tester.runAsync(
++        () => pending.timeout(const Duration(seconds: 2)),
++      );
++      expect(profile, isNotNull);
++      expect(profile!.importedServiceGroups, isNull);
++      final slots = container.read(portalProfileSlotsProvider);
++      expect(slots.networkProfileId, profile.id);
++      expect(slots.simpleProfileId, profile.id);
++      await tester.runAsync(() async {
++        final network = await (await profile.file).readAsString();
++        expect(network, contains('DOMAIN-SUFFIX,video.example,Video'));
++        expect(network, contains('DOMAIN,bank.example,Banking'));
++        expect(await profile.readXrayFormat(), contains('other.example'));
++      });
++    },
++  );
+ 
+   group('addProfileFromLink with a share link', () {
+     test('saves a file profile named after the proxy it holds', () async {
+diff --git a/test/views/profiles/import_choices_test.dart b/test/views/profiles/import_choices_test.dart
+deleted file mode 100644
+index 2f2d05ee..00000000
+--- a/test/views/profiles/import_choices_test.dart
++++ /dev/null
+@@ -1,173 +0,0 @@
+-import 'package:fl_clash/common/common.dart';
+-import 'package:fl_clash/models/models.dart';
+-import 'package:fl_clash/views/profiles/import_choices.dart';
+-import 'package:material_ui/material_ui.dart';
+-import 'package:flutter_test/flutter_test.dart';
+-import 'package:fl_clash/l10n/l10n.dart';
+-
+-void main() {
+-  test('clean single-format imports keep their routing defaults', () {
+-    expect(
+-      shouldAskSubscriptionImportChoice(
+-        networkAvailable: true,
+-        simpleAvailable: false,
+-      ),
+-      isFalse,
+-    );
+-    expect(
+-      shouldAskSubscriptionImportChoice(
+-        networkAvailable: false,
+-        simpleAvailable: true,
+-      ),
+-      isFalse,
+-    );
+-    expect(
+-      shouldAskSubscriptionImportChoice(
+-        networkAvailable: true,
+-        simpleAvailable: false,
+-      ),
+-      isFalse,
+-    );
+-  });
+-
+-  test('two usable formats require a choice', () {
+-    expect(
+-      shouldAskSubscriptionImportChoice(
+-        networkAvailable: true,
+-        simpleAvailable: true,
+-      ),
+-      isTrue,
+-    );
+-  });
+-
+-  test('converted link-list Mihomo body is not an independent format', () {
+-    const yaml = '''proxies:
+-  - name: Node
+-    type: vless
+-    server: node.example
+-    port: 443
+-proxy-groups:
+-  - name: PORTAL
+-    type: select
+-    proxies: [Node]
+-rules:
+-  - MATCH,PORTAL
+-''';
+-    const links =
+-        'vless://00000000-0000-4000-8000-000000000001@node.example:443#Node';
+-    expect(isPlainXrayLinkList(yaml, links), isTrue);
+-    expect(
+-      isPlainXrayLinkList(
+-        yaml,
+-        links.replaceAll('node.example', 'other.example'),
+-      ),
+-      isFalse,
+-    );
+-    expect(isPlainXrayLinkList(yaml, null), isFalse);
+-  });
+-
+-  test('owner panel metadata suppresses a format choice', () {
+-    const owner = ProviderHeaders({
+-      'profile-title': 'portal-connect Статус Active 177.55 GiB | 0',
+-      'profile-web-page-url': 'https://t.me/portal_connect',
+-    });
+-    expect(isOwnerSubscription(owner), isTrue);
+-    expect(
+-      shouldAskSubscriptionImportChoice(
+-        networkAvailable: true,
+-        simpleAvailable: true,
+-        ownerProvider: isOwnerSubscription(owner),
+-      ),
+-      isFalse,
+-    );
+-    expect(
+-      isOwnerSubscription(
+-        const ProviderHeaders({
+-          'profile-title': 'portal-connect Статус Active 163.76 GiB | 0',
+-          'announce': 'saved-j Portal: an active subscription',
+-        }),
+-      ),
+-      isTrue,
+-    );
+-    expect(
+-      isOwnerSubscription(
+-        const ProviderHeaders({'profile-title': 'portal-connect clone'}),
+-      ),
+-      isFalse,
+-    );
+-  });
+-
+-  testWidgets('navigator context opens choices with Portal localizations', (
+-    tester,
+-  ) async {
+-    final navigatorKey = GlobalKey<NavigatorState>();
+-    await tester.pumpWidget(
+-      MaterialApp(
+-        navigatorKey: navigatorKey,
+-        localizationsDelegates: const [
+-          AppLocalizations.delegate,
+-          AppUiLocalizations.delegate,
+-          ...GlobalMaterialLocalizations.delegates,
+-        ],
+-        supportedLocales: AppLocalizations.delegate.supportedLocales,
+-        home: const Scaffold(body: SizedBox.shrink()),
+-      ),
+-    );
+-    await tester.pumpAndSettle();
+-
+-    final future = showSubscriptionImportDialog(
+-      navigatorKey.currentContext!,
+-      networkAvailable: true,
+-      simpleAvailable: true,
+-    );
+-    await tester.pumpAndSettle();
+-    expect(find.text('Mihomo'), findsOneWidget);
+-    expect(find.text('Xray / WireGuard'), findsOneWidget);
+-    await tester.tap(find.text('Import').last);
+-    await tester.pumpAndSettle();
+-    final choice = await future;
+-    expect(choice?.network, isTrue);
+-    expect(choice?.simple, isTrue);
+-    expect(tester.takeException(), isNull);
+-  });
+-
+-  testWidgets('ambiguous import asks for slots but keeps service rules', (
+-    tester,
+-  ) async {
+-    SubscriptionImportChoice? result;
+-    await tester.pumpWidget(
+-      MaterialApp(
+-        localizationsDelegates: const [
+-          AppLocalizations.delegate,
+-          DefaultMaterialLocalizations.delegate,
+-          DefaultWidgetsLocalizations.delegate,
+-        ],
+-        home: Scaffold(
+-          body: Builder(
+-            builder: (context) => TextButton(
+-              onPressed: () async {
+-                result = await showSubscriptionImportDialog(
+-                  context,
+-                  networkAvailable: true,
+-                  simpleAvailable: true,
+-                );
+-              },
+-              child: const Text('Open'),
+-            ),
+-          ),
+-        ),
+-      ),
+-    );
+-    await tester.tap(find.text('Open'));
+-    await tester.pumpAndSettle();
+-    expect(find.text('Mihomo'), findsOneWidget);
+-    expect(find.text('Xray / WireGuard'), findsOneWidget);
+-    expect(find.text('Video'), findsNothing);
+-    expect(find.text('Banking'), findsNothing);
+-    await tester.tap(find.text('Simple mode'));
+-    await tester.tap(find.text('Import').last);
+-    await tester.pumpAndSettle();
+-    expect(result?.network, isTrue);
+-    expect(result?.simple, isFalse);
+-  });
+-}

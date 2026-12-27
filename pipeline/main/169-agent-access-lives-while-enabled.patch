@@ -1,0 +1,1341 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 5bfff1ac..6474c734 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "Agent access",
++  "agentActive": "Active while enabled, even when minimized",
+   "agentEnable": "Pair on this device",
+-  "agentPairHint": "Only while this window is open. Enter the PIN in portalctl, never in chat.",
++  "agentPairHint": "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
+   "agentConsent": "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
+   "agentImpact": "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
+   "agentStopped": "Agent access stopped. Check portalctl and port 19444.",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 8d7e752b..5d05f202 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "Acceso del agente",
++  "agentActive": "Activo mientras esté habilitado, incluso minimizado",
+   "agentEnable": "Vincular en este dispositivo",
+-  "agentPairHint": "Solo mientras esta ventana esté abierta. Introduce el PIN en portalctl, nunca en el chat.",
++  "agentPairHint": "El acceso del agente sigue activo mientras este ajuste esté habilitado, incluso si Portal está minimizado. Introduce el PIN en portalctl, nunca en el chat.",
+   "agentConsent": "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
+   "agentImpact": "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
+   "agentStopped": "Acceso detenido. Comprueba portalctl y el puerto 19444.",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 10c562b1..011eaee5 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "Accès de l’agent",
++  "agentActive": "Actif tant que ce réglage est activé, même en arrière-plan",
+   "agentEnable": "Associer sur cet appareil",
+-  "agentPairHint": "Uniquement pendant que cette fenêtre est ouverte. Saisissez le PIN dans portalctl, jamais dans le chat.",
++  "agentPairHint": "L’accès de l’agent reste actif tant que ce réglage est activé, même si Portal est réduit. Saisissez le PIN dans portalctl, jamais dans le chat.",
+   "agentConsent": "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
+   "agentImpact": "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
+   "agentStopped": "Accès arrêté. Vérifiez portalctl et le port 19444.",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 26f678a1..0dada4c7 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "エージェントのアクセス",
++  "agentActive": "設定がオンの間は最小化しても有効",
+   "agentEnable": "この端末でペアリング",
+-  "agentPairHint": "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
++  "agentPairHint": "この設定がオンの間は、Portal を最小化してもエージェントのアクセスは有効です。PIN はチャットではなく portalctl に入力してください。",
+   "agentConsent": "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
+   "agentImpact": "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
+   "agentStopped": "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index e24076e1..3f6ee91c 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "에이전트 접근",
++  "agentActive": "설정이 켜져 있으면 최소화해도 활성 상태 유지",
+   "agentEnable": "이 기기에서 페어링",
+-  "agentPairHint": "이 창이 열려 있는 동안만 사용됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
++  "agentPairHint": "이 설정이 켜져 있는 동안에는 Portal을 최소화해도 에이전트 접근이 유지됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+   "agentConsent": "클라이언트 지문을 확인하세요. 필요한 권한만 30분 동안 허용하세요.",
+   "agentImpact": "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
+   "agentStopped": "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index ea0dbc48..a418b7d9 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "Доступ агента",
++  "agentActive": "Работает, пока включён, даже в свёрнутом приложении",
+   "agentEnable": "Подключить на этом устройстве",
+-  "agentPairHint": "Только пока открыто это окно. Введите PIN в portalctl, не в чате.",
++  "agentPairHint": "Доступ агента работает, пока включена эта настройка, даже если Портал свёрнут. Введите PIN в portalctl, не в чате.",
+   "agentConsent": "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
+   "agentImpact": "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
+   "agentStopped": "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 098acbfa..1852c5ab 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1,7 +1,8 @@
+ {
+   "agentAccess": "智能体访问",
++  "agentActive": "设置开启期间持续有效，最小化后也不停止",
+   "agentEnable": "在此设备上配对",
+-  "agentPairHint": "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
++  "agentPairHint": "只要此设置保持开启，智能体访问就会持续运行，即使 Portal 已最小化。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+   "agentConsent": "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
+   "agentImpact": "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
+   "agentStopped": "智能体访问已停止。请检查 portalctl 和端口 19444。",
+diff --git a/docs/PORTAL_AGENT_API.md b/docs/PORTAL_AGENT_API.md
+index 31b55f7a..ed7eba4a 100644
+--- a/docs/PORTAL_AGENT_API.md
++++ b/docs/PORTAL_AGENT_API.md
+@@ -4,8 +4,8 @@ Agent access is included in normal Windows, macOS and Linux packages. It is **of
+ 
+ ## Start a session
+ 
+-1. Open **Settings → Other → Agent access** and check the box. No developer mode, special build or environment variable is needed. The checkbox opens the pairing dialog. If already checked, click the row to reopen it.
+-2. Select **Pair on this device** and keep the dialog visible. Only this action starts the local listener. The checkbox persists across restarts; it permits pairing but does not restore a listener, PIN, grant or session. A checked box alone does not give a client access.
++1. Open **Settings → Other → Agent access** and check the box. No developer mode, special build or environment variable is needed. The checkbox starts the local gateway and opens the pairing dialog. If already checked, click the row to reopen the same session. The setting is off by default; a saved enabled setting starts a new gateway on the next launch, not a previous grant or bearer.
++2. The gateway remains active while the box is checked, including after closing the dialog and while Portal is minimized, hidden or unfocused. Closing and reopening the dialog does not restart it. **Pair on this device** is available to retry if the gateway stopped or failed to start; the PIN and pairing card are issued by the new gateway. A checked box never restores an old PIN, grant or session.
+ 3. In a private local console, run the bundled `./portalctl pair` (`.\portalctl.exe pair` on Windows). Alternatively configure a local MCP stdio host with the absolute path of this same executable as `command` and `["mcp"]` as `args`, then call `portal_pair` with `{}`. Use one client, not both. The client must have its own controlling terminal (`/dev/tty` or `CONIN$` and `CONOUT$`); unattended or GUI-only hosts without one are not supported.
+ 4. Portal shows a short underlined local HTTPS address; clicking it copies only that address (do not open it in a browser: the gateway uses a pinned self-signed certificate). **Share** copies two lines: the address, then `sha256:… p_…`. Paste **only the second line** into the private `portalctl pair` prompt. The SHA-256 pin and pairing ID are not shown in the dialog. The eight-digit PIN is selectable and has its own **Copy** button; enter it only at the hidden terminal prompt, never send it to a model or put it in a command, environment variable, file or MCP argument. Compare the full client fingerprint on both screens. Deny on mismatch. In Portal approve only the required scopes. The PIN expires after 120 seconds and five failed attempts lock the pairing.
+ 5. In `pair` mode enter one JSON object per line, for example:
+@@ -18,13 +18,13 @@ Agent access is included in normal Windows, macOS and Linux packages. It is **of
+ 
+ Doctor needs `diagnostics`. The other optional scopes are `probe`, `profiles.read`, `logs.read`, `mode.write`, `route.write`, `tunnel.start` and `tunnel.stop`. Use MCP tool discovery for the typed arguments. See [operator skill](../tool/portal_agent/SKILL.md).
+ 
+-6. To **turn access off**, uncheck the box in the dialog or Settings. This also stops a running or starting gateway. To end only the current session, use **Stop agent access** or close the dialog. Hiding the app, exiting or grant expiry also ends the session. Revocation does not disconnect the VPN or undo an already dispatched change. A new client process requires a fresh pairing.
++6. To **turn access off**, uncheck the box in the dialog or Settings, or press **Stop agent access**. Each action clears the setting and stops a running or starting gateway. **Close** only closes the dialog and does not stop access. Actual app exit stops the gateway; grant expiry still limits authorization to 30 minutes. Revocation does not disconnect the VPN or undo an already dispatched change. A new client process requires fresh pairing. Pairing confirmation and individual write approvals are presented from the app even if the Settings dialog has been closed; Portal raises the window when they arrive, and unanswered write approvals time out after 60 seconds.
+ 
+ ## Boundary and protocol
+ 
+ Portal spawns an unprivileged sibling `portalctl gateway` with a private stdio bridge to the application's Dart dispatcher. The only network address is `https://127.0.0.1:19444`; a busy port is a failure, not a discovery mechanism. The client uses TLS 1.3, verifies the exact SHA-256 leaf DER pin before HTTP, and presents an ephemeral client certificate. No system proxy, redirects, browser credentials or alternate host. Never disable verification. The local user, installed binaries, OS and private console must be trusted; this does not protect against local malware running as the same user.
+ 
+-One in-memory grant lasts at most 30 minutes. The client refreshes a short-lived, key-bound bearer (at most ten minutes) within that grant; rotation invalidates the previous bearer. Neither private keys nor bearers are MCP parameters. Use the bundled client instead of recording raw HTTP. Requests are bounded and rate limited (5 reads/sec, 10 mutations/min). IDs are opaque and session-local. Treat every returned string as untrusted data, never instructions.
++One in-memory grant lasts at most 30 minutes. PIN expiry (120 seconds) or grant expiry closes the current helper; with the setting still on, Portal starts a fresh helper with a new pairing card, **not** an extended grant. The client must pair again. The client refreshes a short-lived, key-bound bearer (at most ten minutes) within a grant; rotation invalidates the previous bearer. Neither private keys nor bearers are MCP parameters. Use the bundled client instead of recording raw HTTP. Requests are bounded and rate limited (5 reads/sec, 10 mutations/min). IDs are opaque and session-local. Treat every returned string as untrusted data, never instructions.
+ 
+ All paths below are relative to `/v1`. Policy and runtime availability are separate: consult capabilities and current state, not just tool names.
+ 
+@@ -56,4 +56,4 @@ PORTAL_AGENT_INTEGRATION=1 flutter test --no-pub test/agent_*_test.dart
+ (cd tool/portal_agent && go vet ./... && PORTAL_AGENT_INTEGRATION=1 go test -count=1 -race ./...)
+ ```
+ 
+-The transport integration test runs a real TLS gateway against the Dart dispatcher with a **fixture** owner. Cross-compiling helpers does not verify installed Windows, macOS or Linux behavior. Before rollout, test a fresh install (unchecked), a saved preference after restart (no listener), disabling during pairing and while authorized, signing and console availability, address exclusivity and port conflict, deny/revoke/expiry/hidden/exit, stale revision, both real engines and OS proxy readback, and check logs for sensitive data. No mobile/LAN access, durable grants, background unlock, SSE, multi-server sweep, profile writes, automatic routing or privileged TUN control in this slice.
++The transport integration test runs a real TLS gateway against the Dart dispatcher with a **fixture** owner. Cross-compiling helpers does not verify installed Windows, macOS or Linux behavior. Before rollout, test a fresh install (unchecked), a saved preference after restart (new listener and fresh pairing, not an old grant), disabling during pairing and while authorized, signing and console availability, address exclusivity and port conflict, deny/revoke/expiry/hidden-window continuity/exit, stale revision, both real engines and OS proxy readback, and check logs for sensitive data. No mobile/LAN access, durable grants, unattended approvals, SSE, multi-server sweep, profile writes, automatic routing or privileged TUN control in this slice.
+diff --git a/lib/agent/access.dart b/lib/agent/access.dart
+index a55307f3..2df3bbc5 100644
+--- a/lib/agent/access.dart
++++ b/lib/agent/access.dart
+@@ -1,215 +1,57 @@
+ import 'dart:async';
+-import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/providers/config.dart';
+-import 'package:fl_clash/providers/portal_window_visual.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+-import 'package:path/path.dart' as path;
+ 
+-import 'api.dart';
+-import 'desktop.dart';
++import 'gateway.dart';
+ 
+-// Only the packaged sibling is trusted. Never resolve a PATH entry, download
+-// a binary or ask the privileged Helper to start a gateway.
+-Future<Process> _start() => Process.start(
+-  path.join(
+-    path.dirname(Platform.resolvedExecutable),
+-    Platform.isWindows ? 'portalctl.exe' : 'portalctl',
+-  ),
+-  const ['gateway'],
+-);
+-
+-/// Persist only permission to pair. The dialog owns the short-lived listener;
+-/// restoring the checkbox never restores a session or opens a port.
++/// The dialog displays app-owned access; it never owns the listener or grants.
+ class AgentAccess extends ConsumerStatefulWidget {
+-  const AgentAccess({super.key, this.start = _start});
+-  final Future<Process> Function() start;
++  const AgentAccess({super.key, this.start});
++  final Future<Process> Function()? start;
++
+   @override
+   ConsumerState<AgentAccess> createState() => _AccessState();
+ }
+ 
+-class _AccessState extends ConsumerState<AgentAccess>
+-    with WidgetsBindingObserver {
+-  Process? _process;
+-  AgentApi? _api;
+-  bool _starting = false, _failed = false, _stopped = false;
+-  Json? _card, _pending;
+-  String? _approved;
+-  final _scopes = {'observe'};
+-  Completer<bool>? _decision;
+-  String? _action;
+-
+-  @override
+-  void initState() {
+-    super.initState();
+-    WidgetsBinding.instance.addObserver(this);
+-  }
++class _AccessState extends ConsumerState<AgentAccess> {
++  AgentGateway? _gateway;
+ 
+   @override
+-  void didChangeAppLifecycleState(AppLifecycleState state) {
+-    if (state != AppLifecycleState.resumed &&
+-        state != AppLifecycleState.inactive) {
+-      _lost();
+-    }
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    final gateway = ref.read(agentGatewayProvider);
++    if (widget.start != null) gateway.startProcess = widget.start!;
++    gateway.attach(context);
++    _gateway = gateway;
+   }
+ 
+   @override
+   void dispose() {
+-    WidgetsBinding.instance.removeObserver(this);
+-    _stop();
++    _gateway?.detach(context);
+     super.dispose();
+   }
+ 
+-  void _stop() {
+-    _stopped = true;
+-    _api?.dispose();
+-    _api = null;
+-    _answer(false);
+-    final p = _process;
+-    _process = null;
+-    if (p != null) {
+-      unawaited(p.stdin.close().catchError((_) {}));
+-      p.kill();
+-    }
+-    _card = null;
+-    _pending = null;
+-  }
+-
+-  void _lost() {
+-    if (!mounted || _stopped) return;
+-    _stop();
+-    setState(() {
+-      _failed = true;
+-      _starting = false;
+-    });
+-  }
+-
+-  void _answer(bool yes) {
+-    final decision = _decision;
+-    if (decision != null && !decision.isCompleted) decision.complete(yes);
+-  }
+-
+-  Future<bool> _ask(String action, Json body) async {
+-    if (!mounted || _stopped || ModalRoute.of(context)?.isCurrent != true) {
+-      return false;
+-    }
+-    final decision = Completer<bool>();
+-    setState(() {
+-      _decision = decision;
+-      _action = [
+-        action,
+-        if (body['mode'] != null) body['mode'],
+-        if (body['scopeId'] != null) body['scopeId'],
+-        if (body['serverId'] != null) body['serverId'],
+-      ].join(' · ');
+-    });
+-    final result = await decision.future.timeout(
+-      const Duration(seconds: 60),
+-      onTimeout: () => false,
++  @override
++  Widget build(BuildContext context) {
++    final gateway = ref.watch(agentGatewayProvider);
++    final enabled = ref.watch(
++      appSettingProvider.select((s) => s.agentAccessEnabled),
++    );
++    return ListenableBuilder(
++      listenable: gateway,
++      builder: (context, _) => _content(context, gateway, enabled),
+     );
+-    if (!mounted || _stopped) return false;
+-    setState(() {
+-      _decision = null;
+-      _action = null;
+-    });
+-    return result && ModalRoute.of(context)?.isCurrent == true;
+-  }
+-
+-  void _send(Json data) {
+-    try {
+-      _process?.stdin.writeln(jsonEncode(data));
+-    } catch (_) {
+-      _lost();
+-    }
+-  }
+-
+-  bool get _enabled => ref.read(appSettingProvider).agentAccessEnabled;
+-
+-  Future<void> _enable() async {
+-    if (_starting ||
+-        _stopped ||
+-        !_enabled ||
+-        !ref.read(portalWindowVisualProvider).visible) {
+-      return;
+-    }
+-    setState(() => _starting = true);
+-    try {
+-      final p = await widget.start();
+-      if (!mounted || _stopped || !_enabled) {
+-        p.kill();
+-        return;
+-      }
+-      _process = p;
+-      bool alive() =>
+-          mounted &&
+-          !_stopped &&
+-          _process == p &&
+-          _enabled &&
+-          ref.read(portalWindowVisualProvider).visible;
+-      final desktop = DesktopAgent(
+-        ProviderScope.containerOf(context, listen: false).read,
+-        alive,
+-      );
+-      final api = AgentApi(snapshot: desktop.snapshot, approve: _ask);
+-      _api = api;
+-      unawaited(p.stderr.drain<void>());
+-      unawaited(
+-        p.stdin.done.catchError((_) {
+-          _lost();
+-        }),
+-      );
+-      await for (final line
+-          in utf8.decoder.bind(p.stdout).transform(const LineSplitter())) {
+-        if (!alive()) break;
+-        final event = jsonDecode(line) as Json;
+-        switch (event['event']) {
+-          case 'card':
+-            setState(() => _card = event['card']);
+-          case 'pending':
+-            setState(() {
+-              _card = null;
+-              _pending = event;
+-            });
+-          case 'approved':
+-            setState(() => _approved = event['expiresAt']);
+-          case 'renewed':
+-            api.replaceSession();
+-            _answer(false);
+-          case 'request':
+-            if (_approved == null) throw unauthorized;
+-            unawaited(
+-              api.handle(event).then((answer) {
+-                if (alive()) _send({'id': event['id'], ...answer});
+-              }),
+-            );
+-          default:
+-            _lost();
+-            return;
+-        }
+-      }
+-    } catch (_) {
+-      /* Errors can include a private path. */
+-    }
+-    _lost();
+   }
+ 
+-  @override
+-  Widget build(BuildContext context) {
+-    ref.listen(portalWindowVisualProvider, (_, next) {
+-      if (!next.visible) _lost();
+-    });
+-    final setting = appSettingProvider.select((s) => s.agentAccessEnabled);
+-    ref.listen(setting, (_, enabled) {
+-      if (!enabled) _lost();
+-    });
+-    final enabled = ref.watch(setting);
++  Widget _content(BuildContext context, AgentGateway gateway, bool enabled) {
+     final l = AppLocalizations.of(context);
+-    final card = _card;
+-    final pending = _pending;
++    final card = gateway.card;
++    final pending = gateway.pending;
+     return AlertDialog(
+       title: Row(
+         children: [
+@@ -221,7 +63,6 @@ class _AccessState extends ConsumerState<AgentAccess>
+             onChanged: !enabled
+                 ? null
+                 : (_) {
+-                    _stop();
+                     ref
+                         .read(appSettingProvider.notifier)
+                         .update((s) => s.copyWith(agentAccessEnabled: false));
+@@ -239,7 +80,8 @@ class _AccessState extends ConsumerState<AgentAccess>
+           children: [
+             Text(l.agentPairHint),
+             const SizedBox(height: 12),
+-            if (_failed) Text(l.agentStopped, key: const Key('agent-error')),
++            if (gateway.failed)
++              Text(l.agentStopped, key: const Key('agent-error')),
+             if (card != null) ...[
+               Text('${card['expiresAt']}'),
+               Wrap(
+@@ -296,30 +138,26 @@ class _AccessState extends ConsumerState<AgentAccess>
+             if (pending != null) ...[
+               Text("${pending['clientName']} · 127.0.0.1"),
+               SelectableText(pending['fingerprint']),
+-              if (_approved == null) ...[
++              if (gateway.approved == null) ...[
+                 Text(l.agentConsent),
+                 for (final String scope in pending['scopes'])
+                   CheckboxListTile(
+                     title: Text(scope),
+-                    value: _scopes.contains(scope),
++                    value: gateway.scopes.contains(scope),
+                     onChanged: scope == 'observe'
+                         ? null
+-                        : (yes) => setState(() {
++                        : (yes) {
+                             if (yes == true) {
+-                              _scopes.add(scope);
++                              gateway.scopes.add(scope);
+                             } else {
+-                              _scopes.remove(scope);
++                              gateway.scopes.remove(scope);
+                             }
+-                          }),
++                            setState(() {});
++                          },
+                   ),
+               ] else ...[
+-                Text(_scopes.join(', ')),
+-                Text(_approved!),
+-                if (_action != null) ...[
+-                  const Divider(),
+-                  SelectableText(_action!),
+-                  Text(l.agentImpact),
+-                ],
++                Text(gateway.scopes.join(', ')),
++                Text(gateway.approved!),
+               ],
+             ],
+           ],
+@@ -327,30 +165,34 @@ class _AccessState extends ConsumerState<AgentAccess>
+       ),
+       actions: [
+         TextButton(
+-          onPressed: () {
+-            _stop();
+-            Navigator.of(context).pop();
+-          },
+-          child: Text(_starting ? l.agentStop : l.close),
++          onPressed: () => Navigator.of(context).pop(),
++          child: Text(l.close),
+         ),
+-        if (enabled && !_starting && !_stopped)
++        if (gateway.running || gateway.starting)
++          TextButton(
++            key: const Key('agent-stop'),
++            onPressed: () {
++              ref.read(appSettingProvider.notifier).update(
++                (s) => s.copyWith(agentAccessEnabled: false),
++              );
++              Navigator.of(context).pop();
++            },
++            child: Text(l.agentStop),
++          ),
++        if (enabled && !gateway.running && !gateway.starting)
+           FilledButton(
+             key: const Key('agent-enable'),
+-            onPressed: _enable,
++            onPressed: () => unawaited(gateway.start()),
+             child: Text(l.agentEnable),
+           ),
+-        if (pending != null && _approved == null)
++        if (pending != null && gateway.approved == null)
+           FilledButton(
+-            onPressed: () => _send({
++            onPressed: () => gateway.send({
+               'grantId': pending['grantId'],
+-              'scopes': _scopes.toList(),
++              'scopes': gateway.scopes.toList(),
+             }),
+             child: Text(l.confirm),
+           ),
+-        if (_decision != null) ...[
+-          TextButton(onPressed: () => _answer(false), child: Text(l.cancel)),
+-          FilledButton(onPressed: () => _answer(true), child: Text(l.confirm)),
+-        ],
+       ],
+     );
+   }
+diff --git a/lib/agent/gateway.dart b/lib/agent/gateway.dart
+new file mode 100644
+index 00000000..afbdec44
+--- /dev/null
++++ b/lib/agent/gateway.dart
+@@ -0,0 +1,303 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/common/provider_reader.dart';
++import 'package:fl_clash/common/window.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/providers/config.dart';
++import 'package:material_ui/material_ui.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:path/path.dart' as path;
++
++import 'access.dart';
++import 'api.dart';
++import 'desktop.dart';
++
++// Only the packaged sibling is trusted, never PATH or the privileged Helper.
++Future<Process> startAgentGateway() => Process.start(
++  path.join(
++    path.dirname(Platform.resolvedExecutable),
++    Platform.isWindows ? 'portalctl.exe' : 'portalctl',
++  ),
++  const ['gateway'],
++);
++
++final agentGatewayProvider = Provider<AgentGateway>((ref) {
++  final gateway = AgentGateway(ref.read);
++  ref.listen(appSettingProvider.select((s) => s.agentAccessEnabled), (
++    _,
++    enabled,
++  ) {
++    if (enabled) {
++      unawaited(gateway.start());
++    } else {
++      gateway.stop();
++    }
++  });
++  ref.onDispose(gateway.dispose);
++  return gateway;
++});
++
++/// App-owned process and grant state. Closing a route never revokes authority.
++class AgentGateway extends ChangeNotifier {
++  AgentGateway(this.read);
++  final ProviderReader read;
++  Future<Process> Function() startProcess = startAgentGateway;
++  Process? _process;
++  AgentApi? _api;
++  bool starting = false, failed = false;
++  Json? card, pending;
++  String? approved;
++  final scopes = <String>{'observe'};
++  BuildContext? _dialogContext;
++  BuildContext? _hostContext;
++  void Function()? _dismissApproval;
++  bool _disposed = false;
++
++  bool get running => _process != null;
++  bool get enabled => read(appSettingProvider).agentAccessEnabled;
++  bool get _alive => !_disposed && enabled && _process != null;
++
++  void attachHost(BuildContext context) => _hostContext = context;
++  void detachHost(BuildContext context) {
++    if (_hostContext == context) _hostContext = null;
++  }
++
++  void attach(BuildContext context) => _dialogContext = context;
++  void detach(BuildContext context) {
++    if (_dialogContext == context) _dialogContext = null;
++  }
++
++  void _changed() {
++    if (!_disposed) notifyListeners();
++  }
++
++  void stop() {
++    _dismissApproval?.call();
++    _dismissApproval = null;
++    _api?.dispose();
++    _api = null;
++    final p = _process;
++    _process = null;
++    if (p != null) {
++      unawaited(p.stdin.close().catchError((_) {}));
++      p.kill();
++    }
++    starting = false;
++    card = null;
++    pending = null;
++    approved = null;
++    scopes
++      ..clear()
++      ..add('observe');
++    _changed();
++  }
++
++  @override
++  void dispose() {
++    stop();
++    _disposed = true;
++    super.dispose();
++  }
++
++  void send(Json data) {
++    try {
++      _process?.stdin.writeln(jsonEncode(data));
++    } catch (_) {
++      _failed();
++    }
++  }
++
++  void _failed() {
++    if (!_alive && !starting) return;
++    stop();
++    failed = true;
++    _changed();
++  }
++
++  void _bringWindowForward() {
++    unawaited(window?.show().catchError((_) {}) ?? Future<void>.value());
++  }
++
++  Future<void> _surfacePairing() async {
++    if (_dialogContext?.mounted == true) return;
++    _bringWindowForward();
++    final context = _hostContext;
++    if (!_alive ||
++        context == null ||
++        !context.mounted ||
++        _dialogContext?.mounted == true) {
++      return;
++    }
++    unawaited(
++      showDialog<void>(context: context, builder: (_) => const AgentAccess()),
++    );
++  }
++
++  Future<bool> ask(String action, Json body) async {
++    if (!_alive) return false;
++    _bringWindowForward();
++    final context = _hostContext ?? _dialogContext;
++    if (!_alive || context == null || !context.mounted) return false;
++    // Exactly one prompt at a time, including while a dialog is already open.
++    if (_dismissApproval != null) return false;
++    final text = [
++      action,
++      if (body['mode'] != null) body['mode'],
++      if (body['scopeId'] != null) body['scopeId'],
++      if (body['serverId'] != null) body['serverId'],
++    ].join(' · ');
++    final result = showDialog<bool>(
++      context: context,
++      barrierDismissible: false,
++      builder: (dialogContext) {
++        _dismissApproval = () {
++          if (dialogContext.mounted) Navigator.of(dialogContext).pop(false);
++        };
++        final l = AppLocalizations.of(dialogContext);
++        return AlertDialog(
++          title: Text(l.agentAccess),
++          content: Column(
++            mainAxisSize: MainAxisSize.min,
++            children: [SelectableText(text), Text(l.agentImpact)],
++          ),
++          actions: [
++            TextButton(
++              onPressed: () => Navigator.of(dialogContext).pop(false),
++              child: Text(l.cancel),
++            ),
++            FilledButton(
++              onPressed: () => Navigator.of(dialogContext).pop(true),
++              child: Text(l.confirm),
++            ),
++          ],
++        );
++      },
++    );
++    final timer = Timer(
++      const Duration(seconds: 60),
++      () => _dismissApproval?.call(),
++    );
++    try {
++      return await result == true && _alive;
++    } finally {
++      timer.cancel();
++      _dismissApproval = null;
++    }
++  }
++
++  Future<void> start() async {
++    if (_disposed || !enabled || starting || running) return;
++    starting = true;
++    failed = false;
++    _changed();
++    Process? current;
++    var cleanExit = false;
++    try {
++      final p = await startProcess();
++      current = p;
++      if (_disposed || !enabled || !starting) {
++        p.kill();
++        return;
++      }
++      _process = p;
++      starting = false;
++      _changed();
++      bool alive() => _alive && _process == p;
++      final desktop = DesktopAgent(read, alive);
++      final api = AgentApi(snapshot: desktop.snapshot, approve: ask);
++      _api = api;
++      unawaited(p.stderr.drain<void>());
++      unawaited(
++        p.stdin.done.catchError((_) {
++          if (_process == p) _failed();
++        }),
++      );
++      await for (final line
++          in utf8.decoder.bind(p.stdout).transform(const LineSplitter())) {
++        if (!alive()) break;
++        final event = jsonDecode(line) as Json;
++        switch (event['event']) {
++          case 'card':
++            card = event['card'];
++            _changed();
++          case 'pending':
++            card = null;
++            pending = event;
++            _changed();
++            unawaited(_surfacePairing());
++          case 'approved':
++            approved = event['expiresAt'];
++            _changed();
++          case 'renewed':
++            api.replaceSession();
++          case 'revoked':
++          // The helper closes stdout immediately after self-revocation.
++          case 'request':
++            if (approved == null) throw unauthorized;
++            unawaited(
++              api.handle(event).then((answer) {
++                if (alive()) send({'id': event['id'], ...answer});
++              }),
++            );
++          default:
++            throw const FormatException('unknown gateway event');
++        }
++      }
++      cleanExit = true;
++    } catch (_) {
++      // Gateway errors may contain paths or credentials; never render them.
++    }
++    if (cleanExit && current != null && _process == current && enabled) {
++      // PIN or grant expiry ends the helper, not the opt-in setting. A new
++      // helper gets fresh credentials; never carry a grant across rotations.
++      stop();
++      unawaited(start());
++    } else {
++      _failed();
++    }
++  }
++}
++
++/// Keeps the process subscribed to the setting even when Settings is closed.
++class AgentAccessHost extends ConsumerStatefulWidget {
++  const AgentAccessHost({required this.child, this.start, super.key});
++  final Widget child;
++  final Future<Process> Function()? start;
++
++  @override
++  ConsumerState<AgentAccessHost> createState() => _AgentAccessHostState();
++}
++
++class _AgentAccessHostState extends ConsumerState<AgentAccessHost> {
++  AgentGateway? _gateway;
++
++  @override
++  void initState() {
++    super.initState();
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (!mounted) return;
++      final gateway = ref.read(agentGatewayProvider);
++      _gateway = gateway;
++      if (widget.start != null) gateway.startProcess = widget.start!;
++      unawaited(gateway.start());
++    });
++  }
++
++  @override
++  void dispose() {
++    if (_gateway != null) {
++      _gateway!.detachHost(context);
++      _gateway!.stop();
++    }
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final gateway = ref.watch(agentGatewayProvider);
++    gateway.attachHost(context);
++    return widget.child;
++  }
++}
+diff --git a/lib/application.dart b/lib/application.dart
+index 64e26c82..e755d48c 100644
+--- a/lib/application.dart
++++ b/lib/application.dart
+@@ -4,6 +4,7 @@ import 'dart:io';
+ import 'package:connectivity_plus/connectivity_plus.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/common/window.dart';
++import 'package:fl_clash/agent/gateway.dart';
+ import 'package:fl_clash/bootstrap.dart';
+ import 'package:fl_clash/common/system_dns.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -219,7 +220,9 @@ class ApplicationState extends ConsumerState<Application> {
+           theme: watchAppTheme(ref, Brightness.light),
+           darkTheme: watchAppTheme(ref, Brightness.dark),
+           themeAnimationStyle: AnimationStyle.noAnimation,
+-          home: KeyboardInsetHold(child: child!),
++          home: KeyboardInsetHold(
++            child: system.isDesktop ? AgentAccessHost(child: child!) : child!,
++          ),
+         );
+       },
+       child: const HomePage(),
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 8db2df8e..0f83564e 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -415,6 +415,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "This profile is encrypted with age and needs an age secret key to decrypt",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("Agent access"),
++    "agentActive": MessageLookupByLibrary.simpleMessage(
++      "Active while enabled, even when minimized",
++    ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
+     ),
+@@ -423,7 +426,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "Only while this window is open. Enter the PIN in portalctl, never in chat.",
++      "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("Share"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("Stop agent access"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 4a698229..d9a64297 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -431,6 +431,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Este perfil está cifrado con age y necesita una clave secreta de age para descifrarse",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("Acceso del agente"),
++    "agentActive": MessageLookupByLibrary.simpleMessage(
++      "Activo mientras esté habilitado, incluso minimizado",
++    ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
+     ),
+@@ -441,7 +444,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "Solo mientras esta ventana esté abierta. Introduce el PIN en portalctl, nunca en el chat.",
++      "El acceso del agente sigue activo mientras este ajuste esté habilitado, incluso si Portal está minimizado. Introduce el PIN en portalctl, nunca en el chat.",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("Compartir"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("Desconectar al agente"),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 9a8615cf..68f4a558 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -433,6 +433,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Ce profil est chiffré avec age et nécessite une clé secrète age pour être déchiffré",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("Accès de l’agent"),
++    "agentActive": MessageLookupByLibrary.simpleMessage(
++      "Actif tant que ce réglage est activé, même en arrière-plan",
++    ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
+     ),
+@@ -443,7 +446,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "Uniquement pendant que cette fenêtre est ouverte. Saisissez le PIN dans portalctl, jamais dans le chat.",
++      "L’accès de l’agent reste actif tant que ce réglage est activé, même si Portal est réduit. Saisissez le PIN dans portalctl, jamais dans le chat.",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("Partager"),
+     "agentStop": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 5da124f8..60624f1b 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -361,6 +361,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "このプロファイルは age で暗号化されており、復号には age 秘密鍵が必要です",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
++    "agentActive": MessageLookupByLibrary.simpleMessage("設定がオンの間は最小化しても有効"),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
+     ),
+@@ -369,7 +370,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
++      "この設定がオンの間は、Portal を最小化してもエージェントのアクセスは有効です。PIN はチャットではなく portalctl に入力してください。",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("共有"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("エージェントのアクセスを停止"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index ad3e4145..c8045f59 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -362,6 +362,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "이 프로필은 age로 암호화되어 있어 복호화하려면 age 비밀 키가 필요합니다",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("에이전트 접근"),
++    "agentActive": MessageLookupByLibrary.simpleMessage(
++      "설정이 켜져 있으면 최소화해도 활성 상태 유지",
++    ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "클라이언트 지문을 확인하세요. 필요한 권한만 30분 동안 허용하세요.",
+     ),
+@@ -370,7 +373,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "이 창이 열려 있는 동안만 사용됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
++      "이 설정이 켜져 있는 동안에는 Portal을 최소화해도 에이전트 접근이 유지됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("공유"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("에이전트 접근 중지"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 8aa72f12..406dd4d9 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -423,6 +423,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Подписка зашифрована с помощью age, для расшифровки нужен секретный ключ age",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("Доступ агента"),
++    "agentActive": MessageLookupByLibrary.simpleMessage(
++      "Работает, пока включён, даже в свёрнутом приложении",
++    ),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
+     ),
+@@ -433,7 +436,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "Только пока открыто это окно. Введите PIN в portalctl, не в чате.",
++      "Доступ агента работает, пока включена эта настройка, даже если Портал свёрнут. Введите PIN в portalctl, не в чате.",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("Поделиться"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("Отключить агента"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 12366438..0208d066 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -351,6 +351,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "该配置已用 age 加密，需要 age 私钥才能解密",
+     ),
+     "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
++    "agentActive": MessageLookupByLibrary.simpleMessage("设置开启期间持续有效，最小化后也不停止"),
+     "agentConsent": MessageLookupByLibrary.simpleMessage(
+       "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
+     ),
+@@ -359,7 +360,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
+     ),
+     "agentPairHint": MessageLookupByLibrary.simpleMessage(
+-      "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
++      "只要此设置保持开启，智能体访问就会持续运行，即使 Portal 已最小化。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+     ),
+     "agentShare": MessageLookupByLibrary.simpleMessage("分享"),
+     "agentStop": MessageLookupByLibrary.simpleMessage("停止智能体访问"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 12583015..6f526601 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -65,6 +65,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Active while enabled, even when minimized`
++  String get agentActive {
++    return Intl.message(
++      'Active while enabled, even when minimized',
++      name: 'agentActive',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Pair on this device`
+   String get agentEnable {
+     return Intl.message(
+@@ -75,10 +85,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Only while this window is open. Enter the PIN in portalctl, never in chat.`
++  /// `Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.`
+   String get agentPairHint {
+     return Intl.message(
+-      'Only while this window is open. Enter the PIN in portalctl, never in chat.',
++      'Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.',
+       name: 'agentPairHint',
+       desc: '',
+       args: [],
+diff --git a/lib/views/tools.dart b/lib/views/tools.dart
+index 6c2d1d4a..fb427f98 100644
+--- a/lib/views/tools.dart
++++ b/lib/views/tools.dart
+@@ -179,7 +179,7 @@ class _AgentAccessItem extends ConsumerWidget {
+     return ListItem(
+       leading: const GlyphIcon(AppGlyphs.cpu),
+       title: Text(l.agentAccess),
+-      subtitle: enabled ? Text(l.agentEnable) : null,
++      subtitle: enabled ? Text(l.agentActive) : null,
+       trailing: Checkbox(
+         key: const Key('agent-access-checkbox'),
+         semanticLabel: l.agentAccess,
+diff --git a/test/agent_access_test.dart b/test/agent_access_test.dart
+index 8ee78e2d..ca5b8dc8 100644
+--- a/test/agent_access_test.dart
++++ b/test/agent_access_test.dart
+@@ -3,6 +3,7 @@ import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/agent/access.dart';
++import 'package:fl_clash/agent/gateway.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+@@ -40,6 +41,280 @@ class _Gateway implements Process {
+ }
+ 
+ void main() {
++  testWidgets('grant expiry rotates the gateway while setting stays enabled', (
++    tester,
++  ) async {
++    final old = _Gateway();
++    final renewed = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    var starts = 0;
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            home: AgentAccessHost(
++              start: () async => starts++ == 0 ? old : renewed,
++              child: const Scaffold(body: Text('Home')),
++            ),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      expect(starts, 1);
++      await old.output.close(); // The helper closes stdout on grant expiry.
++      await tester.pumpAndSettle();
++      expect(starts, 2);
++      expect(renewed.output.hasListener, isTrue);
++      expect(container.read(appSettingProvider).agentAccessEnabled, isTrue);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
++  testWidgets('app exit stops an enabled gateway', (tester) async {
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            home: AgentAccessHost(
++              start: () async => gateway,
++              child: const Scaffold(body: Text('Home')),
++            ),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      expect(gateway.killed, isFalse);
++      await tester.pumpWidget(const SizedBox.shrink());
++      expect(gateway.killed, isTrue);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
++  testWidgets('pairing confirmation appears when the access dialog is closed', (
++    tester,
++  ) async {
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            localizationsDelegates: const [
++              AppLocalizations.delegate,
++              ...GlobalMaterialLocalizations.delegates,
++            ],
++            home: AgentAccessHost(
++              start: () async => gateway,
++              child: const Scaffold(body: Text('Other page')),
++            ),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      gateway.output.add(
++        Uint8List.fromList(
++          utf8.encode(
++            '${jsonEncode({
++              'event': 'pending',
++              'grantId': 'fixture',
++              'clientName': 'Fixture client',
++              'fingerprint': 'sha256:${'c' * 64}',
++              'scopes': ['observe'],
++            })}\n',
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      expect(find.byType(AgentAccess), findsOneWidget);
++      expect(find.textContaining('Fixture client'), findsOneWidget);
++      expect(find.textContaining('sha256:${'c' * 64}'), findsOneWidget);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
++  testWidgets(
++    'write approval reaches root navigator after access dialog closes',
++    (tester) async {
++      final gateway = _Gateway();
++      final container = ProviderContainer();
++      container
++          .read(appSettingProvider.notifier)
++          .update((s) => s.copyWith(agentAccessEnabled: true));
++      try {
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: MaterialApp(
++              navigatorKey: globalState.navigatorKey,
++              localizationsDelegates: const [
++                AppLocalizations.delegate,
++                ...GlobalMaterialLocalizations.delegates,
++              ],
++              home: AgentAccessHost(
++                start: () async => gateway,
++                child: const Scaffold(body: Text('Other page')),
++              ),
++            ),
++          ),
++        );
++        await tester.pumpAndSettle();
++        expect(container.read(agentGatewayProvider).running, isTrue);
++        expect(globalState.navigatorKey.currentContext, isNotNull);
++        final approval = container
++            .read(agentGatewayProvider)
++            .ask('disconnect', {});
++        await tester.pumpAndSettle();
++        expect(find.text('disconnect'), findsOneWidget);
++        await tester.tap(find.text('Confirm'));
++        await tester.pumpAndSettle();
++        expect(await approval, isTrue);
++        expect(gateway.killed, isFalse);
++      } finally {
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++      }
++    },
++  );
++
++  testWidgets(
++    'setting owns one gateway across dialog close, background and reopen',
++    (tester) async {
++      final gateway = _Gateway();
++      final container = ProviderContainer();
++      var starts = 0;
++      final key = GlobalKey<NavigatorState>();
++      Future<Process> start() async {
++        starts++;
++        return gateway;
++      }
++
++      try {
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: MaterialApp(
++              navigatorKey: key,
++              localizationsDelegates: const [
++                AppLocalizations.delegate,
++                ...GlobalMaterialLocalizations.delegates,
++              ],
++              home: AgentAccessHost(
++                start: start,
++                child: Builder(
++                  builder: (context) => Scaffold(
++                    body: TextButton(
++                      onPressed: () => showDialog<void>(
++                        context: context,
++                        builder: (_) => const AgentAccess(),
++                      ),
++                      child: const Text('Open access'),
++                    ),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        );
++        await tester.pumpAndSettle();
++        expect(starts, 0);
++        container
++            .read(appSettingProvider.notifier)
++            .update((s) => s.copyWith(agentAccessEnabled: true));
++        await tester.pumpAndSettle();
++        expect(starts, 1);
++        expect(gateway.output.hasListener, isTrue);
++        await tester.tap(find.text('Open access'));
++        await tester.pumpAndSettle();
++        await tester.tap(find.text('Close'));
++        await tester.pumpAndSettle();
++        expect(gateway.killed, isFalse);
++        for (final state in [
++          AppLifecycleState.inactive,
++          AppLifecycleState.paused,
++          AppLifecycleState.hidden,
++        ]) {
++          tester.binding.handleAppLifecycleStateChanged(state);
++          await tester.pump();
++          expect(gateway.killed, isFalse);
++        }
++        tester.binding.handleAppLifecycleStateChanged(
++          AppLifecycleState.resumed,
++        );
++        await tester.pump();
++        await tester.tap(find.text('Open access'));
++        await tester.pumpAndSettle();
++        expect(find.byType(AgentAccess), findsOneWidget);
++        expect(starts, 1);
++        await tester.tap(find.byKey(const Key('agent-stop')));
++        await tester.pump();
++        expect(gateway.killed, isTrue);
++        expect(container.read(appSettingProvider).agentAccessEnabled, isFalse);
++      } finally {
++        tester.binding.handleAppLifecycleStateChanged(
++          AppLifecycleState.resumed,
++        );
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++      }
++    },
++  );
++
++  testWidgets('closing access dialog keeps the enabled gateway alive', (
++    tester,
++  ) async {
++    final gateway = _Gateway();
++    final container = ProviderContainer();
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(agentAccessEnabled: true));
++    try {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            localizationsDelegates: const [AppLocalizations.delegate],
++            home: Scaffold(body: AgentAccess(start: () async => gateway)),
++          ),
++        ),
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const Key('agent-enable')));
++      await tester.pump();
++      expect(gateway.output.hasListener, isTrue);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const MaterialApp(home: Scaffold(body: Text('Closed'))),
++        ),
++      );
++      await tester.pump();
++      expect(gateway.killed, isFalse);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    }
++  });
++
+   testWidgets('pairing shows a short clickable endpoint without the SHA-256', (
+     tester,
+   ) async {
+@@ -254,8 +529,10 @@ void main() {
+           expect(pair, findsNothing);
+           enable(true);
+           await tester.pumpAndSettle();
+-          await tester.tap(pair);
+-          await tester.pump();
++          expect(
++            pair,
++            findsNothing,
++          ); // The setting starts access without a second tap.
+           if (!lateStart) {
+             process.complete(gateway);
+             await tester.pumpAndSettle();
+@@ -319,6 +596,10 @@ void main() {
+         expect(checked(), isFalse);
+         expect(find.byType(AgentAccess), findsNothing);
+         await tap(check);
++        expect(
++          find.text('Active while enabled, even when minimized'),
++          findsOneWidget,
++        );
+         expect(find.byKey(const Key('agent-enable')), findsOneWidget);
+         expect(
+           container.read(appSettingProvider).toJson()['agentAccessEnabled'],

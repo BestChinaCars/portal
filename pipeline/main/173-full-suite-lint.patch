@@ -1,0 +1,1848 @@
+diff --git a/lib/agent/access.dart b/lib/agent/access.dart
+index 2da47781..a1912c46 100644
+--- a/lib/agent/access.dart
++++ b/lib/agent/access.dart
+@@ -3,6 +3,8 @@ import 'dart:io';
+ 
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/providers/config.dart';
++import 'package:fl_clash/ui/cursor.dart';
++import 'package:fl_clash/ui/typography.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -91,6 +93,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
+                   Tooltip(
+                     message: l.copyLink,
+                     child: InkWell(
++                      mouseCursor: clickableCursor,
+                       key: const Key('agent-short-link'),
+                       onTap: () => Clipboard.setData(
+                         ClipboardData(text: card['app'] as String),
+@@ -123,7 +126,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
+                   const Text('PIN'),
+                   SelectableText(
+                     card['code'] as String,
+-                    style: Theme.of(context).textTheme.headlineSmall,
++                    style: AppTextStyle.title2.of(context),
+                   ),
+                   TextButton(
+                     key: const Key('agent-pin-copy'),
+@@ -172,9 +175,9 @@ class _AccessState extends ConsumerState<AgentAccess> {
+           TextButton(
+             key: const Key('agent-stop'),
+             onPressed: () {
+-              ref.read(appSettingProvider.notifier).update(
+-                (s) => s.copyWith(agentAccessEnabled: false),
+-              );
++              ref
++                  .read(appSettingProvider.notifier)
++                  .update((s) => s.copyWith(agentAccessEnabled: false));
+               Navigator.of(context).pop();
+             },
+             child: Text(l.agentStop),
+diff --git a/lib/agent/gateway.dart b/lib/agent/gateway.dart
+index ea779fab..e54f02eb 100644
+--- a/lib/agent/gateway.dart
++++ b/lib/agent/gateway.dart
+@@ -3,7 +3,7 @@ import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/common/provider_reader.dart';
+-import 'package:fl_clash/common/window.dart';
++import 'package:fl_clash/common/app_ports.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -117,7 +117,7 @@ class AgentGateway extends ChangeNotifier {
+   }
+ 
+   void _bringWindowForward() {
+-    unawaited(window?.show().catchError((_) {}) ?? Future<void>.value());
++    unawaited(windowPort?.show().catchError((_) {}) ?? Future<void>.value());
+   }
+ 
+   Future<void> _surfacePairing() async {
+diff --git a/lib/ui/icons/app_glyphs.dart b/lib/ui/icons/app_glyphs.dart
+index 601b7c82..764442fc 100644
+--- a/lib/ui/icons/app_glyphs.dart
++++ b/lib/ui/icons/app_glyphs.dart
+@@ -429,6 +429,16 @@ abstract final class AppGlyphs {
+     ], role: GlyphRole.line),
+   ]);
+ 
++  static const emptyBox = Glyph([GlyphBox(3.5, 3.5, 20.5, 20.5, 3)]);
++  static const checkBox = Glyph([
++    GlyphBox(3.5, 3.5, 20.5, 20.5, 3),
++    GlyphPolyline([
++      GlyphVertex(7.3, 12),
++      GlyphVertex(10.4, 15),
++      GlyphVertex(16.8, 8.5),
++    ], role: GlyphRole.detail),
++  ]);
++
+   static const checkCircle = Glyph([
+     GlyphCircle(12, 12, 8.8),
+     GlyphPolyline([
+@@ -1233,10 +1243,7 @@ abstract final class AppGlyphs {
+       GlyphVertex(5.8, 7.0),
+       GlyphVertex(7.4, 5.4),
+     ]),
+-    GlyphPolyline([
+-      GlyphVertex(12, 3.2),
+-      GlyphVertex(12, 10.8),
+-    ]),
++    GlyphPolyline([GlyphVertex(12, 3.2), GlyphVertex(12, 10.8)]),
+   ]);
+ 
+   static const bolt = Glyph([
+diff --git a/lib/ui/inherited.dart b/lib/ui/inherited.dart
+index 1feadb45..680b23af 100644
+--- a/lib/ui/inherited.dart
++++ b/lib/ui/inherited.dart
+@@ -274,3 +274,12 @@ ScrollController sheetScrollController(
+   }
+   return createController(initialScrollOffset: initialScrollOffset);
+ }
++
++/// A controller for a tour opened without its working screen (e.g. a settings
++/// replay). It stays unattached; the working screen replaces it with its own
++/// sheet-aware controller when mounted.
++ScrollController detachedScrollController() => ScrollController();
++
++/// A sideways list should not turn its horizontal drag into a vertical sheet
++/// resize. Unlike vertical content scroll, it keeps an independent position.
++ScrollController horizontalScrollController() => ScrollController();
+diff --git a/lib/ui/segmented_control.dart b/lib/ui/segmented_control.dart
+index 5d899067..25ba0a77 100644
+--- a/lib/ui/segmented_control.dart
++++ b/lib/ui/segmented_control.dart
+@@ -31,7 +31,7 @@ class SegmentedControl<T> extends StatelessWidget {
+     final colorScheme = context.colorScheme;
+     final count = segments.length;
+     final index = segments.indexWhere((segment) => segment.$1 == value);
+-    final base = Theme.of(context).textTheme.bodyMedium!;
++    final base = AppTextStyle.subheadline.of(context);
+     return Container(
+       // The control hugs its labels: a minimum height for one line of text, and
+       // it grows when a larger text scale wraps a label onto two lines. A fixed
+diff --git a/lib/views/about.dart b/lib/views/about.dart
+index 28747937..dc7be349 100644
+--- a/lib/views/about.dart
++++ b/lib/views/about.dart
+@@ -258,8 +258,8 @@ class _AboutHero extends ConsumerWidget {
+             onEasterEgg: onEasterEgg,
+             // The mark fills the plate and is cropped by its rounding: no inset, no
+             // frame of background colour around it.
+-            child: ClipRRect(
+-              borderRadius: BorderRadius.circular(_logoSize * 0.24),
++            child: ClipRSuperellipse(
++              borderRadius: AppRadius.all(_logoSize * 0.24),
+               child: Image.asset(
+                 'assets/images/icon.png',
+                 width: _logoSize,
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index e83eef70..7995608b 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -368,7 +368,8 @@ class _AccessViewState extends ConsumerState<AccessView>
+                 // In whitelist the selected apps are the live ones; in blacklist the
+                 // unselected ones are. With access control off there is no filtering, so
+                 // nothing is dimmed.
+-                final active = !enabled ||
++                final active =
++                    !enabled ||
+                     (mode == AccessControlMode.acceptSelected
+                         ? isSelected
+                         : !isSelected);
+@@ -625,11 +626,10 @@ class _AccessTutorialGuidance extends StatelessWidget {
+       key: const Key('tutorial-access-guidance'),
+       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+-      decoration: BoxDecoration(
++      decoration: ShapeDecoration(
+         color: colorScheme.surfaceContainerHigh,
+-        borderRadius: BorderRadius.circular(16),
+-        border: Border.all(
+-          color: colorScheme.primary.withValues(alpha: 0.35),
++        shape: AppShape.md.copyWith(
++          side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.35)),
+         ),
+       ),
+       child: Column(
+@@ -638,9 +638,7 @@ class _AccessTutorialGuidance extends StatelessWidget {
+         children: [
+           Text(
+             l.tutorialTitle10,
+-            style: AppTextStyle.subheadline
+-                .of(context)
+-                .copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
++            style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: colorScheme.onSurface),
+           ),
+           const SizedBox(height: 4),
+           Text(
+@@ -677,10 +675,7 @@ class _AccessTutorialGuidance extends StatelessWidget {
+           const SizedBox(height: 4),
+           Align(
+             alignment: Alignment.centerRight,
+-            child: FilledButton(
+-              onPressed: onDone,
+-              child: Text(l.tutorialOk),
+-            ),
++            child: FilledButton(onPressed: onDone, child: Text(l.tutorialOk)),
+           ),
+         ],
+       ),
+@@ -703,22 +698,24 @@ class _AccessTutorialRegionRow extends StatelessWidget {
+   Widget build(BuildContext context) {
+     final theme = Theme.of(context);
+     return InkWell(
+-      borderRadius: BorderRadius.circular(10),
++      mouseCursor: clickableCursor,
++      customBorder: AppShape.all(10),
+       onTap: onTap,
+       child: Padding(
+         padding: const EdgeInsets.symmetric(vertical: 2),
+         child: Row(
+           mainAxisSize: MainAxisSize.min,
+           children: [
+-            Icon(
+-              checked ? Icons.check_box : Icons.check_box_outline_blank,
++            GlyphIcon(
++              checked ? AppGlyphs.checkBox : AppGlyphs.emptyBox,
+               size: 22,
++              fill: checked ? 1 : 0,
+               color: checked
+                   ? theme.colorScheme.primary
+                   : theme.colorScheme.onSurfaceVariant,
+             ),
+             const SizedBox(width: 6),
+-            Text(label, style: theme.textTheme.bodyMedium),
++            Text(label, style: AppTextStyle.subheadline.of(context)),
+           ],
+         ),
+       ),
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index e4c74abc..5f3c79ed 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -91,6 +91,7 @@ class HeroDashboard extends ConsumerStatefulWidget {
+ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+     with PortalVisualGateAware<HeroDashboard> {
+   late final OutboundIpProbe _probe;
++  late final ScrollController _scrollController;
+ 
+   /// Header buttons remain independent of the screen-edge wires.
+   final _settingsKey = GlobalKey();
+@@ -112,11 +113,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   @override
+   void initState() {
+     super.initState();
++    _scrollController = sheetScrollController(context);
++    heroScroll = _scrollController;
+     _probe = ref.read(outboundIpProbeProvider.notifier)..watch(routedOutbound);
+     // The lock changes what the list does, so the page has to be built again when the tour opens
+     // or closes: a physics argument is read at build time and nowhere else.
+     tourScrollLocked.addListener(_onLockChanged);
+-    heroScroll.addListener(_onHeroScroll);
++    _scrollController.addListener(_onHeroScroll);
+     // The tour runs once, on the first screen a person can act on: a subscription is loaded
+     // and there is something to point at. It is drawn after the frame, because it measures
+     // the widgets underneath and they have to be laid out first.
+@@ -191,7 +194,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   }
+ 
+   void _onHeroScroll() {
+-    if (!mounted || !heroScroll.hasClients) return;
++    if (!mounted || !_scrollController.hasClients) return;
+     final box = _heroAreaKey.currentContext?.findRenderObject();
+     final gate = tutorialKeys[TutorialTarget.start]?.currentContext?.findRenderObject();
+     if (box is! RenderBox || !box.hasSize ||
+@@ -199,7 +202,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+       return;
+     }
+     final bottom = gate.localToGlobal(Offset(0, gate.size.height), ancestor: box).dy;
+-    final show = heroScroll.offset >= bottom;
++    final show = _scrollController.offset >= bottom;
+     if (_showScrollToggle != show) setState(() => _showScrollToggle = show);
+   }
+ 
+@@ -237,7 +240,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   @override
+   void dispose() {
+     _gatewayFocusNode.dispose();
+-    heroScroll.removeListener(_onHeroScroll);
++    _scrollController.removeListener(_onHeroScroll);
++    _scrollController.dispose();
+     tourScrollLocked.removeListener(_onLockChanged);
+     _probe.unwatch(routedOutbound);
+     super.dispose();
+@@ -680,7 +684,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                             const ClipRect(child: PortalFilterStrip()),
+                           Expanded(
+                             child: SingleChildScrollView(
+-                              controller: heroScroll,
++                              controller: _scrollController,
+                               physics: physics,
+                               child: servers,
+                             ),
+@@ -743,7 +747,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+           return Padding(
+             padding: EdgeInsets.only(top: inset),
+             child: CustomScrollView(
+-              controller: heroScroll,
++              controller: _scrollController,
+               physics: physics,
+               slivers: [
+                 SliverToBoxAdapter(
+@@ -1049,14 +1053,10 @@ class _MiniPortal extends StatelessWidget {
+               ),
+             if (transition)
+               Positioned.fill(
+-                child: TweenAnimationBuilder<double>(
++                child: CommonCircleLoading(
+                   key: ValueKey(phase),
+-                  tween: Tween(begin: phase == PortalPowerPhase.starting ? 0 : 1,
+-                      end: phase == PortalPowerPhase.starting ? .92 : .08),
+-                  duration: const Duration(milliseconds: 1100),
+-                  builder: (_, value, _) => CircularProgressIndicator(
+-                    value: value, strokeWidth: 2, color: accent,
+-                  ),
++                  size: _scrollToggleHeight,
++                  color: accent,
+                 ),
+               ),
+             Column(
+@@ -1159,7 +1159,7 @@ class _GetSubscriptionLink extends StatelessWidget {
+         ),
+         child: Text(
+           context.appLocalizations.getSubscriptionHere,
+-          style: theme.textTheme.bodySmall?.copyWith(
++          style: AppTextStyle.footnote.of(context).copyWith(
+             color: theme.colorScheme.onSurfaceVariant,
+             decoration: TextDecoration.underline,
+             decorationColor: theme.colorScheme.onSurfaceVariant,
+@@ -1178,8 +1178,10 @@ final ValueNotifier<int?> portalClosedAtMs = ValueNotifier<int?>(null);
+ /// moment the engine reports a tunnel — the picture leads, the task follows.
+ final ValueNotifier<int?> portalOpenedAtMs = ValueNotifier<int?>(null);
+ 
+-/// The working screen's own scroll, so the tour can show the owner what is further down.
+-final heroScroll = ScrollController();
++/// The active working screen's scroll, also used to reveal controls during the tour.
++/// Until that screen mounts (a tour can be opened from Settings), this has no
++/// clients. The screen replaces it with a sheet-aware, route-local controller.
++ScrollController heroScroll = detachedScrollController();
+ 
+ void _togglePortal(WidgetRef ref, {bool held = false}) {
+   final running = ref.read(isStartProvider);
+@@ -1314,9 +1316,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+     final space = PortalSpaceScope.of(context);
+     final shape = !space
+         ? const CircleBorder()
+-        : const RoundedRectangleBorder(
+-            borderRadius: BorderRadius.all(Radius.circular(3)),
+-          );
++        : AppShape.all(3);
+     final gateway = PortalGatewayCore(
+       size: widget.gateWidth,
+       spaceHeight: space ? _gatewaySide : null,
+@@ -1347,6 +1347,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+           child: Material(
+             type: MaterialType.transparency,
+             child: InkWell(
++              mouseCursor: clickableCursor,
+               focusNode: widget.focusNode,
+               customBorder: shape,
+               onTap: () => _togglePortal(ref),
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 508b9b8e..a2ffd567 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1312,7 +1312,7 @@ double _widestModeLabel(
+ ) {
+   final style = AppTextStyle.subheadline
+       .of(context, emphasized: true)
+-      .copyWith(fontSize: size);
++      .apply(fontSizeFactor: size / AppTextStyle.subheadline.size);
+   final direction = Directionality.of(context);
+   final textScaler = MediaQuery.textScalerOf(context);
+   var widest = 0.0;
+@@ -1917,12 +1917,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+                 return;
+               },
+               icon: testing
+-                  ? SizedBox.square(
+-                      dimension: 16,
+-                      child: CircularProgressIndicator(
+-                        strokeWidth: 2,
+-                        color: theme.colorScheme.primary,
+-                      ),
++                  ? CommonCircleLoading(
++                      size: 16,
++                      color: theme.colorScheme.primary,
+                     )
+                   : GlyphIcon(
+                       AppGlyphs.bolt,
+@@ -2029,7 +2026,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+             padding: const EdgeInsets.only(top: 4),
+             child: Text(
+               'Замер: ${ref.watch(delayRunMessageProvider)}',
+-              style: theme.textTheme.labelSmall?.copyWith(
++              style: AppTextStyle.caption2.of(context).copyWith(
+                 color: theme.colorScheme.error,
+               ),
+             ),
+@@ -2071,6 +2068,7 @@ class _PortalFilterButton extends ConsumerWidget {
+       message: context.appLocalizations.tutorialTitle2,
+       triggerMode: TooltipTriggerMode.manual,
+       child: InkWell(
++        mouseCursor: clickableCursor,
+         customBorder: const CircleBorder(),
+         onTap: () {
+           HapticFeedback.selectionClick();
+@@ -2311,7 +2309,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+         padding: const EdgeInsets.all(16),
+         child: Text(
+           context.appLocalizations.proxyGroupEmpty,
+-          style: theme.textTheme.bodyMedium?.copyWith(
++          style: AppTextStyle.subheadline.of(context).copyWith(
+             color: theme.colorScheme.onSurfaceVariant,
+           ),
+         ),
+@@ -3480,7 +3478,9 @@ Future<XraySweepOutcome> testDelayWithChild(
+   void Function(int?)? onMeasurement,
+ }) {
+   const none = (measured: 0, cancelled: false, failure: '');
+-  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
++  if (read(patchClashConfigProvider).mode != Mode.global) {
++    return Future.value(none);
++  }
+   if (servers.isEmpty) {
+     commonPrint.log(
+       'portal test: the simple portal has no servers to measure '
+@@ -4096,7 +4096,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
+   Widget build(BuildContext context) {
+     final theme = Theme.of(context);
+     final l10n = context.appLocalizations;
+-    final meta = theme.textTheme.bodySmall?.copyWith(
++    final meta = AppTextStyle.footnote.of(context).copyWith(
+       color: theme.colorScheme.onSurfaceVariant,
+     );
+     // While "По умолчанию" stands the thumb rests on the stop nearest the subscription's period,
+@@ -4114,7 +4114,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
+             mainAxisSize: MainAxisSize.min,
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
+-              Text(l10n.autoPingPeriod, style: theme.textTheme.titleMedium),
++              Text(l10n.autoPingPeriod, style: AppTextStyle.headline.of(context)),
+               Align(
+                 alignment: Alignment.centerLeft,
+                 child: TextButton(
+@@ -4165,7 +4165,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
+                       : (_enabled
+                             ? _periodLabel(l10n, _interval)
+                             : l10n.autoPingOff),
+-                  style: theme.textTheme.titleMedium,
++                  style: AppTextStyle.headline.of(context),
+                 ),
+               ),
+               const SizedBox(height: 12),
+@@ -4273,7 +4273,7 @@ class _GroupStrip extends ConsumerStatefulWidget {
+ }
+ 
+ class _GroupStripState extends ConsumerState<_GroupStrip> {
+-  final _controller = ScrollController();
++  final _controller = horizontalScrollController();
+   final _viewportKey = GlobalKey();
+   final _chipKeys = <String, GlobalKey>{};
+   var _canBack = false;
+@@ -4393,7 +4393,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+             ),
+             maxLines: 2,
+             overflow: TextOverflow.ellipsis,
+-            style: theme.textTheme.bodySmall?.copyWith(
++            style: AppTextStyle.footnote.of(context).copyWith(
+               color: theme.colorScheme.error,
+             ),
+           ),
+@@ -4769,7 +4769,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+   }
+ 
+   Widget _serverLabel(String name, ThemeData theme) {
+-    final style = theme.textTheme.labelSmall?.copyWith(
++    final style = AppTextStyle.caption2.of(context).copyWith(
+       color: theme.colorScheme.onSurfaceVariant,
+     );
+     return Text(
+@@ -5028,8 +5028,16 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+         final sweep = widget.selected ? (1 - t) : 0.0;
+         return Container(
+           margin: const EdgeInsets.symmetric(vertical: 1),
+-          decoration: BoxDecoration(
+-            borderRadius: BorderRadius.circular(10),
++          decoration: ShapeDecoration(
++            shape: AppShape.all(10).copyWith(
++              side: space
++                  ? BorderSide(
++                      color: scheme.primary.withValues(alpha: .07 + .56 * t),
++                      width: .8,
++                      strokeAlign: BorderSide.strokeAlignOutside,
++                    )
++                  : BorderSide.none,
++            ),
+             color: space
+                 ? Color.lerp(
+                     scheme.surfaceContainer,
+@@ -5037,14 +5045,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                     t,
+                   )
+                 : scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
+-            border: space
+-                ? Border.all(
+-                    color: scheme.primary.withValues(alpha: .07 + .56 * t),
+-                    width: .8,
+-                    strokeAlign: BorderSide.strokeAlignOutside,
+-                  )
+-                : null,
+-            gradient: sweep <= 0
++          ),
++          child: DecoratedBox(
++            decoration: ShapeDecoration(
++              shape: AppShape.all(10),
++              gradient: sweep <= 0
+                 ? null
+                 : LinearGradient(
+                     begin: Alignment(-1 + 2 * t, 0),
+@@ -5055,8 +5060,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                       scheme.primary.withValues(alpha: 0),
+                     ],
+                   ),
++            ),
++            child: Material(type: MaterialType.transparency, child: child),
+           ),
+-          child: Material(type: MaterialType.transparency, child: child),
+         );
+       },
+       // One tap picks the server; both facts about it are on the row at once, so nothing has
+@@ -5116,7 +5122,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                     protocolLabel.toUpperCase(),
+                     maxLines: 1,
+                     overflow: TextOverflow.ellipsis,
+-                    style: theme.textTheme.labelSmall?.copyWith(
++                    style: AppTextStyle.caption2.of(context).copyWith(
+                       color: space ? color : color.withValues(alpha: 0.75),
+                       letterSpacing: .4,
+                     ),
+@@ -5145,12 +5151,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                       if (value != null && value > 0) {
+                         return Text(
+                           _delayText(value),
+-                          style: theme.textTheme.labelMedium?.copyWith(
++                          style: AppTextStyle.caption1.of(context, emphasized: true).copyWith(
+                             color: _delayColor(
+                               context,
+                               value,
+                             ).withValues(alpha: opacity),
+-                            fontWeight: FontWeight.w600,
+                           ),
+                         );
+                       }
+@@ -5172,12 +5177,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                       if (values.length >= 2) push(values[1], 0.25);
+                       if (values.isNotEmpty) push(values[0], 0.5);
+                       pieces.add(
+-                        SizedBox.square(
+-                          dimension: 12,
+-                          child: CircularProgressIndicator(
+-                            strokeWidth: 1.6,
+-                            color: theme.colorScheme.onSurfaceVariant,
+-                          ),
++                        CommonCircleLoading(
++                          size: 12,
++                          color: theme.colorScheme.onSurfaceVariant,
+                         ),
+                       );
+                     } else {
+@@ -5189,7 +5191,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                         pieces.add(slot(fallbackDelay, 1));
+                       } else {
+                         pieces.add(
+-                          Text('—', style: theme.textTheme.labelMedium),
++                          Text('—', style: AppTextStyle.caption1.of(context)),
+                         );
+                       }
+                     }
+@@ -5235,13 +5237,12 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                               loading: () => '',
+                               error: (_, _) => '',
+                             );
+-                  final base = theme.textTheme.bodyLarge?.copyWith(
++                  final base = AppTextStyle.body.of(context, emphasized: widget.selected).copyWith(
+                     color: excluded
+                         ? color
+                         : widget.selected
+                         ? scheme.onPrimaryContainer
+                         : null,
+-                    fontWeight: widget.selected ? FontWeight.w600 : null,
+                   );
+                   if (under.isEmpty) {
+                     return EmojiText(
+@@ -5266,7 +5267,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                         under,
+                         maxLines: 1,
+                         overflow: TextOverflow.ellipsis,
+-                        style: theme.textTheme.labelSmall?.copyWith(
++                        style: AppTextStyle.caption2.of(context).copyWith(
+                           color: excluded
+                               ? color
+                               : widget.selected
+@@ -5455,7 +5456,7 @@ class PortalPlanCard extends ConsumerWidget {
+       margin: EdgeInsets.zero,
+       elevation: 0,
+       color: theme.colorScheme.surfaceContainerHigh,
+-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
++      shape: AppShape.md,
+       child: Padding(
+         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+         child: Column(
+@@ -5471,7 +5472,7 @@ class PortalPlanCard extends ConsumerWidget {
+                       ? Builder(
+                           builder: (context) {
+                             final facts = SubscriptionFacts.of(profile);
+-                            final meta = theme.textTheme.labelMedium?.copyWith(
++                            final meta = AppTextStyle.caption1.of(context).copyWith(
+                               color: theme.colorScheme.onSurfaceVariant,
+                             );
+                             final expiry = facts.expiry == '—'
+@@ -5487,9 +5488,8 @@ class PortalPlanCard extends ConsumerWidget {
+                                   '$name ${facts.mark}'.trim(),
+                                   maxLines: 1,
+                                   overflow: TextOverflow.ellipsis,
+-                                  style: theme.textTheme.labelMedium?.copyWith(
++                                  style: AppTextStyle.caption1.of(context, emphasized: true).copyWith(
+                                     color: theme.colorScheme.onSurface,
+-                                    fontWeight: FontWeight.w600,
+                                   ),
+                                 ),
+                                 Wrap(
+@@ -5505,7 +5505,7 @@ class PortalPlanCard extends ConsumerWidget {
+                         )
+                       : Text(
+                           name,
+-                          style: theme.textTheme.labelMedium?.copyWith(
++                          style: AppTextStyle.caption1.of(context).copyWith(
+                             color: theme.colorScheme.onSurface,
+                           ),
+                         ),
+@@ -5540,7 +5540,7 @@ class PortalPlanCard extends ConsumerWidget {
+                 announcement,
+                 maxLines: 3,
+                 overflow: TextOverflow.ellipsis,
+-                style: theme.textTheme.bodySmall?.copyWith(
++                style: AppTextStyle.footnote.of(context).copyWith(
+                   color: theme.colorScheme.onSurfaceVariant,
+                 ),
+               ),
+@@ -5587,13 +5587,15 @@ class _FilterEditorSheet extends ConsumerWidget {
+             children: [
+               Text(
+                 context.appLocalizations.filtersHint,
+-                style: theme.textTheme.bodySmall?.copyWith(
++                style: AppTextStyle.footnote.of(context).copyWith(
+                   color: theme.colorScheme.onSurfaceVariant,
+                 ),
+               ),
+               const SizedBox(height: 8),
+               Expanded(
+                 child: ReorderableListView(
++                  proxyDecorator: (child, index, animation) =>
++                      commonProxyDecorator(child, index, animation),
+                   // Keep only the explicit leading drag handle on desktop.
+                   buildDefaultDragHandles: false,
+                   // The first row must clear the scaffold's floating header, so the top tile's
+diff --git a/lib/views/dashboard/portal_filter_circuit.dart b/lib/views/dashboard/portal_filter_circuit.dart
+index b20e835c..acb45cf7 100644
+--- a/lib/views/dashboard/portal_filter_circuit.dart
++++ b/lib/views/dashboard/portal_filter_circuit.dart
+@@ -985,11 +985,11 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
+             alignment: Alignment.centerRight,
+             child: Container(
+               padding: const EdgeInsets.symmetric(horizontal: 3),
+-              decoration: BoxDecoration(
++              decoration: ShapeDecoration(
+                 // Opaque: the card's own colour, so the country text runs
+                 // behind it and the speed stays fully legible.
+                 color: base,
+-                borderRadius: BorderRadius.circular(3),
++                shape: AppShape.all(3),
+               ),
+               child: Text(
+                 rate,
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index edf08965..db5a7f56 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -3,7 +3,7 @@ import 'dart:ui' show ImageFilter;
+ 
+ import 'package:flutter/foundation.dart' show ValueListenable;
+ import 'package:flutter/scheduler.dart';
+-import 'package:flutter/material.dart' as m show Icon, Icons, ImageFiltered;
++import 'package:material_ui/material_ui.dart' as m show ImageFiltered;
+ import 'package:flutter/services.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+@@ -246,13 +246,11 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+     if (!widget.isStart) {
+       // The requested off state: a red central power glyph inside the dark
+       // disc, so it cannot be mistaken for ON.
+-      core = doorway
+-          ? const GlyphIcon(AppGlyphs.power, size: 38, color: Color(0xFFFF687A))
+-          : const m.Icon(
+-              m.Icons.power_settings_new,
+-              size: 38,
+-              color: Color(0xFFFF687A),
+-            );
++      core = const GlyphIcon(
++        AppGlyphs.power,
++        size: 38,
++        color: Color(0xFFFF687A),
++      );
+     } else if (widget.suspended) {
+       // An excluded Wi-Fi network suspends the tunnel: the Wi-Fi off glyph
+       // must sit over the portal instead of the route mark.
+@@ -282,10 +280,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+           if (widget.topText != null) ...[
+             Text(
+               widget.topText!,
+-              style: AppTextStyle.headline
+-                  .of(context, emphasized: true)
+-                  .copyWith(
+-                    fontWeight: FontWeight.w700,
++              style: AppTextStyle.custom(
++                    context,
++                    size: AppTextStyle.headline.size,
++                    leading: AppTextStyle.headline.leading,
++                    weight: AppTextStyle.title1.emphasizedWeight,
++                  ).copyWith(
+                     color: Colors.white.withValues(alpha: 0.96),
+                     shadows: shadows,
+                   ),
+@@ -317,9 +317,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+         // a compact caption so long byte totals stay inside the disc.
+         style:
+             (widget.topText != null
+-                    ? AppTextStyle.headline
+-                          .of(context, emphasized: true)
+-                          .copyWith(fontWeight: FontWeight.w700)
++                    ? AppTextStyle.custom(
++                          context,
++                          size: AppTextStyle.headline.size,
++                          leading: AppTextStyle.headline.leading,
++                          weight: AppTextStyle.title1.emphasizedWeight,
++                        )
+                     : AppTextStyle.title3.of(context))
+                 .copyWith(
+                   color: Colors.white.withValues(alpha: 0.96),
+diff --git a/lib/views/dashboard/portal_scenery.dart b/lib/views/dashboard/portal_scenery.dart
+index 4160eff3..ab3335cd 100644
+--- a/lib/views/dashboard/portal_scenery.dart
++++ b/lib/views/dashboard/portal_scenery.dart
+@@ -414,8 +414,8 @@ void _view(Canvas c, double t, int i, int shot, String country, Offset look) {
+   for (int n = 0; n < 6; n++) {
+     final y = 47 + n * 21.0;
+     final x = (t * (3 + n * .72) + n * 77) % 310 - 85;
+-    c.drawRRect(
+-      RRect.fromRectAndRadius(
++    c.drawRSuperellipse(
++      ui.RSuperellipse.fromRectAndRadius(
+         Rect.fromLTWH(x, y, 48 + n * 6, 4),
+         const Radius.circular(2),
+       ),
+diff --git a/lib/views/dashboard/portal_stage.dart b/lib/views/dashboard/portal_stage.dart
+index 874bf653..4c853c50 100644
+--- a/lib/views/dashboard/portal_stage.dart
++++ b/lib/views/dashboard/portal_stage.dart
+@@ -410,11 +410,11 @@ class PortalStagePainter extends CustomPainter {
+       canvas.save();
+       canvas.translate(x, y);
+       if (vertical) canvas.rotate(math.pi / 2);
+-      final socket = RRect.fromRectAndRadius(
++      final socket = ui.RSuperellipse.fromRectAndRadius(
+         const Rect.fromLTWH(-17, -8, 34, 16),
+         const Radius.circular(4),
+       );
+-      canvas.drawRRect(socket, paint..color = const Color(0xFF110F3B));
++      canvas.drawRSuperellipse(socket, paint..color = const Color(0xFF110F3B));
+       canvas.drawCircle(
+         Offset.zero,
+         31,
+@@ -587,8 +587,8 @@ class PortalWallPainter extends CustomPainter {
+       Color color, {
+       double radius = 3,
+     }) {
+-      canvas.drawRRect(
+-        RRect.fromRectAndRadius(
++      canvas.drawRSuperellipse(
++        ui.RSuperellipse.fromRectAndRadius(
+           Rect.fromLTWH(x, y, w, h),
+           Radius.circular(radius),
+         ),
+diff --git a/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart b/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart
+index 79540d33..03c10595 100644
+--- a/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart
++++ b/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/ui/context.dart';
+ import 'package:fl_clash/ui/dialog.dart';
+ import 'package:fl_clash/ui/haptics.dart';
+ import 'package:fl_clash/ui/liquid_glass.dart';
++import 'package:fl_clash/ui/typography.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// Findable by tests and by the parent integration: the dim layer, the
+@@ -413,7 +414,7 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+               child: SingleChildScrollView(
+                 child: Text(
+                   widget.hint,
+-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
++                  style: AppTextStyle.subheadline.of(context).copyWith(height: 1.35),
+                 ),
+               ),
+             ),
+@@ -512,14 +513,16 @@ class AutoExclusionDimPainter extends CustomPainter {
+       canvas.drawPath(outer, Paint()..color = color);
+       return;
+     }
+-    final inner = Path()
+-      ..addRRect(RRect.fromRectAndRadius(hole!, const Radius.circular(18)));
++    final outline = RSuperellipse.fromRectAndRadius(
++      hole!, const Radius.circular(18),
++    );
++    final inner = Path()..addRSuperellipse(outline);
+     canvas.drawPath(
+       Path.combine(PathOperation.difference, outer, inner),
+       Paint()..color = color,
+     );
+-    canvas.drawRRect(
+-      RRect.fromRectAndRadius(hole!, const Radius.circular(18)),
++    canvas.drawRSuperellipse(
++      outline,
+       Paint()
+         ..style = PaintingStyle.stroke
+         ..strokeWidth = 2
+diff --git a/lib/views/dashboard/widgets/auto_fastest_button.dart b/lib/views/dashboard/widgets/auto_fastest_button.dart
+index 996095e1..5fb14655 100644
+--- a/lib/views/dashboard/widgets/auto_fastest_button.dart
++++ b/lib/views/dashboard/widgets/auto_fastest_button.dart
+@@ -4,6 +4,8 @@ import 'package:fl_clash/ui/button.dart';
+ import 'package:fl_clash/ui/context.dart';
+ import 'package:fl_clash/ui/liquid_glass.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
++import 'package:fl_clash/ui/typography.dart';
++import 'package:fl_clash/ui/shape.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// The simple portal's AUTO control, now a two-line label.
+@@ -132,17 +134,18 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+     final offColor =
+         widget.inactiveColor ??
+         colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
+-    final base = theme.textTheme.labelSmall;
+ 
+     final label = Column(
+       mainAxisSize: MainAxisSize.min,
+       children: [
+         Text(
+           widget.primaryLabel,
+-          style: base?.copyWith(
+-            fontWeight: FontWeight.w700,
+-            fontSize: 12,
+-            height: 1.1,
++          style: AppTextStyle.custom(
++            context,
++            size: 12,
++            leading: 13.2,
++            weight: AppTextStyle.title1.emphasizedWeight,
++          ).copyWith(
+             color: enabled ? onColor : offColor,
+             // The classic static glow stays for reduced motion.
+             shadows: enabled && reduceMotion
+@@ -152,10 +155,12 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+         ),
+         Text(
+           widget.secondaryLabel,
+-          style: base?.copyWith(
+-            fontWeight: FontWeight.w600,
+-            fontSize: 10,
+-            height: 1.05,
++          style: AppTextStyle.custom(
++            context,
++            size: 10,
++            leading: 10.5,
++            weight: AppTextStyle.subheadline.emphasizedWeight,
++          ).copyWith(
+             color: enabled
+                 ? onColor.withValues(alpha: 0.78)
+                 : offColor.withValues(alpha: 0.75),
+@@ -204,9 +209,9 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
+           final breath = 0.5 + 0.5 * math.sin(_pulse.value * 2 * math.pi);
+           return Container(
+             key: AutoFastestButton.glowKey,
+-            decoration: BoxDecoration(
+-              borderRadius: BorderRadius.circular(16),
+-              boxShadow: [
++            decoration: ShapeDecoration(
++              shape: AppShape.md,
++              shadows: [
+                 BoxShadow(
+                   color: onColor.withValues(alpha: 0.18 + 0.34 * breath),
+                   blurRadius: 3 + 9 * breath,
+diff --git a/lib/views/dashboard/widgets/simple_mode_intro.dart b/lib/views/dashboard/widgets/simple_mode_intro.dart
+index b882d361..ab756537 100644
+--- a/lib/views/dashboard/widgets/simple_mode_intro.dart
++++ b/lib/views/dashboard/widgets/simple_mode_intro.dart
+@@ -1,5 +1,7 @@
+ import 'dart:math' as math;
+ 
++import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:fl_clash/ui/typography.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// The intro's own keys, distinct from the first-run tour's and the AUTO
+@@ -58,8 +60,10 @@ class SimpleModeIntroPainter extends CustomPainter {
+       if (rect.isEmpty) {
+         continue;
+       }
+-      holes.addRRect(
+-        RRect.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
++      holes.addRSuperellipse(
++        RSuperellipse.fromRectAndRadius(
++          rect.inflate(6), const Radius.circular(18),
++        ),
+       );
+     }
+     canvas.drawPath(
+@@ -72,8 +76,8 @@ class SimpleModeIntroPainter extends CustomPainter {
+     if (rect.isEmpty) {
+       return;
+     }
+-    canvas.drawRRect(
+-      RRect.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
+       Paint()
+         ..style = PaintingStyle.stroke
+         ..strokeWidth = 2
+@@ -277,7 +281,7 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
+     // controls beneath, and only when it overflows does the card need its
+     // own scrolls. A card that would cover one of the very controls it
+     // explains stays out of their way as well, scrolls or no.
+-    final textStyle = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
++    final textStyle = AppTextStyle.subheadline.of(context).copyWith(height: 1.35);
+     final cardTextWidth = (screen.width - 68).clamp(0.0, double.infinity);
+     final textPainter = TextPainter(
+       text: TextSpan(text: widget.body, style: textStyle),
+@@ -349,8 +353,8 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
+                     tooltip:
+                         widget.closeTooltip ??
+                         MaterialLocalizations.of(context).closeButtonTooltip,
+-                    icon: const Icon(
+-                      Icons.close,
++                    icon: const GlyphIcon(
++                      AppGlyphs.close,
+                       color: Colors.white,
+                       size: 18,
+                     ),
+diff --git a/lib/views/profiles/add.dart b/lib/views/profiles/add.dart
+index d38d00c7..c453b8ab 100644
+--- a/lib/views/profiles/add.dart
++++ b/lib/views/profiles/add.dart
+@@ -188,7 +188,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+   @override
+   Widget build(BuildContext context) {
+     final appLocalizations = context.appLocalizations;
+-    final theme = Theme.of(context);
+     return Padding(
+       padding: widget.padding,
+       child: Column(
+@@ -198,7 +197,7 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+           if (widget.showTitle) ...[
+             Text(
+               appLocalizations.addProfile,
+-              style: theme.textTheme.titleMedium,
++              style: AppTextStyle.headline.of(context),
+             ),
+             const SizedBox(height: 14),
+           ],
+@@ -229,17 +228,17 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+               IconButton.filledTonal(
+                 tooltip: appLocalizations.paste,
+                 onPressed: _paste,
+-                icon: const Icon(Icons.content_paste),
++                icon: const GlyphIcon(AppGlyphs.paste, fill: 1),
+               ),
+               IconButton.filledTonal(
+                 tooltip: appLocalizations.file,
+                 onPressed: _busy ? null : _pickFile,
+-                icon: const GlyphIcon(AppGlyphs.importFile),
++                icon: const GlyphIcon(AppGlyphs.importFile, fill: 1),
+               ),
+               IconButton.filledTonal(
+                 tooltip: appLocalizations.qrcode,
+                 onPressed: _scan,
+-                icon: const GlyphIcon(AppGlyphs.qrCode),
++                icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
+               ),
+             ],
+           ),
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 83f01ad2..7b5d3cee 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -915,8 +915,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+         );
+         return TapRegion(
+           onTapOutside: _menuOpen ? (_) => _closeMenu() : null,
+-          child: ClipRRect(
+-            borderRadius: BorderRadius.circular(AppCorner.xl),
++          child: ClipRSuperellipse(
++            borderRadius: AppRadius.xl,
+             child: TweenAnimationBuilder<double>(
+               duration: context.motionDuration(
+                 const Duration(milliseconds: 260),
+@@ -1003,13 +1003,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+     // Never generate the credential for the placeholder, or let the QR's
+     // raw data replace the accessible toggle label.
+     return InkWell(
++      mouseCursor: clickableCursor,
+       key: Key('profile-qr-${profile.id}'),
+       onTap: isUpdating
+           ? null
+           : () => setState(() {
+               _qrVisible = !_qrVisible && QrCodeView.fits(profile.url);
+             }),
+-      borderRadius: AppRadius.md,
++      customBorder: AppShape.md,
+       child: Semantics(
+         button: true,
+         enabled: !isUpdating,
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index b335fb8a..e337f403 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -13,6 +13,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/ui/shape.dart';
+ import 'package:fl_clash/ui/typography.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:fl_clash/ui/cursor.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:yaml/yaml.dart';
+ 
+@@ -426,19 +427,20 @@ class _SubscriptionFormatsLightsState
+       child: ExcludeSemantics(
+         // A tint and a genuine checkbox make each assignment visible.
+         child: DecoratedBox(
+-          decoration: BoxDecoration(
++          decoration: ShapeDecoration(
+             color: selected
+                 ? (verdict == LaunchVerdict.failed
+                           ? _failedModeColor
+                           : _selectedModeColor)
+                       .withValues(alpha: 0.12)
+                 : Colors.transparent,
+-            borderRadius: AppRadius.md,
++            shape: AppShape.md,
+           ),
+           child: InkWell(
++            mouseCursor: clickableCursor,
+             key: Key('format-select-$keySuffix'),
+             onTap: canToggle ? () => onToggle(!selected) : null,
+-            borderRadius: AppRadius.md,
++            customBorder: AppShape.md,
+             child: ConstrainedBox(
+               constraints: const BoxConstraints(minHeight: 48),
+               child: Padding(
+diff --git a/lib/views/proxies/list.dart b/lib/views/proxies/list.dart
+index 84d3fcb5..80a79c22 100644
+--- a/lib/views/proxies/list.dart
++++ b/lib/views/proxies/list.dart
+@@ -921,8 +921,8 @@ class _GroupActions extends ConsumerWidget {
+               TutorialBus.fire(TutorialEvent.filterToggled);
+               ref.read(portalBypassProvider.notifier).toggle(ref, group);
+             },
+-            icon: Icon(
+-              Icons.power_settings_new,
++            icon: GlyphIcon(
++              AppGlyphs.power,
+               size: TonalButtonSize.compact.icon,
+               // Green while the filter runs, red when it is out of the portal (DIRECT): the
+               // power icon tells the owner whether this filter is live, the opposite of a
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 0e8cc8eb..f634bcef 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -23,6 +23,9 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/haptics.dart';
+ import 'package:fl_clash/ui/metrics.dart' show pageToolbarHeight;
+ import 'package:fl_clash/ui/segmented_control.dart';
++import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:fl_clash/ui/typography.dart';
++import 'package:fl_clash/ui/shape.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+@@ -1769,7 +1772,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+                     child: IconButton(
+                       key: tutorialCloseKey,
+                       tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+-                      icon: const Icon(Icons.close, color: Colors.white, size: 18),
++                      icon: const GlyphIcon(AppGlyphs.close, color: Colors.white, size: 18),
+                       onPressed: _close,
+                     ),
+                   ),
+@@ -1822,10 +1825,10 @@ class _TutorialCard extends StatelessWidget {
+     return Container(
+       constraints: BoxConstraints(maxHeight: maxHeight ?? double.infinity),
+       padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+-      decoration: BoxDecoration(
++      decoration: ShapeDecoration(
+         color: theme.colorScheme.surfaceContainerHigh,
+-        borderRadius: BorderRadius.circular(20),
+-        boxShadow: const [
++        shape: AppShape.lg,
++        shadows: const [
+           BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
+         ],
+       ),
+@@ -1841,14 +1844,14 @@ class _TutorialCard extends StatelessWidget {
+                 children: [
+           Text(
+             context.appLocalizations.tutorialStepOf(index + 1, total),
+-            style: theme.textTheme.labelSmall?.copyWith(
++            style: AppTextStyle.caption2.of(context).copyWith(
+               color: theme.colorScheme.onSurfaceVariant,
+             ),
+           ),
+           const SizedBox(height: 6),
+           Text(
+             step.title(context.appLocalizations),
+-            style: theme.textTheme.titleMedium,
++            style: AppTextStyle.headline.of(context),
+           ),
+           const SizedBox(height: 8),
+           if (step.number == 8) ...[
+@@ -1857,7 +1860,7 @@ class _TutorialCard extends StatelessWidget {
+           ],
+           Text(
+             bodyOverride ?? step.body(context.appLocalizations),
+-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
++            style: AppTextStyle.subheadline.of(context).copyWith(height: 1.35),
+           ),
+           if (step.pictures.isNotEmpty) ...[
+             const SizedBox(height: 12),
+@@ -1867,8 +1870,8 @@ class _TutorialCard extends StatelessWidget {
+                 scrollDirection: Axis.horizontal,
+                 itemCount: step.pictures.length,
+                 separatorBuilder: (_, _) => const SizedBox(width: 8),
+-                itemBuilder: (context, index) => ClipRRect(
+-                  borderRadius: BorderRadius.circular(12),
++                itemBuilder: (context, index) => ClipRSuperellipse(
++                  borderRadius: AppRadius.all(12),
+                   child: Image.asset(
+                     step.pictures[index],
+                     height: 190,
+@@ -1980,11 +1983,11 @@ class _FilterHint extends StatelessWidget {
+ 
+   /// The hint's words, with a line prefixed by `§` drawn as a small footnote — the legend's
+   /// main points read at a glance, the fine print under them stays out of the way.
+-  TextSpan _bodySpan(ThemeData theme) {
+-    final normal = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
+-    final small = theme.textTheme.labelSmall?.copyWith(
++  TextSpan _bodySpan(BuildContext context) {
++    final normal = AppTextStyle.subheadline.of(context).copyWith(height: 1.35);
++    final small = AppTextStyle.caption2.of(context).copyWith(
+       height: 1.3,
+-      color: theme.colorScheme.onSurfaceVariant,
++      color: Theme.of(context).colorScheme.onSurfaceVariant,
+     );
+     final lines = text.split('\n');
+     return TextSpan(
+@@ -2069,7 +2072,7 @@ class _FilterHint extends StatelessWidget {
+                             children: [
+                               Flexible(
+                                 child: SingleChildScrollView(
+-                                  child: Text.rich(_bodySpan(theme)),
++                                  child: Text.rich(_bodySpan(context)),
+                                 ),
+                               ),
+                               if (ok) ...[
+@@ -2131,14 +2134,16 @@ class _HolePainter extends CustomPainter {
+       canvas.drawPath(outer, Paint()..color = color);
+       return;
+     }
+-    final inner = Path()
+-      ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(18)));
++    final outline = RSuperellipse.fromRectAndRadius(
++      hole, const Radius.circular(18),
++    );
++    final inner = Path()..addRSuperellipse(outline);
+     canvas.drawPath(
+       Path.combine(PathOperation.difference, outer, inner),
+       Paint()..color = color,
+     );
+-    canvas.drawRRect(
+-      RRect.fromRectAndRadius(hole, const Radius.circular(18)),
++    canvas.drawRSuperellipse(
++      outline,
+       Paint()
+         ..style = PaintingStyle.stroke
+         ..strokeWidth = 2
+diff --git a/test/core/retained_artifacts_test.dart b/test/core/retained_artifacts_test.dart
+index 33ebe03d..a54e8804 100644
+--- a/test/core/retained_artifacts_test.dart
++++ b/test/core/retained_artifacts_test.dart
+@@ -72,7 +72,7 @@ void main() {
+       root.listSync().where((e) => e.path.contains('.restore.retained.')),
+       hasLength(8),
+     );
+-    await intent.delete();
++    await trashFile(intent);
+     await pruneRetainedArtifacts(root.path);
+     expect(
+       root.listSync().where((e) => e.path.contains('.restore.retained.')),
+diff --git a/test/helpers/scratch_temp.dart b/test/helpers/scratch_temp.dart
+index d734f49c..fe269b71 100644
+--- a/test/helpers/scratch_temp.dart
++++ b/test/helpers/scratch_temp.dart
+@@ -14,6 +14,19 @@ Directory scratchTempDir(String prefix) {
+   return Directory(scratchRoot).createTempSync(prefix);
+ }
+ 
++/// Moves a file to Trash where available, or reversible quarantine.
++Future<void> trashFile(File file) async {
++  if (!file.existsSync()) return;
++  if (!await moveToTrash(file.path)) {
++    final quarantine = Directory('${file.parent.path}/.trash');
++    await quarantine.create(recursive: true);
++    await file.rename(
++      '${quarantine.path}/${file.uri.pathSegments.where((segment) => segment.isNotEmpty).last}'
++      '.${DateTime.now().microsecondsSinceEpoch}',
++    );
++  }
++}
++
+ /// Moves [dir] to Trash where available, or reversible quarantine. No test
+ /// permanently deletes or unlinks fixtures.
+ Future<void> trashDir(Directory dir) async {
+diff --git a/test/lint/circular_progress_test.dart b/test/lint/circular_progress_test.dart
+index a67b54cd..f9843deb 100644
+--- a/test/lint/circular_progress_test.dart
++++ b/test/lint/circular_progress_test.dart
+@@ -4,15 +4,6 @@ import 'package:test/test.dart';
+ 
+ final _circularProgress = RegExp(r'\bCircularProgressIndicator\b');
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. These exact frozen
+-/// violations stay; the guard below still rejects any NEW offender (path, line
+-/// and message must all match) so the rule keeps protecting new code.
+-const _deferred = <String>{
+-  'lib/views/dashboard/portal_controls.dart:1579 — use CommonCircleLoading, sized as the glyph it stands in for.',
+-  'lib/views/dashboard/portal_controls.dart:3972 — use CommonCircleLoading, sized as the glyph it stands in for.',
+-};
+-
+ void main() {
+   test('lib shows circular loading with CommonCircleLoading', () {
+     final offenders = <String>[];
+@@ -34,9 +25,6 @@ void main() {
+       }
+     }
+ 
+-    final remaining = offenders
+-        .where((offender) => !_deferred.contains(offender))
+-        .toList();
+-    expect(remaining, isEmpty, reason: remaining.join('\n'));
++    expect(offenders, isEmpty, reason: offenders.join('\n'));
+   });
+ }
+diff --git a/test/lint/filled_button_glyphs_test.dart b/test/lint/filled_button_glyphs_test.dart
+index dd56fb71..0fd381ec 100644
+--- a/test/lint/filled_button_glyphs_test.dart
++++ b/test/lint/filled_button_glyphs_test.dart
+@@ -9,14 +9,6 @@ final _filledButton = RegExp(
+ final _glyphIcon = RegExp(r'\bGlyphIcon\(');
+ final _filled = RegExp(r'\bfill:\s*1\b');
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen violations
+-/// only; any NEW offender not listed here still fails the guard.
+-const _deferred = <String>{
+-  'lib/views/profiles/add.dart:224 — IconButton.filledTonal( holds GlyphIcon(AppGlyphs.importFile); pass fill: 1.',
+-  'lib/views/profiles/add.dart:229 — IconButton.filledTonal( holds GlyphIcon(AppGlyphs.qrCode); pass fill: 1.',
+-};
+-
+ int _closingParen(String source, int open) {
+   var depth = 0;
+   String? quote;
+@@ -70,8 +62,6 @@ void main() {
+       }
+     }
+ 
+-    final remaining =
+-        offenders.where((offender) => !_deferred.contains(offender)).toList();
+-    expect(remaining, isEmpty, reason: remaining.join('\n'));
++    expect(offenders, isEmpty, reason: offenders.join('\n'));
+   });
+ }
+diff --git a/test/lint/material_icons_test.dart b/test/lint/material_icons_test.dart
+index b1a5a757..5482901b 100644
+--- a/test/lint/material_icons_test.dart
++++ b/test/lint/material_icons_test.dart
+@@ -4,16 +4,6 @@ import 'package:test/test.dart';
+ 
+ final _materialIcon = RegExp(r'\b(?:Animated)?Icons\.\w+');
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen violations
+-/// only; any NEW Material icon not listed here still fails the guard.
+-const _deferred = <String>{
+-  'lib/views/access.dart:705 — Icons.check_box is a Material icon; draw it in AppGlyphs and show it with GlyphIcon.',
+-  'lib/views/profiles/add.dart:219 — Icons.content_paste is a Material icon; draw it in AppGlyphs and show it with GlyphIcon.',
+-  'lib/views/proxies/list.dart:925 — Icons.power_settings_new is a Material icon; draw it in AppGlyphs and show it with GlyphIcon.',
+-  'lib/views/tutorial/portal_tutorial.dart:1501 — Icons.close is a Material icon; draw it in AppGlyphs and show it with GlyphIcon.',
+-};
+-
+ void main() {
+   test('lib draws its icons from AppGlyphs, not Material icons', () {
+     final offenders = <String>[];
+@@ -36,9 +26,6 @@ void main() {
+       }
+     }
+ 
+-    final remaining = offenders
+-        .where((offender) => !_deferred.contains(offender))
+-        .toList();
+-    expect(remaining, isEmpty, reason: remaining.join('\n'));
++    expect(offenders, isEmpty, reason: offenders.join('\n'));
+   });
+ }
+diff --git a/test/lint/platform_layering_test.dart b/test/lint/platform_layering_test.dart
+index c13c7f88..232c80b4 100644
+--- a/test/lint/platform_layering_test.dart
++++ b/test/lint/platform_layering_test.dart
+@@ -105,8 +105,12 @@ const _frozenViews = <String>[
+   'lib/views/dashboard/portal_filter_circuit.dart',
+   'lib/views/dashboard/portal_filter_flow.dart',
+   'lib/views/dashboard/portal_gateway.dart',
++  'lib/views/dashboard/portal_landmarks.dart',
++  'lib/views/dashboard/portal_parallax.dart',
+   'lib/views/dashboard/portal_planet.dart',
+   'lib/views/dashboard/portal_route_country.dart',
++  'lib/views/dashboard/portal_scenery.dart',
++  'lib/views/dashboard/portal_stage.dart',
+   'lib/views/dashboard/portal_visual_focus.dart',
+   'lib/views/dashboard/probe_start_hold.dart',
+   'lib/views/dashboard/style.dart',
+diff --git a/test/lint/pointer_cursor_test.dart b/test/lint/pointer_cursor_test.dart
+index f9e43eba..34178336 100644
+--- a/test/lint/pointer_cursor_test.dart
++++ b/test/lint/pointer_cursor_test.dart
+@@ -4,16 +4,6 @@ import 'package:test/test.dart';
+ 
+ final _ink = RegExp(r'\b(?:InkWell|InkResponse)\(');
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen `path:line`
+-/// violations only; any NEW cursorless InkWell not listed here still fails.
+-const _deferred = <String>{
+-  'lib/views/access.dart:696',
+-  'lib/views/dashboard/hero.dart:571',
+-  'lib/views/dashboard/portal_controls.dart:3235',
+-  'lib/views/profiles/subscription_lights.dart:354',
+-};
+-
+ /// The arguments of the call opening at [start], up to its closing paren.
+ String _arguments(String source, int start) {
+   var depth = 1;
+@@ -47,16 +37,13 @@ void main() {
+         }
+       }
+     }
+-    final remaining = offenders
+-        .where((offender) => !_deferred.contains(offender))
+-        .toList();
+     expect(
+-      remaining,
++      offenders,
+       isEmpty,
+       reason:
+           'InkWell has no theme slot for its cursor, so each one passes '
+           'clickableCursor from lib/ui/cursor.dart (or a cursor of its own):\n'
+-          '${remaining.join('\n')}',
++          '${offenders.join('\n')}',
+     );
+   });
+ 
+diff --git a/test/lint/reorder_proxy_decorator_test.dart b/test/lint/reorder_proxy_decorator_test.dart
+index b87d6af8..d0ed9151 100644
+--- a/test/lint/reorder_proxy_decorator_test.dart
++++ b/test/lint/reorder_proxy_decorator_test.dart
+@@ -13,13 +13,6 @@ const _allowed = {
+   'lib/views/dashboard/edit.dart',
+ };
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen violation
+-/// only; any NEW lifted row without commonProxyDecorator still fails the guard.
+-const _deferred = <String>{
+-  'lib/views/dashboard/portal_controls.dart:4281 — a lifted row without commonProxyDecorator keeps its place in the run, square edges and separator included.',
+-};
+-
+ int _lineOf(String source, int offset) =>
+     '\n'.allMatches(source.substring(0, offset)).length + 1;
+ 
+@@ -68,10 +61,7 @@ void main() {
+         }
+       }
+ 
+-      final remaining = offenders
+-          .where((offender) => !_deferred.contains(offender))
+-          .toList();
+-      expect(remaining, isEmpty, reason: remaining.join('\n'));
++        expect(offenders, isEmpty, reason: offenders.join('\n'));
+     },
+   );
+ }
+diff --git a/test/lint/sheet_scroll_controller_test.dart b/test/lint/sheet_scroll_controller_test.dart
+index 194f0b31..775f0fe8 100644
+--- a/test/lint/sheet_scroll_controller_test.dart
++++ b/test/lint/sheet_scroll_controller_test.dart
+@@ -17,14 +17,6 @@ const _allowed = {
+   'lib/views/proxies/group_tabs.dart',
+ };
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen violations
+-/// only; any NEW plain ScrollController not listed here still fails the guard.
+-const _deferred = <String>{
+-  'lib/views/dashboard/hero.dart:482 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
+-  'lib/views/dashboard/portal_controls.dart:3133 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
+-};
+-
+ int _lineOf(String source, int offset) =>
+     '\n'.allMatches(source.substring(0, offset)).length + 1;
+ 
+@@ -59,9 +51,6 @@ void main() {
+       }
+     }
+ 
+-    final remaining = offenders
+-        .where((offender) => !_deferred.contains(offender))
+-        .toList();
+-    expect(remaining, isEmpty, reason: remaining.join('\n'));
++    expect(offenders, isEmpty, reason: offenders.join('\n'));
+   });
+ }
+diff --git a/test/lint/superellipse_corners_test.dart b/test/lint/superellipse_corners_test.dart
+index 18abf08d..aeb865b7 100644
+--- a/test/lint/superellipse_corners_test.dart
++++ b/test/lint/superellipse_corners_test.dart
+@@ -9,24 +9,6 @@ final _circularApi = RegExp(
+ 
+ final _radiusCall = RegExp(r'\b(BoxDecoration|InkWell|InkResponse)\(');
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen violations
+-/// only; any NEW circular corner not listed here still fails the guard.
+-const _deferred = <String>{
+-  'lib/views/about.dart:254 — ClipRRect draws circular corners; use the superellipse API or AppShape.',
+-  'lib/views/access.dart:619 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+-  'lib/views/access.dart:696 — InkWell with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+-  'lib/views/dashboard/portal_controls.dart:3777 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+-  'lib/views/dashboard/portal_controls.dart:4135 — RoundedRectangleBorder draws circular corners; use the superellipse API or AppShape.',
+-  'lib/views/profiles/subscription_lights.dart:345 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+-  'lib/views/profiles/subscription_lights.dart:354 — InkWell with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+-  'lib/views/tutorial/portal_tutorial.dart:1552 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+-  'lib/views/tutorial/portal_tutorial.dart:1597 — ClipRRect draws circular corners; use the superellipse API or AppShape.',
+-  'lib/views/tutorial/portal_tutorial.dart:1819 — addRRect draws circular corners; use the superellipse API or AppShape.',
+-  'lib/views/tutorial/portal_tutorial.dart:1824 — drawRRect draws circular corners; use the superellipse API or AppShape.',
+-  'lib/views/tutorial/portal_tutorial.dart:1825 — RRect. draws circular corners; use the superellipse API or AppShape.',
+-};
+-
+ bool _hasTopLevelBorderRadius(String source, int open) {
+   var depth = 0;
+   for (var i = open; i < source.length; i++) {
+@@ -84,9 +66,6 @@ void main() {
+       }
+     }
+ 
+-    final remaining = offenders
+-        .where((offender) => !_deferred.contains(offender))
+-        .toList();
+-    expect(remaining, isEmpty, reason: remaining.join('\n'));
++    expect(offenders, isEmpty, reason: offenders.join('\n'));
+   });
+ }
+diff --git a/test/lint/typography_test.dart b/test/lint/typography_test.dart
+index 0163e863..e48982a0 100644
+--- a/test/lint/typography_test.dart
++++ b/test/lint/typography_test.dart
+@@ -17,43 +17,6 @@ bool _isGenerated(String path) =>
+     path.endsWith('.g.dart') ||
+     path.startsWith('lib/l10n/');
+ 
+-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+-/// are postponed until after the functional release. Exact frozen violations
+-/// only; any NEW typography slot not listed here still fails the guard.
+-const _deferred = <String>{
+-  'lib/ui/segmented_control.dart:29 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/access.dart:634 — sets a font weight outside lib/ui; pass emphasized to AppTextStyle.of.',
+-  'lib/views/access.dart:712 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/hero.dart:462 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:1193 — sets a font size outside lib/ui; use an AppTextStyle, or AppTextStyle.custom for a size off the scale.',
+-  'lib/views/dashboard/portal_controls.dart:1621 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:1776 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:2955 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:2973 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3026 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3205 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3499 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3856 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3858 — sets a font weight outside lib/ui; pass emphasized to AppTextStyle.of.',
+-  'lib/views/dashboard/portal_controls.dart:3883 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3914 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3943 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:3948 — sets a font weight outside lib/ui; pass emphasized to AppTextStyle.of.',
+-  'lib/views/dashboard/portal_controls.dart:3987 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:4151 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:4170 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:4172 — sets a font weight outside lib/ui; pass emphasized to AppTextStyle.of.',
+-  'lib/views/dashboard/portal_controls.dart:4193 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:4228 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/dashboard/portal_controls.dart:4275 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/profiles/add.dart:189 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/tutorial/portal_tutorial.dart:1571 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/tutorial/portal_tutorial.dart:1578 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/tutorial/portal_tutorial.dart:1587 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/tutorial/portal_tutorial.dart:1706 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-  'lib/views/tutorial/portal_tutorial.dart:1707 — reads a Material TextTheme slot; use an AppTextStyle from lib/ui/typography.dart.',
+-};
+-
+ void main() {
+   test('lib takes its text sizes from AppTextStyle', () {
+     final offenders = <String>[];
+@@ -89,9 +52,6 @@ void main() {
+       }
+     }
+ 
+-    final remaining = offenders
+-        .where((offender) => !_deferred.contains(offender))
+-        .toList();
+-    expect(remaining, isEmpty, reason: remaining.join('\n'));
++    expect(offenders, isEmpty, reason: offenders.join('\n'));
+   });
+ }
+diff --git a/test/plugins/desktop_icon_native_test.dart b/test/plugins/desktop_icon_native_test.dart
+index ab3e643f..863b8f53 100644
+--- a/test/plugins/desktop_icon_native_test.dart
++++ b/test/plugins/desktop_icon_native_test.dart
+@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:path/path.dart' as p;
+ 
++import '../helpers/scratch_temp.dart';
++
+ // Exercise the actual runner helpers without building or installing Portal.
+ // On Windows run flutter test from a Visual Studio Developer PowerShell.
+ void main() {
+@@ -47,8 +49,8 @@ FileHandle.standardOutput.write(applicationIcon(CommandLine.arguments[1])!)
+   test(
+     'Windows extracts EXE and ICO icons with legacy masks and modern alpha',
+     () async {
+-      final dir = await Directory('build').absolute.createTemp('icons_');
+-      addTearDown(() => dir.delete(recursive: true));
++      final dir = scratchTempDir('icons_').absolute;
++      addTearDown(() => trashDir(dir));
+       final compile = await Process.run('cl.exe', [
+         '/nologo',
+         '/std:c++17',
+diff --git a/test/views/dashboard/auto_fastest_button_test.dart b/test/views/dashboard/auto_fastest_button_test.dart
+index bebc05b4..e437232a 100644
+--- a/test/views/dashboard/auto_fastest_button_test.dart
++++ b/test/views/dashboard/auto_fastest_button_test.dart
+@@ -125,8 +125,8 @@ void main() {
+         (tester
+                     .widget<Container>(find.byKey(AutoFastestButton.glowKey))
+                     .decoration!
+-                as BoxDecoration)
+-            .boxShadow!
++                as ShapeDecoration)
++            .shadows!
+             .first;
+     final before = glow();
+     await tester.pump(const Duration(milliseconds: 400));
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 5bd6cf5b..83ff8473 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -2275,7 +2275,7 @@ void main() {
+       }
+ 
+       await publish('Starting');
+-      expect(spinner, findsNothing);
++      expect(spinner, findsOneWidget);
+       expect(
+         find.descendant(of: fab, matching: find.byType(Text)),
+         findsNothing,
+@@ -2291,7 +2291,7 @@ void main() {
+       container.read(runTimeProvider.notifier).value = null;
+       await tester.pump();
+       await publish('Stopping');
+-      expect(spinner, findsNothing);
++      expect(spinner, findsOneWidget);
+       expect(
+         find.descendant(of: fab, matching: find.byType(Text)),
+         findsNothing,
+diff --git a/test/views/dashboard/portal_gateway_ticker_test.dart b/test/views/dashboard/portal_gateway_ticker_test.dart
+index b32226cc..9700a1d8 100644
+--- a/test/views/dashboard/portal_gateway_ticker_test.dart
++++ b/test/views/dashboard/portal_gateway_ticker_test.dart
+@@ -5,7 +5,6 @@ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+ import 'package:fl_clash/views/dashboard/portal_stage.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'dart:ui' as ui;
+-import 'package:flutter/material.dart' as m show Icon, Icons;
+ import 'package:flutter/material.dart'
+     show MaterialPageRoute, MediaQuery, MediaQueryData, TickerMode;
+ import 'package:flutter/widgets.dart';
+@@ -115,9 +114,9 @@ void main() {
+       textDirection: TextDirection.ltr,
+       child: PortalGatewayCore(isStart: false, suspended: false, runTime: null),
+     ));
+-    final glyph = find.byIcon(m.Icons.power_settings_new);
++    final glyph = find.byGlyph(AppGlyphs.power);
+     expect(glyph, findsOneWidget);
+-    expect(tester.widget<m.Icon>(glyph).color, const Color(0xFFFF687A));
++    expect(tester.widget<GlyphIcon>(glyph).color, const Color(0xFFFF687A));
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index b956b384..c650fefe 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -11,6 +11,7 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:fl_clash/ui/loading.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ import '../../helpers/app_paths.dart';
+@@ -370,14 +371,14 @@ rules: [MATCH,VPN - Main]
+         ),
+       );
+       await tester.pump(const Duration(milliseconds: 350));
+-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
++      expect(find.byType(CommonCircleLoading), findsOneWidget);
+ 
+       container.read(runTimeProvider.notifier).value = null;
+       container.read(groupsProvider.notifier).value = const [];
+       container.read(currentProfileIdProvider.notifier).value = 2;
+       await tester.pump();
+       expect(
+-        find.byType(CircularProgressIndicator),
++        find.byType(CommonCircleLoading),
+         findsNothing,
+         reason: 'The old profile group cannot keep the mode control testing.',
+       );
+diff --git a/test/views/dashboard/tv_portal_controls_test.dart b/test/views/dashboard/tv_portal_controls_test.dart
+index 5d4e8808..d749430e 100644
+--- a/test/views/dashboard/tv_portal_controls_test.dart
++++ b/test/views/dashboard/tv_portal_controls_test.dart
+@@ -48,7 +48,7 @@ void main() {
+   testWidgets('TV arrows traverse filter, wrapped tiles and palette', (tester) async {
+     system.setTVForTesting(true);
+     addTearDown(() => system.setTVForTesting(false));
+-    tester.view.physicalSize = const Size(390, 600);
++    tester.view.physicalSize = const Size(280, 600);
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.reset);
+     final profile = Profile.normal(url: 'https://example.invalid/tv');
+diff --git a/test/views/default_direct_activation_test.dart b/test/views/default_direct_activation_test.dart
+index 6aa223a2..049c024a 100644
+--- a/test/views/default_direct_activation_test.dart
++++ b/test/views/default_direct_activation_test.dart
+@@ -2,11 +2,13 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/views.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
++import '../helpers/glyph_finders.dart';
+ import '../helpers/test_app.dart';
+ import '../helpers/test_profiles.dart';
+ 
+@@ -52,7 +54,7 @@ void main() {
+ 
+         // Reproduce opening the tutorial after an earlier on/off interaction:
+         // its mode simulation resets bypass state, not the saved DIRECT choice.
+-        await tester.tap(find.byIcon(Icons.power_settings_new));
++        await tester.tap(find.byGlyph(AppGlyphs.power));
+         await tester.pump();
+         expect(container.read(currentProfileProvider)?.selectedMap[name], 'DIRECT');
+         container.read(patchClashConfigProvider.notifier).update(
+@@ -63,7 +65,7 @@ void main() {
+               (state) => state.copyWith(mode: Mode.rule),
+             );
+         await tester.pump();
+-        await tester.tap(find.byIcon(Icons.power_settings_new));
++        await tester.tap(find.byGlyph(AppGlyphs.power));
+         await tester.pump();
+         expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool',
+             reason: 'A prior pending pick cannot turn the next enable into disable');
+diff --git a/test/views/desktop_tutorial_entry_test.dart b/test/views/desktop_tutorial_entry_test.dart
+index 67ba3521..c0359531 100644
+--- a/test/views/desktop_tutorial_entry_test.dart
++++ b/test/views/desktop_tutorial_entry_test.dart
+@@ -9,12 +9,14 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+ import 'package:fl_clash/views/dashboard/widgets/simple_mode_intro.dart'
+     show simpleModeIntroCloseKey, simpleModeIntroKey;
+ import 'package:fl_clash/views/tools.dart';
++import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
++import '../helpers/glyph_finders.dart';
+ import '../helpers/test_app.dart';
+ import '../helpers/test_profiles.dart';
+ 
+@@ -101,7 +103,7 @@ void main() {
+     expect(tourSimulatesSimple.value, isTrue);
+     expect(tester.takeException(), isNull);
+ 
+-    await tester.tap(find.byIcon(Icons.close).last);
++    await tester.tap(find.byGlyph(AppGlyphs.close).last);
+     await tester.pumpAndSettle();
+     expect(tourIsShowing, isFalse);
+   });
+@@ -192,7 +194,7 @@ void main() {
+     expect(container.read(patchClashConfigProvider).mode, Mode.global);
+     expect(tourSimulatesSimple.value, isTrue);
+ 
+-    await tester.tap(find.byIcon(Icons.close).last);
++    await tester.tap(find.byGlyph(AppGlyphs.close).last);
+     await tester.pumpAndSettle();
+     expect(tourIsShowing, isFalse);
+     tourSimulatesSimple.value = false;
+diff --git a/test/views/tutorial_access_lesson_test.dart b/test/views/tutorial_access_lesson_test.dart
+index 3eea22a9..8d1f9d7f 100644
+--- a/test/views/tutorial_access_lesson_test.dart
++++ b/test/views/tutorial_access_lesson_test.dart
+@@ -17,6 +17,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/app_glyphs.dart';
+ import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/ui/icons/glyph_icon.dart';
+ import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+@@ -359,7 +360,12 @@ void main() {
+         container.read(vpnSettingProvider).accessControlProps.rejectList,
+         ['Existing'],
+       );
+-      expect(find.byIcon(Icons.check_box_outline_blank), findsNWidgets(2));
++      expect(
++        find.byWidgetPredicate(
++          (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.emptyBox,
++        ),
++        findsNWidgets(2),
++      );
+ 
+       // Guidance offers the region presets through the Access draft only.
+       await tester.tap(find.text(l.presetRegionRussia));
+diff --git a/test/views/tutorial_screen_pages_test.dart b/test/views/tutorial_screen_pages_test.dart
+index 01541be6..e4659010 100644
+--- a/test/views/tutorial_screen_pages_test.dart
++++ b/test/views/tutorial_screen_pages_test.dart
+@@ -18,6 +18,7 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/app_glyphs.dart';
++import 'package:fl_clash/ui/inherited.dart' show sheetScrollController;
+ import 'package:fl_clash/views/dashboard/hero.dart'
+     show HeroDashboard, heroScroll, tourScrollLocked;
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
+@@ -154,11 +155,32 @@ class _WideDashboardShell extends ConsumerWidget {
+   }
+ }
+ 
+-class _ScrollingDashboardShell extends ConsumerWidget {
++class _ScrollingDashboardShell extends ConsumerStatefulWidget {
+   const _ScrollingDashboardShell();
+ 
+   @override
+-  Widget build(BuildContext context, WidgetRef ref) {
++  ConsumerState<_ScrollingDashboardShell> createState() =>
++      _ScrollingDashboardShellState();
++}
++
++class _ScrollingDashboardShellState extends ConsumerState<_ScrollingDashboardShell> {
++  late final ScrollController _controller;
++
++  @override
++  void initState() {
++    super.initState();
++    _controller = sheetScrollController(context);
++    heroScroll = _controller;
++  }
++
++  @override
++  void dispose() {
++    _controller.dispose();
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) {
+     final label = ref.watch(currentPageLabelProvider);
+     return Stack(
+       children: [
+@@ -167,7 +189,7 @@ class _ScrollingDashboardShell extends ConsumerWidget {
+           child: _PageSlot(
+             child: Scaffold(
+               body: SingleChildScrollView(
+-                controller: heroScroll,
++                controller: _controller,
+                 child: const Column(
+                   children: [
+                     PortalModeSwitch(),
+diff --git a/test/views/tutorial_spotlight_access_scroll_test.dart b/test/views/tutorial_spotlight_access_scroll_test.dart
+index 889ddfa1..aaf476fb 100644
+--- a/test/views/tutorial_spotlight_access_scroll_test.dart
++++ b/test/views/tutorial_spotlight_access_scroll_test.dart
+@@ -18,6 +18,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/app_glyphs.dart';
+ import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/ui/icons/glyph_icon.dart';
+ import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+@@ -429,7 +430,9 @@ Rect _rectOfKey(WidgetTester tester, GlobalKey key) {
+   WidgetTester tester,
+   Rect hole,
+ ) {
+-  for (final iconElement in find.byIcon(Icons.power_settings_new).evaluate()) {
++  for (final iconElement in find.byWidgetPredicate(
++    (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.power,
++  ).evaluate()) {
+     final iconFinder = find.byElementPredicate(
+       (candidate) => candidate == iconElement,
+     );

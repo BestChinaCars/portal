@@ -1,0 +1,366 @@
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 0c82df2a..83f01ad2 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -779,7 +779,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+     );
+   }
+ 
+-  Widget _ticketActions(BuildContext context, bool busy, double width) {
++  Widget _ticketActions(BuildContext context, bool busy) {
+     final l10n = context.appLocalizations;
+     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
+       final icon = GlyphIcon(
+@@ -793,33 +793,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+       }
+ 
+       final key = Key('profile-$name-${profile.id}');
+-      if (width < 110) {
+-        return IconButton(
+-          key: key,
+-          tooltip: label,
+-          icon: icon,
+-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+-          onPressed: busy ? null : invoke,
+-        );
+-      }
+-      return TextButton(
++      return IconButton(
+         key: key,
+-        style: TextButton.styleFrom(
+-          textStyle: AppTextStyle.subheadline.of(context),
+-          minimumSize: const Size(48, 48),
+-          padding: const EdgeInsets.symmetric(horizontal: 6),
+-          foregroundColor: name == 'delete' ? context.colorScheme.error : null,
+-        ),
++        tooltip: label,
++        icon: icon,
++        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+         onPressed: busy ? null : invoke,
+-        child: Row(
+-          children: [
+-            icon,
+-            const SizedBox(width: 6),
+-            Expanded(
+-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+-            ),
+-          ],
+-        ),
+       );
+     }
+ 
+@@ -982,7 +961,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                         bottom: 0,
+                         child: IgnorePointer(
+                           ignoring: !_menuOpen,
+-                          child: _ticketActions(context, busy, rail),
++                          child: _ticketActions(context, busy),
+                         ),
+                       ),
+                   ],
+diff --git a/lib/views/proxies/proxies.dart b/lib/views/proxies/proxies.dart
+index 2a6ab62e..ff4c19f9 100644
+--- a/lib/views/proxies/proxies.dart
++++ b/lib/views/proxies/proxies.dart
+@@ -3,6 +3,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/proxies/list.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -123,25 +124,13 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
+     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
+     final picker = widget.picker;
+     final primaryAction = _buildPrimaryAction();
+-    final mode = ref.watch(
+-      patchClashConfigProvider.select((state) => state.mode),
+-    );
+     final isTestingAll = ref.watch(
+       delayTestingGroupsProvider.select((state) => state.isNotEmpty),
+     );
+     final appLocalizations = context.appLocalizations;
++    final foldAllAction = !_isTab && !picker ? _buildFoldAllAction() : null;
+     final barActions = [
+       if (!picker) ...[
+-        if (ref.watch(globalModeAllowedProvider))
+-          IconButtonData(
+-            glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
+-            tooltip:
+-                '${appLocalizations.outboundMode}: '
+-                '${mode == Mode.global ? appLocalizations.global : appLocalizations.rule}',
+-            onPressed: () => ref
+-                .read(setupActionProvider.notifier)
+-                .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
+-          ),
+         IconButtonData(
+           glyph: AppGlyphs.bolt,
+           tooltip: appLocalizations.delayTestAll,
+@@ -154,26 +143,29 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
+         ),
+       ],
+     ];
+-    return LiquidGlassScope(
+-      enabled: false,
+-      child: CommonScaffold(
+-        isLoading: isLoading,
+-        resizeToAvoidBottomInset: false,
+-        // The picker sheet keeps the bar it had, close last.
+-        primaryAction: picker ? primaryAction : null,
+-        groupActions: !picker,
+-        searchActions: [?primaryAction],
+-        iconActions: [
+-          ...barActions,
+-          if (!_isTab && !picker) _buildFoldAllAction(),
+-        ],
+-        menuItems: picker ? const [] : _buildMenuItems(context),
+-        title: context.appLocalizations.proxies,
+-        searchState: AppBarSearchState(onSearch: _onSearch),
+-        body: switch (proxiesType) {
+-          ProxiesType.tab => _tabView,
+-          ProxiesType.list => const ProxiesListView(),
+-        },
++    return ValueListenableBuilder<bool>(
++      valueListenable: tutorialPortalsLessonActive,
++      builder: (context, inLesson, _) => LiquidGlassScope(
++        enabled: false,
++        child: CommonScaffold(
++          isLoading: isLoading,
++          resizeToAvoidBottomInset: false,
++          // During the Portals lesson, Back and the list remain usable. Toolbar
++          // shortcuts cannot launch an unrelated route over the inline hint.
++          primaryAction: picker && !inLesson ? primaryAction : null,
++          groupActions: !picker && !inLesson,
++          searchActions: inLesson ? const [] : [?primaryAction],
++          iconActions: inLesson
++              ? const []
++              : [...barActions, ?foldAllAction],
++          menuItems: picker || inLesson ? const [] : _buildMenuItems(context),
++          title: context.appLocalizations.proxies,
++          searchState: inLesson ? null : AppBarSearchState(onSearch: _onSearch),
++          body: switch (proxiesType) {
++            ProxiesType.tab => _tabView,
++            ProxiesType.list => const ProxiesListView(),
++          },
++        ),
+       ),
+     );
+   }
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 517ff036..ed2e6a07 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -579,6 +579,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+         // The server list is the routing rules in full; its symbols are worth a word before the
+         // owner starts tapping servers.
+         if (_steps[_index].number == 5) {
++          tutorialPortalsLessonActive.value = true;
+           _showServerListHint();
+         }
+         // The exceptions lesson is taught on the real Access screen itself: its
+@@ -725,6 +726,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     tutorialScreenClosed.removeListener(_onScreenChanged);
+     tutorialSpotlightRegistry.removeListener(_onSpotlightRegistryChanged);
+     tutorialAccessLessonActive.value = false;
++    tutorialPortalsLessonActive.value = false;
+     _follow?.cancel();
+     _waitTimer?.cancel();
+     super.dispose();
+@@ -1314,6 +1316,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   }
+ 
+   void _next() {
++    tutorialPortalsLessonActive.value = false;
+     _spotlightTapStarts.clear();
+     _screenSpotlightDismissed = false;
+     tutorialAccessLessonActive.value = false;
+diff --git a/lib/views/tutorial/tutorial_bus.dart b/lib/views/tutorial/tutorial_bus.dart
+index cf8a2e82..10c2ca0e 100644
+--- a/lib/views/tutorial/tutorial_bus.dart
++++ b/lib/views/tutorial/tutorial_bus.dart
+@@ -44,6 +44,10 @@ final class TutorialBus {
+ final tutorialScreenOpened = ValueNotifier<int>(0);
+ final tutorialScreenClosed = ValueNotifier<int>(0);
+ 
++/// The Portals lesson permits list gestures and Back, not unrelated toolbar
++/// actions that can change the mode or cover the lesson with another route.
++final tutorialPortalsLessonActive = ValueNotifier<bool>(false);
++
+ /// How the tour leaves the screen the current page opened.
+ ///
+ /// The tour cannot close it itself: on a desktop every page of the shell owns a Navigator, so
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index 38d1a33a..0e5a70d0 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/popup.dart';
++import 'package:fl_clash/ui/icons/glyph_icon.dart';
+ import 'package:fl_clash/ui/qr_code.dart';
+ import 'package:fl_clash/views/profiles/edit.dart';
+ import 'package:fl_clash/views/profiles/extend/extend.dart';
+@@ -290,6 +291,44 @@ void main() {
+     expect(tester.takeException(), isNull);
+   });
+ 
++  testWidgets('ticket action glyphs are centered in the colored rail', (
++    tester,
++  ) async {
++    for (final width in [320.0, 411.0, 1200.0]) {
++      final profile = _subscription(1);
++      await _pumpProfiles(
++        tester,
++        profiles: [profile],
++        size: Size(width, 900),
++      );
++      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
++      await tester.pumpAndSettle();
++      final actions = [
++        for (final name in ['edit', 'details', 'extend', 'delete'])
++          find.byKey(Key('profile-$name-${profile.id}')),
++      ];
++      final rail = tester.getRect(
++        find.ancestor(of: actions.first, matching: find.byType(ColoredBox)).first,
++      );
++      final glyphs = [
++        for (final button in actions)
++          tester.getRect(
++            find.descendant(of: button, matching: find.byType(GlyphIcon)).first,
++          ),
++      ];
++      for (final glyph in glyphs) {
++        expect(glyph.center.dx, closeTo(rail.center.dx, 1), reason: 'width $width');
++      }
++      for (var index = 1; index < glyphs.length; index++) {
++        expect(glyphs[index].center.dy - glyphs[index - 1].center.dy,
++            closeTo(glyphs[1].center.dy - glyphs[0].center.dy, 1));
++      }
++      expect(glyphs.first.top - rail.top,
++          closeTo(rail.bottom - glyphs.last.bottom, 1));
++      await tester.pumpWidget(const SizedBox.shrink());
++    }
++  });
++
+   testWidgets('opening another gear dismisses the previous overlay in place', (
+     tester,
+   ) async {
+@@ -368,7 +407,7 @@ void main() {
+     for (final action in ['details', 'extend', 'delete', 'edit']) {
+       final button = find.byKey(Key('profile-$action-${profile.id}'));
+       expect(
+-        tester.widget<TextButton>(button).onPressed,
++        tester.widget<IconButton>(button).onPressed,
+         isNull,
+         reason: action,
+       );
+diff --git a/test/views/proxies_list_test.dart b/test/views/proxies_list_test.dart
+index 774304e5..51f24c28 100644
+--- a/test/views/proxies_list_test.dart
++++ b/test/views/proxies_list_test.dart
+@@ -469,7 +469,7 @@ void proxyDescriptionTests() {
+ }
+ 
+ void proxiesBarTests() {
+-  testWidgets('the bar switches the mode and tests every node once', (
++  testWidgets('the bar tests every node without changing portal mode', (
+     tester,
+   ) async {
+     tester.view.physicalSize = const Size(500, 1000);
+@@ -528,13 +528,7 @@ void proxiesBarTests() {
+         .update((state) => state.copyWith(type: ProxiesType.list));
+     await tester.pump();
+ 
+-    expect(find.byTooltip('Outbound mode: Rule'), findsOneWidget);
+-    await tester.tap(find.byTooltip('Outbound mode: Rule'));
+-    await tester.pump();
+-    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+-    expect(find.byTooltip('Outbound mode: Simple portal'), findsOneWidget);
+-    await tester.tap(find.byTooltip('Outbound mode: Simple portal'));
+-    await tester.pump();
++    expect(find.byTooltip('Outbound mode: Rule'), findsNothing);
+     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+ 
+     await tester.tap(find.byTooltip('Test every delay'));
+diff --git a/test/views/tutorial_spotlight_access_scroll_test.dart b/test/views/tutorial_spotlight_access_scroll_test.dart
+index f9390fc4..889ddfa1 100644
+--- a/test/views/tutorial_spotlight_access_scroll_test.dart
++++ b/test/views/tutorial_spotlight_access_scroll_test.dart
+@@ -775,6 +775,47 @@ void main() {
+     }
+   }
+ 
++  testWidgets('stage 5 blocks unrelated toolbar actions and still advances',
++      (tester) async {
++    final container = _spotlightContainer([_group('Alpha', ['Node'])]);
++    addTearDown(container.dispose);
++    await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
++    await _startTour(tester, fromStep: 4);
++    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++    await tester.pumpAndSettle();
++    expect(find.byType(ProxiesView), findsOneWidget);
++    expect(find.byTooltip('Test every delay'), findsNothing);
++    expect(find.byTooltip('Search'), findsNothing);
++    final hole = _spotlightHole(tester);
++    await tester.tapAt(const Offset(345, 45));
++    await tester.pump(const Duration(milliseconds: 100));
++    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    expect(find.byKey(tutorialScreenHintKey), findsOneWidget);
++    await tester.tapAt(hole.center);
++    await tester.pump(const Duration(milliseconds: 100));
++    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++    await tester.pumpAndSettle();
++    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++    expect(container.read(appSettingProvider).tutorialStep, 6);
++    expect(find.byKey(tutorialCloseKey), findsOneWidget);
++    expect(tutorialPortalsLessonActive.value, isFalse);
++    expect(tester.takeException(), isNull);
++    await _disposeSpotlight(tester, container);
++  });
++
++  testWidgets('disposing the Portals lesson restores normal toolbar controls',
++      (tester) async {
++    final container = _spotlightContainer([_group('Alpha', ['Node'])]);
++    addTearDown(container.dispose);
++    await _pumpSpotlightApp(tester, container);
++    await _startTour(tester, fromStep: 4);
++    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++    await tester.pumpAndSettle();
++    expect(tutorialPortalsLessonActive.value, isTrue);
++    await _disposeSpotlight(tester, container);
++    expect(tutorialPortalsLessonActive.value, isFalse);
++  });
++
+   testWidgets('stage 5 reveals the first filter when the list retained an old scroll position', (tester) async {
+     final groups = [for (var i = 0; i < 50; i++) _group('Filter $i', ['Node $i'])];
+     final container = _spotlightContainer(groups);
+diff --git a/test/widgets/list_header_focus_test.dart b/test/widgets/list_header_focus_test.dart
+index b08d8537..870ab3c9 100644
+--- a/test/widgets/list_header_focus_test.dart
++++ b/test/widgets/list_header_focus_test.dart
+@@ -114,6 +114,23 @@ void main() {
+     return buttons.indexWhere((candidate) => identical(candidate, button));
+   }
+ 
++  testWidgets('portals list does not offer a second outbound mode switch', (
++    tester,
++  ) async {
++    await pumpListLayout(tester);
++    expect(
++      find.byWidgetPredicate(
++        (widget) =>
++            widget is Tooltip &&
++            (widget.message?.startsWith('Outbound mode:') ?? false),
++      ),
++      findsNothing,
++    );
++    await tester.pump(const Duration(seconds: 1));
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump();
++  });
++
+   testWidgets('arrow right from the ListHeader card enters the actions', (
+     tester,
+   ) async {

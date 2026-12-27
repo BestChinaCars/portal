@@ -1,0 +1,275 @@
+diff --git a/test/core/windows_private_acl_command_test.dart b/test/core/windows_private_acl_command_test.dart
+index 810ebbb1..8a778902 100644
+--- a/test/core/windows_private_acl_command_test.dart
++++ b/test/core/windows_private_acl_command_test.dart
+@@ -9,7 +9,7 @@ import 'package:test/test.dart';
+ // must not silently change the script sent to Windows PowerShell.
+ const _expectedProtectFunction = r'''
+ function Protect-PortalPrivatePath {
+-  param([string]$Path, [bool]$Directory)
++  param([string]$Path, [bool]$Directory, [bool]$SystemWrite = $false)
+   $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+   $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+   if ($Directory) {
+@@ -25,8 +25,10 @@ function Protect-PortalPrivatePath {
+   $propagation = [System.Security.AccessControl.PropagationFlags]::None
+   $ownerRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+     $sid, 'FullControl', $flags, $propagation, 'Allow')
++  $systemRights = 'ReadAndExecute'
++  if ($SystemWrite) { $systemRights = 'Modify' }
+   $systemRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+-    $system, 'ReadAndExecute', $flags, $propagation, 'Allow')
++    $system, $systemRights, $flags, $propagation, 'Allow')
+   $acl.SetOwner($sid)
+   $acl.AddAccessRule($ownerRule)
+   $acl.AddAccessRule($systemRule)
+@@ -41,17 +43,21 @@ function Protect-PortalPrivatePath {
+   $rules = @($check.GetAccessRules($true, $true,
+     [System.Security.Principal.SecurityIdentifier]))
+   $full = [System.Security.AccessControl.FileSystemRights]::FullControl
+-  $read = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
++  $expectedSystem = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
+     [System.Security.AccessControl.FileSystemRights]::Synchronize
++  if ($SystemWrite) {
++    $expectedSystem = [System.Security.AccessControl.FileSystemRights]::Modify -bor
++      [System.Security.AccessControl.FileSystemRights]::Synchronize
++  }
+   $ownerRules = @($rules | Where-Object {
+     $_.IdentityReference.Value -eq $sid.Value -and
+     $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
+-    $_.FileSystemRights -eq $full
++    $_.FileSystemRights -eq $full -and $_.InheritanceFlags -eq $flags
+   })
+   $systemRules = @($rules | Where-Object {
+     $_.IdentityReference.Value -eq $system.Value -and
+     $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
+-    $_.FileSystemRights -eq $read
++    $_.FileSystemRights -eq $expectedSystem -and $_.InheritanceFlags -eq $flags
+   })
+   if ($rules.Count -ne 2 -or $ownerRules.Count -ne 1 -or
+       $systemRules.Count -ne 1) { exit 4 }
+@@ -68,15 +74,28 @@ Write-Output 'PRIVATE_OK'
+ const _expectedTreeBody = r'''
+ $ErrorActionPreference = 'Stop'
+ $root = $env:PORTAL_PRIVATE_PATH
+-Protect-PortalPrivatePath -Path $root -Directory $true
++if (([System.IO.DirectoryInfo]::new($root).Attributes -band
++    [System.IO.FileAttributes]::ReparsePoint) -ne 0) { exit 5 }
+ $items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
+ $reparse = @($items | Where-Object {
+   ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
+ })
+ if ($reparse.Count -ne 0) { exit 5 }
++Protect-PortalPrivatePath -Path $root -Directory $true
++# Create the subtree before Core starts. Its inheritable SYSTEM Modify ACE
++# covers new provider IDs/rules and existing protected descendants are reset.
++$providerRoot = [System.IO.Path]::GetFullPath((Join-Path $root 'providers'))
++if (-not (Test-Path -LiteralPath $providerRoot)) {
++  [void][System.IO.Directory]::CreateDirectory($providerRoot)
++}
++$items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
+ foreach ($item in $items) {
++  $underProviders = $item.FullName.Equals($providerRoot,
++    [System.StringComparison]::OrdinalIgnoreCase) -or
++    $item.FullName.StartsWith($providerRoot + [System.IO.Path]::DirectorySeparatorChar,
++      [System.StringComparison]::OrdinalIgnoreCase)
+   Protect-PortalPrivatePath -Path $item.FullName `
+-    -Directory ($item.PSIsContainer -eq $true)
++    -Directory ($item.PSIsContainer -eq $true) -SystemWrite $underProviders
+ }
+ Write-Output 'PRIVATE_TREE_OK'
+ ''';
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 52f55393..5bd6cf5b 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -2936,7 +2936,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('an open tutorial overlay pauses portal frames and the circuit timer immediately', (tester) async {
++  testWidgets('an open tutorial keeps connected portal frames and circuit timer running', (tester) async {
+     setUp_(running: true);
+     TutorialBus.last.value = null;
+     tourIsShowing = false;
+@@ -3009,21 +3009,23 @@ void main() {
+           );
+           await tester.pump();
+           expect(find.byType(PortalTutorial), findsOneWidget);
+-          // The tour is a root OverlayEntry, not a route: it must still close
+-          // the shared gate for both consumers immediately.
+-          expect(tester.binding.transientCallbackCount, 0);
++          // The tour is a root OverlayEntry, not a route. A connected
++          // portal must remain lit and keep its existing circuit clock.
++          expect(PortalOverlayPause.instance.isPaused, isFalse);
++          expect(tester.binding.transientCallbackCount, greaterThan(0));
+           await tester.pump(const Duration(seconds: 3));
+-          expect(periodicFired1s, firedBeforeTour);
++          expect(periodicFired1s, greaterThan(firedBeforeTour));
+           expect(periodicCreated1s, 1);
++          final firedDuringTour = periodicFired1s;
+ 
+           await tester.tap(find.byKey(tutorialCloseKey));
+           await tester.pump();
+           await tester.pump(const Duration(milliseconds: 300));
+           expect(find.byType(PortalTutorial), findsNothing);
+           expect(tester.binding.transientCallbackCount, greaterThan(0));
+-          expect(periodicCreated1s, 2);
++          expect(periodicCreated1s, 1);
+           await tester.pump(const Duration(seconds: 2));
+-          expect(periodicFired1s, greaterThan(firedBeforeTour));
++          expect(periodicFired1s, greaterThan(firedDuringTour));
+         },
+         zoneSpecification: ZoneSpecification(
+           createPeriodicTimer: (zone, parent, zoneSpecification, duration, callback) {
+@@ -3044,7 +3046,7 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('disposing an open tutorial overlay releases its pause lease', (tester) async {
++  testWidgets('disposing an open connected tutorial leaves no pause lease', (tester) async {
+     setUp_(running: true);
+     TutorialBus.last.value = null;
+     tourIsShowing = false;
+@@ -3071,11 +3073,11 @@ void main() {
+       );
+       await tester.pump();
+       expect(find.byType(PortalTutorial), findsOneWidget);
+-      expect(PortalOverlayPause.instance.isPaused, isTrue);
+-      expect(PortalOverlayPause.instance.activeCount, 1);
++      expect(PortalOverlayPause.instance.isPaused, isFalse);
++      expect(PortalOverlayPause.instance.activeCount, 0);
+ 
+-      // Tearing the app down without tapping close must still release the
+-      // lease, so the next mounted dashboard is not stuck paused.
++      // Tearing down the open tour must not leave a stale visual pause for
++      // the next dashboard; the tutorial never pauses a connected portal.
+       await tester.pumpWidget(const SizedBox.shrink());
+       await tester.pump(const Duration(milliseconds: 1));
+       expect(PortalOverlayPause.instance.isPaused, isFalse);
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 3db22722..9864ac40 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -1136,7 +1136,14 @@ void main() {
+     final globeRect = tester.getRect(
+       find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+     );
+-    expect(globeRect, autoRect, reason: 'both modes use the same action slot');
++    final filterRect = tester.getRect(
++      find.byKey(tutorialKeys[TutorialTarget.filters]!),
++    );
++    expect(globeRect.size, autoRect.size);
++    expect(globeRect.left, lessThan(autoRect.left));
++    expect(filterRect.left, greaterThanOrEqualTo(globeRect.right));
++    expect(filterRect.right, autoRect.right,
++        reason: 'the network-only filter now occupies the former AUTO slot');
+ 
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+@@ -1429,13 +1436,13 @@ void main() {
+         final cellRight = cellLeft + cellWidth;
+         expect(
+           glyphLeft - cellLeft,
+-          greaterThanOrEqualTo(11),
+-          reason: '$locale / $label: left side of the pill crowds the text',
++          greaterThanOrEqualTo(6),
++          reason: '$locale / $label: left side of the compact pill crowds the text',
+         );
+         expect(
+           cellRight - glyphRight,
+-          greaterThanOrEqualTo(11),
+-          reason: '$locale / $label: right side of the pill crowds the text',
++          greaterThanOrEqualTo(6),
++          reason: '$locale / $label: right side of the compact pill crowds the text',
+         );
+       }
+       expect(tester.takeException(), isNull);
+@@ -1445,7 +1452,7 @@ void main() {
+   });
+ 
+   testWidgets(
+-    'RU mode selector clears its words without shrinking the normal font',
++    'RU mode selector keeps whole words legible in the compact row',
+     (tester) async {
+       final container = _container(
+         mode: Mode.rule,
+@@ -1462,8 +1469,8 @@ void main() {
+ 
+       const labels = ['Простой\nрежим', 'Сеть\nпорталов'];
+ 
+-      // The row offers a hard ceiling after the globe, editor, sorting and the bolt;
+-      // the labels plus rounded-cap clearance should fit inside that ceiling.
++      // The network-only filter now shares this row. With four 48dp actions,
++      // Russian can use the compact type size but may not clip or ellipsize.
+       const gap = 4.0;
+       final available =
+           _motorola.width -
+@@ -1490,7 +1497,7 @@ void main() {
+         reason: 'the selector keeps the left inset',
+       );
+ 
+-      // Whole words at the normal size: not ellipsized, not shrunken.
++      // Whole words even when the compact row fits the Russian font below 14.
+       for (final label in labels) {
+         final paragraph = tester.renderObject<RenderParagraph>(
+           find.text(label).first,
+@@ -1506,8 +1513,8 @@ void main() {
+         );
+         expect(
+           style.style.fontSize,
+-          14,
+-          reason: '$label must keep the normal font at 1x',
++          greaterThanOrEqualTo(11),
++          reason: '$label must remain readable in the compact 1x row',
+         );
+       }
+ 
+diff --git a/test/views/dashboard/tv_portal_controls_test.dart b/test/views/dashboard/tv_portal_controls_test.dart
+index 1da48e9e..5d4e8808 100644
+--- a/test/views/dashboard/tv_portal_controls_test.dart
++++ b/test/views/dashboard/tv_portal_controls_test.dart
+@@ -88,7 +88,9 @@ void main() {
+     await tester.sendKeyEvent(LogicalKeyboardKey.select);
+     await tester.pump();
+     expect(container.read(portalBypassProvider)['Alpha'], 'Server Alpha');
+-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
++    // Each tile wraps onto its own line at this width; Right reaches the
++    // palette, while Down follows the vertical tile column.
++    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+     await tester.pump();
+     expect(chipHasFocus('Beta'), isTrue);
+     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+@@ -101,9 +103,7 @@ void main() {
+     await tester.pump();
+     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+     await tester.pump();
+-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+-    await tester.pump();
+-    expect(chipHasFocus('Beta'), isTrue);
++    expect(chipHasFocus('Alpha'), isTrue);
+     final before = container.read(portalDisplayProvider);
+     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+     await tester.pump();
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index 921c6d10..ffe1b00a 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -163,14 +163,11 @@ void main() {
+         find.descendant(of: button, matching: find.byGlyph(glyph)),
+         findsOneWidget,
+       );
++      final action = tester.widget<IconButton>(button);
++      expect(action.tooltip, label);
+       expect(
+         find.descendant(of: button, matching: find.text(label)),
+-        findsOneWidget,
+-      );
+-      final action = tester.widget<TextButton>(button);
+-      expect(
+-        action.style!.textStyle!.resolve({})!.fontSize,
+-        AppTextStyle.subheadline.size,
++        findsNothing,
+       );
+       final rect = tester.getRect(button);
+       expect(rect.top, greaterThanOrEqualTo(bottom));

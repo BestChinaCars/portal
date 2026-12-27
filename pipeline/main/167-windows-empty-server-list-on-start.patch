@@ -1,0 +1,378 @@
+diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
+index 7f35158c..99147008 100644
+--- a/lib/bootstrap.dart
++++ b/lib/bootstrap.dart
+@@ -206,6 +206,15 @@ class Bootstrap {
+       );
+     });
+     reconcilePortalMode(container, profiles.map((profile) => profile.id));
++    final slots = container.read(portalProfileSlotsProvider);
++    for (final id in {
++      container.read(currentProfileIdProvider),
++      slots.networkProfileId,
++      slots.simpleProfileId,
++    }) {
++      final profile = container.read(profilesProvider).getProfile(id);
++      if (profile != null) await primePortalSavedRows(container, profile);
++    }
+     if (migrated ||
+         container.read(patchClashConfigProvider).mode !=
+             config.patchClashConfig.mode ||
+diff --git a/lib/providers/state/portal_rows.dart b/lib/providers/state/portal_rows.dart
+index fdb1ae29..d6fde09e 100644
+--- a/lib/providers/state/portal_rows.dart
++++ b/lib/providers/state/portal_rows.dart
+@@ -410,26 +410,120 @@ typedef PortalShown = ({Group? group, String source, RowsOwner owner});
+ 
+ /// Validate the Network shape before publishing saved rows. This removes the
+ /// need for a second asynchronous file read in the list widget.
+-List<PortalRow> validatedPortalRows(String body) {
++List<PortalRow> validatedPortalRows(String body, {String? groupName}) {
+   if (body.trim().isEmpty) return const [];
+   try {
+     final document = loadYaml(body);
+     if (engineFormatProblem(document) != null) return const [];
++    if (groupName != null && document is Map) {
++      final groups = document['proxy-groups'];
++      if (groups is! List) return const [];
++      for (final group in groups) {
++        if (group is! Map || '${group['name'] ?? ''}'.trim() != groupName) {
++          continue;
++        }
++        if (group['proxies'] is! List || (group['proxies'] as List).isEmpty) {
++          return const [];
++        }
++        return parsePortalRows(body, parsed: {
++          'proxy-groups': [group],
++          'proxies': document['proxies'],
++        });
++      }
++      return const [];
++    }
+     return parsePortalRows(body, parsed: document);
+   } catch (_) {
+     return const [];
+   }
+ }
+ 
++/// A boot-time snapshot of the selected Network document. Unlike the asynchronous file
++/// provider, this is ready before the first dashboard frame and survives refresh rebuilds.
++/// It is scoped to the container and keyed by profile and group.
++class PortalSavedRowsNotifier extends Notifier<Map<String, List<PortalRow>>> {
++  @override
++  Map<String, List<PortalRow>> build() => const {};
++
++  void remember(int profileId, String? groupName, List<PortalRow> rows) {
++    if (rows.isNotEmpty) state = {...state, '$profileId:$groupName': rows};
++  }
++}
++
++final portalSavedRowsProvider =
++    NotifierProvider<PortalSavedRowsNotifier, Map<String, List<PortalRow>>>(
++        PortalSavedRowsNotifier.new);
++
++/// Prime the existing saved projections before showing the window; never wait for
++/// the core, network, or a subscription refresh to publish either mode's rows.
++Future<void> primePortalSavedRows(ProviderContainer container, Profile profile) async {
++  try {
++    final file = await profile.file;
++    if (await file.exists()) {
++      final body = await file.readAsString();
++      final document = loadYaml(body);
++      if (engineFormatProblem(document) == null && document is Map) {
++        final saved = container.read(portalSavedRowsProvider.notifier);
++        saved.remember(profile.id, null, parsePortalRows(body, parsed: document));
++        final groups = document['proxy-groups'];
++        if (groups is List) {
++          for (final group in groups) {
++            if (group is! Map || group['proxies'] is! List) continue;
++            final name = '${group['name'] ?? ''}'.trim();
++            if (name.isEmpty) continue;
++            saved.remember(
++              profile.id,
++              name,
++              parsePortalRows(body, parsed: {
++                'proxy-groups': [group],
++                'proxies': document['proxies'],
++              }),
++            );
++          }
++        }
++      }
++    }
++  } catch (_) {
++    // Keep an unreadable Network document out of the list.
++  }
++  final slots = container.read(portalProfileSlotsProvider);
++  if (slots.simpleProfileId != profile.id ||
++      slots.simpleProfileFormat != SimplePortalFormat.xray) {
++    return;
++  }
++  try {
++    final variant = profile.simpleVariantFor(slots.simpleProfileVariantId);
++    final body = variant != null
++        ? await profile.readVariantFormat(variant)
++        : slots.simpleProfileVariantId == null &&
++              profile.subscriptionVariants.isEmpty
++        ? await profile.readXrayFormat()
++        : null;
++    if (body == null) {
++      return;
++    }
++    final parsed = parseXraySubscriptionResult(body);
++    if (parsed.ok) {
++      container.read(portalChildRowsProvider.notifier).remember(
++        profileId: '${profile.id}',
++        servers: parsed.servers,
++      );
++    }
++  } catch (_) {
++    // The live Xray provider may still answer; never borrow Network rows here.
++  }
++}
++
+ /// The current profile's own servers: the last resort of the list, and never a guess.
+ final profilePortalRowsProvider =
+     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
+   final profile = ref.watch(currentProfileProvider);
+   if (profile == null) return const [];
++  final groupName = portalGroupFor(ref.watch(appSettingProvider), profile.id, false);
+   try {
+     final file = await profile.file;
+     if (!await file.exists()) return const [];
+-    return validatedPortalRows(await file.readAsString());
++    return validatedPortalRows(await file.readAsString(), groupName: groupName);
+   } catch (_) {
+     // An unreadable profile is not a list of servers; the caller keeps what it had.
+     return const [];
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 8ebe1eb9..508b9b8e 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1077,6 +1077,10 @@ PortalShown _portalShown(
+       ? const <PortalRow>[]
+       : (ref.watch(portalEngineRowsProvider)['$profileKey:$groupName'] ??
+             const <PortalRow>[]);
++  final savedRows = simple
++      ? const <PortalRow>[]
++      : (ref.watch(portalSavedRowsProvider)['$profileKey:$groupName'] ??
++            const <PortalRow>[]);
+   final profileRows = simple
+       ? const <PortalRow>[]
+       : (ref.watch(profilePortalRowsProvider).value ?? const <PortalRow>[]);
+@@ -1155,6 +1159,14 @@ PortalShown _portalShown(
+                 engineRows: profileRows,
+               ),
+             ),
++            (
++              'saved',
++              portalFallbackGroup(
++                simple: false,
++                servers: const [],
++                engineRows: savedRows,
++              ),
++            ),
+           ],
+     remember: remember,
+   );
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index 037bb791..b956b384 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -1,3 +1,6 @@
++import 'dart:async';
++import 'dart:io';
++
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -10,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
++import '../../helpers/app_paths.dart';
++import '../../helpers/scratch_temp.dart';
+ import '../../helpers/test_app.dart';
+ import '../../helpers/test_profiles.dart';
+ 
+@@ -22,6 +27,180 @@ Profile _profile(int id) => Profile(
+ );
+ 
+ void main() {
++  test('saved file projection follows the selected filter after async read', () async {
++    final root = scratchTempDir('portal-selected-filter-');
++    await useAppPaths(root);
++    final profile = _profile(3);
++    await (await profile.file).writeAsString('''
++proxy-groups:
++  - {name: VPN - Main, type: select, proxies: [Main node]}
++  - {name: Special, type: select, proxies: [Special node]}
++proxies:
++  - {name: Main node, type: vless}
++  - {name: Special node, type: trojan}
++rules: [MATCH,VPN - Main]
++''');
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++    ]);
++    try {
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      container.read(appSettingProvider.notifier).update(
++        (settings) => withPortalGroup(settings, profile.id, false, 'Special'),
++      );
++      final rows = await container.read(profilePortalRowsProvider.future);
++      expect(rows.map((row) => row.name), ['Special node']);
++    } finally {
++      container.dispose();
++      await trashDir(root);
++    }
++  });
++
++  testWidgets('cold start keeps saved Network rows while refresh is pending', (
++    tester,
++  ) async {
++    final root = scratchTempDir('portal-cold-rows-');
++    final profile = _profile(1);
++    await tester.runAsync(() async {
++      await useAppPaths(root);
++      await (await profile.file).writeAsString('''
++proxy-groups:
++  - name: VPN - Main
++    type: select
++    proxies: [Saved Network node]
++  - name: Special
++    type: select
++    proxies: [Saved Special node]
++proxies:
++  - {name: Saved Network node, type: vless, server: saved.invalid, port: 443}
++  - {name: Saved Special node, type: trojan, server: special.invalid, port: 443}
++rules: [MATCH,VPN - Main]
++''');
++    });
++    final pendingRefresh = Completer<List<PortalRow>>();
++    final container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        profilePortalRowsProvider.overrideWith((ref) => pendingRefresh.future),
++        engineFormatStatusProvider.overrideWith((ref) async {
++          await Future<void>.delayed(const Duration(seconds: 10));
++          return (status: EngineFormatStatus.ok, reason: '');
++        }),
++        xrayServersProvider.overrideWith((ref) async => const []),
++        profilePortalGroupsProvider.overrideWith((ref) async => const []),
++        portalNoteIndexProvider.overrideWith(
++          (ref) async => const PortalNoteIndex.empty(),
++        ),
++        viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++      ],
++    );
++    try {
++      globalState.container = container;
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      await tester.runAsync(() => primePortalSavedRows(container, profile));
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Scaffold(body: PortalServerList(showFilterStrip: false)),
++          ),
++        ),
++      );
++      expect(find.text('Saved Network node'), findsOneWidget);
++      // A metadata change during refresh must not clear the projection.
++      container
++          .read(profilesProvider.notifier)
++          .put(profile.copyWith(lastUpdateDate: DateTime.now()));
++      await tester.pump();
++      expect(find.text('Saved Network node'), findsOneWidget);
++      container
++          .read(appSettingProvider.notifier)
++          .update(
++            (settings) =>
++                withPortalGroup(settings, profile.id, false, 'Special'),
++          );
++      await tester.pump();
++      expect(find.text('Saved Special node'), findsOneWidget);
++      expect(find.text('Saved Network node'), findsNothing);
++    } finally {
++      pendingRefresh.complete(const []);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump();
++      await tester.runAsync(() => trashDir(root));
++    }
++  });
++
++  testWidgets(
++    'cold Simple list shows saved Xray rows before refresh finishes',
++    (tester) async {
++      final root = scratchTempDir('portal-cold-simple-');
++      final profile = _profile(2);
++      await tester.runAsync(() async {
++        await useAppPaths(root);
++        final file = await profile.file;
++        await File('${file.path}.xray.txt').writeAsString(
++          await File('test/fixtures/xray_happ.json').readAsString(),
++        );
++      });
++      final pendingRefresh = Completer<List<XrayServerConfig>>();
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([profile])),
++          xrayServersProvider.overrideWith((ref) => pendingRefresh.future),
++          profilePortalRowsProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        ],
++      );
++      try {
++        globalState.container = container;
++        container.listen(currentProfileIdProvider, (_, _) {});
++        container.read(currentProfileIdProvider.notifier).value = profile.id;
++        container.read(portalProfileSlotsProvider.notifier).restore((
++          networkProfileId: null,
++          simpleProfileId: profile.id,
++          simpleProfileFormat: SimplePortalFormat.xray,
++          simpleProfileVariantId: null,
++        ));
++        container
++            .read(patchClashConfigProvider.notifier)
++            .update((state) => state.copyWith(mode: Mode.global));
++        await tester.runAsync(() => primePortalSavedRows(container, profile));
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: const TestApp(
++              locale: Locale('en'),
++              child: Scaffold(body: PortalServerList(showFilterStrip: false)),
++            ),
++          ),
++        );
++        expect(find.text('🇪🇪 Эстония'), findsOneWidget);
++        container
++            .read(profilesProvider.notifier)
++            .put(profile.copyWith(lastUpdateDate: DateTime.now()));
++        await tester.pump();
++        expect(find.text('🇪🇪 Эстония'), findsOneWidget);
++      } finally {
++        pendingRefresh.complete(const []);
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++        await tester.pump();
++        await tester.runAsync(() => trashDir(root));
++      }
++    },
++  );
++
+   testWidgets(
+     'cold Network list shows saved rows before the second format check resolves',
+     (tester) async {
