@@ -141,6 +141,74 @@ rules:
   }
 }
 
+class _MihomoOnlyImportAction extends _ReadyImportAction {
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async => (await super.download(
+    profile,
+    isCurrent: isCurrent,
+  )).copyWith(subscriptionVariants: []);
+}
+
+class _OwnerImportAction extends _ReadyImportAction {
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async => (await super.download(profile, isCurrent: isCurrent)).copyWith(
+    providerHeaders: const {
+      'profile-title':
+          'base64:cG9ydGFsLWNvbm5lY3Qg0KHRgtCw0YLRg9GBIEFjdGl2ZSAxNzcuNTUgR2lCIHwgMA==',
+      'profile-web-page-url': 'https://t.me/portal_connect',
+    },
+  );
+}
+
+class _XrayLinksImportAction extends _ReadyImportAction {
+  static const links =
+      'vless://00000000-0000-4000-8000-000000000001@node.example:443#Node';
+
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async {
+    final saved = await super.download(profile, isCurrent: isCurrent);
+    await (await saved.file).writeAsString('''proxies:
+  - name: Node
+    type: vless
+    uuid: 00000000-0000-4000-8000-000000000001
+    server: node.example
+    port: 443
+proxy-groups:
+  - name: PORTAL
+    type: select
+    proxies: [Node]
+rules:
+  - MATCH,PORTAL
+''');
+    await File('${(await saved.file).path}.xray.txt').writeAsString(links);
+    return saved;
+  }
+}
+
+class _MixedLinksImportAction extends _ReadyImportAction {
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async {
+    final saved = await super.download(profile, isCurrent: isCurrent);
+    await File('${(await saved.file).path}.xray.txt').writeAsString(
+      'vless://00000000-0000-4000-8000-000000000001@node.example:443#Node\n'
+      'trojan://secret@other.example:443#Other',
+    );
+    return saved;
+  }
+}
+
 DioException _unreachable() => DioException.connectionError(
   requestOptions: RequestOptions(path: 'https://sub.example.com'),
   reason: 'Failed host lookup',
@@ -330,7 +398,100 @@ void main() {
     expect(action.downloads, 1);
   });
 
-  testWidgets('Xray-only import can explicitly convert nodes to Network', (
+  testWidgets('clean Mihomo subscription imports silently with all rules', (
+    tester,
+  ) async {
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(_MihomoOnlyImportAction.new),
+      ],
+    );
+    globalState.container = container;
+    await pumpHost(tester);
+    late Future<Profile?> pending;
+    await tester.runAsync(() async {
+      pending = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('https://sub.example.com/mihomo');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Video'), findsNothing);
+    final profile = await tester.runAsync(
+      () => pending.timeout(const Duration(seconds: 2)),
+    );
+    expect(profile, isNotNull);
+    expect(profile!.importedServiceGroups, isNull);
+    expect(
+      container.read(portalProfileSlotsProvider).networkProfileId,
+      profile.id,
+    );
+  });
+
+  testWidgets('owner dual-format subscription imports without confirmation', (
+    tester,
+  ) async {
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(_OwnerImportAction.new),
+      ],
+    );
+    globalState.container = container;
+    await pumpHost(tester);
+    late Future<Profile?> pending;
+    await tester.runAsync(() async {
+      pending = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('https://sub.example.com/owner');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Video'), findsNothing);
+    final profile = await tester.runAsync(
+      () => pending.timeout(const Duration(seconds: 2)),
+    );
+    expect(profile, isNotNull);
+    expect(profile!.importedServiceGroups, isNull);
+    final slots = container.read(portalProfileSlotsProvider);
+    expect(slots.networkProfileId, profile.id);
+    expect(slots.simpleProfileId, profile.id);
+  });
+
+  testWidgets('plain Xray link list imports into Simple without confirmation', (
+    tester,
+  ) async {
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(_XrayLinksImportAction.new),
+      ],
+    );
+    globalState.container = container;
+    await pumpHost(tester);
+    late Future<Profile?> pending;
+    await tester.runAsync(() async {
+      pending = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('https://sub.example.com/xray-links');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Mihomo'), findsNothing);
+    final profile = await tester.runAsync(
+      () => pending.timeout(const Duration(seconds: 2)),
+    );
+    expect(profile, isNotNull);
+    final slots = container.read(portalProfileSlotsProvider);
+    expect(slots.networkProfileId, isNull);
+    expect(slots.simpleProfileId, profile!.id);
+  });
+
+  testWidgets('Xray-only client document imports silently without conversion', (
     tester,
   ) async {
     final core = _MockCoreHandlerInterface();
@@ -373,54 +534,40 @@ void main() {
         ),
       ),
     );
+    late Future<Profile?> pending;
     await tester.runAsync(() async {
-      unawaited(
-        container
-            .read(profilesActionProvider.notifier)
-            .addProfileFromLink('https://sub.example.com/xray-only'),
-      );
+      pending = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('https://sub.example.com/xray-only');
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Portal network'), findsOneWidget);
-    expect(find.textContaining('Convert server nodes only'), findsOneWidget);
-    await tester.tap(find.text('Portal network'));
-    await tester.tap(find.text('Import').last);
     await tester.pump(const Duration(milliseconds: 350));
-    for (
-      var attempt = 0;
-      attempt < 10 && container.read(profilesProvider).isEmpty;
-      attempt++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final profile = container.read(profilesProvider).single;
-    expect(profile.convertXrayToNetwork, isTrue);
-    await tester.pump();
+    expect(find.text('Portal network'), findsNothing);
+    final profile = await tester.runAsync(
+      () => pending.timeout(const Duration(seconds: 2)),
+    );
+    expect(profile, isNotNull);
+    expect(profile!.convertXrayToNetwork, isFalse);
     final slots = container.read(portalProfileSlotsProvider);
-    expect(slots.networkProfileId, profile.id);
+    expect(slots.networkProfileId, isNull);
     expect(slots.simpleProfileId, profile.id);
     await tester.runAsync(() async {
       expect(
         await (await profile.file).readAsString(),
-        contains('MATCH,PORTAL'),
+        _ConvertibleImportAction.xray,
       );
       expect(await profile.readXrayFormat(), _ConvertibleImportAction.xray);
     });
   });
 
-  testWidgets('GUI and deep-link import share a slot and rules choice', (
+  testWidgets('mixed link list with independent YAML asks for slots only', (
     tester,
   ) async {
     container.dispose();
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
-        profilesActionProvider.overrideWith(_ReadyImportAction.new),
+        profilesActionProvider.overrideWith(_MixedLinksImportAction.new),
       ],
     );
     globalState.container = container;
@@ -447,8 +594,9 @@ void main() {
     });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Video'), findsOneWidget);
-    await tester.tap(find.text('Banking'));
+    expect(find.text('Mihomo'), findsOneWidget);
+    expect(find.text('Xray / WireGuard'), findsOneWidget);
+    expect(find.text('Video'), findsNothing);
     await tester.tap(find.text('Simple mode'));
     await tester.tap(find.text('Import').last);
     await tester.pump();
@@ -456,7 +604,7 @@ void main() {
     final profile = await tester.runAsync(
       () => pending.timeout(const Duration(seconds: 2)),
     );
-    expect(profile?.importedServiceGroups, ['Video']);
+    expect(profile?.importedServiceGroups, isNull);
     final slots = container.read(portalProfileSlotsProvider);
     expect(slots.networkProfileId, profile?.id);
     expect(slots.simpleProfileId, isNull);
