@@ -48,7 +48,7 @@ class AgentGateway extends ChangeNotifier {
   AgentApi? _api;
   bool starting = false, failed = false;
   Json? card, pending;
-  String? approved;
+  bool approved = false;
   final scopes = <String>{'observe'};
   BuildContext? _dialogContext;
   BuildContext? _hostContext;
@@ -87,7 +87,7 @@ class AgentGateway extends ChangeNotifier {
     starting = false;
     card = null;
     pending = null;
-    approved = null;
+    approved = false;
     scopes
       ..clear()
       ..add('observe');
@@ -228,14 +228,14 @@ class AgentGateway extends ChangeNotifier {
             _changed();
             unawaited(_surfacePairing());
           case 'approved':
-            approved = event['expiresAt'];
+            approved = true;
             _changed();
           case 'renewed':
             api.replaceSession();
           case 'revoked':
           // The helper closes stdout immediately after self-revocation.
           case 'request':
-            if (approved == null) throw unauthorized;
+            if (!approved) throw unauthorized;
             unawaited(
               api.handle(event).then((answer) {
                 if (alive()) send({'id': event['id'], ...answer});
@@ -250,8 +250,8 @@ class AgentGateway extends ChangeNotifier {
       // Gateway errors may contain paths or credentials; never render them.
     }
     if (cleanExit && current != null && _process == current && enabled) {
-      // PIN or grant expiry ends the helper, not the opt-in setting. A new
-      // helper gets fresh credentials; never carry a grant across rotations.
+      // An unpaired PIN timeout rotates to a fresh card. An approved grant
+      // stays alive until the setting is turned off or this app exits.
       stop();
       unawaited(start());
     } else {

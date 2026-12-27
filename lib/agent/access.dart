@@ -138,7 +138,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
             if (pending != null) ...[
               Text("${pending['clientName']} · 127.0.0.1"),
               SelectableText(pending['fingerprint']),
-              if (gateway.approved == null) ...[
+              if (!gateway.approved) ...[
                 Text(l.agentConsent),
                 for (final String scope in pending['scopes'])
                   CheckboxListTile(
@@ -157,7 +157,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
                   ),
               ] else ...[
                 Text(gateway.scopes.join(', ')),
-                Text(gateway.approved!),
+                Text(l.agentActive),
               ],
             ],
           ],
@@ -185,7 +185,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
             onPressed: () => unawaited(gateway.start()),
             child: Text(l.agentEnable),
           ),
-        if (pending != null && gateway.approved == null)
+        if (pending != null && !gateway.approved)
           FilledButton(
             onPressed: () => gateway.send({
               'grantId': pending['grantId'],

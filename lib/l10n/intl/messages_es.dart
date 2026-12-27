@@ -435,7 +435,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Activo mientras esté habilitado, incluso minimizado",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Comprueba la huella del cliente. Concede solo los permisos necesarios durante 30 minutos.",
+      "Comprueba la huella del cliente. Concede solo los permisos necesarios. El acceso sigue activo mientras esta opción esté activada y Portal se ejecute.",
     ),
     "agentEnable": MessageLookupByLibrary.simpleMessage(
       "Vincular en este dispositivo",

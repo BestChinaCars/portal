@@ -78,6 +78,11 @@ func TestDartGateway(t *testing.T) {
 			t.Fatal(name, e)
 		}
 	}
+	oldToken := c.token
+	h.renew = time.Now().Add(-time.Second)
+	if data, e := h.invoke("portal_state", object{}); e != nil || len(data) == 0 || c.token == oldToken {
+		t.Fatal("portalctl did not silently refresh its bearer", e)
+	}
 	if _, err := h.invoke("portal_disconnect", object{}); err == nil {
 		t.Fatal("unexpected write")
 	}

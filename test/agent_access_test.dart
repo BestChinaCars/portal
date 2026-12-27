@@ -41,7 +41,7 @@ class _Gateway implements Process {
 }
 
 void main() {
-  testWidgets('grant expiry rotates the gateway while setting stays enabled', (
+  testWidgets('unpaired PIN expiry rotates the gateway while enabled', (
     tester,
   ) async {
     final old = _Gateway();
@@ -65,11 +65,62 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(starts, 1);
-      await old.output.close(); // The helper closes stdout on grant expiry.
+      await old.output.close(); // The unpaired PIN has expired.
       await tester.pumpAndSettle();
       expect(starts, 2);
       expect(renewed.output.hasListener, isTrue);
       expect(container.read(appSettingProvider).agentAccessEnabled, isTrue);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('approved access remains active without a grant deadline', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            home: AgentAccessHost(
+              start: () async => gateway,
+              child: const Scaffold(body: AgentAccess()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final event in [
+        {
+          'event': 'pending',
+          'grantId': 'fixture',
+          'clientName': 'Fixture client',
+          'fingerprint': 'sha256:${'c' * 64}',
+          'scopes': ['observe'],
+        },
+        {'event': 'approved'},
+      ]) {
+        gateway.output.add(
+          Uint8List.fromList(utf8.encode('${jsonEncode(event)}\n')),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(
+        find.text('Active while enabled, even when minimized'),
+        findsOneWidget,
+      );
+      expect(gateway.killed, isFalse);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();

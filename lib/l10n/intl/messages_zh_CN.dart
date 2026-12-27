@@ -353,7 +353,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
     "agentActive": MessageLookupByLibrary.simpleMessage("设置开启期间持续有效，最小化后也不停止"),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
+      "核对客户端指纹。仅授予所需权限。只要此设置保持开启且 Portal 正在运行，访问权限就持续有效。",
     ),
     "agentEnable": MessageLookupByLibrary.simpleMessage("在此设备上配对"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
