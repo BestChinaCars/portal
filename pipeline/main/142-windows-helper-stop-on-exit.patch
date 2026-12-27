@@ -1,0 +1,867 @@
+diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
+index 2502c430..06a23c95 100644
+--- a/lib/bootstrap.dart
++++ b/lib/bootstrap.dart
+@@ -32,6 +32,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_color_utilities/palettes/tonal_palette.dart';
+ import 'package:package_info_plus/package_info_plus.dart';
+ 
++Future<void> startCoreWithWindowsHelper({
++  required bool isWindows,
++  bool hasInstalledService = true,
++  required Future<void> Function() ensureHelper,
++  required Future<void> Function() startCore,
++}) async {
++  if (isWindows && hasInstalledService) await ensureHelper();
++  await startCore();
++}
++
+ class Bootstrap {
+   static Bootstrap? _instance;
+ 
+@@ -243,13 +253,17 @@ class Bootstrap {
+     }
+     await _showCrashRecoveryTip();
+     await _showPreChannelTip();
+-    // Windows asks for its rights once, at the first launch: the Helper service is what makes a
+-    // TUN possible, and asking at the moment the owner presses the portal turns a startup
+-    // question into a failed connection with two red lines under it.
+-    if (system.isWindows && !system.hasHelperService) {
+-      await system.authorizeCore();
+-    }
+-    await _container.read(coreActionProvider.notifier).startCore();
++    // A clean quit stops the demand-start Windows service. Start it with the
++    // registered owner's SCM permission before the Core resolves its launcher;
++    // only a missing or outdated install needs the original elevation path.
++    await startCoreWithWindowsHelper(
++      isWindows: system.isWindows,
++      hasInstalledService: windows?.serviceRegistered ?? false,
++      ensureHelper: () async {
++        await system.authorizeCore();
++      },
++      startCore: () => _container.read(coreActionProvider.notifier).startCore(),
++    );
+     if (!_bootDecision.isDegraded) {
+       await _container.read(setupActionProvider.notifier).initStatus();
+     }
+diff --git a/lib/common/system.dart b/lib/common/system.dart
+index a0ca3d8d..79b132a2 100644
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -11,6 +11,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/plugins/app.dart';
+ import 'package:flutter/foundation.dart' show visibleForTesting;
+ import 'package:flutter/services.dart';
++import 'package:win32_registry/win32_registry.dart';
+ 
+ typedef ProcessRunner =
+     Future<ProcessResult> Function(String executable, List<String> arguments);
+@@ -420,7 +421,29 @@ class Windows {
+   static String installArguments(int ownerPid) =>
+       'install --owner-pid $ownerPid';
+ 
+-  Future<AuthorizeCode> registerService() {
++  /// A portable ZIP has no SCM service. Do not request elevation just because
++  /// its bundled Helper executable exists beside the app.
++  bool get serviceRegistered {
++    try {
++      LOCAL_MACHINE
++          .open('SYSTEM\\CurrentControlSet\\Services\\$appHelperService')
++          .close();
++      return true;
++    } catch (_) {
++      return false;
++    }
++  }
++
++  Future<AuthorizeCode> registerService() async {
++    if (await helperClient.readiness(logFailure: false) ==
++        HelperReadiness.notReady) {
++      final restarted = await startRegisteredHelperService(
++        appHelperService,
++        run: system.runProcess,
++        waitForReady: _waitForHelperService,
++      );
++      if (restarted) return AuthorizeCode.none;
++    }
+     return registerHelperService(
+       () async =>
+           runas(appPath.helperPath, installArguments(pid), showWindow: false),
+@@ -507,6 +530,34 @@ Future<bool> _waitForHelperService({
+   }
+ }
+ 
++/// A demand-start Helper can be started by the registered account after the
++/// previous full exit. The install grants SERVICE_START/QUERY_STATUS to that SID.
++@visibleForTesting
++Future<bool> startRegisteredHelperService(
++  String name, {
++  required Future<ProcessResult> Function(String, List<String>) run,
++  required Future<bool> Function() waitForReady,
++}) async {
++  try {
++    final result = await run('sc.exe', [
++      'start',
++      name,
++    ]).timeout(const Duration(seconds: 5));
++    if (result.exitCode != 0 &&
++        !result.stdout.toString().contains('1056') &&
++        !result.stderr.toString().contains('1056')) {
++      return false;
++    }
++    return await waitForReady();
++  } catch (error) {
++    commonPrint.log(
++      'Could not start registered Helper: ${compactError(error)}',
++      logLevel: LogLevel.warning,
++    );
++    return false;
++  }
++}
++
+ final windows = system.isWindows ? Windows() : null;
+ 
+ class Linux {
+diff --git a/lib/core/desktop/helper_client.dart b/lib/core/desktop/helper_client.dart
+index 00c2481d..de1ca315 100644
+--- a/lib/core/desktop/helper_client.dart
++++ b/lib/core/desktop/helper_client.dart
+@@ -313,6 +313,28 @@ final class HelperClient {
+     }
+   }
+ 
++  /// Ask the installed Windows service to stop after the Core has closed.
++  /// Only the registered owner's loopback connection can reach this endpoint.
++  Future<void> shutdownService() async {
++    try {
++      final response = await _dio.post<Object?>(
++        '$baseUrl/shutdown',
++        options: _options(ResponseType.json),
++      );
++      final data = _responseMap(response, operation: 'shutdown');
++      if (data['stopping'] != true) {
++        throw const HelperException(
++          code: 'invalidResponse',
++          message: 'Helper did not acknowledge service shutdown',
++        );
++      }
++    } on HelperException {
++      rethrow;
++    } on DioException catch (error) {
++      throw _mapDioException(error, operation: 'shutdown');
++    }
++  }
++
+   Future<HelperStopResponse> stop(String sessionId) async {
+     _validateSessionId(sessionId);
+     try {
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index beb90daa..96bc77ae 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -10,6 +10,7 @@ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/common/subscription_reminders.dart';
+ import 'package:fl_clash/common/system_dns.dart';
+ import 'package:fl_clash/core/core.dart';
++import 'package:fl_clash/core/desktop/helper_client.dart';
+ import 'package:fl_clash/core/desktop/xray_child.dart';
+ import 'package:fl_clash/core/auto_ping_interval.dart';
+ import 'package:fl_clash/core/auto_country_filter.dart';
+diff --git a/lib/providers/actions/system.dart b/lib/providers/actions/system.dart
+index 8ca7913d..bdea6e78 100644
+--- a/lib/providers/actions/system.dart
++++ b/lib/providers/actions/system.dart
+@@ -30,6 +30,7 @@ class SystemAction extends _$SystemAction {
+       watchdogDuration: exitWatchdogDuration,
+       closeWindow: closeWindow,
+       closeCore: closeCore,
++      stopHelperService: stopHelperService,
+       exitApplication: exitApplication,
+     );
+     return coordinator.exit(cleanup: () => cleanupExitResources(needSave));
+@@ -116,6 +117,19 @@ class SystemAction extends _$SystemAction {
+     commonPrint.log('exit');
+   }
+ 
++  @protected
++  Future<void> stopHelperService() async {
++    if (!system.isWindows || windows?.serviceRegistered != true) return;
++    try {
++      await helperClient.shutdownService();
++    } catch (error) {
++      commonPrint.log(
++        'Helper shutdown failed: ${compactError(error)}',
++        logLevel: LogLevel.warning,
++      );
++    }
++  }
++
+   @protected
+   Future<void> exitApplication() async {
+     await system.exit();
+diff --git a/lib/providers/actions/system_exit.dart b/lib/providers/actions/system_exit.dart
+index 5bb02418..fb8e8644 100644
+--- a/lib/providers/actions/system_exit.dart
++++ b/lib/providers/actions/system_exit.dart
+@@ -6,18 +6,23 @@ final class SystemExitCoordinator {
+   final Duration watchdogDuration;
+   final ExitStep closeWindow;
+   final ExitStep closeCore;
++  final ExitStep stopHelperService;
+   final ExitStep exitApplication;
+ 
+   Future<void>? _operation;
++  Future<void>? _helperStopOperation;
+   Future<void>? _applicationExitOperation;
+ 
+   SystemExitCoordinator({
+     required this.watchdogDuration,
+     required this.closeWindow,
+     required this.closeCore,
++    this.stopHelperService = _noOp,
+     required this.exitApplication,
+   });
+ 
++  static Future<void> _noOp() async {}
++
+   Future<void> exit({required ExitStep cleanup}) {
+     final activeOperation = _operation;
+     if (activeOperation != null) {
+@@ -42,12 +47,13 @@ final class SystemExitCoordinator {
+     }
+ 
+     final watchdog = Timer(watchdogDuration, () {
+-      unawaited(_exitApplicationOnce().catchError((_) {}));
++      unawaited(_stopHelperAndExit().catchError((_) {}));
+     });
+     try {
+       await runStep(cleanup);
+       await runStep(closeWindow);
+       await runStep(closeCore);
++      await runStep(_stopHelperServiceOnce);
+     } finally {
+       watchdog.cancel();
+       await runStep(_exitApplicationOnce);
+@@ -58,6 +64,23 @@ final class SystemExitCoordinator {
+     }
+   }
+ 
++  Future<void> _stopHelperAndExit() async {
++    try {
++      await _stopHelperServiceOnce();
++    } catch (_) {
++      // A broken Helper must not prevent the watchdog from exiting the app.
++    }
++    await _exitApplicationOnce();
++  }
++
++  Future<void> _stopHelperServiceOnce() {
++    final activeOperation = _helperStopOperation;
++    if (activeOperation != null) return activeOperation;
++    final operation = Future<void>.sync(stopHelperService);
++    _helperStopOperation = operation;
++    return operation;
++  }
++
+   Future<void> _exitApplicationOnce() {
+     final activeOperation = _applicationExitOperation;
+     if (activeOperation != null) {
+diff --git a/services/helper/src/service/hub.rs b/services/helper/src/service/hub.rs
+index 93d4b9e2..573dcda5 100644
+--- a/services/helper/src/service/hub.rs
++++ b/services/helper/src/service/hub.rs
+@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::sync::{Mutex, MutexGuard};
+ use std::time::{Duration, Instant};
+ use std::{io, thread};
+-use tokio::sync::oneshot;
++use tokio::sync::{oneshot, watch};
+ use warp::http::StatusCode;
+ use warp::{Filter, Rejection, Reply};
+ #[cfg(windows)]
+@@ -805,7 +805,16 @@ struct ForbiddenClient;
+ 
+ impl warp::reject::Reject for ForbiddenClient {}
+ 
++#[cfg(any(test, not(all(target_os = "windows", feature = "windows-service"))))]
+ pub(super) fn routes() -> impl Filter<Extract = (impl Reply,), Error = Infallible> + Clone {
++    routes_with_shutdown(None)
++}
++
++/// The SCM service passes a shutdown signal; the portable Helper and Linux
++/// never expose an active service-stop endpoint.
++pub(super) fn routes_with_shutdown(
++    shutdown: Option<watch::Sender<bool>>,
++) -> impl Filter<Extract = (impl Reply,), Error = Infallible> + Clone {
+     let native_client = warp::header::optional::<String>("origin")
+         .and(warp::header::optional::<String>("host"))
+         .and_then(|origin: Option<String>, host: Option<String>| async move {
+@@ -850,8 +859,28 @@ pub(super) fn routes() -> impl Filter<Extract = (impl Reply,), Error = Infallibl
+         .and(warp::get())
+         .map(get_logs);
+ 
++    let api_shutdown = warp::path("shutdown")
++        .and(warp::path::end())
++        .and(warp::post())
++        .and_then(move || {
++            let shutdown = shutdown.clone();
++            async move {
++                let Some(shutdown) = shutdown else {
++                    return Err(warp::reject::not_found());
++                };
++                let _ = shutdown.send(true);
++                Ok::<_, Rejection>(warp::reply::json(&serde_json::json!({"stopping": true})))
++            }
++        });
++
+     native_client
+-        .and(api_ping.or(api_start).or(api_stop).or(api_logs))
++        .and(
++            api_ping
++                .or(api_start)
++                .or(api_stop)
++                .or(api_logs)
++                .or(api_shutdown),
++        )
+         .recover(handle_rejection)
+ }
+ 
+@@ -1042,6 +1071,39 @@ mod tests {
+         );
+     }
+ 
++    #[tokio::test]
++    async fn shutdown_endpoint_signals_the_service_only_when_enabled() {
++        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
++        let response = warp::test::request()
++            .method("POST")
++            .path("/shutdown")
++            .reply(&routes_with_shutdown(Some(shutdown_tx)))
++            .await;
++        assert_eq!(response.status(), StatusCode::OK);
++        assert_eq!(&response.body()[..], br#"{"stopping":true}"#);
++        assert!(*shutdown_rx.borrow());
++
++        let disabled = warp::test::request()
++            .method("POST")
++            .path("/shutdown")
++            .reply(&routes())
++            .await;
++        assert_eq!(disabled.status(), StatusCode::NOT_FOUND);
++    }
++
++    #[tokio::test]
++    async fn shutdown_endpoint_rejects_browser_origins() {
++        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
++        let response = warp::test::request()
++            .method("POST")
++            .path("/shutdown")
++            .header("origin", "https://example.com")
++            .reply(&routes_with_shutdown(Some(shutdown_tx)))
++            .await;
++        assert_eq!(response.status(), StatusCode::FORBIDDEN);
++        assert!(!*shutdown_rx.borrow());
++    }
++
+     #[tokio::test]
+     async fn ping_returns_running_helper_path_for_verified_core() {
+         let response = ping_response(Ok(PathBuf::from("PortalHelperService.exe")));
+diff --git a/services/helper/src/service/owner.rs b/services/helper/src/service/owner.rs
+index 879a7613..710eb399 100644
+--- a/services/helper/src/service/owner.rs
++++ b/services/helper/src/service/owner.rs
+@@ -67,6 +67,22 @@ pub fn same_sid(left: &str, right: &str) -> bool {
+     left.eq_ignore_ascii_case(right)
+ }
+ 
++/// Preserve the service's existing ACL while allowing only its registered
++/// account to start and query it after a clean app shutdown. RP is SERVICE_START
++/// and LC is SERVICE_QUERY_STATUS in a service SDDL.
++pub fn service_start_descriptor(sddl: &str, owner_sid: &str) -> Result<String> {
++    if !is_sid_string(owner_sid) || !sddl.starts_with("D:") {
++        bail!("invalid service descriptor or owner SID");
++    }
++    // sc sdset needs only the DACL; an SACL requires a separate security
++    // privilege and is left unchanged when it is not supplied.
++    let dacl = sddl.split("S:").next().unwrap_or(sddl);
++    if !dacl.contains('(') || !dacl.ends_with(')') {
++        bail!("invalid service DACL");
++    }
++    Ok(format!("{dacl}(A;;LCRP;;;{owner_sid})"))
++}
++
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub struct TcpConnection {
+     pub local: SocketAddrV4,
+@@ -104,6 +120,16 @@ mod tests {
+         SocketAddrV4::new(Ipv4Addr::LOCALHOST, port)
+     }
+ 
++    #[test]
++    fn grants_only_the_owner_start_and_query_on_the_existing_service_acl() {
++        let original = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWLOCRRC;;;BA)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)";
++        let expected =
++            format!("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWLOCRRC;;;BA)(A;;LCRP;;;{SID})");
++        assert_eq!(service_start_descriptor(original, SID).unwrap(), expected);
++        assert!(service_start_descriptor("garbage", SID).is_err());
++        assert!(service_start_descriptor("D:(A;;RP;;;WD)", "bad)").is_err());
++    }
++
+     #[test]
+     fn parses_the_service_commands() {
+         assert_eq!(
+diff --git a/services/helper/src/service/peer.rs b/services/helper/src/service/peer.rs
+index 26a237a1..0efcd016 100644
+--- a/services/helper/src/service/peer.rs
++++ b/services/helper/src/service/peer.rs
+@@ -1,6 +1,6 @@
+ use crate::service::hub::{
+     bounded_shutdown, ensure_core_sha256_configured, log_message, release_managed_core_on_shutdown,
+-    routes,
++    routes_with_shutdown,
+ };
+ use crate::service::owner::{client_pid, same_sid, TcpConnection};
+ 
+@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::task::{Context, Poll};
+ use std::time::Duration;
+ use tokio::net::{TcpListener, TcpStream};
++use tokio::sync::watch;
+ use tokio::time::Sleep;
+ use tokio_stream::Stream;
+ use windows_sys::Win32::Foundation::{
+@@ -261,6 +262,7 @@ impl Drop for PublishedPort {
+ 
+ pub(super) async fn serve_until<F, S>(
+     owner_sid: String,
++    shutdown_signal: watch::Sender<bool>,
+     shutdown: F,
+     on_started: S,
+ ) -> anyhow::Result<()>
+@@ -287,7 +289,10 @@ where
+     };
+     let (shutdown, drain) = bounded_shutdown(shutdown);
+     drain
+-        .serve(warp::serve(routes()).serve_incoming_with_graceful_shutdown(incoming, shutdown))
++        .serve(
++            warp::serve(routes_with_shutdown(Some(shutdown_signal)))
++                .serve_incoming_with_graceful_shutdown(incoming, shutdown),
++        )
+         .await;
+     drop(published);
+     release_managed_core_on_shutdown();
+diff --git a/services/helper/src/service/windows.rs b/services/helper/src/service/windows.rs
+index 92ab626c..7f029fd6 100644
+--- a/services/helper/src/service/windows.rs
++++ b/services/helper/src/service/windows.rs
+@@ -1,9 +1,12 @@
+-use crate::service::owner::{owner_sid_arguments, service_command, ServiceCommand};
++use crate::service::owner::{
++    owner_sid_arguments, service_command, service_start_descriptor, ServiceCommand,
++};
+ use crate::service::peer::{process_sid, serve_until};
+ 
+ use anyhow::{bail, Context, Result};
+ use once_cell::sync::OnceCell;
+ use std::ffi::{OsStr, OsString};
++use std::process::Command;
+ use std::thread::sleep;
+ use std::time::{Duration, Instant};
+ 
+@@ -62,6 +65,7 @@ fn run_windows_service() -> Result<()> {
+         .cloned()
+         .context("the helper service has no owner")?;
+     let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
++    let request_shutdown_tx = shutdown_tx.clone();
+     let status_handle = service_control_handler::register(
+         super::identity::helper_name(),
+         move |event| -> ServiceControlHandlerResult {
+@@ -105,6 +109,7 @@ fn run_windows_service() -> Result<()> {
+     let running_status_handle = status_handle;
+     let service_result = runtime.block_on(serve_until(
+         owner_sid,
++        request_shutdown_tx,
+         async move {
+             if !*shutdown_rx.borrow() {
+                 let _ = shutdown_rx.changed().await;
+@@ -158,7 +163,7 @@ fn install_service(owner_pid: u32) -> Result<()> {
+         name: OsString::from(super::identity::helper_name()),
+         display_name: OsString::from(super::identity::helper_name()),
+         service_type: SERVICE_TYPE,
+-        start_type: ServiceStartType::AutoStart,
++        start_type: ServiceStartType::OnDemand,
+         error_control: ServiceErrorControl::Normal,
+         executable_path,
+         launch_arguments: owner_sid_arguments(&owner_sid),
+@@ -175,6 +180,7 @@ fn install_service(owner_pid: u32) -> Result<()> {
+     service
+         .update_failure_actions(crash_recovery())
+         .context("configure helper service recovery")?;
++    grant_owner_start(super::identity::helper_name(), &owner_sid)?;
+     if let Err(error) = service.start::<&OsStr>(&[]) {
+         if !has_error_code(&error, ERROR_SERVICE_ALREADY_RUNNING) {
+             return Err(error).context("start helper service");
+@@ -183,6 +189,37 @@ fn install_service(owner_pid: u32) -> Result<()> {
+     wait_for_running(&service)
+ }
+ 
++fn grant_owner_start(name: &str, owner_sid: &str) -> Result<()> {
++    let query = Command::new("sc.exe")
++        .args(["sdshow", name])
++        .output()
++        .context("read helper service permissions")?;
++    if !query.status.success() {
++        bail!(
++            "sc sdshow failed: {}",
++            String::from_utf8_lossy(&query.stderr)
++        );
++    }
++    let output = String::from_utf8_lossy(&query.stdout);
++    let current = output
++        .lines()
++        .map(str::trim)
++        .find(|line| line.starts_with("D:"))
++        .context("sc sdshow returned no service DACL")?;
++    let descriptor = service_start_descriptor(current, owner_sid)?;
++    let update = Command::new("sc.exe")
++        .args(["sdset", name, &descriptor])
++        .output()
++        .context("grant helper owner permission to start the service")?;
++    if !update.status.success() {
++        bail!(
++            "sc sdset failed: {}",
++            String::from_utf8_lossy(&update.stderr)
++        );
++    }
++    Ok(())
++}
++
+ /// The SCM side of the Linux unit's `Restart=on-failure`; a clean stop stays stopped.
+ fn crash_recovery() -> ServiceFailureActions {
+     let restart = ServiceAction {
+diff --git a/test/common/system_test.dart b/test/common/system_test.dart
+index 82257eff..650f92a6 100644
+--- a/test/common/system_test.dart
++++ b/test/common/system_test.dart
+@@ -464,6 +464,43 @@ void main() {
+     });
+   });
+ 
++  group('Windows Helper restart after a clean exit', () {
++    test(
++      'starts the installed service without elevation and waits for readiness',
++      () async {
++        var probed = false;
++        final started = await startRegisteredHelperService(
++          'PortalHelperService',
++          run: processes.run,
++          waitForReady: () async {
++            probed = true;
++            return true;
++          },
++        );
++        expect(started, isTrue);
++        expect(probed, isTrue);
++        expect(processes.argumentsFor('sc.exe'), [
++          'start',
++          'PortalHelperService',
++        ]);
++      },
++    );
++
++    test('does not wait on a missing or unauthorized service', () async {
++      processes.stub(
++        'sc.exe start',
++        '[SC] OpenService FAILED 1060',
++        exitCode: 1060,
++      );
++      final started = await startRegisteredHelperService(
++        'PortalHelperService',
++        run: processes.run,
++        waitForReady: () async => throw StateError('should not poll'),
++      );
++      expect(started, isFalse);
++    });
++  });
++
+   group('Helper registration', () {
+     test('reinstalls a stale Helper after an application update', () async {
+       var installs = 0;
+diff --git a/test/core/desktop/helper_client_test.dart b/test/core/desktop/helper_client_test.dart
+index 2e7897f9..cd6abde2 100644
+--- a/test/core/desktop/helper_client_test.dart
++++ b/test/core/desktop/helper_client_test.dart
+@@ -720,6 +720,18 @@ void main() {
+     expect(readyCalls, 0);
+   });
+ 
++  test('requests Windows Helper shutdown on full application exit', () async {
++    final adapter = _ResponseAdapter((request) {
++      expect(request.method, 'POST');
++      expect(request.uri.path, '/shutdown');
++      return _jsonResponse({'stopping': true});
++    });
++    final client = _client(adapter);
++
++    await client.shutdownService();
++    expect(adapter.requestCount, 1);
++  });
++
+   group('FallbackCoreLauncher', () {
+     test('returns the Helper lease when the Helper starts the Core', () async {
+       final helper = FakeLauncher(owner: CoreProcessOwner.helper, pid: 2);
+diff --git a/test/providers/system_action_test.dart b/test/providers/system_action_test.dart
+index c99e7709..77b510db 100644
+--- a/test/providers/system_action_test.dart
++++ b/test/providers/system_action_test.dart
+@@ -25,6 +25,7 @@ class TestSystemAction extends SystemAction {
+   final List<bool> cleanupNeedSave = [];
+   Completer<void>? closeCoreGate;
+   Object? cleanupError;
++  bool recordHelperStop = false;
+   Duration watchdog = const Duration(hours: 1);
+ 
+   @override
+@@ -55,6 +56,11 @@ class TestSystemAction extends SystemAction {
+     }
+   }
+ 
++  @override
++  Future<void> stopHelperService() async {
++    if (recordHelperStop) calls.add('helper');
++  }
++
+   @override
+   Future<void> exitApplication() async => calls.add('exit');
+ }
+@@ -137,6 +143,39 @@ void main() {
+     expect(calls, ['cleanup', 'window', 'core', 'exit']);
+   });
+ 
++  test('full exit stops the Helper after Core, before the app exits', () async {
++    final calls = <String>[];
++    final coordinator = SystemExitCoordinator(
++      watchdogDuration: const Duration(hours: 1),
++      closeWindow: () async => calls.add('window'),
++      closeCore: () async => calls.add('core'),
++      stopHelperService: () async => calls.add('helper'),
++      exitApplication: () async => calls.add('exit'),
++    );
++
++    await coordinator.exit(cleanup: () async => calls.add('cleanup'));
++    expect(calls, ['cleanup', 'window', 'core', 'helper', 'exit']);
++  });
++
++  test('Core close failure still stops the Helper before exiting', () async {
++    final calls = <String>[];
++    final coordinator = SystemExitCoordinator(
++      watchdogDuration: const Duration(hours: 1),
++      closeWindow: () async => calls.add('window'),
++      closeCore: () async {
++        calls.add('core');
++        throw StateError('core failed');
++      },
++      stopHelperService: () async => calls.add('helper'),
++      exitApplication: () async => calls.add('exit'),
++    );
++    await expectLater(
++      coordinator.exit(cleanup: () async => calls.add('cleanup')),
++      throwsStateError,
++    );
++    expect(calls, ['cleanup', 'window', 'core', 'helper', 'exit']);
++  });
++
+   test('watchdog and normal completion share one application exit', () async {
+     final closeCoreCompleter = Completer<void>();
+     var exitCount = 0;
+@@ -156,6 +195,24 @@ void main() {
+     expect(exitCount, 1);
+   });
+ 
++  test('watchdog stops the Helper when Core shutdown hangs', () async {
++    final coreGate = Completer<void>();
++    final calls = <String>[];
++    final coordinator = SystemExitCoordinator(
++      watchdogDuration: const Duration(milliseconds: 1),
++      closeWindow: () async {},
++      closeCore: () => coreGate.future,
++      stopHelperService: () async => calls.add('helper'),
++      exitApplication: () async => calls.add('exit'),
++    );
++    final operation = coordinator.exit(cleanup: () async {});
++    await Future<void>.delayed(const Duration(milliseconds: 20));
++    expect(calls, ['helper', 'exit']);
++    coreGate.complete();
++    await operation;
++    expect(calls, ['helper', 'exit']);
++  });
++
+   test('cleanup failure does not skip window or Core shutdown', () async {
+     final calls = <String>[];
+     final coordinator = SystemExitCoordinator(
+@@ -208,6 +265,12 @@ void main() {
+       expect(action.cleanupNeedSave, [true]);
+     });
+ 
++    test('full exit invokes Helper shutdown before application exit', () async {
++      action.recordHelperStop = true;
++      await notifier().handleExit();
++      expect(action.calls, ['cleanup', 'window', 'core', 'helper', 'exit']);
++    });
++
+     test(
+       'a minimize request keeps the Core running even with exit enabled',
+       () async {
+@@ -223,6 +286,16 @@ void main() {
+       },
+     );
+ 
++    test('close-to-tray leaves the Helper running', () async {
++      action.recordHelperStop = true;
++      container
++          .read(appSettingProvider.notifier)
++          .update((state) => state.copyWith(minimizeOnExit: true));
++      await notifier().handleClose();
++      expect(action.calls, isNot(contains('helper')));
++      expect(action.calls, isNot(contains('exit')));
++    });
++
+     test('forwards an explicit save opt-out to resource cleanup', () async {
+       await notifier().handleExit(false);
+ 
+diff --git a/test/setup_test.dart b/test/setup_test.dart
+index e805bc73..ad63aff4 100644
+--- a/test/setup_test.dart
++++ b/test/setup_test.dart
+@@ -669,6 +669,25 @@ hooks:
+         expect(stable, contains(r"{userappdata}\io.portal\xfc')"));
+       });
+ 
++      test('keeps the Helper demand-start after installer upgrades', () {
++        expect(
++          template,
++          contains(
++            "if InstallSucceeded then\n    RunHidden('sc.exe', 'config \"' + HelperService + '\" start= demand')",
++          ),
++        );
++      });
++
++      test('does not relaunch the Helper after setup unless the app starts', () {
++        expect(template, contains("if not InstallSucceeded then\n    RunHidden('sc.exe', 'start \"' + HelperService + '\"');"));
++        expect(template, matches(RegExp(r'InstallSucceeded := True;\s+ReleaseHelper;')));
++      });
++
++      test('restores the original startup mode if setup aborts', () {
++        expect(template, contains("RegQueryDWordValue(HKEY_LOCAL_MACHINE,\n      'SYSTEM\\CurrentControlSet\\Services\\' + HelperService, 'Start', HelperStartMode)"));
++        expect(template, contains('else if HelperStartMode = 2 then'));
++      });
++
+       test('stops only the Core started from its own install', () {
+         expect(template, isNot(contains("KillProcess('FlClashCore.exe')")));
+         expect(template, matches(RegExp(r'KillCore;\s+Sleep\(1000\);')));
+diff --git a/test/state_run_globals_test.dart b/test/state_run_globals_test.dart
+index 826fab2e..4c941e9e 100644
+--- a/test/state_run_globals_test.dart
++++ b/test/state_run_globals_test.dart
+@@ -59,6 +59,52 @@ void main() {
+     });
+   });
+ 
++  test('Windows starts the Helper before the Core on every launch', () async {
++    final calls = <String>[];
++    await startCoreWithWindowsHelper(
++      isWindows: true,
++      ensureHelper: () async {
++        calls.add('helper');
++      },
++      startCore: () async {
++        calls.add('core');
++      },
++    );
++    expect(calls, ['helper', 'core']);
++  });
++
++  test('portable Windows without a registered service starts Core directly', () async {
++    final calls = <String>[];
++    await startCoreWithWindowsHelper(
++      isWindows: true,
++      hasInstalledService: false,
++      ensureHelper: () async {
++        calls.add('helper');
++      },
++      startCore: () async {
++        calls.add('core');
++      },
++    );
++    expect(calls, ['core']);
++  });
++
++  test(
++    'other platforms start the Core without touching Windows services',
++    () async {
++      final calls = <String>[];
++      await startCoreWithWindowsHelper(
++        isWindows: false,
++        ensureHelper: () async {
++          calls.add('helper');
++        },
++        startCore: () async {
++          calls.add('core');
++        },
++      );
++      expect(calls, ['core']);
++    },
++  );
++
+   group('attach', () {
+     test('an already attached app never re-runs startup', () async {
+       globalState.isAttach = true;
+diff --git a/windows/packaging/exe/inno_setup.iss b/windows/packaging/exe/inno_setup.iss
+index 8a7bc4e6..d303041b 100644
+--- a/windows/packaging/exe/inno_setup.iss
++++ b/windows/packaging/exe/inno_setup.iss
+@@ -47,6 +47,7 @@ var
+   IsUpgrade: Boolean;
+   PreviousVersion: String;
+   HelperHeld: Boolean;
++  HelperStartMode: Cardinal;
+   LegacyRoot: Integer;
+   LegacyDir: String;
+   SnapshotVault: String;
+@@ -201,6 +202,9 @@ begin
+   KillProcess('{{EXECUTABLE_NAME}}');
+   if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) then
+   begin
++    HelperStartMode := 3;
++    RegQueryDWordValue(HKEY_LOCAL_MACHINE,
++      'SYSTEM\CurrentControlSet\Services\' + HelperService, 'Start', HelperStartMode);
+     HelperHeld := RunHidden('sc.exe', 'config "' + HelperService + '" start= disabled') = 0;
+     if not StopOwnedService(HelperService, 30, NetCode) then
+       Log('Portal Helper ' + HelperService + ' not stopped; net stop exit ' + IntToStr(NetCode));
+@@ -243,8 +247,14 @@ begin
+   if not HelperHeld then
+     Exit;
+   HelperHeld := False;
+-  RunHidden('sc.exe', 'config "' + HelperService + '" start= auto');
+-  RunHidden('sc.exe', 'start "' + HelperService + '"');
++  if InstallSucceeded then
++    RunHidden('sc.exe', 'config "' + HelperService + '" start= demand')
++  else if HelperStartMode = 2 then
++    RunHidden('sc.exe', 'config "' + HelperService + '" start= auto')
++  else
++    RunHidden('sc.exe', 'config "' + HelperService + '" start= demand');
++  if not InstallSucceeded then
++    RunHidden('sc.exe', 'start "' + HelperService + '"');
+ end;
+ 
+ function IsAppInstalled(): Boolean;
+@@ -650,8 +660,8 @@ begin
+     ClearStaleProxy;
+     NoteHelperPayload;
+     RetireLegacyInstall;
+-    ReleaseHelper;
+     InstallSucceeded := True;
++    ReleaseHelper;
+   end;
+ end;
+ 

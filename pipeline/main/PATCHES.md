@@ -530,3 +530,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 337 (pipeline-only)
 
 - Requirement: R-MAIN-097. PATCH 336 -> 337; VERSION 0.8.03; Android versionCode 2026127337.
+
+## 142-windows-helper-stop-on-exit.patch
+
+- Requirement: R-MAIN-098: full app exit stops PortalHelperService (authenticated shutdown); close-to-tray leaves it; demand-start service; installer does not relaunch an idle Helper.
+
+## Release driver patch 338 (pipeline-only)
+
+- Requirement: R-MAIN-099. PATCH 337 -> 338; VERSION 0.8.03; Android versionCode 2026127338.

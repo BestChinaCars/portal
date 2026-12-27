@@ -570,3 +570,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-097: Advance the release driver to patch 337
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127337.
+
+## R-MAIN-098: Windows Helper service stop on app exit
+
+- Source: owner 28 Dec 00:47.
+- Status: patch 142; commit 6708959c.
+
+## R-MAIN-099: Advance the release driver to patch 338
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127338.
