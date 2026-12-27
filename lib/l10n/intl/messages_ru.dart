@@ -2265,7 +2265,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Информация о подписке",
     ),
     "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
-      "последнее подключение",
+      "последнее время подключения",
     ),
     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / призрак: формат не отдаётся",
@@ -2346,14 +2346,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
-    "ticketExtend": MessageLookupByLibrary.simpleMessage("расширить"),
-    "ticketGB": MessageLookupByLibrary.simpleMessage("гб"),
-    "ticketInformation": MessageLookupByLibrary.simpleMessage("информация"),
-    "ticketNetwork": MessageLookupByLibrary.simpleMessage(
-      "сеть порталов (михомо)",
-    ),
-    "ticketSimple": MessageLookupByLibrary.simpleMessage("простой режим"),
-    "ticketXray": MessageLookupByLibrary.simpleMessage("x-ray"),
     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
     "time": MessageLookupByLibrary.simpleMessage("Время"),

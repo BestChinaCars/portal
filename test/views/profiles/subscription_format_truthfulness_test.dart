@@ -59,8 +59,7 @@ void main() {
     );
 
     expect(find.text('Simple mode'), findsOneWidget);
-    expect(find.text('3 nodes WireGuard'), findsOneWidget);
-    expect(find.textContaining('WireGuard'), findsOneWidget);
+    expect(find.text('WireGuard'), findsOneWidget);
     expect(find.byKey(const Key('format-option-wireguard')), findsOneWidget);
     // The Network slot must not be offered from a WireGuard document.
     expect(find.text('Mihomo'), findsNothing);
@@ -83,7 +82,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('AmneziaWG'), findsOneWidget);
+    expect(find.text('AmneziaWG'), findsOneWidget);
     expect(find.text('WireGuard'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -154,7 +153,7 @@ void main() {
       ),
     );
 
-    await tester.longPress(find.byKey(const Key('format-select-mihomo')));
+    await tester.tap(find.byKey(const Key('format-info-mihomo')));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);

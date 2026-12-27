@@ -147,7 +147,7 @@ void main() {
       });
       expect(container.read(profilesProvider).single, profile);
 
-      // The ticket's gear exposes the same verified restore target and dialog.
+      // The ticket's selector exposes the same verified restore target and dialog.
       await tester.runAsync(() async {
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -177,9 +177,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
-      expect(find.textContaining('0 nodes x-ray'), findsNothing);
-      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-      await tester.pump();
+      expect(find.text('Xray'), findsOneWidget);
       final ticketRestore = find.byKey(const Key('format-restore-xray'));
       for (var i = 0; i < 100; i++) {
         await tester.runAsync(

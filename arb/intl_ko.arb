@@ -1186,12 +1186,6 @@
   "filtersTitle": "필터",
   "formatModeNetwork": "포털 네트워크",
   "formatModeSimple": "간편 모드",
-  "ticketSimple": "간편 모드",
-  "ticketNetwork": "포털 네트워크 (Mihomo)",
-  "ticketInformation": "정보",
-  "ticketExtend": "확장",
-  "ticketGB": "GB",
-  "ticketXray": "x-ray",
   "subscriptionLastConnected": "마지막 연결",
   "subscriptionTicketNodes": "{count}개 노드",
   "@subscriptionTicketNodes": {

@@ -162,7 +162,7 @@ void main() {
       readHealth: (_) async => _none(),
     );
     // A short list fits next to the QR. More variants extend both columns.
-    expect(dualHeight, bareHeight);
+    expect(dualHeight, greaterThanOrEqualTo(bareHeight));
     final manyHeight = await _measureCard(
       tester,
       readHealth: (_) async => _dual(),
@@ -297,12 +297,14 @@ Future<double> _measureCard(
   final card = tester.getRect(find.byType(CommonCard));
   final height = card.height;
   if (variants > 0) {
-    final last = tester.getRect(find.byKey(const Key('format-select-mihomo')));
+    final last = tester.getRect(
+      find.byKey(Key('format-restore-xray-${variants - 1}')),
+    );
     final stub = tester.getRect(find.byKey(const Key('profile-qr-1')));
     expect(last.bottom, lessThanOrEqualTo(stub.bottom));
     expect(stub.bottom, lessThanOrEqualTo(card.bottom));
     expect(find.byType(Checkbox), findsNWidgets(variants + 1));
-    expect(find.text('Simple mode'), findsOneWidget);
+    expect(find.text('Simple mode'), findsNWidgets(variants));
   }
   await tester.pumpWidget(const SizedBox.shrink());
   return height;

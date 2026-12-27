@@ -66,38 +66,44 @@ void main() {
     },
   );
 
-  testWidgets(
-    'ticket edit description uses the last certified connection time',
-    (tester) async {
-      final profile = Profile.normal(url: 'https://example.invalid/secret');
-      await tester.pumpWidget(
-        TestApp(
-          locale: const Locale('ru'),
-          wrapInProviderScope: true,
+  testWidgets('updating blocks both ticket selectors and their actions', (
+    tester,
+  ) async {
+    final profile = Profile.normal(url: 'https://example.invalid/locked');
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(updatingKeysProvider.notifier).start(profile.updatingKey);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
           child: Scaffold(
-            body: SubscriptionFormatsLights(
-              profile: profile,
-              readHealth: (_) async => _dual(),
-              ticketMode: true,
-              editMode: true,
-              readConnectedAt: (_, key, member) async => key == 'network:mihomo'
-                  ? DateTime(2026, 12, 25, 22, 24)
-                  : null,
+            body: SizedBox(
+              width: 148,
+              child: SubscriptionFormatsLights(
+                profile: profile,
+                ticketMode: true,
+                readHealth: (_) async => _dual(),
+              ),
             ),
           ),
         ),
-      );
-      await tester.pump();
-      await tester.pump();
-      expect(
-        find.text('последнее подключение:\n25.12.2026 22:24'),
-        findsOneWidget,
-      );
-      expect(find.text('последнее подключение:\n—'), findsOneWidget);
-      expect(find.byType(Checkbox), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    for (final checkbox in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
+      expect(checkbox.onChanged, isNull);
+    }
+    for (final core in ['mihomo', 'xray']) {
+      for (final action in ['info', 'restore']) {
+        final button = find.byKey(Key('format-$action-$core'));
+        expect(tester.widget<IconButton>(button).onPressed, isNull);
+        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('both formats read as radio options that name their mode', (
     tester,

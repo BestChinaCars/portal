@@ -478,8 +478,6 @@ class ProfileItem extends ConsumerStatefulWidget {
   final int? groupValue;
   final void Function(int? value) onChanged;
   final SubscriptionHealthReader readHealth;
-  final DateTime Function() clock;
-  final TicketConnectionReader readConnectedAt;
   final VariantBodyReader readVariantBody;
 
   const ProfileItem({
@@ -488,8 +486,6 @@ class ProfileItem extends ConsumerStatefulWidget {
     required this.groupValue,
     required this.onChanged,
     this.readHealth = readSubscriptionHealth,
-    this.clock = DateTime.now,
-    this.readConnectedAt = readTicketConnection,
     this.readVariantBody = readProfileVariantBody,
   });
 
@@ -504,17 +500,17 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
   void onChanged(int? id) => widget.onChanged(id);
 
   bool _qrVisible = false;
-  bool _editMode = false;
+  bool _menuOpen = false;
   final _actions = OverlayPortalController();
 
-  void _closeEdit() {
+  void _closeMenu() {
     _actions.hide();
-    setState(() => _editMode = false);
+    setState(() => _menuOpen = false);
   }
 
-  void _toggleEdit() {
-    if (_editMode) return _closeEdit();
-    setState(() => _editMode = true);
+  void _toggleMenu() {
+    if (_menuOpen) return _closeMenu();
+    setState(() => _menuOpen = true);
     _actions.show();
   }
 
@@ -524,7 +520,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     if (oldWidget.profile.id != profile.id ||
         oldWidget.profile.url != profile.url) {
       _qrVisible = false;
-      _editMode = false;
+      _menuOpen = false;
       if (_actions.isShowing) _actions.hide();
     }
   }
@@ -790,25 +786,40 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
-  Widget _ticketMenu(BuildContext context, bool isUpdating) {
+  Widget _ticketMenu(BuildContext context, bool isUpdating, double width) {
+    final compact = width < 164;
     final l10n = context.appLocalizations;
     Widget action(
       String name,
       Glyph glyph,
       String label,
       VoidCallback callback,
-    ) => IconButton(
+    ) => TextButton(
       key: Key('profile-$name-${profile.id}'),
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-      tooltip: label,
-      icon: GlyphIcon(glyph, size: 20),
-      color: name == 'delete' ? context.colorScheme.error : null,
+      style: TextButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 4 : 10,
+          vertical: 8,
+        ),
+        textStyle: AppTextStyle.subheadline.of(context),
+        shape: AppShape.md,
+        foregroundColor: name == 'delete' ? context.colorScheme.error : null,
+      ),
       onPressed: isUpdating
           ? null
           : () {
-              _closeEdit();
+              _closeMenu();
               callback();
             },
+      child: Row(
+        children: [
+          GlyphIcon(glyph, size: compact ? 16 : 18),
+          SizedBox(width: compact ? 4 : 8),
+          Expanded(child: Text(label)),
+        ],
+      ),
     );
 
     final glass = LiquidGlassScope.of(context);
@@ -827,14 +838,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
             action(
               'details',
               AppGlyphs.info,
-              l10n.ticketInformation,
+              l10n.profileDetails,
               () => _showTicketDetails(context),
             ),
             action(
-              'edit',
-              AppGlyphs.edit,
-              l10n.edit,
-              () => _handleEdit(context),
+              'extend',
+              AppGlyphs.puzzle,
+              l10n.extend,
+              () => _handlePushGenProfilePage(context, profile.id),
             ),
             action(
               'delete',
@@ -843,10 +854,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               () => _handleDeleteProfile(context, ref),
             ),
             action(
-              'extend',
-              AppGlyphs.puzzle,
-              l10n.ticketExtend,
-              () => _handlePushGenProfilePage(context, profile.id),
+              'edit',
+              AppGlyphs.edit,
+              l10n.edit,
+              () => _handleEdit(context),
             ),
           ],
         ),
@@ -867,6 +878,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     BuildContext context,
     bool isUpdating,
     double width,
+    double menuWidth,
     Widget summary,
   ) {
     return OverlayPortal.overlayChildLayoutBuilder(
@@ -877,12 +889,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           Offset.zero & info.childSize,
         );
         final insets = MediaQuery.paddingOf(overlayContext);
-        // The centered summary's actual painted width tells us whether the
-        // first action can share its line without covering the expiry.
+        // Follow the gear's right edge, but clear both centered header lines.
         final right = anchor.center.dx + width / 2;
-        final top = anchor.right + 4 <= right - _ticketActionSize
-            ? anchor.top
-            : anchor.bottom;
+        final top = anchor.bottom + 4;
         final below = info.overlaySize.height - insets.bottom - top;
         // A partly scrolled-off ticket may not have even one reachable row
         // below the anchor. Otherwise always drop down, scrolling inside the menu.
@@ -892,7 +901,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           top: above ? null : top,
           bottom: above ? info.overlaySize.height - anchor.top : null,
           right: info.overlaySize.width - right,
-          width: _ticketActionSize,
+          width: menuWidth,
           child: TapRegion(
             groupId: _actions,
             child: ConstrainedBox(
@@ -906,7 +915,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                     translation: Offset(0, above ? offset : -offset),
                     child: child,
                   ),
-                  child: _ticketMenu(context, isUpdating),
+                  child: _ticketMenu(context, isUpdating, menuWidth),
                 ),
               ),
             ),
@@ -917,51 +926,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
-  String _ticketSummary(BuildContext context) {
-    final l10n = context.appLocalizations;
-    final info = _subscriptionInfo;
-    final used = (info?.upload ?? 0) + (info?.download ?? 0);
-    final limit = info?.total ?? 0;
-    final facts = SubscriptionFacts.of(profile);
-    String withUnit(TrafficShow value) =>
-        '${value.value}${value.unit == TrafficUnit.GB.name ? l10n.ticketGB : value.unit}';
-    final parts = <String>[];
-    if (limit > 0) {
-      final amount = used.traffic;
-      final total = limit.traffic;
-      final sameUnit = amount.unit == total.unit || used == 0;
-      parts.add(
-        '${sameUnit ? amount.value : withUnit(amount)}/${withUnit(total)}',
-      );
-    } else if (used > 0 || profile.headers.trafficText != null) {
-      parts.add(facts.traffic);
-    }
-    if (info?.expireDate case final date?) {
-      final now = widget.clock();
-      // Count local calendar boundaries, including across DST changes.
-      final days = DateTime.utc(
-        date.year,
-        date.month,
-        date.day,
-      ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
-      final left = date.difference(now);
-      final remaining = !date.isAfter(now)
-          ? l10n.profileExpired
-          : days > 0
-          ? l10n.profileDaysFigure(days)
-          : left.inHours > 0
-          ? l10n.profileHoursFigure(left.inHours)
-          : l10n.profileMinutesFigure(math.max(1, left.inMinutes));
-      parts.add('${l10n.profileUntil(facts.expiry)} ($remaining)');
-    }
-    return parts.isEmpty ? l10n.profileTypeSubscription : parts.join(', ');
-  }
-
   Widget _ticketHeader(
     BuildContext context,
     bool busy,
     bool failed,
     double width,
+    double menuWidth,
   ) {
     const actionStrip = 2 * _ticketActionSize;
     final moveTitleBelow =
@@ -992,14 +962,15 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Center(
                 child: _ticketOverlay(
                   context,
                   busy,
                   width,
+                  menuWidth,
                   Text(
-                    _ticketSummary(context),
+                    _subtitle(context).join(' · '),
                     key: Key('profile-summary-${profile.id}'),
                     style: AppTextStyle.footnote.of(context).toLighter,
                     textAlign: TextAlign.center,
@@ -1009,9 +980,17 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
             ),
           ],
         ),
+        Positioned(
+          left: 14,
+          top: 14,
+          child: Text(
+            _statusMark(),
+            style: AppTextStyle.footnote.of(context).toLighter,
+          ),
+        ),
         if (failed)
           Positioned(
-            left: 16,
+            left: 40,
             top: 16,
             child: Tooltip(
               message: l10n.subscriptionUpdateFailed,
@@ -1027,37 +1006,40 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!_editMode)
-                IconButton(
-                  key: Key('profile-refresh-${profile.id}'),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  tooltip: l10n.sync,
-                  onPressed: busy ? null : () => updateProfile(ref),
-                  icon: busy
-                      ? const CommonCircleLoading(
-                          key: ValueKey('updating'),
-                          size: 22,
-                        )
-                      : const GlyphIcon(AppGlyphs.sync, size: 19),
-                ),
               IconButton(
-                key: Key('profile-settings-${profile.id}'),
+                key: Key('profile-refresh-${profile.id}'),
                 constraints: const BoxConstraints.tightFor(
                   width: 48,
                   height: 48,
                 ),
-                tooltip: context.appLocalizations.settings,
-                isSelected: _editMode,
-                style: _editMode
-                    ? IconButton.styleFrom(
-                        backgroundColor: context.colorScheme.primaryContainer,
+                tooltip: l10n.sync,
+                onPressed: busy ? null : () => updateProfile(ref),
+                icon: busy
+                    ? const CommonCircleLoading(
+                        key: ValueKey('updating'),
+                        size: 22,
                       )
-                    : null,
-                onPressed: busy ? null : _toggleEdit,
-                icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+                    : const GlyphIcon(AppGlyphs.sync, size: 19),
+              ),
+              TapRegion(
+                groupId: _actions,
+                onTapOutside: _menuOpen ? (_) => _closeMenu() : null,
+                child: IconButton(
+                  key: Key('profile-settings-${profile.id}'),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  tooltip: context.appLocalizations.settings,
+                  isSelected: _menuOpen,
+                  style: _menuOpen
+                      ? IconButton.styleFrom(
+                          backgroundColor: context.colorScheme.primaryContainer,
+                        )
+                      : null,
+                  onPressed: busy ? null : _toggleMenu,
+                  icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+                ),
               ),
             ],
           ),
@@ -1072,54 +1054,44 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final side = (width * .40).clamp(128.0, 184.0);
-        // The outer padding supplies 10 dp of the icon lane. Keep 4 dp
-        // between the centered labels and the edge of the gear's hit box.
-        const rail = _ticketActionSize - 6;
-        final editSide = (width - 20 - rail - 144).clamp(100.0, side);
-        final stacked = width - 24 - rail - editSide < 84 * scale;
-        final stub = _editMode ? editSide : side;
-        Widget body(bool editing, Widget formats) {
-          final gap = editing ? 4.0 : 8.0;
-          return Padding(
-            padding: EdgeInsets.only(
-              left: stacked ? 0 : (editing ? editSide : side) + gap,
-              right: editing && !stacked ? rail : 0,
-            ),
-            child: formats,
-          );
-        }
-
-        final rows = SubscriptionFormatsLights(
-          profile: profile,
-          readHealth: readHealth,
-          readConnectedAt: widget.readConnectedAt,
-          readVariantBody: widget.readVariantBody,
-          ticketMode: true,
-          editMode: _editMode,
-          ticketLayout: body,
+        final side = (width * .44).clamp(138.0, 184.0).roundToDouble();
+        final stacked = width - side - 28 < 116 * scale;
+        final menuWidth = math.min(
+          200.0 * scale,
+          stacked ? width - 8 : width - side - 14,
         );
-        final qr = _qrStub(context, stub, isUpdating);
+        final formats = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.appLocalizations.subscriptionUsageModes,
+              style: AppTextStyle.footnote.of(context),
+            ),
+            const SizedBox(height: 8),
+            SubscriptionFormatsLights(
+              profile: profile,
+              readHealth: readHealth,
+              readVariantBody: widget.readVariantBody,
+              ticketMode: true,
+            ),
+          ],
+        );
+        final qr = _qrStub(context, side, isUpdating);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ticketHeader(context, isUpdating, refreshFailed, width),
+            _ticketHeader(context, isUpdating, refreshFailed, width, menuWidth),
             Padding(
               padding: const EdgeInsets.all(10),
               child: stacked
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: stub,
-                            height: side + 48,
-                            child: qr,
-                          ),
-                        ),
-                        rows,
+                        SizedBox(width: side, height: side + 48, child: qr),
+                        const SizedBox(height: 8),
+                        formats,
                       ],
                     )
                   : Stack(
@@ -1127,18 +1099,32 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                       children: [
                         ConstrainedBox(
                           constraints: BoxConstraints(minHeight: side + 48),
-                          child: Center(child: rows),
+                          child: Padding(
+                            padding: EdgeInsets.only(left: side + 8),
+                            child: Center(child: formats),
+                          ),
                         ),
                         Positioned(
                           left: 0,
                           top: 0,
                           bottom: 0,
-                          width: stub,
+                          width: side,
                           child: qr,
                         ),
                       ],
                     ),
             ),
+            if (!isUpdating && profile.lastUpdateDate != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 12, right: 12, bottom: 8),
+                child: Center(
+                  child: _buildTrailing(
+                    context,
+                    isUpdating: false,
+                    compact: false,
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -1242,12 +1228,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (profile.type == ProfileType.url)
-              TapRegion(
-                groupId: _actions,
-                enabled: _editMode,
-                onTapOutside: (_) => _closeEdit(),
-                child: _ticket(context, isUpdating, refreshFailed),
-              )
+              _ticket(context, isUpdating, refreshFailed)
             else
               ListItem(
                 key: Key(profile.id.toString()),

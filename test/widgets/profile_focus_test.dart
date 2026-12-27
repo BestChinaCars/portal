@@ -149,7 +149,7 @@ void main() {
   });
 
   testWidgets(
-    'a ticket shows compact traffic and replaces refresh with progress',
+    'a ticket keeps release traffic and update wording until refresh',
     (tester) async {
       final file = Profile.normal(label: 'file');
       final url = urlProfile('url').copyWith(
@@ -158,17 +158,18 @@ void main() {
       final container = await pumpProfiles(tester, profiles: [url, file]);
 
       expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
-      expect(find.textContaining('3/4KB'), findsOneWidget);
+      expect(
+        find.textContaining(currentAppLocalizations.trafficLine('3KB / 4KB')),
+        findsOneWidget,
+      );
+      expect(find.text(currentAppLocalizations.minutesAgo(5)), findsOneWidget);
       expect(find.byKey(Key('profile-refresh-${url.id}')), findsOneWidget);
 
       container.read(updatingKeysProvider.notifier).start(url.updatingKey);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
-      expect(
-        find.text(currentAppLocalizations.minutesAgoShort(5)),
-        findsNothing,
-      );
+      expect(find.text(currentAppLocalizations.minutesAgo(5)), findsNothing);
       expect(
         find.descendant(
           of: find.ancestor(

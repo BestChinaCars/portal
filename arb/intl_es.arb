@@ -1186,12 +1186,6 @@
   "filtersTitle": "Filtros",
   "formatModeNetwork": "Red de portales",
   "formatModeSimple": "Modo simple",
-  "ticketSimple": "Modo simple",
-  "ticketNetwork": "Red de portales (Mihomo)",
-  "ticketInformation": "Información",
-  "ticketExtend": "Ampliar",
-  "ticketGB": "GB",
-  "ticketXray": "x-ray",
   "subscriptionLastConnected": "Última conexión",
   "subscriptionTicketNodes": "{count} nodos",
   "@subscriptionTicketNodes": {

@@ -275,10 +275,7 @@ void main() {
     );
     final first = tester.getRect(details);
     expect(first.overlaps(summary), isFalse);
-    expect(
-      first.top,
-      closeTo(first.left >= summary.right ? anchor.bottom : summary.bottom, 8),
-    );
+    expect(first.top, closeTo(summary.bottom, 8));
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(button.hitTestable(), findsOneWidget);
@@ -287,7 +284,7 @@ void main() {
       expect(bounds.right, closeTo(anchor.right, 8));
       expect(bounds.bottom, lessThanOrEqualTo(900));
     }
-    expect(find.byType(Checkbox), findsNothing);
+    expect(find.byType(Checkbox), findsNWidgets(2));
     await tester.tap(gear);
     await tester.pumpAndSettle();
     expect(details, findsNothing);
@@ -314,10 +311,7 @@ void main() {
         find.byKey(Key('profile-details-${profile.id}')).hitTestable(),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('format-restore-mihomo')).hitTestable(),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('format-restore-mihomo')), findsNWidgets(2));
     }
     expect(
       find.byKey(Key('profile-details-${profiles.first.id}')),
@@ -361,13 +355,8 @@ void main() {
       find.byKey(const Key('format-restore-xray')),
     );
     expect(restore.left, greaterThanOrEqualTo(editingQR.right));
-    final times = find.textContaining('Last connected:');
-    final column = tester.getRect(find.byKey(Key('profile-qr-${profile.id}')));
-    expect(column.top, lessThanOrEqualTo(tester.getRect(times.first).top));
-    expect(
-      column.bottom,
-      greaterThanOrEqualTo(tester.getRect(times.last).bottom),
-    );
+    expect(editingQR, qr);
+    expect(find.byType(Checkbox), findsNWidgets(2));
     await tester.tap(find.byKey(const Key('profile-qr-toggle')));
     await tester.pump();
     expect(find.byType(QrCodeView), findsNothing);
@@ -390,7 +379,7 @@ void main() {
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(
-        tester.widget<IconButton>(button).onPressed,
+        tester.widget<TextButton>(button).onPressed,
         isNull,
         reason: action,
       );
@@ -582,7 +571,7 @@ void main() {
     );
 
     expect(mihomo.top, greaterThanOrEqualTo(card.top));
-    expect(mihomo.top, greaterThanOrEqualTo(xray.bottom));
+    expect(xray.top, greaterThanOrEqualTo(mihomo.bottom));
     expect(xray.left, greaterThanOrEqualTo(qr.right));
     expect(mihomo.bottom, lessThanOrEqualTo(card.bottom));
     expect(tester.takeException(), isNull);

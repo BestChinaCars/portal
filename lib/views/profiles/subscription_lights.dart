@@ -5,7 +5,6 @@ import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/core/profile_restore.dart';
-import 'package:fl_clash/core/profile_rollback_working.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/models/provider_headers.dart';
@@ -15,7 +14,6 @@ import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 import 'package:yaml/yaml.dart';
 
 const _selectedModeColor = Color(0xFF00CFA8);
@@ -67,24 +65,6 @@ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
   return (mihomo: engine, xray: child, wireguard: wireGuard, amnezia: amnezia);
 }
 
-typedef TicketConnectionReader =
-    Future<DateTime?> Function(Profile profile, String key, String member);
-
-Future<DateTime?> readTicketConnection(
-  Profile profile,
-  String key,
-  String member,
-) async {
-  try {
-    final path = await appPath.getProfilePath(profile.id.toString());
-    final live = await readLiveConfigWorkingRecord(path, key, member);
-    if (live?.connectedAt case final at?) return at;
-    return (await readConfigRestoreTarget(path, key, member))?.connectedAt;
-  } catch (_) {
-    return null;
-  }
-}
-
 /// Saved format presence. A checked box does not claim the tunnel is online.
 class SubscriptionFormatsLights extends ConsumerStatefulWidget {
   const SubscriptionFormatsLights({
@@ -93,19 +73,13 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
     this.readHealth = readSubscriptionHealth,
     this.readVariantBody = readProfileVariantBody,
     this.ticketMode = false,
-    this.ticketLayout,
-    this.editMode = false,
-    this.readConnectedAt = readTicketConnection,
   });
   final Profile profile;
   final SubscriptionHealthReader readHealth;
   final VariantBodyReader readVariantBody;
-  final bool ticketMode;
 
-  /// The card supplies the QR stub and leaves a lane for the open gear menu.
-  final Widget Function(bool editing, Widget formats)? ticketLayout;
-  final bool editMode;
-  final TicketConnectionReader readConnectedAt;
+  /// Allow the release selector and its actions to wrap beside the QR.
+  final bool ticketMode;
 
   @override
   ConsumerState<SubscriptionFormatsLights> createState() =>
@@ -121,8 +95,6 @@ class _SubscriptionFormatsLightsState
   bool _loaded = false;
   Map<String, FormatHealth> _variantHealths = {};
   Set<FormatKind> _restorableKinds = {};
-  final Map<String, Future<DateTime?>> _connectionFutures = {};
-  final Map<String, Future<ConfigRestoreTarget?>> _ticketRestoreFutures = {};
 
   @override
   void initState() {
@@ -148,8 +120,6 @@ class _SubscriptionFormatsLightsState
         oldWidget.profile.lastUpdateDate != widget.profile.lastUpdateDate) {
       _loaded = false;
       _restorableKinds = {};
-      _connectionFutures.clear();
-      _ticketRestoreFutures.clear();
       unawaited(_load());
     }
   }
@@ -353,8 +323,6 @@ class _SubscriptionFormatsLightsState
         level: MessageLevel.error,
       );
     } else if (restored && mounted) {
-      _connectionFutures.clear();
-      _ticketRestoreFutures.clear();
       await _load();
     }
   }
@@ -363,241 +331,21 @@ class _SubscriptionFormatsLightsState
   /// client name that produced this answer, then the persisted server count.
   /// The agent string is sanitized and length-limited; it is the panel's own
   /// value, never rendered raw or unbounded.
-  String? _variantClientLabel(SubscriptionVariant variant) {
+  String _variantClientLabel(SubscriptionVariant variant) {
     final ua = variant.userAgent
         .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
         .trim();
     final uaText = ua.length > 32 ? '${ua.substring(0, 32)}…' : ua;
-    if (widget.ticketMode) {
-      // A ticket already shows the count verified from this variant's file.
-      return uaText.isEmpty
-          ? null
-          : uaText.replaceFirst(RegExp(r'/(?=\d)'), ' ');
-    }
     final count = context.appLocalizations.subscriptionFormatCount(
       variant.serverCount,
     );
     return uaText.isEmpty ? count : '$uaText · $count';
   }
 
-  Future<DateTime?> _lastConnected(String key, String member) =>
-      _connectionFutures.putIfAbsent(
-        '$key/$member',
-        () => widget.readConnectedAt(widget.profile, key, member),
-      );
-
-  String _ticketFormatDescription(FormatHealth health, String coreLabel) {
-    final l10n = context.appLocalizations;
-    if (health.serverCount > 0) {
-      return l10n.subscriptionTicketNodes(health.serverCount);
-    }
-    if (health.problem == FormatProblem.missing) {
-      return l10n.subscriptionFormatUnavailable(coreLabel);
-    }
-    return _reason(context, health);
-  }
-
-  // Keep the text column and its leading controls together on tablets. The
-  // ink response still spans the full row. Use the same axis for the mode,
-  // its node count, the client name and (in edit mode) the connection time.
-  Widget _ticketLine(Widget child) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 232),
-      child: child,
-    ),
-  );
-
-  double _ticketInset(bool editing, double width) => !editing
-      ? 48
-      : width < 126
-      ? 26
-      : 36;
-
-  Widget _ticketOption({
-    required bool editing,
-    required String keySuffix,
-    required String modeLabel,
-    required String coreLabel,
-    String? variantLabel,
-    required FormatKind kind,
-    required FormatHealth health,
-    required bool selected,
-    required void Function(bool checked) onToggle,
-    required String restoreKey,
-    required String restoreMember,
-  }) {
-    final l10n = context.appLocalizations;
-    final busy = ref.watch(isUpdatingProvider(widget.profile.updatingKey));
-    final verdict = formatLaunchLedger.verdict(
-      widget.profile.id,
-      widget.profile.lastUpdateDate,
-      kind,
-    );
-    final canToggle = !busy && (formatReady(health, verdict) || selected);
-    final onTap = canToggle ? () => onToggle(!selected) : null;
-    final secondary = AppTextStyle.caption2
-        .of(context)
-        .copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          height: 1.1,
-        );
-    final leading = editing
-        ? FutureBuilder<ConfigRestoreTarget?>(
-            future: !widget.editMode
-                ? null
-                : _ticketRestoreFutures.putIfAbsent(
-                    '$restoreKey/$restoreMember',
-                    () => _restoreTarget(restoreKey, restoreMember),
-                  ),
-            builder: (context, result) => IconButton(
-              key: Key('format-restore-$keySuffix'),
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.only(left: 4),
-              tooltip: result.data == null
-                  ? l10n.subscriptionRestoreUnavailable
-                  : l10n.restore,
-              icon: const GlyphIcon(AppGlyphs.undo, size: 18),
-              onPressed: busy || result.data == null
-                  ? null
-                  : () => unawaited(
-                      _restoreConfig(
-                        restoreKey,
-                        restoreMember,
-                        coreLabel,
-                        result.data!,
-                      ),
-                    ),
-            ),
-          )
-        : Checkbox(
-            value: selected,
-            onChanged: canToggle
-                ? (checked) => onToggle(checked ?? false)
-                : null,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            activeColor: verdict == LaunchVerdict.failed
-                ? _failedModeColor
-                : _selectedModeColor,
-          );
-    final control = SizedBox.square(dimension: 48, child: leading);
-    if (editing) {
-      return _ticketLine(
-        LayoutBuilder(
-          key: Key('format-option-$keySuffix'),
-          builder: (context, constraints) {
-            final timestamp = FutureBuilder<DateTime?>(
-              future: _lastConnected(restoreKey, restoreMember),
-              builder: (context, snapshot) {
-                final date = snapshot.data?.toLocal();
-                final time = date == null
-                    ? '—'
-                    : DateFormat('dd.MM.yyyy HH:mm').format(date);
-                return Text(
-                  '${l10n.subscriptionLastConnected}:\n$time',
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(color: secondary.color),
-                  textAlign: TextAlign.center,
-                );
-              },
-            );
-            final description = Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (variantLabel != null &&
-                    widget.profile.subscriptionVariants.length > 1)
-                  Text(
-                    variantLabel,
-                    style: secondary,
-                    textAlign: TextAlign.center,
-                  ),
-                timestamp,
-              ],
-            );
-            // A 48 dp button with a small leading glyph. Let the non-interactive
-            // text use the empty part of its padding on narrow tickets.
-            final inset = _ticketInset(editing, constraints.maxWidth);
-            return Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: EdgeInsets.only(left: inset),
-                    child: Center(child: description),
-                  ),
-                ),
-                control,
-              ],
-            );
-          },
-        ),
-      );
-    }
-    final protocol = kind == FormatKind.xray ? l10n.ticketXray : coreLabel;
-    final count = _ticketFormatDescription(health, coreLabel);
-    final label = kind == FormatKind.mihomo || health.serverCount == 0
-        ? count
-        : '$count $protocol';
-    return Semantics(
-      key: Key('format-option-$keySuffix'),
-      container: true,
-      button: true,
-      enabled: canToggle,
-      selected: selected,
-      checked: selected,
-      inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
-      label: modeLabel,
-      value: coreLabel,
-      onTap: onTap,
-      child: InkWell(
-        key: Key('format-select-$keySuffix'),
-        onTap: onTap,
-        onLongPress: busy
-            ? null
-            : () => unawaited(_showDetails(coreLabel, health, kind)),
-        borderRadius: AppRadius.md,
-        child: _ticketLine(
-          Row(
-            children: [
-              control,
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyle.footnote
-                          .of(context, emphasized: selected)
-                          .copyWith(
-                            color: verdict == LaunchVerdict.failed
-                                ? _failedModeColor
-                                : null,
-                          ),
-                    ),
-                    if (variantLabel != null)
-                      Text(
-                        variantLabel,
-                        style: secondary,
-                        textAlign: TextAlign.center,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// Each mode has its own checkbox; one subscription can serve both modes.
   /// A discovered subscription carries one row per Simple variant, so two
   /// Xray answers from the same panel are two distinct choices.
   Widget _formatOption({
-    required bool editing,
     required String keySuffix,
     required FormatKind kind,
     required String modeLabel,
@@ -609,21 +357,6 @@ class _SubscriptionFormatsLightsState
     required String restoreKey,
     required String restoreMember,
   }) {
-    if (widget.ticketMode) {
-      return _ticketOption(
-        editing: editing,
-        keySuffix: keySuffix,
-        modeLabel: modeLabel,
-        coreLabel: coreLabel,
-        variantLabel: variantLabel,
-        kind: kind,
-        health: health,
-        selected: selected,
-        onToggle: onToggle,
-        restoreKey: restoreKey,
-        restoreMember: restoreMember,
-      );
-    }
     final theme = Theme.of(context);
     final verdict = formatLaunchLedger.verdict(
       widget.profile.id,
@@ -631,130 +364,141 @@ class _SubscriptionFormatsLightsState
       kind,
     );
     final enabled = formatReady(health, verdict);
-    final canToggle = enabled || selected;
+    final busy = ref.watch(isUpdatingProvider(widget.profile.updatingKey));
+    final canToggle = !busy && (enabled || selected);
 
     final labelColor = enabled
         ? (selected
               ? theme.colorScheme.onSurface
               : theme.colorScheme.onSurfaceVariant)
         : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            key: Key('format-option-$keySuffix'),
-            container: true,
-            button: true,
-            enabled: canToggle,
-            selected: selected,
-            checked: selected,
-            // Simple formats share one slot; Network is an independent choice.
-            inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
-            label: modeLabel,
-            value: coreLabel,
-            hint: enabled ? null : _reason(context, health),
+    final selector = Semantics(
+      key: Key('format-option-$keySuffix'),
+      container: true,
+      button: true,
+      enabled: canToggle,
+      selected: selected,
+      checked: selected,
+      // Simple formats share one slot; Network is an independent choice.
+      inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
+      label: modeLabel,
+      value: coreLabel,
+      hint: enabled ? null : _reason(context, health),
+      onTap: canToggle ? () => onToggle(!selected) : null,
+      child: ExcludeSemantics(
+        // A tint and a genuine checkbox make each assignment visible.
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected
+                ? (verdict == LaunchVerdict.failed
+                          ? _failedModeColor
+                          : _selectedModeColor)
+                      .withValues(alpha: 0.12)
+                : Colors.transparent,
+            borderRadius: AppRadius.md,
+          ),
+          child: InkWell(
+            key: Key('format-select-$keySuffix'),
             onTap: canToggle ? () => onToggle(!selected) : null,
-            child: ExcludeSemantics(
-              // A tint and a genuine checkbox make each assignment visible.
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: selected
-                      ? (verdict == LaunchVerdict.failed
-                                ? _failedModeColor
-                                : _selectedModeColor)
-                            .withValues(alpha: 0.12)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: InkWell(
-                  key: Key('format-select-$keySuffix'),
-                  onTap: canToggle ? () => onToggle(!selected) : null,
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
+            borderRadius: AppRadius.md,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: widget.ticketMode
+                    ? const EdgeInsets.symmetric(vertical: 4)
+                    : const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: selected,
+                      onChanged: canToggle
+                          ? (value) => onToggle(value ?? false)
+                          : null,
+                      activeColor: verdict == LaunchVerdict.failed
+                          ? _failedModeColor
+                          : _selectedModeColor,
+                      materialTapTargetSize: widget.ticketMode
+                          ? MaterialTapTargetSize.padded
+                          : MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: widget.ticketMode
+                          ? VisualDensity.standard
+                          : VisualDensity.compact,
+                    ),
+                    if (!widget.ticketMode) const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Checkbox(
-                            value: selected,
-                            onChanged: canToggle
-                                ? (value) => onToggle(value ?? false)
-                                : null,
-                            activeColor: verdict == LaunchVerdict.failed
-                                ? _failedModeColor
-                                : _selectedModeColor,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
+                          // Tight leading on purpose: two rows of a labelled
+                          // control have to fit the row a ListTile lends them.
+                          Text(
+                            modeLabel,
+                            softWrap: true,
+                            style: AppTextStyle.caption1
+                                .of(context, emphasized: selected)
+                                .copyWith(color: labelColor, height: 1.1),
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Tight leading on purpose: two rows of a labelled
-                                // control have to fit the row a ListTile lends them.
-                                Text(
-                                  modeLabel,
-                                  softWrap: true,
-                                  style: AppTextStyle.caption1
-                                      .of(context, emphasized: selected)
-                                      .copyWith(color: labelColor, height: 1.1),
+                          Text(
+                            coreLabel,
+                            maxLines: widget.ticketMode ? null : 1,
+                            overflow: widget.ticketMode
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
+                            style: AppTextStyle.caption2
+                                .of(context)
+                                .copyWith(
+                                  color: enabled
+                                      ? theme.colorScheme.onSurfaceVariant
+                                      : theme.colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.45),
+                                  height: 1.1,
                                 ),
-                                Text(
-                                  coreLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyle.caption2
-                                      .of(context)
-                                      .copyWith(
-                                        color: enabled
-                                            ? theme.colorScheme.onSurfaceVariant
-                                            : theme.colorScheme.onSurfaceVariant
-                                                  .withValues(alpha: 0.45),
-                                        height: 1.1,
-                                      ),
-                                ),
-                                if (variantLabel != null)
-                                  Text(
-                                    variantLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyle.caption2
-                                        .of(context)
-                                        .copyWith(
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant
-                                              .withValues(alpha: 0.55),
-                                          height: 1.1,
-                                        ),
+                          ),
+                          if (variantLabel != null)
+                            Text(
+                              variantLabel,
+                              maxLines: widget.ticketMode ? null : 1,
+                              overflow: widget.ticketMode
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: AppTextStyle.caption2
+                                  .of(context)
+                                  .copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.55),
+                                    height: 1.1,
                                   ),
-                              ],
                             ),
-                          ),
                         ],
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 4),
+      ),
+    );
+    final actionSize = widget.ticketMode
+        ? const BoxConstraints.tightFor(width: 48, height: 48)
+        : const BoxConstraints(minWidth: 44, minHeight: 44);
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         IconButton(
           key: Key('format-info-$keySuffix'),
           tooltip: context.appLocalizations.details(coreLabel),
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          constraints: actionSize,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           padding: const EdgeInsets.all(8),
           icon: const GlyphIcon(AppGlyphs.info, size: 16),
-          onPressed: () => unawaited(_showDetails(coreLabel, health, kind)),
+          onPressed: busy
+              ? null
+              : () => unawaited(_showDetails(coreLabel, health, kind)),
         ),
         FutureBuilder<ConfigRestoreTarget?>(
           future: _restoreTarget(restoreKey, restoreMember),
@@ -763,10 +507,10 @@ class _SubscriptionFormatsLightsState
             tooltip: result.data == null
                 ? context.appLocalizations.subscriptionRestoreUnavailable
                 : context.appLocalizations.restore,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            constraints: actionSize,
             padding: const EdgeInsets.all(8),
             icon: const GlyphIcon(AppGlyphs.undo, size: 16),
-            onPressed: result.data == null
+            onPressed: busy || result.data == null
                 ? null
                 : () => unawaited(
                     _restoreConfig(
@@ -779,6 +523,32 @@ class _SubscriptionFormatsLightsState
           ),
         ),
       ],
+    );
+    Widget inline() => Row(
+      children: [
+        Expanded(child: selector),
+        const SizedBox(width: 4),
+        actions,
+      ],
+    );
+    if (!widget.ticketMode) return inline();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Preserve the original row where it fits. On phones the two actions
+        // wrap together rather than squeeze or truncate a mode or variant.
+        if (constraints.maxWidth >=
+            148 + MediaQuery.textScalerOf(context).scale(112)) {
+          return inline();
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            selector,
+            Center(child: actions),
+          ],
+        );
+      },
     );
   }
 
@@ -807,8 +577,7 @@ class _SubscriptionFormatsLightsState
         !hasLegacyXray &&
         simpleVariants.isEmpty &&
         !hasLegacyWireGuard) {
-      const empty = SizedBox.shrink();
-      return widget.ticketLayout?.call(widget.editMode, empty) ?? empty;
+      return const SizedBox.shrink();
     }
 
     void toggleSimple({
@@ -824,32 +593,31 @@ class _SubscriptionFormatsLightsState
       }
     }
 
-    Widget rows(bool editing) {
-      final network = !hasMihomo
-          ? null
-          : _formatOption(
-              editing: editing,
-              keySuffix: FormatKind.mihomo.name,
-              restoreKey: 'network:mihomo',
-              restoreMember: 'main',
-              kind: FormatKind.mihomo,
-              modeLabel: l10n.formatModeNetwork,
-              coreLabel: 'Mihomo',
-              health: _mihomo,
-              selected: slots.networkProfileId == widget.profile.id,
-              onToggle: (checked) {
-                final notifier = ref.read(portalProfileSlotsProvider.notifier);
-                if (checked) {
-                  notifier.selectNetwork(widget.profile.id);
-                } else {
-                  notifier.clearNetwork(widget.profile.id);
-                }
-              },
-            );
-      final simple = <Widget>[
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasMihomo)
+          _formatOption(
+            keySuffix: FormatKind.mihomo.name,
+            restoreKey: 'network:mihomo',
+            restoreMember: 'main',
+            kind: FormatKind.mihomo,
+            modeLabel: l10n.formatModeNetwork,
+            coreLabel: 'Mihomo',
+            health: _mihomo,
+            selected: slots.networkProfileId == widget.profile.id,
+            onToggle: (checked) {
+              final notifier = ref.read(portalProfileSlotsProvider.notifier);
+              if (checked) {
+                notifier.selectNetwork(widget.profile.id);
+              } else {
+                notifier.clearNetwork(widget.profile.id);
+              }
+            },
+          ),
         if (hasLegacyXray)
           _formatOption(
-            editing: editing,
             keySuffix: FormatKind.xray.name,
             restoreKey: 'simple:xray:legacy',
             restoreMember: 'xray',
@@ -866,7 +634,6 @@ class _SubscriptionFormatsLightsState
           ),
         for (final variant in simpleVariants)
           _formatOption(
-            editing: editing,
             keySuffix: variant.id,
             restoreKey: 'simple:${variant.format.name}:${variant.id}',
             restoreMember: variant.id == ProfileExtension.primaryXrayVariantId
@@ -897,7 +664,6 @@ class _SubscriptionFormatsLightsState
           ),
         if (hasLegacyWireGuard)
           _formatOption(
-            editing: editing,
             keySuffix: FormatKind.wireguard.name,
             restoreKey: 'simple:${_amnezia ? 'amneziawg' : 'wireguard'}:legacy',
             restoreMember: 'main',
@@ -916,61 +682,7 @@ class _SubscriptionFormatsLightsState
               checked: checked,
             ),
           ),
-      ];
-      Widget heading(String text, bool selected) => _ticketLine(
-        LayoutBuilder(
-          builder: (context, constraints) => Padding(
-            padding: EdgeInsets.only(
-              left: _ticketInset(editing, constraints.maxWidth),
-            ),
-            child: Center(
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                style: AppTextStyle.caption1
-                    .of(context, emphasized: selected)
-                    .copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      height: 1.1,
-                    ),
-              ),
-            ),
-          ),
-        ),
-      );
-      final formats = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!widget.ticketMode) ?network,
-          if (widget.ticketMode && simple.isNotEmpty)
-            heading(
-              l10n.ticketSimple,
-              slots.simpleProfileId == widget.profile.id,
-            ),
-          ...simple,
-          if (widget.ticketMode && network != null) ...[
-            if (simple.isNotEmpty) const SizedBox(height: 8),
-            heading(
-              l10n.ticketNetwork,
-              slots.networkProfileId == widget.profile.id,
-            ),
-            network,
-          ],
-        ],
-      );
-      return widget.ticketLayout?.call(editing, formats) ?? formats;
-    }
-
-    if (!widget.ticketMode || widget.ticketLayout == null) {
-      return rows(widget.editMode);
-    }
-    // Both sets of labels must wrap at their real available widths. Only the
-    // selected set is painted, focusable and exposed to accessibility.
-    return IndexedStack(
-      index: widget.editMode ? 1 : 0,
-      alignment: Alignment.center,
-      children: [rows(false), rows(true)],
+      ],
     );
   }
 }
