@@ -6,6 +6,7 @@ import 'package:fl_clash/common/trash.dart';
 import 'package:fl_clash/models/profile.dart';
 
 import 'profile_private_path.dart';
+import 'retained_artifacts.dart';
 import 'profile_rollback.dart';
 import 'profile_rollback_rotation.dart';
 
@@ -86,6 +87,7 @@ Future<void> recordRollbackWorking(
     await target.rename('${target.path}.retained.${_token()}');
   }
   await staging.rename(target.path);
+  await pruneRetainedArtifactsBestEffort(target.parent.path);
 }
 
 /// Reads the persisted verdict, but only when it still certifies the snapshot
@@ -174,6 +176,7 @@ Future<void> recordLiveWorking(
     await target.rename('${target.path}.retained.${_token()}');
   }
   await staged.rename(target.path);
+  await pruneRetainedArtifactsBestEffort(target.parent.path);
 }
 
 Future<String?> captureLiveWorkingDigest(String profilePath) =>
@@ -203,7 +206,8 @@ Future<void> clearLiveWorking(String profilePath) async {
   if (await File(path).exists()) await moveToTrash(path);
   final parent = File(profilePath).parent;
   if (!await parent.exists()) return;
-  final prefix = '${File(profilePath).uri.pathSegments.last}.rollback.live-config.';
+  final prefix =
+      '${File(profilePath).uri.pathSegments.last}.rollback.live-config.';
   await for (final entry in parent.list(followLinks: false)) {
     final name = entry.uri.pathSegments.last;
     if (!name.startsWith(prefix) || !name.endsWith('.json')) {
@@ -303,6 +307,7 @@ Future<bool> recordLiveConfigWorking(
     await marker.rename('${marker.path}.retained.${_token()}');
   }
   await staged.rename(marker.path);
+  await pruneRetainedArtifactsBestEffort(marker.parent.path);
   return true;
 }
 
@@ -364,8 +369,8 @@ Future<bool> hasLiveConfigWorking(String profilePath, Profile profile) async {
     for (final variant in profile.subscriptionVariants)
       'simple:${variant.format.name}:${variant.id}':
           variant.id == ProfileExtension.primaryXrayVariantId
-              ? 'xray'
-              : rollbackVariantMemberName(variant.id),
+          ? 'xray'
+          : rollbackVariantMemberName(variant.id),
   };
   for (final entry in members.entries) {
     if (await readLiveConfigWorking(profilePath, entry.key, entry.value)) {

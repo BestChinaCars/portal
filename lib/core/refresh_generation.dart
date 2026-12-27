@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'profile_private_path.dart';
+import 'retained_artifacts.dart';
 
 /// A pending directory is the recovery marker for a multi-file refresh.
-/// Old members remain in the retained directory after commit or recovery.
+/// Old members remain in a retained directory; completed journals are bounded
+/// to five generations per profile after commit or recovery.
 class RefreshGeneration {
   static final _busy = <String>{};
 
@@ -43,6 +45,7 @@ class RefreshGeneration {
     if (!_busy.add(main)) throw StateError('Refresh already in progress');
     try {
       await _restore(main, pending);
+      await pruneRetainedArtifactsBestEffort(File(main).parent.path);
     } finally {
       _busy.remove(main);
     }
@@ -115,6 +118,7 @@ class RefreshGeneration {
           await afterInstall?.call(i + 1);
         }
         await pending.rename('$main.refresh-retained-$token');
+        await pruneRetainedArtifactsBestEffort(File(main).parent.path);
       } catch (_) {
         await _restore(main, pending);
         rethrow;

@@ -8,6 +8,7 @@ import 'package:fl_clash/models/models.dart';
 import 'profile_private_path.dart';
 import 'profile_rollback.dart';
 import 'profile_rollback_rotation.dart';
+import 'retained_artifacts.dart';
 
 /// A manual Restore is a transaction over two stores: the live profile files
 /// (main, the xray sibling, the endpoint cache and every `.simple.<id>.txt`
@@ -16,7 +17,7 @@ import 'profile_rollback_rotation.dart';
 ///
 ///  1. a durable intent marker is written before any live file changes;
 ///  2. the files are published through a journal that keeps the previous bytes
-///     and retires (never deletes) every member the snapshot records as absent;
+///     and quarantines every member the snapshot records as absent;
 ///  3. the SQLite metadata write is the commit point;
 ///  4. the intent is retired only after both stores are verified to be the
 ///     restored generation (success) or the original generation (failure).
@@ -416,11 +417,12 @@ Future<void> clearProfileRestoreIntent(String profilePath) async {
   await File(path).rename('$path.retained.${_token()}');
 }
 
-/// Retires the journal directory; the previous and displaced bytes inside are
-/// retained, never deleted.
+/// Retires the journal directory. The five newest completed journals per
+/// profile remain available for diagnosis; older ones are pruned.
 Future<void> _retireJournal(String profilePath, Directory journal) async {
   if (await _type(journal.path) == FileSystemEntityType.notFound) return;
   await journal.rename('$profilePath.restore.retained.${_token()}');
+  await pruneRetainedArtifactsBestEffort(journal.parent.path);
 }
 
 /// Restores the generation the journal captured: every member is returned to
@@ -1031,8 +1033,9 @@ Future<void> recoverProfileRestoreIntents(
   // Orphan journals (no intent): a crash before the intent was written, so no
   // live file was replaced. Retain them without touching anything.
   for (final owner in journalOwners) {
-    await Directory('$root/$owner.restore.pending')
-        .rename('$root/$owner.restore.retained.${_token()}');
+    await Directory(
+      '$root/$owner.restore.pending',
+    ).rename('$root/$owner.restore.retained.${_token()}');
   }
 }
 

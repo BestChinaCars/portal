@@ -99,6 +99,95 @@ void main() {
     expect(await store.read(), {5});
   });
 
+  test('writes keep only the five newest retained failure markers', () async {
+    final dir = home().path;
+    final store = SubscriptionRefreshFailuresStore(Future.value(dir));
+    for (var id = 0; id < 8; id++) {
+      await store.write({id});
+    }
+
+    final retained =
+        Directory(dir)
+            .listSync()
+            .whereType<File>()
+            .where((file) => file.path.contains('.retained.'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+    expect(retained, hasLength(5));
+    expect(
+      retained.map(
+        (file) => (jsonDecode(file.readAsStringSync()) as Map)['failed'],
+      ),
+      [
+        [2],
+        [3],
+        [4],
+        [5],
+        [6],
+      ],
+    );
+    expect(await store.read(), {7});
+  });
+
+  test(
+    'read prunes old leftovers but leaves an under-limit archive intact',
+    () async {
+      final dir = home().path;
+      final store = SubscriptionRefreshFailuresStore(Future.value(dir));
+      for (var id = 0; id < 7; id++) {
+        await File(
+          '$dir/subscription_refresh_failures.json.retained.${id.toString().padLeft(6, '0')}',
+        ).writeAsString(
+          jsonEncode({
+            'version': 1,
+            'failed': [id],
+          }),
+        );
+      }
+      await store.read();
+      final retained =
+          Directory(dir)
+              .listSync()
+              .whereType<File>()
+              .where((file) => file.path.contains('.retained.'))
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
+      expect(retained, hasLength(5));
+      expect(retained.first.path, endsWith('.000002'));
+      await store.read();
+      expect(
+        Directory(
+          dir,
+        ).listSync().where((file) => file.path.contains('.retained.')),
+        hasLength(5),
+      );
+    },
+  );
+
+  test(
+    'an older recoverable marker survives five newer corrupt candidates',
+    () async {
+      final dir = home().path;
+      final store = SubscriptionRefreshFailuresStore(Future.value(dir));
+      final prefix = '$dir/subscription_refresh_failures.json.retained.';
+      await File('${prefix}1000-000000').writeAsString(
+        jsonEncode({
+          'version': 1,
+          'failed': [42],
+        }),
+      );
+      for (var i = 1; i < 8; i++) {
+        await File('$prefix${1000 + i}-000000').writeAsString('corrupt');
+      }
+      expect(await store.read(), {42});
+      expect(await store.read(), {42});
+      expect(
+        Directory(dir).listSync().where((e) => e.path.contains('.retained.')),
+        hasLength(5),
+      );
+    },
+  );
+
   test('a fresh app directory without a marker starts with no failures', () async {
     final missing = Directory('${root.path}/missing_${caseNo++}');
     expect(missing.existsSync(), isFalse);

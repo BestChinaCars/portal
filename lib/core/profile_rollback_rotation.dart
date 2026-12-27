@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'retained_artifacts.dart';
+
 /// File identity only. A database metadata commit is outside this protocol.
 typedef RollbackFiles = ({
   Uint8List main,
@@ -85,9 +87,9 @@ Future<Map<String, Uint8List>> liveRollbackVariants(String profilePath) async {
   final prefix = '$base.simple.';
   const suffix = '.txt';
   final variants = <String, Uint8List>{};
-  final entries = await File(profilePath).parent
-      .list(followLinks: false)
-      .toList();
+  final entries = await File(
+    profilePath,
+  ).parent.list(followLinks: false).toList();
   for (final entity in entries) {
     final name = _base(entity.path);
     if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue;
@@ -125,14 +127,11 @@ Future<Map<String, Object>> _liveIdentity(String path) async {
 
   final main = await read('main');
   if (main == null) throw StateError('live profile main absent');
-  return rollbackFileIdentity(
-    (
-      main: main,
-      xray: await read('xray.txt'),
-      endpoints: await read('endpoints.json'),
-    ),
-    variants: await liveRollbackVariants(path),
-  );
+  return rollbackFileIdentity((
+    main: main,
+    xray: await read('xray.txt'),
+    endpoints: await read('endpoints.json'),
+  ), variants: await liveRollbackVariants(path));
 }
 
 /// Seal a fully staged snapshot. Presence flags and SHA-256 cover the fixed
@@ -401,6 +400,7 @@ Future<void> recoverRollbackRotations(String profileDirectory) async {
     }
     await _retain(entry.path, root, owner);
   }
+  await pruneRetainedArtifactsBestEffort(root);
 }
 
 bool _same(Map<String, Object> a, Map<String, Object> b) =>

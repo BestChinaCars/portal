@@ -10,6 +10,7 @@ import 'package:fl_clash/core/panel_api.dart';
 import 'package:fl_clash/core/proxy_endpoints.dart';
 import 'package:fl_clash/core/refresh_content.dart';
 import 'package:fl_clash/core/refresh_generation.dart';
+import 'package:fl_clash/core/retained_artifacts.dart';
 import 'package:fl_clash/core/profile_rollback.dart';
 import 'package:fl_clash/core/profile_rollback_rotation.dart';
 import 'package:fl_clash/core/profile_restore.dart';
@@ -859,6 +860,7 @@ extension ProfileExtension on Profile {
         await file.rename(
           '${retained.path}/${file.uri.pathSegments.last}.${DateTime.now().microsecondsSinceEpoch}',
         );
+        await pruneRefreshQuarantineBestEffort(retained.path);
       }
     } on FileSystemException {
       // The staging file remains available for inspection; it is never removed.

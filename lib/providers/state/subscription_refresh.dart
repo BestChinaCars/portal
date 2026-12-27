@@ -5,8 +5,8 @@ part of '../state.dart';
 /// The mark must outlive a process death: "marks the subscription icon until a
 /// successful refresh" is not satisfied if a cold launch silently clears the
 /// icon. This notifier seeds itself from an app-owned file and writes back
-/// through [SubscriptionRefreshFailuresStore], which serializes writes, retires
-/// instead of deleting, and recovers from a retained candidate after a crash.
+/// through [SubscriptionRefreshFailuresStore], which serializes writes, keeps
+/// a bounded crash-recovery quarantine, and recovers after a crash.
 class SubscriptionRefreshFailuresNotifier extends Notifier<Set<int>> {
   late final Future<void> _loaded;
   late final SubscriptionRefreshFailuresStore _store;

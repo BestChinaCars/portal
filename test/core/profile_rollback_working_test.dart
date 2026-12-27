@@ -61,6 +61,27 @@ void main() {
 
   group('working verdict', () {
     test(
+      'repeated live-working updates keep only five archived markers',
+      () async {
+        final path = '${tempDir.path}/bounded-working.yaml';
+        final profile = Profile.normal(label: 'bounded');
+        await File(path).writeAsString('main');
+        final digest = (await captureLiveWorkingDigest(path))!;
+        for (var i = 0; i < 8; i++) {
+          await recordLiveWorking(path, profile, expectedDigest: digest);
+        }
+        expect(await File(liveWorkingPath(path)).exists(), isTrue);
+        expect(
+          tempDir.listSync().where(
+            (entry) =>
+                entry.path.startsWith('${liveWorkingPath(path)}.retained.'),
+          ),
+          hasLength(5),
+        );
+      },
+    );
+
+    test(
       'a changed variant cannot inherit a whole-generation success',
       () async {
         final path = '${tempDir.path}/variant-generation.yaml';
