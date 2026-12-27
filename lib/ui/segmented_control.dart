@@ -1,4 +1,5 @@
 import 'package:fl_clash/ui/context.dart';
+import 'package:fl_clash/ui/loading.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/surface.dart';
 import 'package:fl_clash/ui/typography.dart';
@@ -11,6 +12,7 @@ class SegmentedControl<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.labelFontSize,
+    this.pendingValue,
   });
 
   static const double _minHeight = 44;
@@ -20,6 +22,9 @@ class SegmentedControl<T> extends StatelessWidget {
   final T value;
   final ValueChanged<T>? onChanged;
   final double? labelFontSize;
+
+  /// Keep the selected segment in place while this target is being entered.
+  final T? pendingValue;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +78,10 @@ class SegmentedControl<T> extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     selected: option == value,
-                    enabled: onChanged != null,
+                    label: option == pendingValue
+                        ? label.replaceAll('\n', ' ')
+                        : null,
+                    enabled: onChanged != null && pendingValue == null,
                     button: true,
                     child: FocusRing(
                       shape: AppShape.full,
@@ -91,51 +99,54 @@ class SegmentedControl<T> extends StatelessWidget {
                               ? NoSplash.splashFactory
                               : null,
                           // A null onTap would unfocus the selected segment.
-                          onTap: onChanged == null
+                          onTap: onChanged == null || pendingValue != null
                               ? null
                               : option == value
                               ? () {}
                               : () => onChanged!(option),
                           child: Center(
                             heightFactor: 1,
-                            child: AnimatedDefaultTextStyle(
-                              duration: const Duration(milliseconds: 200),
-                              // The label keeps the subheadline face but not its
-                              // forced line height: a two-line label drawn with
-                              // `height` leading puts its glyph ink toward the
-                              // top of the pill on Android, so the lines use the
-                              // font's natural height and the Center above
-                              // centers the ink itself on every platform.
-                              style: TextStyle(
-                                fontFamily: base.fontFamily,
-                                fontFamilyFallback: base.fontFamilyFallback,
-                                decoration: base.decoration,
-                                fontSize:
-                                    labelFontSize ??
-                                    AppTextStyle.subheadline.size,
-                                fontWeight: option == value
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                letterSpacing: 0,
-                                color: onChanged == null
-                                    ? colorScheme.onSurface.withValues(
-                                        alpha: 0.38,
-                                      )
-                                    : option == value
-                                    ? colorScheme.onPrimary
-                                    : colorScheme.onSurfaceVariant,
-                              ),
-                              // Two lines, not one: a large text scale wraps the
-                              // label instead of widening the control or clipping
-                              // the owner's words behind an ellipsis.
-                              child: Text(
-                                label,
-                                maxLines: 2,
-                                softWrap: true,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
+                            child: option == pendingValue
+                                ? const CommonCircleLoading(size: 20)
+                                : AnimatedDefaultTextStyle(
+                                    duration: const Duration(milliseconds: 200),
+                                    // The label keeps the subheadline face but not its
+                                    // forced line height: a two-line label drawn with
+                                    // `height` leading puts its glyph ink toward the
+                                    // top of the pill on Android, so the lines use the
+                                    // font's natural height and the Center above
+                                    // centers the ink itself on every platform.
+                                    style: TextStyle(
+                                      fontFamily: base.fontFamily,
+                                      fontFamilyFallback:
+                                          base.fontFamilyFallback,
+                                      decoration: base.decoration,
+                                      fontSize:
+                                          labelFontSize ??
+                                          AppTextStyle.subheadline.size,
+                                      fontWeight: option == value
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      letterSpacing: 0,
+                                      color: onChanged == null
+                                          ? colorScheme.onSurface.withValues(
+                                              alpha: 0.38,
+                                            )
+                                          : option == value
+                                          ? colorScheme.onPrimary
+                                          : colorScheme.onSurfaceVariant,
+                                    ),
+                                    // Two lines, not one: a large text scale wraps the
+                                    // label instead of widening the control or clipping
+                                    // the owner's words behind an ellipsis.
+                                    child: Text(
+                                      label,
+                                      maxLines: 2,
+                                      softWrap: true,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
