@@ -461,16 +461,25 @@ class ProfileItem extends ConsumerWidget {
     }
   }
 
+  void _handleQrCode(BuildContext context) {
+    dialogs.showQrCode(
+      title: profile.realLabel,
+      data: profile.url,
+      message: context.appLocalizations.shareQrcodeTip,
+    );
+  }
+
   List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final isUrl = profile.type == ProfileType.url;
     final isCustom = profile.type == ProfileType.custom;
     return [
-      CommonPopupMenuItem(
-        glyph: AppGlyphs.edit,
-        label: appLocalizations.edit,
-        onPressed: () => _handleEdit(context),
-      ),
+      if (!isUrl)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.edit,
+          label: appLocalizations.edit,
+          onPressed: () => _handleEdit(context),
+        ),
       if (isCustom) ...[
         CommonPopupMenuItem(
           glyph: AppGlyphs.textShort,
@@ -520,23 +529,9 @@ class ProfileItem extends ConsumerWidget {
                 _handlePreview(context);
               },
             ),
-            // The QR is how a subscription moves to another device without the link ever
-            // being readable on screen: it stays for subscriptions. Copying the link as
-            // text and exporting the file are gone — those hand out a credential in the
-            // clear. A hand-built profile keeps both, since its content is the owner's own.
-            if (isUrl)
-              CommonPopupMenuItem(
-                glyph: AppGlyphs.qrCode,
-                label: appLocalizations.qrcode,
-                onPressed: () {
-                  dialogs.showQrCode(
-                    title: profile.realLabel,
-                    data: profile.url,
-                    message: appLocalizations.shareQrcodeTip,
-                  );
-                },
-              )
-            else ...[
+            // URL credentials are shared only through the card's explicit QR
+            // button; files and custom profiles retain their existing exports.
+            if (!isUrl) ...[
               CommonPopupMenuItem(
                 glyph: AppGlyphs.copy,
                 label: appLocalizations.copyLink,
@@ -554,14 +549,15 @@ class ProfileItem extends ConsumerWidget {
             ],
           ],
         ),
-      CommonPopupMenuItem(
-        danger: true,
-        glyph: AppGlyphs.delete,
-        label: appLocalizations.delete,
-        onPressed: () {
-          _handleDeleteProfile(context, ref);
-        },
-      ),
+      if (!isUrl)
+        CommonPopupMenuItem(
+          danger: true,
+          glyph: AppGlyphs.delete,
+          label: appLocalizations.delete,
+          onPressed: () {
+            _handleDeleteProfile(context, ref);
+          },
+        ),
     ];
   }
 
@@ -590,64 +586,107 @@ class ProfileItem extends ConsumerWidget {
             if (profile.type == ProfileType.url) ...[
               Padding(
                 key: Key(profile.id.toString()),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final facts = _ProfileCardTitle(
-                      profile: profile,
-                      statusMark: _statusMark(),
-                      lines: _subtitle(context),
-                      refreshFailed: refreshFailed,
-                    );
-                    final assignment = Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          context.appLocalizations.subscriptionUsageModes,
-                          style: AppTextStyle.footnote.of(context),
-                        ),
-                        const SizedBox(height: 8),
-                        SubscriptionFormatsLights(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final facts = _ProfileCardTitle(
+                          profile: profile,
+                          statusMark: _statusMark(),
+                          lines: _subtitle(context),
+                          refreshFailed: refreshFailed,
+                        );
+                        final formats = SubscriptionFormatsLights(
                           profile: profile,
                           readHealth: readHealth,
-                        ),
-                      ],
-                    );
-                    if (constraints.maxWidth >= 600) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: facts),
-                          const SizedBox(width: 24),
-                          Expanded(child: assignment),
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [facts, const SizedBox(height: 12), assignment],
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TextButton.icon(
-                      key: Key('profile-refresh-${profile.id}'),
-                      onPressed: isUpdating ? null : () => updateProfile(ref),
-                      icon: const GlyphIcon(AppGlyphs.sync, size: 18),
-                      label: Text(context.appLocalizations.sync),
+                        );
+                        if (constraints.maxWidth >= 600) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: facts),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      context
+                                          .appLocalizations
+                                          .subscriptionUsageModes,
+                                      style: AppTextStyle.footnote.of(context),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    formats,
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        // The options themselves label both modes on a phone.
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [facts, const SizedBox(height: 8), formats],
+                        );
+                      },
                     ),
-                    _buildTrailing(
-                      context,
-                      isUpdating: isUpdating,
-                      compact: false,
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 2,
+                      runSpacing: 0,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        IconButton(
+                          key: Key('profile-refresh-${profile.id}'),
+                          tooltip: context.appLocalizations.sync,
+                          onPressed: isUpdating
+                              ? null
+                              : () => updateProfile(ref),
+                          icon: const GlyphIcon(AppGlyphs.sync, size: 18),
+                        ),
+                        IconButton(
+                          key: Key('profile-qr-${profile.id}'),
+                          tooltip: context.appLocalizations.qrcode,
+                          onPressed: isUpdating
+                              ? null
+                              : () => _handleQrCode(context),
+                          icon: const GlyphIcon(AppGlyphs.qrCode, size: 18),
+                        ),
+                        IconButton(
+                          key: Key('profile-edit-${profile.id}'),
+                          tooltip: context.appLocalizations.edit,
+                          onPressed: isUpdating
+                              ? null
+                              : () => _handleEdit(context),
+                          icon: const GlyphIcon(AppGlyphs.edit, size: 18),
+                        ),
+                        IconButton(
+                          key: Key('profile-delete-${profile.id}'),
+                          tooltip: context.appLocalizations.delete,
+                          onPressed: isUpdating
+                              ? null
+                              : () => _handleDeleteProfile(context, ref),
+                          icon: const GlyphIcon(AppGlyphs.delete, size: 18),
+                        ),
+                        CommonPopupBox(
+                          targetBuilder: (open) => IconButton(
+                            key: Key('profile-settings-${profile.id}'),
+                            tooltip: context.appLocalizations.settings,
+                            onPressed: isUpdating ? null : open,
+                            icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+                          ),
+                          popupBuilder: (_) =>
+                              CommonPopupMenu(items: _menuItems(context, ref)),
+                        ),
+                        _buildTrailing(context, isUpdating: isUpdating),
+                      ],
                     ),
                   ],
                 ),
