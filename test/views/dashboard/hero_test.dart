@@ -198,6 +198,9 @@ void main() {
       (s) => s.copyWith(
         portalPingRulesEnabled: false,
         portalPingXrayEnabled: false,
+        // Dashboard layout fixtures represent returning users; first-run
+        // onboarding is exercised in tutorial_first_launch_entry_test.dart.
+        tutorialSeen: true,
       ),
     );
     if (running) {

@@ -128,8 +128,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     if (!mounted || _tourRequested) return;
     final setting = ref.read(appSettingProvider);
     if (setting.tutorialSeen) return;
-    // A desktop never opens the first-run tour on its own; it stays manual in Settings.
-    if (!system.isMobile) return;
+    // Desktop users who have not seen the tour get the same one-time offer as
+    // mobile users; completion or dismissal persists tutorialSeen for upgrades.
     if (ref.read(profilesProvider).isEmpty) return;
     // Each mode teaches itself: the simple portal's intro owns the simple mode's first run,
     // and the walk owns the network mode's. In the simple mode the walk is not opened — it
@@ -178,7 +178,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   }
 
   void _onLockChanged() {
-    if (mounted && portalGateOpen) setState(() {});
+    // The overlay clears the lock while it is unmounting. Defer the rebuild:
+    // its listeners run while Flutter has the widget tree locked.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && portalGateOpen) setState(() {});
+    });
   }
 
   /// The listeners below are registered with `ref.listen`, which Riverpod
