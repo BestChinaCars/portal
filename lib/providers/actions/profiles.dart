@@ -1,5 +1,21 @@
 part of '../action.dart';
 
+/// File-only restores can change the live document without changing Profile
+/// metadata. Keep a per-profile revision so the subscriptions page sees them.
+class ProfileDocumentChanges extends Notifier<Map<int, int>> {
+  @override
+  Map<int, int> build() => {};
+
+  void markChanged(int id) {
+    state = {...state, id: (state[id] ?? 0) + 1};
+  }
+}
+
+final profileDocumentChangesProvider =
+    NotifierProvider<ProfileDocumentChanges, Map<int, int>>(
+      ProfileDocumentChanges.new,
+    );
+
 class _DuplicateSubscriptionException implements Exception {
   final String message;
   const _DuplicateSubscriptionException(this.message);
@@ -269,10 +285,14 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   void putProfile(Profile profile) {
-    if (ref.read(profilesProvider).getProfile(profile.id) == null) {
+    final existed = ref.read(profilesProvider).getProfile(profile.id) != null;
+    if (!existed) {
       ref.read(proxiesActionProvider.notifier).unfoldFirstGroupOnce(profile.id);
     }
     ref.read(profilesProvider.notifier).put(profile);
+    if (existed) {
+      ref.read(profileDocumentChangesProvider.notifier).markChanged(profile.id);
+    }
     if (ref.read(currentProfileIdProvider) != null) return;
     ref.read(currentProfileIdProvider.notifier).value = profile.id;
   }
@@ -485,6 +505,9 @@ class ProfilesAction extends _$ProfilesAction {
         // has reached SQLite. A failed commit restores the outgoing files before
         // the live core is told to read the changed document.
         await ref.read(profilesProvider.notifier).putAwaiting(newProfile);
+        ref
+            .read(profileDocumentChangesProvider.notifier)
+            .markChanged(profile.id);
       } catch (_) {
         try {
           final path = await appPath.getProfilePath(profile.id.toString());
@@ -1347,6 +1370,7 @@ class ProfilesAction extends _$ProfilesAction {
       );
       return false;
     }
+    ref.read(profileDocumentChangesProvider.notifier).markChanged(id);
     if (id == ref.read(currentProfileIdProvider)) {
       unawaited(ref.read(setupActionProvider.notifier).reapplyPortalDocument());
       ref
@@ -1422,6 +1446,9 @@ class ProfilesAction extends _$ProfilesAction {
         rollbackMetadata: () async =>
             ref.read(profilesProvider.notifier).putAwaiting(profile),
       );
+      if (restored) {
+        ref.read(profileDocumentChangesProvider.notifier).markChanged(id);
+      }
       if (restored && id == ref.read(currentProfileIdProvider)) {
         unawaited(
           ref.read(setupActionProvider.notifier).reapplyPortalDocument(),

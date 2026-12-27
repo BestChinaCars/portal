@@ -489,7 +489,7 @@ class CommonScaffoldState extends State<CommonScaffold>
       data: useCloseIcon
           ? IconButtonData(
               glyph: AppGlyphs.close,
-              onPressed: _closeSheet,
+              onPressed: backAction ?? _closeSheet,
               tooltip: localizations.close,
             )
           : IconButtonData(
