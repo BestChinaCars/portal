@@ -455,3 +455,19 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Unregistered 0.8.03 subscription candidate (integration pending)
 
 - Requirement: R-MAIN-082. Mixed-link conversion for Mihomo/Xray, explicit node-only Xray-to-Mihomo opt-in, service-rule selection persisted per profile, GUI/deep-link import choice, raw-body title, duplicate URL guards, and Xray-only Simple import. Product commit is on the isolated worktree branch; the integration owner must assign a numbered patch and register its digest after merge. No release build or installed-device claim is attached to this entry.
+
+## 128-subscription-page-compact.patch
+
+- Requirement: R-MAIN-082. Compact subscription cards; visible gear opens the existing context menu; QR, delete, edit moved from the menu onto the card. Tests: 66 profile/subscription widget tests pass.
+
+## 129-third-party-mixed-subscriptions.patch
+
+- Requirement: R-MAIN-083. Mixed-format link lists produce usable Mihomo and Xray formats; import asks which slots to use and which inline service rules to apply; choice persists per profile; duplicate batch/in-flight guards; GUI submit stays in form until import completes; #profile-title parsed without raw.githubusercontent.com fallback; explicit Xray JSON -> Mihomo copies nodes only and warns. Docs: docs/SUBSCRIPTION_CONVERSION_0_8_03.md. Tests: 303 passed, 1 skipped; synthetic conversions pass against the pinned Go core.
+
+## 130-space-depth-fog.patch
+
+- Requirement: R-MAIN-084. Portal Space flight: distant planets fade slightly, shift toward blue, and sit in a soft nebula halo; existing painter and visual gate only, no new shader/blur/network. Tests: Space 10/10, dashboard 668/668.
+
+## Release driver patch 336 (pipeline-only)
+
+- Requirement: R-MAIN-085. PATCH 335 -> 336; VERSION 0.8.03; Android versionCode 2026127336.

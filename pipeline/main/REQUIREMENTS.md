@@ -502,3 +502,23 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: one URL's independently usable Mihomo/Xray formats and mixed share links work in their own modes; third-party formats claim only valid slots, with Network unavailable without Mihomo. Ambiguous imports ask for mode/target format and optional service rules; any node-only Xray-to-Mihomo conversion must be explicit, explain that Xray routing/reserve cannot transfer, preserve the original Xray document, and refresh the converted copy. Reject duplicate imports, show active slot assignments, keep GUI and deep-link entry functional and honor body `#profile-title` without a raw-content-host label. Never rewrite a subscription's Xray fallback, loopback or burst observer.
 - Acceptance: parser/conversion, import-dialog, runtime-rule, database persistence, mode-slot and preservation tests; touched-file analyzer and core converter tests. A source test is not installed-device proof.
 - Status: implemented on `fix/third-party-mixed-subscriptions`; targeted Flutter shard and Go converter tests pass, touched-file analyzer clean. No 0.8.03 build or installed Motorola acceptance in this branch; full multi-platform release gates remain pending.
+
+
+## R-MAIN-082: subscription page compact cards and card actions
+
+- Source: owner 27 Dec 20:14 (next release 0.8.03).
+- Status: patch 128; commit 10e73c59.
+
+## R-MAIN-083: mixed and third-party subscriptions
+
+- Source: owner 27 Dec 20:14, 20:17 — deferred mixed work (0.8.10) + all third-party subscription issues + ask slot/format for ambiguous subscriptions.
+- Status: patch 129; commit 7cf12e1d (+ test override fix b177422b).
+
+## R-MAIN-084: Portal Space depth fog for distant planets
+
+- Source: owner 27 Dec 20:21.
+- Status: patch 130; commit a2230ac9.
+
+## R-MAIN-085: Advance the release driver to patch 336
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127336.

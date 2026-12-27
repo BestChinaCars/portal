@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "b2fbd8a58ccc662b4872677f39bbdee0bed58958",
+ "product_tree": "8204d906893f0bb938d7b6fe2270d87e3047ebab",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2657,6 +2657,83 @@
    ],
    "sha256": "08ae90b8c53ef5b1a7a18f756c995820be70cfcce052f33993fc8cc0104fa31f",
    "bytes": 20829
+  },
+  {
+   "id": "subscription-page-compact",
+   "file": "128-subscription-page-compact.patch",
+   "title": "Subscription page: compact cards, gear button opens the context menu, QR/delete/edit surfaced on the card",
+   "requirement": "R-MAIN-082: owner 27 Dec 20:14 — subscription cards too huge; add gear for the menu; move QR, delete, edit from the long-press menu onto the card.",
+   "paths": [
+    "lib/views/profiles/profiles.dart",
+    "test/views/profiles/profiles_single_column_test.dart",
+    "test/views/profiles/subscription_owner_card_test.dart"
+   ],
+   "sha256": "a0cfa3febe6b606ec88c258d60338118e8bf296dbdca6b4419e90db53e789d91",
+   "bytes": 18731
+  },
+  {
+   "id": "third-party-mixed-subscriptions",
+   "file": "129-third-party-mixed-subscriptions.patch",
+   "title": "Third-party and mixed subscriptions: dual-format link lists, ask slot/format on import with service-rule choice, duplicate guard, #profile-title, Xray JSON nodes to Mihomo",
+   "requirement": "R-MAIN-083: owner 27 Dec 20:14/20:17 — deferred 0.8.10 mixed-subscription work plus all third-party subscription issues; ask slot and conversion format for ambiguous subscriptions.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "core/share_link_test.go",
+    "docs/SUBSCRIPTION_CONVERSION_0_8_03.md",
+    "lib/core/subscription_formats.dart",
+    "lib/core/subscription_health.dart",
+    "lib/core/subscription_import_rules.dart",
+    "lib/core/xray_subscription.dart",
+    "lib/database/database.dart",
+    "lib/database/generated/database.g.dart",
+    "lib/database/profiles.dart",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/models/generated/profile.freezed.dart",
+    "lib/models/generated/profile.g.dart",
+    "lib/models/profile.dart",
+    "lib/providers/action.dart",
+    "lib/providers/actions/profiles.dart",
+    "lib/providers/actions/setup.dart",
+    "lib/views/profiles/add.dart",
+    "lib/views/profiles/import_choices.dart",
+    "test/core/subscription_import_rules_test.dart",
+    "test/database/generated_contract_test.dart",
+    "test/database/profile_import_choice_test.dart",
+    "test/models/profile_update_test.dart",
+    "test/providers/mixed_subscription_url_test.dart",
+    "test/providers/profiles_action_test.dart",
+    "test/providers/setup_action_test.dart",
+    "test/subscription_formats_test.dart",
+    "test/views/add_profile_view_test.dart",
+    "test/views/profiles/import_choices_test.dart"
+   ],
+   "sha256": "dbee28a9160d3b32545d090df62d37db82ed184bf6a44f5aeb233bc43bc858f3",
+   "bytes": 151195
+  },
+  {
+   "id": "space-depth-fog",
+   "file": "130-space-depth-fog.patch",
+   "title": "Portal Space: subtle nebula/depth haze so distant planets read slightly less clearly",
+   "requirement": "R-MAIN-084: owner 27 Dec 20:21 — add nebula glow for planets in Portal-network animation; farther planets less visible because of the glow.",
+   "paths": [
+    "lib/views/dashboard/portal_scenery.dart",
+    "test/views/dashboard/portal_space_stage_test.dart"
+   ],
+   "sha256": "64626a1e5844b97707a8680bc998507a0b3c0c3f98cf23aa8c3f231159a119fa",
+   "bytes": 4386
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

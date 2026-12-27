@@ -1,0 +1,3119 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 61f61b02..fead1912 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1173,6 +1173,7 @@
+   "subscriptionRestoreUnavailable": "No previous working subscription is available to restore.",
+   "formatModeNetwork": "Portal network",
+   "formatModeSimple": "Simple mode",
++  "subscriptionNodeConversionWarning": "Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.",
+   "subscriptionFormatCount": "Servers in the saved file: {count}",
+   "@subscriptionFormatCount": {
+     "placeholders": {
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index d1aec443..d8420d90 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1183,6 +1183,7 @@
+   "filtersTitle": "Filtros",
+   "formatModeNetwork": "Red de portales",
+   "formatModeSimple": "Modo simple",
++  "subscriptionNodeConversionWarning": "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
+   "getSubscriptionHere": "Consigue una suscripción aquí",
+   "inPortal": "Dentro del portal",
+   "insertSubscriptionLink": "Pega el enlace de tu suscripción",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 50c712f7..8a975164 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1183,6 +1183,7 @@
+   "filtersTitle": "Filtres",
+   "formatModeNetwork": "Réseau des portails",
+   "formatModeSimple": "Mode simple",
++  "subscriptionNodeConversionWarning": "Seuls les serveurs sont convertis. Le routage, la réserve et les sondes Xray restent en mode simple ; ils ne sont pas transférables vers Mihomo.",
+   "getSubscriptionHere": "Obtenez un abonnement ici",
+   "inPortal": "Dans le portail",
+   "insertSubscriptionLink": "Collez le lien de votre abonnement",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 2eb6d945..65f72f34 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1183,6 +1183,7 @@
+   "filtersTitle": "フィルター",
+   "formatModeNetwork": "ポータルネットワーク",
+   "formatModeSimple": "シンプルモード",
++  "subscriptionNodeConversionWarning": "サーバーノードのみ変換します。Xray のルーティング、予備経路、監視設定はシンプルモードに残り、Mihomo へ移行できません。",
+   "getSubscriptionHere": "ここでサブスクリプションを入手",
+   "inPortal": "ポータル内",
+   "insertSubscriptionLink": "サブスクリプションのリンクを貼り付け",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index fbfb24d4..8d499f63 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1183,6 +1183,7 @@
+   "filtersTitle": "필터",
+   "formatModeNetwork": "포털 네트워크",
+   "formatModeSimple": "간편 모드",
++  "subscriptionNodeConversionWarning": "서버 노드만 변환합니다. Xray 라우팅, 대체 경로 및 검사 설정은 간편 모드에 남으며 Mihomo로 옮길 수 없습니다.",
+   "getSubscriptionHere": "여기에서 구독 받기",
+   "inPortal": "포털 사용 중",
+   "insertSubscriptionLink": "구독 링크를 붙여넣으세요",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index bc89e9e0..658a989b 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1201,6 +1201,7 @@
+   "subscriptionRestoreUnavailable": "Нет предыдущей рабочей подписки для восстановления.",
+   "formatModeNetwork": "Сеть порталов",
+   "formatModeSimple": "Простой режим",
++  "subscriptionNodeConversionWarning": "Конвертируются только серверы. Маршруты, резерв и проверки Xray остаются в Простом режиме — перенести их в Mihomo нельзя.",
+   "subscriptionFormatCount": "Серверов в сохранённом файле: {count}",
+   "@subscriptionFormatCount": {
+     "placeholders": {
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 4684457c..e6d1b6f7 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1236,6 +1236,7 @@
+   "site": "网站",
+   "formatModeNetwork": "门户网络",
+   "formatModeSimple": "简单模式",
++  "subscriptionNodeConversionWarning": "仅转换服务器节点。订阅的 Xray 路由、回退和探测设置保留在简单模式中，无法迁移到 Mihomo。",
+   "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
+   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+   "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+diff --git a/core/share_link_test.go b/core/share_link_test.go
+index 3a53f704..464cacc4 100644
+--- a/core/share_link_test.go
++++ b/core/share_link_test.go
+@@ -244,6 +244,26 @@ func TestShareLinksReadBackThroughTheConverter(t *testing.T) {
+ 	}
+ }
+ 
++func TestDecodeMixedSubscriptionForMihomo(t *testing.T) {
++	body := "vless://00000000-0000-4000-8000-000000000001@vl.example:443#VLESS\n" +
++		"trojan://synthetic@tr.example:443#TROJAN"
++	got := handleDecodeShareLinks([]string{body})
++	if len(got) != 1 || len(got[0]) != 2 {
++		t.Fatalf("mixed body produced %d subscription(s), %d proxies", len(got), len(got[0]))
++	}
++	if got[0][0]["type"] != "vless" || got[0][1]["type"] != "trojan" {
++		t.Fatalf("mixed body lost a protocol: %v, %v", got[0][0]["type"], got[0][1]["type"])
++	}
++}
++
++func TestDecodeXrayDocumentNodesForMihomo(t *testing.T) {
++	body := `{"outbounds":[{"tag":"Node","protocol":"vless","settings":{"vnext":[{"address":"node.example","port":443,"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}],"routing":{"rules":[{"type":"field","balancerTag":"primary"}],"balancers":[{"tag":"primary","selector":["Node"],"fallbackTag":"reserve"}]},"burstObservatory":{"subjectSelector":["Node"],"pingConfig":{"interval":"600s"}}}`
++	got := handleDecodeShareLinks([]string{body})
++	if len(got) != 1 || len(got[0]) != 1 || got[0][0]["type"] != "vless" {
++		t.Fatalf("Xray JSON converter did not produce the supported node")
++	}
++}
++
+ func TestShareLinksLeaveOutWhatNoLinkCarries(t *testing.T) {
+ 	links := handleEncodeShareLinks([]map[string]any{
+ 		{"name": "wg", "type": "wireguard", "server": "a.example", "port": 51820},
+diff --git a/docs/SUBSCRIPTION_CONVERSION_0_8_03.md b/docs/SUBSCRIPTION_CONVERSION_0_8_03.md
+new file mode 100644
+index 00000000..a9433868
+--- /dev/null
++++ b/docs/SUBSCRIPTION_CONVERSION_0_8_03.md
+@@ -0,0 +1,16 @@
++# 0.8.03 subscription conversion findings
++
++## Reference: subconverter
++
++The [subconverter README](https://github.com/tindy2013/subconverter) lists Clash and V2Ray as both source and target formats. It does **not** list a full Xray client JSON target. Its [example configuration](https://raw.githubusercontent.com/tindy2013/subconverter/master/base/pref.example.ini) builds Clash groups from `custom_proxy_group` node-matching expressions and rules from `[rulesets]` entries plus a rule-base template. `overwrite_original_rules=false` is its default. This is a node-and-template transformation, not a reversible translation of two cores' routing models. Do not send a subscriber URL to a public conversion service: it is a credential.
++
++## Local experiments and supported directions
++
++- The pinned Portal Go decoder accepted a synthetic mixed VLESS/Trojan link list as two Mihomo proxies (`TestDecodeMixedSubscriptionForMihomo`). Portal now supplies a minimal `MATCH` group/rule when it converts links; a raw list has no provider-owned service filters. The Dart Simple converter also accepts complete VLESS/VMess/Trojan lists and rejects a list if any member cannot be converted, rather than silently dropping nodes.
++- The pinned Go decoder extracted a VLESS node from synthetic Xray JSON containing a balancer, loopback and burst observer (`TestDecodeXrayDocumentNodesForMihomo`). This direction is **opt-in and node-only**: it creates a separate Mihomo document, never maps the reserve route or observer, and keeps the original Xray document byte-for-byte in the Simple sibling. The dialog warns about that loss. The choice persists and the node-only conversion repeats on refresh. The Network document gets a generic `MATCH` rule, not fabricated service categories.
++- Full Mihomo YAML → Xray client JSON is **not lossless and is not offered**. Mihomo `proxy-groups`, rules, rule providers, DNS and URL-test semantics have no automatic equivalent in an Xray server document. A panel-supplied Xray format is used unchanged when available. WireGuard has its separate existing path. Unsupported share-link protocols/transports are not advertised as Simple-ready merely because Mihomo can decode them.
++- The service-rule import dialog lists named groups referenced by inline Mihomo `rules`, excluding the default `MATCH`/`FINAL` target. Declined groups' matching rules are omitted only from the applied Network copy; the downloaded YAML, proxy groups and providers remain intact. This is not a general subconverter rule-provider/template implementation; nested `sub-rules` and external rule-set content are not selectively expanded.
++
++## Verification boundary
++
++The synthetic Go conversion tests and Flutter parser, import, persistence, runtime-apply and preservation tests pass. No 0.8.03 APK was built or installed on Motorola `ZY22BFXN4N` in this worktree; the connected device was not modified. A parsed node and a passing static preflight do not prove that the installed cores start or that its remote server is reachable.
+diff --git a/lib/core/subscription_formats.dart b/lib/core/subscription_formats.dart
+index 8458f5b9..52359181 100644
+--- a/lib/core/subscription_formats.dart
++++ b/lib/core/subscription_formats.dart
+@@ -77,15 +77,11 @@ SubscriptionFormat? detectFormat(String body) {
+   // It arrives either as an object or wrapped in a one-element array, so both are read.
+   if (text.startsWith('{') || text.startsWith('[')) {
+     final json = _tryDecodeJson(text);
+-    if (_looksLikeClientConfig(json)) return SubscriptionFormat.xray;
++    if (_looksLikeClientConfig(json)) {
++      return SubscriptionFormat.xray;
++    }
+   }
+ 
+-  // An Xray client config served under a *client* name. The panel decides by user-agent, and
+-  // some panels keep serving the Happ/Incy answer to the mihomo name as well — a body full of
+-  // outbounds is not Clash YAML however it arrived, and reading it as a format this mode can
+-  // use would let it replace a working config with a document the engine cannot run.
+-  if (_looksLikeClientConfig(_tryDecodeJson(text))) return SubscriptionFormat.xray;
+-
+   // Clash YAML: a mapping with a proxies list, the one thing the engine cannot run without.
+   if (RegExp(r'^proxies\s*:', multiLine: true).hasMatch(text)) {
+     return SubscriptionFormat.mihomo;
+@@ -94,21 +90,16 @@ SubscriptionFormat? detectFormat(String body) {
+     return SubscriptionFormat.mihomo;
+   }
+ 
+-  // Share links, either plain or wrapped in base64 as most panels ship them.
+-  final decoded = _maybeBase64(text);
+-  for (final source in [text, decoded]) {
+-    if (source == null) continue;
+-    final lines = source
+-        .split(RegExp(r'\r?\n'))
+-        .map((line) => line.trim())
+-        .where((line) => line.isNotEmpty)
+-        .toList();
+-    // The second core's link converter currently builds a runnable document
+-    // only for VLESS. A mixed list belongs to the engine converter; advertising
+-    // it here would silently hide its other servers from Simple mode.
+-    if (lines.isNotEmpty && lines.every((line) => line.startsWith('vless://'))) {
+-      return SubscriptionFormat.xray;
+-    }
++  // Share-link lists may combine VLESS, VMess and Trojan. Reject an unknown or
++  // malformed member instead of silently publishing only the convertible subset.
++  final decoded = _maybeBase64(text) ?? text;
++  final lines = decoded
++      .split(RegExp(r'\r?\n'))
++      .map((line) => line.trim())
++      .where((line) => line.isNotEmpty && !line.startsWith('#'))
++      .toList();
++  if (lines.isNotEmpty && lines.every(_validShareLink)) {
++    return SubscriptionFormat.xray;
+   }
+ 
+   // A Clash config that only has groups and no proxies is still YAML the engine reads.
+@@ -118,6 +109,31 @@ SubscriptionFormat? detectFormat(String body) {
+   return null;
+ }
+ 
++bool _validShareLink(String line) {
++  final uri = Uri.tryParse(line);
++  if (uri == null) return false;
++  if (uri.scheme == 'vless' || uri.scheme == 'trojan') {
++    return uri.userInfo.isNotEmpty &&
++        uri.host.isNotEmpty &&
++        uri.port > 0 &&
++        uri.port <= 65535;
++  }
++  if (uri.scheme != 'vmess') return false;
++  try {
++    final json = jsonDecode(
++      utf8.decode(
++        base64Decode(base64Url.normalize(line.substring('vmess://'.length))),
++      ),
++    );
++    return json is Map &&
++        '${json['add'] ?? ''}'.isNotEmpty &&
++        '${json['id'] ?? ''}'.isNotEmpty &&
++        (int.tryParse('${json['port']}') ?? 0) > 0;
++  } catch (_) {
++    return false;
++  }
++}
++
+ String? _maybeBase64(String text) {
+   final compact = text.replaceAll(RegExp(r'\s'), '');
+   if (compact.length < 20) return null;
+@@ -161,7 +177,8 @@ Map<String, dynamic>? clientConfigOf(Object? json) {
+   }
+   if (json is List) {
+     for (final item in json) {
+-      if (item is Map && (item['outbounds'] != null || item['inbounds'] != null)) {
++      if (item is Map &&
++          (item['outbounds'] != null || item['inbounds'] != null)) {
+         return Map<String, dynamic>.from(item);
+       }
+     }
+diff --git a/lib/core/subscription_health.dart b/lib/core/subscription_health.dart
+index a1100436..87e0d3a2 100644
+--- a/lib/core/subscription_health.dart
++++ b/lib/core/subscription_health.dart
+@@ -155,15 +155,19 @@ FormatHealth wireGuardHealth(String? content) {
+   if (!health.usable) return health;
+   try {
+     final proxies = (loadYaml(content!) as Map)['proxies'] as List;
+-    if (proxies.every((node) =>
+-        node is Map &&
+-        node['type'] == 'wireguard' &&
+-        _filled(node['private-key']) &&
+-        _filled(node['public-key']) &&
+-        (_filled(node['ip']) || _filled(node['ipv6'])))) {
++    if (proxies.every(
++      (node) =>
++          node is Map &&
++          node['type'] == 'wireguard' &&
++          _filled(node['private-key']) &&
++          _filled(node['public-key']) &&
++          (_filled(node['ip']) || _filled(node['ipv6'])),
++    )) {
+       return health;
+     }
+-  } catch (_) { /* invalid shape */ }
++  } catch (_) {
++    /* invalid shape */
++  }
+   return const FormatHealth(0, FormatProblem.unsupported);
+ }
+ 
+@@ -188,7 +192,10 @@ FormatHealth xrayHealth(String? content) {
+     }
+     if (configs.every((server) => server.config['inbounds'] == null)) {
+       final links = parseShareLinks(content);
+-      if (links.isNotEmpty && links.every((node) => node['type'] == 'vless')) {
++      if (links.isNotEmpty &&
++          links.every(
++            (node) => const {'vless', 'vmess', 'trojan'}.contains(node['type']),
++          )) {
+         final ready = configs.every(
+           (server) =>
+               _realEndpoint(server.address, server.port, server.name) &&
+diff --git a/lib/core/subscription_import_rules.dart b/lib/core/subscription_import_rules.dart
+new file mode 100644
+index 00000000..ab434ad7
+--- /dev/null
++++ b/lib/core/subscription_import_rules.dart
+@@ -0,0 +1,83 @@
++/// A link list has nodes but no routing policy. Give its Mihomo conversion
++/// one explicit default group/rule; never use this for a panel-owned YAML or
++/// Xray client document (those policies belong to the subscription).
++Map<String, dynamic> shareLinksMihomoDocument(
++  List<Map<String, dynamic>> proxies,
++) {
++  final names = [for (final node in proxies) '${node['name'] ?? ''}'];
++  var group = 'PORTAL';
++  var suffix = 2;
++  while (names.contains(group)) {
++    group = 'PORTAL $suffix';
++    suffix++;
++  }
++  return {
++    'proxies': proxies,
++    'proxy-groups': [
++      {'name': group, 'type': 'select', 'proxies': names},
++    ],
++    'rules': ['MATCH,$group'],
++  };
++}
++
++/// Service-specific Mihomo rules are opt-in at import; the panel's original
++/// document, groups, providers and default route remain unchanged on disk.
++/// Only optional named-group rules are omitted from the applied copy.
++List<String> subscriptionServiceGroups(Map<String, dynamic> document) {
++  final groups = document['proxy-groups'];
++  final rules = document['rules'];
++  if (groups is! List || rules is! List) return const [];
++  final targets = <String>{};
++  final defaults = <String>{};
++  for (final rule in rules) {
++    if (rule is! String) continue;
++    final parts = rule.split(',');
++    if (parts.length < 2) continue;
++    final target = parts[0] == 'MATCH' || parts[0] == 'FINAL'
++        ? parts[1].trim()
++        : parts.length >= 3
++        ? parts[2].trim()
++        : '';
++    if (parts[0] == 'MATCH' || parts[0] == 'FINAL') {
++      defaults.add(target);
++    } else {
++      targets.add(target);
++    }
++  }
++  return [
++    for (final group in groups)
++      if (group is Map &&
++          group['name'] is String &&
++          targets.contains(group['name']) &&
++          !defaults.contains(group['name']))
++        group['name'] as String,
++  ];
++}
++
++/// Removes only rules targeting declined service groups from a runtime copy.
++/// Does not rewrite the provider's source, Xray reserve policy, or any fallback.
++Map<String, dynamic> applyImportedServiceGroups(
++  Map<String, dynamic> document,
++  Set<String> selected,
++) {
++  final optional = subscriptionServiceGroups(document).toSet();
++  if (optional.isEmpty || selected.containsAll(optional)) return document;
++  final rules = document['rules'];
++  if (rules is! List) return document;
++  return {
++    ...document,
++    'rules': [
++      for (final rule in rules)
++        if (rule is! String ||
++            !optional.contains(_ruleTarget(rule)) ||
++            selected.contains(_ruleTarget(rule)))
++          rule,
++    ],
++  };
++}
++
++String _ruleTarget(String rule) {
++  final parts = rule.split(',');
++  if (parts.length < 3) return '';
++  return parts[2].trim();
++}
+diff --git a/lib/core/xray_subscription.dart b/lib/core/xray_subscription.dart
+index 9fdce2fd..dbfb2ec7 100644
+--- a/lib/core/xray_subscription.dart
++++ b/lib/core/xray_subscription.dart
+@@ -112,8 +112,32 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
+     return const XraySubscriptionResult([], XraySubscriptionProblem.empty);
+   }
+   final links = _vlessLinkConfigs(text);
+-  if (links.isNotEmpty) {
+-    return XraySubscriptionResult(_uniqueServerNames(links));
++  final otherLinks = _otherLinkConfigs(text);
++  if (links.isNotEmpty || otherLinks.isNotEmpty) {
++    // Keep the panel's original link order, not protocol buckets.
++    final remaining = [...links, ...otherLinks];
++    final ordered = <XrayServerConfig>[];
++    for (final line in decodeShareLinkBody(text).split(RegExp(r'\r?\n'))) {
++      final parsed = parseShareLinks(line);
++      if (parsed.isEmpty) continue;
++      final node = parsed.first;
++      final index = remaining.indexWhere(
++        (server) =>
++            server.name == node['name'] &&
++            server.protocol == node['type'] &&
++            server.address == node['server'],
++      );
++      if (index >= 0) ordered.add(remaining.removeAt(index));
++    }
++    final lines = decodeShareLinkBody(text)
++        .split(RegExp(r'\r?\n'))
++        .map((line) => line.trim())
++        .where((line) => line.isNotEmpty && !line.startsWith('#'))
++        .toList();
++    if (ordered.length != lines.length) {
++      return const XraySubscriptionResult([], XraySubscriptionProblem.noConfig);
++    }
++    return XraySubscriptionResult(_uniqueServerNames(ordered));
+   }
+   Object? decoded;
+   try {
+@@ -233,6 +257,83 @@ List<XrayServerConfig> _uniqueServerNames(List<XrayServerConfig> servers) {
+   ];
+ }
+ 
++/// Convert supported VMess/Trojan links into the same per-server Xray documents
++/// as VLESS. Unknown transports are not guessed; preflight rejects partial lists.
++List<XrayServerConfig> _otherLinkConfigs(String body) {
++  final result = <XrayServerConfig>[];
++  for (final line in decodeShareLinkBody(body).split(RegExp(r'\r?\n'))) {
++    final nodes = parseShareLinks(line);
++    if (nodes.isEmpty) continue;
++    final node = nodes.first;
++    final protocol = '${node['type']}';
++    if (protocol != 'vmess' && protocol != 'trojan') continue;
++    final network = '${node['network'] ?? 'tcp'}';
++    if (!const {'tcp', 'ws', 'grpc'}.contains(network)) continue;
++    final address = '${node['server'] ?? ''}';
++    final port = node['port'];
++    if (address.isEmpty || port is! int || port < 2 || port > 65535) continue;
++    final name = '${node['name'] ?? '$address:$port'}';
++    final tls = node['tls'] == true || protocol == 'trojan';
++    final stream = <String, dynamic>{
++      'network': network,
++      'security': tls ? 'tls' : 'none',
++      if (network == 'ws')
++        'wsSettings': {
++          'path': node['ws-path'] ?? '/',
++          if (node['ws-headers'] is Map) 'headers': node['ws-headers'],
++        },
++      if (network == 'grpc')
++        'grpcSettings': {'serviceName': node['grpc-service-name'] ?? ''},
++      if (tls)
++        'tlsSettings': {
++          if (node['servername'] != null) 'serverName': node['servername'],
++          if (node['skip-cert-verify'] == true) 'allowInsecure': true,
++        },
++    };
++    final settings = protocol == 'vmess'
++        ? <String, dynamic>{
++            'vnext': [
++              {
++                'address': address,
++                'port': port,
++                'users': [
++                  {
++                    'id': node['uuid'],
++                    'alterId': node['alterId'] ?? 0,
++                    'security': node['cipher'] ?? 'auto',
++                  },
++                ],
++              },
++            ],
++          }
++        : <String, dynamic>{
++            'servers': [
++              {'address': address, 'port': port, 'password': node['password']},
++            ],
++          };
++    result.add(
++      XrayServerConfig(
++        name: name,
++        protocol: protocol,
++        address: address,
++        port: port,
++        config: {
++          'remarks': name,
++          'outbounds': [
++            {
++              'tag': name,
++              'protocol': protocol,
++              'settings': settings,
++              'streamSettings': stream,
++            },
++          ],
++        },
++      ),
++    );
++  }
++  return result;
++}
++
+ List<XrayServerConfig> _vlessLinkConfigs(String body) {
+   final decoded = decodeShareLinkBody(body);
+   final result = <XrayServerConfig>[];
+diff --git a/lib/database/database.dart b/lib/database/database.dart
+index 7268262b..25cd172f 100644
+--- a/lib/database/database.dart
++++ b/lib/database/database.dart
+@@ -53,7 +53,7 @@ class Database extends _$Database {
+   Database([QueryExecutor? executor]) : super(executor ?? _openConnection());
+ 
+   @override
+-  int get schemaVersion => 24;
++  int get schemaVersion => 25;
+ 
+   static LazyDatabase _openConnection() {
+     return LazyDatabase(() async {
+@@ -126,6 +126,14 @@ class Database extends _$Database {
+         if (from < 24) {
+           await _addColumnIfMissing(m, profiles, profiles.subscriptionVariants);
+         }
++        if (from < 25) {
++          await _addColumnIfMissing(
++            m,
++            profiles,
++            profiles.importedServiceGroups,
++          );
++          await _addColumnIfMissing(m, profiles, profiles.convertXrayToNetwork);
++        }
+       }),
+       beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+     );
+diff --git a/lib/database/generated/database.g.dart b/lib/database/generated/database.g.dart
+index a1a185dd..f0d98bb3 100644
+--- a/lib/database/generated/database.g.dart
++++ b/lib/database/generated/database.g.dart
+@@ -223,6 +223,32 @@ class $ProfilesTable extends Profiles
+         $ProfilesTable.$convertersubscriptionVariants,
+       );
+   @override
++  late final GeneratedColumnWithTypeConverter<List<String>?, String>
++  importedServiceGroups =
++      GeneratedColumn<String>(
++        'imported_service_groups',
++        aliasedName,
++        true,
++        type: DriftSqlType.string,
++        requiredDuringInsert: false,
++      ).withConverter<List<String>?>(
++        $ProfilesTable.$converterimportedServiceGroupsn,
++      );
++  static const VerificationMeta _convertXrayToNetworkMeta =
++      const VerificationMeta('convertXrayToNetwork');
++  @override
++  late final GeneratedColumn<bool> convertXrayToNetwork = GeneratedColumn<bool>(
++    'convert_xray_to_network',
++    aliasedName,
++    false,
++    type: DriftSqlType.bool,
++    requiredDuringInsert: false,
++    defaultConstraints: GeneratedColumn.constraintIsAlways(
++      'CHECK ("convert_xray_to_network" IN (0, 1))',
++    ),
++    defaultValue: const Constant(false),
++  );
++  @override
+   List<GeneratedColumn> get $columns => [
+     id,
+     type,
+@@ -244,6 +270,8 @@ class $ProfilesTable extends Profiles
+     providerHeaders,
+     sendDeviceHeaders,
+     subscriptionVariants,
++    importedServiceGroups,
++    convertXrayToNetwork,
+   ];
+   @override
+   String get aliasedName => _alias ?? actualTableName;
+@@ -352,6 +380,15 @@ class $ProfilesTable extends Profiles
+         ),
+       );
+     }
++    if (data.containsKey('convert_xray_to_network')) {
++      context.handle(
++        _convertXrayToNetworkMeta,
++        convertXrayToNetwork.isAcceptableOrUnknown(
++          data['convert_xray_to_network']!,
++          _convertXrayToNetworkMeta,
++        ),
++      );
++    }
+     return context;
+   }
+ 
+@@ -458,6 +495,17 @@ class $ProfilesTable extends Profiles
+               data['${effectivePrefix}subscription_variants'],
+             ),
+           ),
++      importedServiceGroups: $ProfilesTable.$converterimportedServiceGroupsn
++          .fromSql(
++            attachedDatabase.typeMapping.read(
++              DriftSqlType.string,
++              data['${effectivePrefix}imported_service_groups'],
++            ),
++          ),
++      convertXrayToNetwork: attachedDatabase.typeMapping.read(
++        DriftSqlType.bool,
++        data['${effectivePrefix}convert_xray_to_network'],
++      )!,
+     );
+   }
+ 
+@@ -486,6 +534,12 @@ class $ProfilesTable extends Profiles
+   );
+   static TypeConverter<List<SubscriptionVariant>?, String?>
+   $convertersubscriptionVariants = const SubscriptionVariantsConverter();
++  static TypeConverter<List<String>, String> $converterimportedServiceGroups =
++      const StringListConverter();
++  static TypeConverter<List<String>?, String?>
++  $converterimportedServiceGroupsn = NullAwareTypeConverter.wrap(
++    $converterimportedServiceGroups,
++  );
+ }
+ 
+ class RawProfile extends DataClass implements Insertable<RawProfile> {
+@@ -509,6 +563,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+   final Map<String, String>? providerHeaders;
+   final bool sendDeviceHeaders;
+   final List<SubscriptionVariant>? subscriptionVariants;
++  final List<String>? importedServiceGroups;
++  final bool convertXrayToNetwork;
+   const RawProfile({
+     required this.id,
+     required this.type,
+@@ -530,6 +586,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     this.providerHeaders,
+     required this.sendDeviceHeaders,
+     this.subscriptionVariants,
++    this.importedServiceGroups,
++    required this.convertXrayToNetwork,
+   });
+   @override
+   Map<String, Expression> toColumns(bool nullToAbsent) {
+@@ -600,6 +658,14 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+         ),
+       );
+     }
++    if (!nullToAbsent || importedServiceGroups != null) {
++      map['imported_service_groups'] = Variable<String>(
++        $ProfilesTable.$converterimportedServiceGroupsn.toSql(
++          importedServiceGroups,
++        ),
++      );
++    }
++    map['convert_xray_to_network'] = Variable<bool>(convertXrayToNetwork);
+     return map;
+   }
+ 
+@@ -645,6 +711,10 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+       subscriptionVariants: subscriptionVariants == null && nullToAbsent
+           ? const Value.absent()
+           : Value(subscriptionVariants),
++      importedServiceGroups: importedServiceGroups == null && nullToAbsent
++          ? const Value.absent()
++          : Value(importedServiceGroups),
++      convertXrayToNetwork: Value(convertXrayToNetwork),
+     );
+   }
+ 
+@@ -688,6 +758,12 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+       subscriptionVariants: serializer.fromJson<List<SubscriptionVariant>?>(
+         json['subscriptionVariants'],
+       ),
++      importedServiceGroups: serializer.fromJson<List<String>?>(
++        json['importedServiceGroups'],
++      ),
++      convertXrayToNetwork: serializer.fromJson<bool>(
++        json['convertXrayToNetwork'],
++      ),
+     );
+   }
+   @override
+@@ -726,6 +802,10 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+       'subscriptionVariants': serializer.toJson<List<SubscriptionVariant>?>(
+         subscriptionVariants,
+       ),
++      'importedServiceGroups': serializer.toJson<List<String>?>(
++        importedServiceGroups,
++      ),
++      'convertXrayToNetwork': serializer.toJson<bool>(convertXrayToNetwork),
+     };
+   }
+ 
+@@ -751,6 +831,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     bool? sendDeviceHeaders,
+     Value<List<SubscriptionVariant>?> subscriptionVariants =
+         const Value.absent(),
++    Value<List<String>?> importedServiceGroups = const Value.absent(),
++    bool? convertXrayToNetwork,
+   }) => RawProfile(
+     id: id ?? this.id,
+     type: type ?? this.type,
+@@ -783,6 +865,10 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     subscriptionVariants: subscriptionVariants.present
+         ? subscriptionVariants.value
+         : this.subscriptionVariants,
++    importedServiceGroups: importedServiceGroups.present
++        ? importedServiceGroups.value
++        : this.importedServiceGroups,
++    convertXrayToNetwork: convertXrayToNetwork ?? this.convertXrayToNetwork,
+   );
+   RawProfile copyWithCompanion(ProfilesCompanion data) {
+     return RawProfile(
+@@ -830,6 +916,12 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+       subscriptionVariants: data.subscriptionVariants.present
+           ? data.subscriptionVariants.value
+           : this.subscriptionVariants,
++      importedServiceGroups: data.importedServiceGroups.present
++          ? data.importedServiceGroups.value
++          : this.importedServiceGroups,
++      convertXrayToNetwork: data.convertXrayToNetwork.present
++          ? data.convertXrayToNetwork.value
++          : this.convertXrayToNetwork,
+     );
+   }
+ 
+@@ -855,13 +947,15 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+           ..write('overrides: $overrides, ')
+           ..write('providerHeaders: $providerHeaders, ')
+           ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
+-          ..write('subscriptionVariants: $subscriptionVariants')
++          ..write('subscriptionVariants: $subscriptionVariants, ')
++          ..write('importedServiceGroups: $importedServiceGroups, ')
++          ..write('convertXrayToNetwork: $convertXrayToNetwork')
+           ..write(')'))
+         .toString();
+   }
+ 
+   @override
+-  int get hashCode => Object.hash(
++  int get hashCode => Object.hashAll([
+     id,
+     type,
+     label,
+@@ -882,7 +976,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     providerHeaders,
+     sendDeviceHeaders,
+     subscriptionVariants,
+-  );
++    importedServiceGroups,
++    convertXrayToNetwork,
++  ]);
+   @override
+   bool operator ==(Object other) =>
+       identical(this, other) ||
+@@ -906,7 +1002,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+           other.overrides == this.overrides &&
+           other.providerHeaders == this.providerHeaders &&
+           other.sendDeviceHeaders == this.sendDeviceHeaders &&
+-          other.subscriptionVariants == this.subscriptionVariants);
++          other.subscriptionVariants == this.subscriptionVariants &&
++          other.importedServiceGroups == this.importedServiceGroups &&
++          other.convertXrayToNetwork == this.convertXrayToNetwork);
+ }
+ 
+ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+@@ -930,6 +1028,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+   final Value<Map<String, String>?> providerHeaders;
+   final Value<bool> sendDeviceHeaders;
+   final Value<List<SubscriptionVariant>?> subscriptionVariants;
++  final Value<List<String>?> importedServiceGroups;
++  final Value<bool> convertXrayToNetwork;
+   const ProfilesCompanion({
+     this.id = const Value.absent(),
+     this.type = const Value.absent(),
+@@ -951,6 +1051,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     this.providerHeaders = const Value.absent(),
+     this.sendDeviceHeaders = const Value.absent(),
+     this.subscriptionVariants = const Value.absent(),
++    this.importedServiceGroups = const Value.absent(),
++    this.convertXrayToNetwork = const Value.absent(),
+   });
+   ProfilesCompanion.insert({
+     this.id = const Value.absent(),
+@@ -973,6 +1075,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     this.providerHeaders = const Value.absent(),
+     this.sendDeviceHeaders = const Value.absent(),
+     this.subscriptionVariants = const Value.absent(),
++    this.importedServiceGroups = const Value.absent(),
++    this.convertXrayToNetwork = const Value.absent(),
+   }) : type = Value(type),
+        label = Value(label),
+        url = Value(url),
+@@ -1002,6 +1106,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     Expression<String>? providerHeaders,
+     Expression<bool>? sendDeviceHeaders,
+     Expression<String>? subscriptionVariants,
++    Expression<String>? importedServiceGroups,
++    Expression<bool>? convertXrayToNetwork,
+   }) {
+     return RawValuesInsertable({
+       if (id != null) 'id': id,
+@@ -1026,6 +1132,10 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+       if (sendDeviceHeaders != null) 'send_device_headers': sendDeviceHeaders,
+       if (subscriptionVariants != null)
+         'subscription_variants': subscriptionVariants,
++      if (importedServiceGroups != null)
++        'imported_service_groups': importedServiceGroups,
++      if (convertXrayToNetwork != null)
++        'convert_xray_to_network': convertXrayToNetwork,
+     });
+   }
+ 
+@@ -1050,6 +1160,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     Value<Map<String, String>?>? providerHeaders,
+     Value<bool>? sendDeviceHeaders,
+     Value<List<SubscriptionVariant>?>? subscriptionVariants,
++    Value<List<String>?>? importedServiceGroups,
++    Value<bool>? convertXrayToNetwork,
+   }) {
+     return ProfilesCompanion(
+       id: id ?? this.id,
+@@ -1073,6 +1185,9 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+       providerHeaders: providerHeaders ?? this.providerHeaders,
+       sendDeviceHeaders: sendDeviceHeaders ?? this.sendDeviceHeaders,
+       subscriptionVariants: subscriptionVariants ?? this.subscriptionVariants,
++      importedServiceGroups:
++          importedServiceGroups ?? this.importedServiceGroups,
++      convertXrayToNetwork: convertXrayToNetwork ?? this.convertXrayToNetwork,
+     );
+   }
+ 
+@@ -1159,6 +1274,18 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+         ),
+       );
+     }
++    if (importedServiceGroups.present) {
++      map['imported_service_groups'] = Variable<String>(
++        $ProfilesTable.$converterimportedServiceGroupsn.toSql(
++          importedServiceGroups.value,
++        ),
++      );
++    }
++    if (convertXrayToNetwork.present) {
++      map['convert_xray_to_network'] = Variable<bool>(
++        convertXrayToNetwork.value,
++      );
++    }
+     return map;
+   }
+ 
+@@ -1184,7 +1311,9 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+           ..write('overrides: $overrides, ')
+           ..write('providerHeaders: $providerHeaders, ')
+           ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
+-          ..write('subscriptionVariants: $subscriptionVariants')
++          ..write('subscriptionVariants: $subscriptionVariants, ')
++          ..write('importedServiceGroups: $importedServiceGroups, ')
++          ..write('convertXrayToNetwork: $convertXrayToNetwork')
+           ..write(')'))
+         .toString();
+   }
+@@ -4921,6 +5050,8 @@ typedef $$ProfilesTableCreateCompanionBuilder =
+       Value<Map<String, String>?> providerHeaders,
+       Value<bool> sendDeviceHeaders,
+       Value<List<SubscriptionVariant>?> subscriptionVariants,
++      Value<List<String>?> importedServiceGroups,
++      Value<bool> convertXrayToNetwork,
+     });
+ typedef $$ProfilesTableUpdateCompanionBuilder =
+     ProfilesCompanion Function({
+@@ -4944,6 +5075,8 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
+       Value<Map<String, String>?> providerHeaders,
+       Value<bool> sendDeviceHeaders,
+       Value<List<SubscriptionVariant>?> subscriptionVariants,
++      Value<List<String>?> importedServiceGroups,
++      Value<bool> convertXrayToNetwork,
+     });
+ 
+ final class $$ProfilesTableReferences
+@@ -5153,6 +5286,17 @@ class $$ProfilesTableFilterComposer
+     builder: (column) => ColumnWithTypeConverterFilters(column),
+   );
+ 
++  ColumnWithTypeConverterFilters<List<String>?, List<String>, String>
++  get importedServiceGroups => $composableBuilder(
++    column: $table.importedServiceGroups,
++    builder: (column) => ColumnWithTypeConverterFilters(column),
++  );
++
++  ColumnFilters<bool> get convertXrayToNetwork => $composableBuilder(
++    column: $table.convertXrayToNetwork,
++    builder: (column) => ColumnFilters(column),
++  );
++
+   Expression<bool> rulesRefs(
+     Expression<bool> Function($$RulesTableFilterComposer f) f,
+   ) {
+@@ -5362,6 +5506,16 @@ class $$ProfilesTableOrderingComposer
+     column: $table.subscriptionVariants,
+     builder: (column) => ColumnOrderings(column),
+   );
++
++  ColumnOrderings<String> get importedServiceGroups => $composableBuilder(
++    column: $table.importedServiceGroups,
++    builder: (column) => ColumnOrderings(column),
++  );
++
++  ColumnOrderings<bool> get convertXrayToNetwork => $composableBuilder(
++    column: $table.convertXrayToNetwork,
++    builder: (column) => ColumnOrderings(column),
++  );
+ }
+ 
+ class $$ProfilesTableAnnotationComposer
+@@ -5462,6 +5616,17 @@ class $$ProfilesTableAnnotationComposer
+     builder: (column) => column,
+   );
+ 
++  GeneratedColumnWithTypeConverter<List<String>?, String>
++  get importedServiceGroups => $composableBuilder(
++    column: $table.importedServiceGroups,
++    builder: (column) => column,
++  );
++
++  GeneratedColumn<bool> get convertXrayToNetwork => $composableBuilder(
++    column: $table.convertXrayToNetwork,
++    builder: (column) => column,
++  );
++
+   Expression<T> rulesRefs<T extends Object>(
+     Expression<T> Function($$RulesTableAnnotationComposer a) f,
+   ) {
+@@ -5619,6 +5784,9 @@ class $$ProfilesTableTableManager
+                 Value<bool> sendDeviceHeaders = const Value.absent(),
+                 Value<List<SubscriptionVariant>?> subscriptionVariants =
+                     const Value.absent(),
++                Value<List<String>?> importedServiceGroups =
++                    const Value.absent(),
++                Value<bool> convertXrayToNetwork = const Value.absent(),
+               }) => ProfilesCompanion(
+                 id: id,
+                 type: type,
+@@ -5640,6 +5808,8 @@ class $$ProfilesTableTableManager
+                 providerHeaders: providerHeaders,
+                 sendDeviceHeaders: sendDeviceHeaders,
+                 subscriptionVariants: subscriptionVariants,
++                importedServiceGroups: importedServiceGroups,
++                convertXrayToNetwork: convertXrayToNetwork,
+               ),
+           createCompanionCallback:
+               ({
+@@ -5666,6 +5836,9 @@ class $$ProfilesTableTableManager
+                 Value<bool> sendDeviceHeaders = const Value.absent(),
+                 Value<List<SubscriptionVariant>?> subscriptionVariants =
+                     const Value.absent(),
++                Value<List<String>?> importedServiceGroups =
++                    const Value.absent(),
++                Value<bool> convertXrayToNetwork = const Value.absent(),
+               }) => ProfilesCompanion.insert(
+                 id: id,
+                 type: type,
+@@ -5687,6 +5860,8 @@ class $$ProfilesTableTableManager
+                 providerHeaders: providerHeaders,
+                 sendDeviceHeaders: sendDeviceHeaders,
+                 subscriptionVariants: subscriptionVariants,
++                importedServiceGroups: importedServiceGroups,
++                convertXrayToNetwork: convertXrayToNetwork,
+               ),
+           withReferenceMapper: (p0) => p0
+               .map(
+diff --git a/lib/database/profiles.dart b/lib/database/profiles.dart
+index 98e0a02e..20e68aef 100644
+--- a/lib/database/profiles.dart
++++ b/lib/database/profiles.dart
+@@ -50,6 +50,12 @@ class Profiles extends Table {
+   TextColumn get subscriptionVariants =>
+       text().map(const SubscriptionVariantsConverter()).nullable()();
+ 
++  TextColumn get importedServiceGroups =>
++      text().map(const StringListConverter()).nullable()();
++
++  BoolColumn get convertXrayToNetwork =>
++      boolean().withDefault(const Constant(false))();
++
+   @override
+   Set<Column> get primaryKey => {id};
+ }
+@@ -211,6 +217,8 @@ extension RawProfilExt on RawProfile {
+       providerHeaders: providerHeaders ?? const {},
+       sendDeviceHeaders: sendDeviceHeaders,
+       subscriptionVariants: subscriptionVariants ?? const [],
++      importedServiceGroups: importedServiceGroups,
++      convertXrayToNetwork: convertXrayToNetwork,
+     );
+   }
+ }
+@@ -240,6 +248,8 @@ extension ProfilesCompanionExt on Profile {
+       subscriptionVariants: Value(
+         subscriptionVariants.isEmpty ? null : subscriptionVariants,
+       ),
++      importedServiceGroups: Value(importedServiceGroups),
++      convertXrayToNetwork: Value(convertXrayToNetwork),
+     );
+   }
+ }
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index abba63dd..91213252 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2171,6 +2171,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / ghost: the format is served",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "Convert server nodes only. The subscription\'s Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "The previous working subscription could not be restored.",
+     ),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 7e2172a0..45de895c 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2325,6 +2325,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / fantasma: el formato llega",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "No se pudo restaurar la suscripción anterior.",
+     ),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 14d84fb2..06cb1712 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2325,6 +2325,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / fantôme : le format est servi",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "Seuls les serveurs sont convertis. Le routage, la réserve et les sondes Xray restent en mode simple ; ils ne sont pas transférables vers Mihomo.",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "Impossible de restaurer l’abonnement précédent.",
+     ),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index ec1334d6..1f03939e 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1879,6 +1879,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / ゴースト：形式あり",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "サーバーノードのみ変換します。Xray のルーティング、予備経路、監視設定はシンプルモードに残り、Mihomo へ移行できません。",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "以前の正常なサブスクリプションを復元できませんでした。",
+     ),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 7745a6f7..645aaba3 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1842,6 +1842,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / 고스트: 형식 제공됨",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "서버 노드만 변환합니다. Xray 라우팅, 대체 경로 및 검사 설정은 간편 모드에 남으며 Mihomo로 옮길 수 없습니다.",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "이전에 정상 작동한 구독을 복원할 수 없습니다.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index f719216a..8986bec8 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2257,6 +2257,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / призрак: формат есть",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "Конвертируются только серверы. Маршруты, резерв и проверки Xray остаются в Простом режиме — перенести их в Mihomo нельзя.",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "Не удалось восстановить предыдущую рабочую подписку.",
+     ),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index d14424a8..8a3511ec 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1691,6 +1691,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
+       "Mihomo / 幻影：格式可用",
+     ),
++    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
++      "仅转换服务器节点。订阅的 Xray 路由、回退和探测设置保留在简单模式中，无法迁移到 Mihomo。",
++    ),
+     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+       "无法恢复上一个可用的订阅。",
+     ),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 95ed1c54..946a07f3 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9796,6 +9796,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.`
++  String get subscriptionNodeConversionWarning {
++    return Intl.message(
++      'Convert server nodes only. The subscription\'s Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.',
++      name: 'subscriptionNodeConversionWarning',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Servers in the saved file: {count}`
+   String subscriptionFormatCount(int count) {
+     return Intl.message(
+diff --git a/lib/models/generated/profile.freezed.dart b/lib/models/generated/profile.freezed.dart
+index 57ce67ad..d0fbc8a7 100644
+--- a/lib/models/generated/profile.freezed.dart
++++ b/lib/models/generated/profile.freezed.dart
+@@ -300,7 +300,10 @@ mixin _$Profile {
+  bool get sendDeviceHeaders;/// The distinct Simple-mode configs this URL serves, each pinned to the
+ /// exact user-agent that produced it. A legacy pre-080 profile has none:
+ /// its user-agent was never recorded and must not be invented.
+- List<SubscriptionVariant> get subscriptionVariants;
++ List<SubscriptionVariant> get subscriptionVariants;/// Null imports every service rule. A list is the user's explicit subset;
++/// the provider document stays intact, and the subset applies at runtime.
++ List<String>? get importedServiceGroups;/// Explicit, node-only Xray → Mihomo conversion on every refresh.
++ bool get convertXrayToNetwork;
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -314,20 +317,20 @@ $ProfileCopyWith<Profile> get copyWith => _$ProfileCopyWithImpl<Profile>(this as
+ @override
+ bool operator ==(Object other) {
+   final _this = this as Profile;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.currentGroupName, _this.currentGroupName) || other.currentGroupName == _this.currentGroupName)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.ageSecretKey, _this.ageSecretKey) || other.ageSecretKey == _this.ageSecretKey)&&(identical(other.lastUpdateDate, _this.lastUpdateDate) || other.lastUpdateDate == _this.lastUpdateDate)&&(identical(other.autoUpdateDuration, _this.autoUpdateDuration) || other.autoUpdateDuration == _this.autoUpdateDuration)&&(identical(other.subscriptionInfo, _this.subscriptionInfo) || other.subscriptionInfo == _this.subscriptionInfo)&&(identical(other.autoUpdate, _this.autoUpdate) || other.autoUpdate == _this.autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _this.unfoldSet)&&(identical(other.extendType, _this.extendType) || other.extendType == _this.extendType)&&(identical(other.scriptId, _this.scriptId) || other.scriptId == _this.scriptId)&&(identical(other.matchTarget, _this.matchTarget) || other.matchTarget == _this.matchTarget)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.overrides, _this.overrides) || other.overrides == _this.overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _this.providerHeaders)&&(identical(other.sendDeviceHeaders, _this.sendDeviceHeaders) || other.sendDeviceHeaders == _this.sendDeviceHeaders)&&const DeepCollectionEquality().equals(other.subscriptionVariants, _this.subscriptionVariants));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.currentGroupName, _this.currentGroupName) || other.currentGroupName == _this.currentGroupName)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.ageSecretKey, _this.ageSecretKey) || other.ageSecretKey == _this.ageSecretKey)&&(identical(other.lastUpdateDate, _this.lastUpdateDate) || other.lastUpdateDate == _this.lastUpdateDate)&&(identical(other.autoUpdateDuration, _this.autoUpdateDuration) || other.autoUpdateDuration == _this.autoUpdateDuration)&&(identical(other.subscriptionInfo, _this.subscriptionInfo) || other.subscriptionInfo == _this.subscriptionInfo)&&(identical(other.autoUpdate, _this.autoUpdate) || other.autoUpdate == _this.autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _this.unfoldSet)&&(identical(other.extendType, _this.extendType) || other.extendType == _this.extendType)&&(identical(other.scriptId, _this.scriptId) || other.scriptId == _this.scriptId)&&(identical(other.matchTarget, _this.matchTarget) || other.matchTarget == _this.matchTarget)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.overrides, _this.overrides) || other.overrides == _this.overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _this.providerHeaders)&&(identical(other.sendDeviceHeaders, _this.sendDeviceHeaders) || other.sendDeviceHeaders == _this.sendDeviceHeaders)&&const DeepCollectionEquality().equals(other.subscriptionVariants, _this.subscriptionVariants)&&const DeepCollectionEquality().equals(other.importedServiceGroups, _this.importedServiceGroups)&&(identical(other.convertXrayToNetwork, _this.convertXrayToNetwork) || other.convertXrayToNetwork == _this.convertXrayToNetwork));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as Profile;
+-  return Object.hashAll([runtimeType,_this.id,_this.type,_this.label,_this.currentGroupName,_this.url,_this.ageSecretKey,_this.lastUpdateDate,_this.autoUpdateDuration,_this.subscriptionInfo,_this.autoUpdate,const DeepCollectionEquality().hash(_this.selectedMap),const DeepCollectionEquality().hash(_this.unfoldSet),_this.extendType,_this.scriptId,_this.matchTarget,_this.order,_this.overrides,const DeepCollectionEquality().hash(_this.providerHeaders),_this.sendDeviceHeaders,const DeepCollectionEquality().hash(_this.subscriptionVariants)]);
++  return Object.hashAll([runtimeType,_this.id,_this.type,_this.label,_this.currentGroupName,_this.url,_this.ageSecretKey,_this.lastUpdateDate,_this.autoUpdateDuration,_this.subscriptionInfo,_this.autoUpdate,const DeepCollectionEquality().hash(_this.selectedMap),const DeepCollectionEquality().hash(_this.unfoldSet),_this.extendType,_this.scriptId,_this.matchTarget,_this.order,_this.overrides,const DeepCollectionEquality().hash(_this.providerHeaders),_this.sendDeviceHeaders,const DeepCollectionEquality().hash(_this.subscriptionVariants),const DeepCollectionEquality().hash(_this.importedServiceGroups),_this.convertXrayToNetwork]);
+ }
+ 
+ @override
+ String toString() {
+   final _this = this as Profile;
+-  return 'Profile(id: ${_this.id}, type: ${_this.type}, label: ${_this.label}, currentGroupName: ${_this.currentGroupName}, url: ${_this.url}, ageSecretKey: ${_this.ageSecretKey}, lastUpdateDate: ${_this.lastUpdateDate}, autoUpdateDuration: ${_this.autoUpdateDuration}, subscriptionInfo: ${_this.subscriptionInfo}, autoUpdate: ${_this.autoUpdate}, selectedMap: ${_this.selectedMap}, unfoldSet: ${_this.unfoldSet}, extendType: ${_this.extendType}, scriptId: ${_this.scriptId}, matchTarget: ${_this.matchTarget}, order: ${_this.order}, overrides: ${_this.overrides}, providerHeaders: ${_this.providerHeaders}, sendDeviceHeaders: ${_this.sendDeviceHeaders}, subscriptionVariants: ${_this.subscriptionVariants})';
++  return 'Profile(id: ${_this.id}, type: ${_this.type}, label: ${_this.label}, currentGroupName: ${_this.currentGroupName}, url: ${_this.url}, ageSecretKey: ${_this.ageSecretKey}, lastUpdateDate: ${_this.lastUpdateDate}, autoUpdateDuration: ${_this.autoUpdateDuration}, subscriptionInfo: ${_this.subscriptionInfo}, autoUpdate: ${_this.autoUpdate}, selectedMap: ${_this.selectedMap}, unfoldSet: ${_this.unfoldSet}, extendType: ${_this.extendType}, scriptId: ${_this.scriptId}, matchTarget: ${_this.matchTarget}, order: ${_this.order}, overrides: ${_this.overrides}, providerHeaders: ${_this.providerHeaders}, sendDeviceHeaders: ${_this.sendDeviceHeaders}, subscriptionVariants: ${_this.subscriptionVariants}, importedServiceGroups: ${_this.importedServiceGroups}, convertXrayToNetwork: ${_this.convertXrayToNetwork})';
+ }
+ 
+ 
+@@ -338,7 +341,7 @@ abstract mixin class $ProfileCopyWith<$Res>  {
+   factory $ProfileCopyWith(Profile value, $Res Function(Profile) _then) = _$ProfileCopyWithImpl;
+ @useResult
+ $Res call({
+- int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders, List<SubscriptionVariant> subscriptionVariants
++ int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders, List<SubscriptionVariant> subscriptionVariants, List<String>? importedServiceGroups, bool convertXrayToNetwork
+ });
+ 
+ 
+@@ -355,7 +358,7 @@ class _$ProfileCopyWithImpl<$Res>
+ 
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,Object? subscriptionVariants = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,Object? subscriptionVariants = null,Object? importedServiceGroups = freezed,Object? convertXrayToNetwork = null,}) {
+   return _then(Profile(
+ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+@@ -377,7 +380,9 @@ as int?,overrides: null == overrides ? _self.overrides : overrides // ignore: ca
+ as ProfileOverrides,providerHeaders: null == providerHeaders ? _self.providerHeaders : providerHeaders // ignore: cast_nullable_to_non_nullable
+ as Map<String, String>,sendDeviceHeaders: null == sendDeviceHeaders ? _self.sendDeviceHeaders : sendDeviceHeaders // ignore: cast_nullable_to_non_nullable
+ as bool,subscriptionVariants: null == subscriptionVariants ? _self.subscriptionVariants : subscriptionVariants // ignore: cast_nullable_to_non_nullable
+-as List<SubscriptionVariant>,
++as List<SubscriptionVariant>,importedServiceGroups: freezed == importedServiceGroups ? _self.importedServiceGroups : importedServiceGroups // ignore: cast_nullable_to_non_nullable
++as List<String>?,convertXrayToNetwork: null == convertXrayToNetwork ? _self.convertXrayToNetwork : convertXrayToNetwork // ignore: cast_nullable_to_non_nullable
++as bool,
+   ));
+ }
+ /// Create a copy of Profile
+@@ -483,10 +488,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants,  List<String>? importedServiceGroups,  bool convertXrayToNetwork)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _Profile() when $default != null:
+-return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants);case _:
++return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants,_that.importedServiceGroups,_that.convertXrayToNetwork);case _:
+   return orElse();
+ 
+ }
+@@ -504,10 +509,10 @@ return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants,  List<String>? importedServiceGroups,  bool convertXrayToNetwork)  $default,) {final _that = this;
+ switch (_that) {
+ case _Profile():
+-return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants);case _:
++return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants,_that.importedServiceGroups,_that.convertXrayToNetwork);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -524,10 +529,10 @@ return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants,  List<String>? importedServiceGroups,  bool convertXrayToNetwork)?  $default,) {final _that = this;
+ switch (_that) {
+ case _Profile() when $default != null:
+-return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants);case _:
++return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants,_that.importedServiceGroups,_that.convertXrayToNetwork);case _:
+   return null;
+ 
+ }
+@@ -539,7 +544,7 @@ return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url
+ @JsonSerializable()
+ 
+ class _Profile implements Profile {
+-  const _Profile({required this.id, this.type = ProfileType.file, this.label = '', this.currentGroupName, this.url = '', this.ageSecretKey = '', this.lastUpdateDate, required this.autoUpdateDuration, this.subscriptionInfo, this.autoUpdate = true,  Map<String, String> selectedMap = const {},  Set<String> unfoldSet = const {}, this.extendType = ExtendType.standard, this.scriptId, this.matchTarget, this.order, @JsonKey(fromJson: ProfileOverrides.safeFromJson) this.overrides = const ProfileOverrides(),  Map<String, String> providerHeaders = const {}, this.sendDeviceHeaders = true,  List<SubscriptionVariant> subscriptionVariants = const []}): _selectedMap = selectedMap,_unfoldSet = unfoldSet,_providerHeaders = providerHeaders,_subscriptionVariants = subscriptionVariants;
++  const _Profile({required this.id, this.type = ProfileType.file, this.label = '', this.currentGroupName, this.url = '', this.ageSecretKey = '', this.lastUpdateDate, required this.autoUpdateDuration, this.subscriptionInfo, this.autoUpdate = true,  Map<String, String> selectedMap = const {},  Set<String> unfoldSet = const {}, this.extendType = ExtendType.standard, this.scriptId, this.matchTarget, this.order, @JsonKey(fromJson: ProfileOverrides.safeFromJson) this.overrides = const ProfileOverrides(),  Map<String, String> providerHeaders = const {}, this.sendDeviceHeaders = true,  List<SubscriptionVariant> subscriptionVariants = const [],  List<String>? importedServiceGroups, this.convertXrayToNetwork = false}): _selectedMap = selectedMap,_unfoldSet = unfoldSet,_providerHeaders = providerHeaders,_subscriptionVariants = subscriptionVariants,_importedServiceGroups = importedServiceGroups;
+   factory _Profile.fromJson(Map<String, dynamic> json) => _$ProfileFromJson(json);
+ 
+ @override final  int id;
+@@ -595,6 +600,21 @@ class _Profile implements Profile {
+   return EqualUnmodifiableListView(_subscriptionVariants);
+ }
+ 
++/// Null imports every service rule. A list is the user's explicit subset;
++/// the provider document stays intact, and the subset applies at runtime.
++ final  List<String>? _importedServiceGroups;
++/// Null imports every service rule. A list is the user's explicit subset;
++/// the provider document stays intact, and the subset applies at runtime.
++@override List<String>? get importedServiceGroups {
++  final value = _importedServiceGroups;
++  if (value == null) return null;
++  if (_importedServiceGroups is EqualUnmodifiableListView) return _importedServiceGroups;
++  // ignore: implicit_dynamic_type
++  return EqualUnmodifiableListView(value);
++}
++
++/// Explicit, node-only Xray → Mihomo conversion on every refresh.
++@override@JsonKey() final  bool convertXrayToNetwork;
+ 
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+@@ -609,18 +629,18 @@ Map<String, dynamic> toJson() {
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.label, label) || other.label == label)&&(identical(other.currentGroupName, currentGroupName) || other.currentGroupName == currentGroupName)&&(identical(other.url, url) || other.url == url)&&(identical(other.ageSecretKey, ageSecretKey) || other.ageSecretKey == ageSecretKey)&&(identical(other.lastUpdateDate, lastUpdateDate) || other.lastUpdateDate == lastUpdateDate)&&(identical(other.autoUpdateDuration, autoUpdateDuration) || other.autoUpdateDuration == autoUpdateDuration)&&(identical(other.subscriptionInfo, subscriptionInfo) || other.subscriptionInfo == subscriptionInfo)&&(identical(other.autoUpdate, autoUpdate) || other.autoUpdate == autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _unfoldSet)&&(identical(other.extendType, extendType) || other.extendType == extendType)&&(identical(other.scriptId, scriptId) || other.scriptId == scriptId)&&(identical(other.matchTarget, matchTarget) || other.matchTarget == matchTarget)&&(identical(other.order, order) || other.order == order)&&(identical(other.overrides, overrides) || other.overrides == overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _providerHeaders)&&(identical(other.sendDeviceHeaders, sendDeviceHeaders) || other.sendDeviceHeaders == sendDeviceHeaders)&&const DeepCollectionEquality().equals(other.subscriptionVariants, _subscriptionVariants));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.label, label) || other.label == label)&&(identical(other.currentGroupName, currentGroupName) || other.currentGroupName == currentGroupName)&&(identical(other.url, url) || other.url == url)&&(identical(other.ageSecretKey, ageSecretKey) || other.ageSecretKey == ageSecretKey)&&(identical(other.lastUpdateDate, lastUpdateDate) || other.lastUpdateDate == lastUpdateDate)&&(identical(other.autoUpdateDuration, autoUpdateDuration) || other.autoUpdateDuration == autoUpdateDuration)&&(identical(other.subscriptionInfo, subscriptionInfo) || other.subscriptionInfo == subscriptionInfo)&&(identical(other.autoUpdate, autoUpdate) || other.autoUpdate == autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _unfoldSet)&&(identical(other.extendType, extendType) || other.extendType == extendType)&&(identical(other.scriptId, scriptId) || other.scriptId == scriptId)&&(identical(other.matchTarget, matchTarget) || other.matchTarget == matchTarget)&&(identical(other.order, order) || other.order == order)&&(identical(other.overrides, overrides) || other.overrides == overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _providerHeaders)&&(identical(other.sendDeviceHeaders, sendDeviceHeaders) || other.sendDeviceHeaders == sendDeviceHeaders)&&const DeepCollectionEquality().equals(other.subscriptionVariants, _subscriptionVariants)&&const DeepCollectionEquality().equals(other.importedServiceGroups, _importedServiceGroups)&&(identical(other.convertXrayToNetwork, convertXrayToNetwork) || other.convertXrayToNetwork == convertXrayToNetwork));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hashAll([runtimeType,id,type,label,currentGroupName,url,ageSecretKey,lastUpdateDate,autoUpdateDuration,subscriptionInfo,autoUpdate,const DeepCollectionEquality().hash(_selectedMap),const DeepCollectionEquality().hash(_unfoldSet),extendType,scriptId,matchTarget,order,overrides,const DeepCollectionEquality().hash(_providerHeaders),sendDeviceHeaders,const DeepCollectionEquality().hash(_subscriptionVariants)]);
++    return Object.hashAll([runtimeType,id,type,label,currentGroupName,url,ageSecretKey,lastUpdateDate,autoUpdateDuration,subscriptionInfo,autoUpdate,const DeepCollectionEquality().hash(_selectedMap),const DeepCollectionEquality().hash(_unfoldSet),extendType,scriptId,matchTarget,order,overrides,const DeepCollectionEquality().hash(_providerHeaders),sendDeviceHeaders,const DeepCollectionEquality().hash(_subscriptionVariants),const DeepCollectionEquality().hash(_importedServiceGroups),convertXrayToNetwork]);
+ }
+ 
+ @override
+ String toString() {
+-    return 'Profile(id: $id, type: $type, label: $label, currentGroupName: $currentGroupName, url: $url, ageSecretKey: $ageSecretKey, lastUpdateDate: $lastUpdateDate, autoUpdateDuration: $autoUpdateDuration, subscriptionInfo: $subscriptionInfo, autoUpdate: $autoUpdate, selectedMap: $selectedMap, unfoldSet: $unfoldSet, extendType: $extendType, scriptId: $scriptId, matchTarget: $matchTarget, order: $order, overrides: $overrides, providerHeaders: $providerHeaders, sendDeviceHeaders: $sendDeviceHeaders, subscriptionVariants: $subscriptionVariants)';
++    return 'Profile(id: $id, type: $type, label: $label, currentGroupName: $currentGroupName, url: $url, ageSecretKey: $ageSecretKey, lastUpdateDate: $lastUpdateDate, autoUpdateDuration: $autoUpdateDuration, subscriptionInfo: $subscriptionInfo, autoUpdate: $autoUpdate, selectedMap: $selectedMap, unfoldSet: $unfoldSet, extendType: $extendType, scriptId: $scriptId, matchTarget: $matchTarget, order: $order, overrides: $overrides, providerHeaders: $providerHeaders, sendDeviceHeaders: $sendDeviceHeaders, subscriptionVariants: $subscriptionVariants, importedServiceGroups: $importedServiceGroups, convertXrayToNetwork: $convertXrayToNetwork)';
+ }
+ 
+ 
+@@ -631,7 +651,7 @@ abstract mixin class _$ProfileCopyWith<$Res> implements $ProfileCopyWith<$Res> {
+   factory _$ProfileCopyWith(_Profile value, $Res Function(_Profile) _then) = __$ProfileCopyWithImpl;
+ @override @useResult
+ $Res call({
+- int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders, List<SubscriptionVariant> subscriptionVariants
++ int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders, List<SubscriptionVariant> subscriptionVariants, List<String>? importedServiceGroups, bool convertXrayToNetwork
+ });
+ 
+ 
+@@ -648,7 +668,7 @@ class __$ProfileCopyWithImpl<$Res>
+ 
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,Object? subscriptionVariants = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,Object? subscriptionVariants = null,Object? importedServiceGroups = freezed,Object? convertXrayToNetwork = null,}) {
+   return _then(_Profile(
+ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+@@ -670,7 +690,9 @@ as int?,overrides: null == overrides ? _self.overrides : overrides // ignore: ca
+ as ProfileOverrides,providerHeaders: null == providerHeaders ? _self._providerHeaders : providerHeaders // ignore: cast_nullable_to_non_nullable
+ as Map<String, String>,sendDeviceHeaders: null == sendDeviceHeaders ? _self.sendDeviceHeaders : sendDeviceHeaders // ignore: cast_nullable_to_non_nullable
+ as bool,subscriptionVariants: null == subscriptionVariants ? _self._subscriptionVariants : subscriptionVariants // ignore: cast_nullable_to_non_nullable
+-as List<SubscriptionVariant>,
++as List<SubscriptionVariant>,importedServiceGroups: freezed == importedServiceGroups ? _self._importedServiceGroups : importedServiceGroups // ignore: cast_nullable_to_non_nullable
++as List<String>?,convertXrayToNetwork: null == convertXrayToNetwork ? _self.convertXrayToNetwork : convertXrayToNetwork // ignore: cast_nullable_to_non_nullable
++as bool,
+   ));
+ }
+ 
+diff --git a/lib/models/generated/profile.g.dart b/lib/models/generated/profile.g.dart
+index 2df09428..fc2579ac 100644
+--- a/lib/models/generated/profile.g.dart
++++ b/lib/models/generated/profile.g.dart
+@@ -73,6 +73,10 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
+           ?.map((e) => SubscriptionVariant.fromJson(e as Map<String, dynamic>))
+           .toList() ??
+       const [],
++  importedServiceGroups: (json['importedServiceGroups'] as List<dynamic>?)
++      ?.map((e) => e as String)
++      .toList(),
++  convertXrayToNetwork: json['convertXrayToNetwork'] as bool? ?? false,
+ );
+ 
+ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
+@@ -96,6 +100,8 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
+   'providerHeaders': instance.providerHeaders,
+   'sendDeviceHeaders': instance.sendDeviceHeaders,
+   'subscriptionVariants': instance.subscriptionVariants,
++  'importedServiceGroups': instance.importedServiceGroups,
++  'convertXrayToNetwork': instance.convertXrayToNetwork,
+ };
+ 
+ const _$ProfileTypeEnumMap = {
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index f3a91664..8307709c 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -17,7 +17,8 @@ import 'package:fl_clash/core/profile_rollback_working.dart';
+ import 'package:fl_clash/core/profile_private_path.dart';
+ import 'package:fl_clash/core/portal_feed.dart';
+ import 'package:fl_clash/core/subscription_formats.dart';
+-import 'package:fl_clash/core/subscription_health.dart' show wireGuardHealth;
++import 'package:fl_clash/core/subscription_health.dart'
++    show wireGuardHealth, xrayHealth, mihomoHealth;
+ import 'package:fl_clash/core/wireguard_import.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -30,6 +31,18 @@ import 'provider_headers.dart';
+ part 'generated/profile.freezed.dart';
+ part 'generated/profile.g.dart';
+ 
++String? _subscriptionBodyTitle(Uint8List bytes) {
++  final prefix = utf8.decode(bytes.take(8192).toList(), allowMalformed: true);
++  final match = RegExp(
++    r'^\s*#\s*profile-title\s*:\s*(.+?)\s*$',
++    multiLine: true,
++    caseSensitive: false,
++  ).firstMatch(prefix);
++  final value = match?.group(1)?.trim();
++  if (value == null || value.isEmpty) return null;
++  return ProviderHeaders({'profile-title': value}).title;
++}
++
+ typedef ValidateConfig =
+     Future<String> Function(String path, String ageSecretKey);
+ 
+@@ -204,6 +217,13 @@ abstract class Profile with _$Profile {
+     /// exact user-agent that produced it. A legacy pre-080 profile has none:
+     /// its user-agent was never recorded and must not be invented.
+     @Default([]) List<SubscriptionVariant> subscriptionVariants,
++
++    /// Null imports every service rule. A list is the user's explicit subset;
++    /// the provider document stays intact, and the subset applies at runtime.
++    List<String>? importedServiceGroups,
++
++    /// Explicit, node-only Xray → Mihomo conversion on every refresh.
++    @Default(false) bool convertXrayToNetwork,
+   }) = _Profile;
+ 
+   factory Profile.fromJson(Map<String, Object?> json) =>
+@@ -277,7 +297,15 @@ extension ProfileExtension on Profile {
+   String get realLabel =>
+       headers.displayName.takeFirstValid([label, defaultLabel]);
+ 
+-  String get defaultLabel => url.webUri?.host ?? id.toString();
++  String get defaultLabel {
++    final host = url.webUri?.host;
++    if (host == 'raw.githubusercontent.com') {
++      // A raw content host is not a provider name. Avoid exposing a token from
++      // the URL path when neither #profile-title nor HTTP title was supplied.
++      return id.toString();
++    }
++    return host ?? id.toString();
++  }
+ 
+   String get exportFileName {
+     final label = realLabel;
+@@ -471,6 +499,11 @@ extension ProfileExtension on Profile {
+     final disposition = response.headers.value('content-disposition');
+     final userinfo = response.headers.value('subscription-userinfo');
+     final providerHeaders = providerHeadersOf(response.headers.map);
++    // Some subscription generators put HTTP-style metadata in comment lines.
++    // Use only the title, never the download host, as the first label fallback.
++    final bodyTitle = _subscriptionBodyTitle(
++      await decompressDownload(response.data ?? Uint8List(0)),
++    );
+     // The row can only show traffic and an expiry if the panel sends them; this line says
+     // which of the two shapes arrived, since a missing header and a mis-parsed one look the
+     // same from the screen. The values themselves are the account's credentials — the line
+@@ -493,11 +526,29 @@ extension ProfileExtension on Profile {
+     unawaited((panelProbeForTesting ?? _probePanelNames)(url, headers));
+     final statusOk =
+         (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
++    var mainBody = await decompressDownload(response.data ?? Uint8List(0));
++    final xrayOnly =
++        xrayHealth(utf8.decode(mainBody, allowMalformed: true)).usable &&
++        (_primaryXrayBody(variants) != null || legacyXray != null);
++    // An Xray-only answer is a valid Simple subscription, not a malformed
++    // Mihomo document. Preserve a previously usable Network body on refresh.
++    var retainedMihomo = false;
++    if (xrayOnly) {
++      final existing = await _getFile(false);
++      if (await existing.exists()) {
++        final previous = await existing.readAsBytes();
++        if (mihomoHealth(utf8.decode(previous, allowMalformed: true)).usable) {
++          mainBody = previous;
++          retainedMihomo = true;
++        }
++      }
++    }
+     try {
+       final saved =
+           await copyWith(
+             label: label.takeFirstValid([
+               ProviderHeaders(providerHeaders).title,
++              bodyTitle,
+               getFileNameForDisposition(disposition),
+               defaultLabel,
+             ]),
+@@ -507,19 +558,20 @@ extension ProfileExtension on Profile {
+                 ProviderHeaders(providerHeaders).updateInterval ??
+                 autoUpdateDuration,
+           ).saveFile(
+-            await decompressDownload(response.data ?? Uint8List(0)),
+-            validate: _guardEmptyBody(validate),
++            mainBody,
++            validate: xrayOnly && !retainedMihomo
++                ? (_, _) async => ''
++                : _guardEmptyBody(validate),
+             isCurrent: isCurrent,
+             xrayBody: legacy ? legacyXray : _primaryXrayBody(variants),
+             variants: [for (final item in variants) (item.variant, item.body)],
+-            requireNodes: true,
++            requireNodes: !xrayOnly || retainedMihomo,
+           );
+-      // The save is the engine feed's own verdict: the body parsed, the core accepted it and
+-      // the file was published. A refusal below is the other half of the same judgement.
++      // A Simple-only success is not a successful Network fetch.
+       portalFeeds.note(
+         PortalFeed.engine,
+-        ok: statusOk,
+-        reason: statusOk ? '' : 'http ${response.statusCode}',
++        ok: statusOk && (!xrayOnly || retainedMihomo),
++        reason: xrayOnly && !retainedMihomo ? 'no Mihomo format' : '',
+       );
+       return saved;
+     } on ProfileUpdateSupersededException {
+@@ -634,8 +686,8 @@ extension ProfileExtension on Profile {
+             xray:
+                 newXray ??
+                 (await sibling.exists() ? await sibling.readAsBytes() : null),
+-            endpoints: (mainChanged || xrayChanged) &&
+-                    await stagedEndpoints.exists()
++            endpoints:
++                (mainChanged || xrayChanged) && await stagedEndpoints.exists()
+                 ? await stagedEndpoints.readAsBytes()
+                 : await cache.exists()
+                 ? await cache.readAsBytes()
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index 076ffec0..44e9998d 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -14,6 +14,7 @@ import 'package:fl_clash/core/auto_ping_interval.dart';
+ import 'package:fl_clash/core/auto_country_filter.dart';
+ import 'package:fl_clash/core/auto_node_exclusions.dart';
+ import 'package:fl_clash/core/portal_document.dart';
++import 'package:fl_clash/core/portal_feed.dart';
+ import 'package:fl_clash/core/xray_shade_catalog.dart';
+ import 'package:fl_clash/core/profile_restore.dart';
+ import 'package:fl_clash/core/profile_restore_validation.dart';
+@@ -21,6 +22,7 @@ import 'package:fl_clash/core/profile_rollback.dart';
+ import 'package:fl_clash/core/profile_rollback_rotation.dart';
+ import 'package:fl_clash/core/profile_rollback_working.dart';
+ import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/core/subscription_import_rules.dart';
+ import 'package:dio/dio.dart' show Headers, RequestOptions, Response;
+ import 'package:fl_clash/core/subscription_formats.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+@@ -41,6 +43,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/ui.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
++import 'package:fl_clash/views/profiles/import_choices.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+     show tourSimulatesSimple;
+ import 'package:material_ui/material_ui.dart';
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 6ff075cc..e35d002a 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -31,6 +31,7 @@ _subscriptionUrlKey(String value) {
+ 
+ @Riverpod(keepAlive: true)
+ class ProfilesAction extends _$ProfilesAction {
++  final _importsInFlight = <Object>{};
+   CoreController get _core => ref.read(coreHandlerProvider);
+ 
+   @override
+@@ -327,10 +328,7 @@ class ProfilesAction extends _$ProfilesAction {
+   Future<void> selectDefaultNetworkProfileForTesting(
+     Profile profile, {
+     bool libraryWasEmpty = true,
+-  }) => _selectDefaultNetworkProfile(
+-    profile,
+-    libraryWasEmpty: libraryWasEmpty,
+-  );
++  }) => _selectDefaultNetworkProfile(profile, libraryWasEmpty: libraryWasEmpty);
+ 
+   Future<List<Profile>> providerUsers(Profile profile) async {
+     if (profile.type == ProfileType.custom) {
+@@ -579,8 +577,9 @@ class ProfilesAction extends _$ProfilesAction {
+     if (profile != null) {
+       putProfile(profile);
+       if (isWireGuard) {
+-        final amnezia = parseWireGuardConf(utf8.decode(bytes))
+-            .containsKey('amnezia-wg-option');
++        final amnezia = parseWireGuardConf(
++          utf8.decode(bytes),
++        ).containsKey('amnezia-wg-option');
+         ref
+             .read(portalProfileSlotsProvider.notifier)
+             .selectSimple(
+@@ -612,8 +611,9 @@ class ProfilesAction extends _$ProfilesAction {
+     );
+     if (profile != null) {
+       putProfile(profile);
+-      final amnezia = parseWireGuardConf(source)
+-          .containsKey('amnezia-wg-option');
++      final amnezia = parseWireGuardConf(
++        source,
++      ).containsKey('amnezia-wg-option');
+       ref
+           .read(portalProfileSlotsProvider.notifier)
+           .selectSimple(
+@@ -776,48 +776,191 @@ class ProfilesAction extends _$ProfilesAction {
+     String? label,
+     String ageSecretKey = '',
+     bool sendDeviceHeaders = true,
++    bool navigateToProfiles = true,
+   }) async {
+     // The library as it stood before this import: only the first import of an
+     // empty library may claim the free Network slot.
+     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
+-    final profile = await globalState.loadingRun(tag: LoadingTag.profiles, () {
+-      if (!link.isShareLink &&
+-          ref
+-              .read(profilesProvider)
+-              .any(
+-                (existing) =>
+-                    existing.type == ProfileType.url &&
+-                    _subscriptionUrlKey(existing.url) ==
+-                        _subscriptionUrlKey(link),
+-              )) {
++    final key = link.isShareLink ? null : _subscriptionUrlKey(link);
++    if (key != null && !_importsInFlight.add(key)) {
++      return globalState.loadingRun(tag: LoadingTag.profiles, () {
+         throw _DuplicateSubscriptionException(
+           currentAppLocalizations.existsTip(currentAppLocalizations.link),
+         );
+-      }
+-      _showProfiles();
+-      return link.isShareLink
+-          ? _fromShareLinks(Profile.normal(label: label), [link])
+-          : _withAgeSecretKey(
+-              Profile.normal(
+-                label: label,
+-                url: link,
+-                sendDeviceHeaders: sendDeviceHeaders,
+-              ).copyWith(ageSecretKey: ageSecretKey),
+-              download,
++      }, title: currentAppLocalizations.addProfile);
++    }
++    try {
++      final profile = await globalState.loadingRun(
++        tag: LoadingTag.profiles,
++        () {
++          if (!link.isShareLink &&
++              ref
++                  .read(profilesProvider)
++                  .any(
++                    (existing) =>
++                        existing.type == ProfileType.url &&
++                        _subscriptionUrlKey(existing.url) ==
++                            _subscriptionUrlKey(link),
++                  )) {
++            throw _DuplicateSubscriptionException(
++              currentAppLocalizations.existsTip(currentAppLocalizations.link),
+             );
+-    }, title: currentAppLocalizations.addProfile);
+-    if (profile != null) {
+-      putProfile(profile);
+-      _selectDefaultSimpleVariant(profile);
+-      if (!link.isShareLink) {
+-        await _selectDefaultNetworkProfile(
+-          profile,
+-          libraryWasEmpty: libraryWasEmpty,
++          }
++          if (navigateToProfiles) _showProfiles();
++          return link.isShareLink
++              ? _fromShareLinks(Profile.normal(label: label), [link])
++              : _withAgeSecretKey(
++                  Profile.normal(
++                    label: label,
++                    url: link,
++                    sendDeviceHeaders: sendDeviceHeaders,
++                  ).copyWith(ageSecretKey: ageSecretKey),
++                  download,
++                );
++        },
++        title: currentAppLocalizations.addProfile,
++      );
++      if (profile != null) {
++        final choice = link.isShareLink ? null : await _importChoices(profile);
++        var selectedProfile = choice == null
++            ? profile
++            : profile.copyWith(importedServiceGroups: choice.services);
++        var networkChosen = choice?.network ?? false;
++        if (networkChosen &&
++            !mihomoHealth(await (await profile.file).readAsString()).usable) {
++          final converted = await globalState.loadingRun(
++            tag: LoadingTag.profiles,
++            () => _convertXrayToNetwork(selectedProfile),
++            title: currentAppLocalizations.import,
++          );
++          if (converted == null) {
++            networkChosen = false;
++          } else {
++            selectedProfile = converted;
++          }
++        }
++        putProfile(selectedProfile);
++        if (choice == null) {
++          _selectDefaultSimpleVariant(selectedProfile);
++          if (!link.isShareLink) {
++            await _selectDefaultNetworkProfile(
++              selectedProfile,
++              libraryWasEmpty: libraryWasEmpty,
++            );
++          }
++        } else {
++          if (networkChosen) {
++            ref
++                .read(portalProfileSlotsProvider.notifier)
++                .selectNetwork(selectedProfile.id);
++          }
++          if (choice.simple) {
++            final variant = selectedProfile.bestSimpleVariant();
++            if (variant != null) {
++              ref
++                  .read(portalProfileSlotsProvider.notifier)
++                  .selectSimple(
++                    selectedProfile.id,
++                    variant.format,
++                    variantId: variant.id,
++                  );
++            }
++          }
++        }
++        noticeDeviceHeaders(selectedProfile, manual: true);
++        return selectedProfile;
++      }
++      return null;
++    } finally {
++      if (key != null) _importsInFlight.remove(key);
++    }
++  }
++
++  /// Explicitly requested, node-only Xray → Mihomo conversion. The original
++  /// Xray sibling and its reserve policy remain byte-for-byte unchanged.
++  Future<Profile> _convertXrayToNetwork(Profile profile) async {
++    final source = await (await profile.file).readAsString();
++    if (!isClientConfig(source)) {
++      throw const FormatException('Not an Xray client document');
++    }
++    final decoded = await _core.decodeShareLinks([source]);
++    final proxies = [for (final item in decoded) ...item];
++    if (proxies.isEmpty) {
++      throw const FormatException(
++        'No Mihomo-compatible nodes in Xray document',
++      );
++    }
++    final yaml = await encodeYamlTask(shareLinksMihomoDocument(proxies));
++    if (!mihomoHealth(yaml).usable) {
++      throw const FormatException('Xray nodes cannot be converted to Network');
++    }
++    final original = await profile.readXrayFormat();
++    final saved = await profile
++        .copyWith(convertXrayToNetwork: true)
++        .saveFile(
++          Uint8List.fromList(utf8.encode(yaml)),
++          validate: (path, _) => _core.validateConfig(path),
++          xrayBody: original == null
++              ? null
++              : Uint8List.fromList(utf8.encode(original)),
++          variants: [
++            for (final variant in profile.subscriptionVariants) (variant, null),
++          ],
++          requireNodes: true,
++        );
++    portalFeeds.note(PortalFeed.engine, ok: true);
++    return saved;
++  }
++
++  /// The same choice is reached by the add form and the deep-link path.
++  /// Only actually saved, usable formats can claim a slot; undecidable formats
++  /// are left unassigned rather than advertising a tunnel that cannot start.
++  Future<SubscriptionImportChoice?> _importChoices(Profile profile) async {
++    final context = globalState.navigatorKey.currentContext;
++    if (context == null || !context.mounted) return null;
++    String? source;
++    try {
++      source = await (await profile.file).readAsString();
++    } catch (_) {
++      return null;
++    }
++    final network = mihomoHealth(source).usable;
++    final simple = profile.bestSimpleVariant() != null;
++    var convertible = false;
++    if (!network && simple && isClientConfig(source)) {
++      try {
++        final decoded = await _core.decodeShareLinks([source]);
++        convertible = decoded.any(
++          (items) => items.any(
++            (node) =>
++                '${node['name'] ?? ''}'.isNotEmpty &&
++                '${node['server'] ?? ''}'.isNotEmpty,
++          ),
+         );
++      } catch (_) {
++        // A core that cannot translate these nodes must not offer Network.
+       }
+-      noticeDeviceHeaders(profile, manual: true);
+     }
+-    return profile;
++    List<String> services = const [];
++    if (network) {
++      try {
++        final yaml = loadYaml(source);
++        if (yaml is Map) {
++          services = subscriptionServiceGroups(Map<String, dynamic>.from(yaml));
++        }
++      } catch (_) {
++        /* the format preflight already explains invalid YAML */
++      }
++    }
++    if (!(network && simple) && services.isEmpty && !convertible) return null;
++    if (!context.mounted) return null;
++    return showSubscriptionImportDialog(
++      context,
++      networkAvailable: network || convertible,
++      simpleAvailable: simple,
++      convertibleToNetwork: convertible,
++      services: services,
++    );
+   }
+ 
+   /// A refusal the panel put in its headers: told on a manual download,
+@@ -880,17 +1023,26 @@ class ProfilesAction extends _$ProfilesAction {
+   /// Ids are taken up front so the list keeps the order of [links]; the share
+   /// links among them make up one profile, in the place of the first.
+   Future<void> addProfilesFromLinks(List<String> links) async {
++    final known = {
++      for (final profile in ref.read(profilesProvider))
++        if (profile.type == ProfileType.url) _subscriptionUrlKey(profile.url),
++    };
++    final uniqueLinks = [
++      for (final link in links)
++        if (link.isShareLink || known.add(_subscriptionUrlKey(link))) link,
++    ];
++    if (uniqueLinks.isEmpty) return;
+     _showProfiles();
+     // Read before any of the batch is put: only a batch imported into an empty
+     // library may claim the free Network slot.
+     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
+     final shareLinks = [
+-      for (final link in links)
++      for (final link in uniqueLinks)
+         if (link.isShareLink) link,
+     ];
+     await globalState.batchRun(
+       [
+-        for (final link in links)
++        for (final link in uniqueLinks)
+           if (!link.isShareLink)
+             (profile: Profile.normal(url: link), shareLinks: const <String>[])
+           else if (link == shareLinks.first)
+@@ -919,7 +1071,17 @@ class ProfilesAction extends _$ProfilesAction {
+   Future<Profile> download(Profile profile, {bool Function()? isCurrent}) {
+     return profile.update(
+       validate: (path, key) => _core.validateProfile(path, key),
+-      fetch: _engineFetch,
++      fetch:
++          (
++            url, {
++            timeout = downloadTimeoutDuration,
++            headers = const <String, String>{},
++          }) => _engineFetch(
++            url,
++            timeout: timeout,
++            headers: headers,
++            convertXrayToNetwork: profile.convertXrayToNetwork,
++          ),
+       // The probe sees what the panel sent; the engine gets what it can run.
+       probeFetch: _probeFetch,
+       isCurrent: isCurrent,
+@@ -988,6 +1150,7 @@ class ProfilesAction extends _$ProfilesAction {
+     String url, {
+     Duration timeout = downloadTimeoutDuration,
+     Map<String, String> headers = const {},
++    bool convertXrayToNetwork = false,
+   }) async {
+     // The core asks first: a panel decides what to serve per client, and the client it was
+     // written for is the engine's. The app's own HTTP stack is the fallback for a build whose
+@@ -1016,12 +1179,11 @@ class ProfilesAction extends _$ProfilesAction {
+     }
+     // Clash YAML is what the engine runs as it is; a list of links is converted once.
+     //
+-    // An Xray *client config* is not converted, on purpose: its servers are the second core's
+-    // list, and turning them into the engine's rows is exactly how «в режиме mihomo сервера от
+-    // иксря» happened. A panel that serves the engine only that document gets a clear answer
+-    // from the mode check instead of a list borrowed from the other core.
++    // Xray client configs stay owned by Simple mode unless the user explicitly
++    // opted into node-only Mihomo conversion. That conversion never rewrites the
++    // original Xray sibling, its balancer, fallback, loopback or observer.
+     if (detectFormat(text) == SubscriptionFormat.mihomo) return response;
+-    if (isClientConfig(text)) {
++    if (isClientConfig(text) && !convertXrayToNetwork) {
+       commonPrint.log(
+         'subscription is an Xray client config: the engine cannot run it, left as it is',
+       );
+@@ -1031,7 +1193,7 @@ class ProfilesAction extends _$ProfilesAction {
+       final decoded = await _core.decodeShareLinks([text]);
+       final proxies = [for (final item in decoded) ...item];
+       if (proxies.isEmpty) return response;
+-      final yaml = await encodeYamlTask({'proxies': proxies});
++      final yaml = await encodeYamlTask(shareLinksMihomoDocument(proxies));
+       commonPrint.log(
+         'subscription read by the core: ${proxies.length} proxies for the engine',
+       );
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 23988232..a4268f4e 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -1550,8 +1550,14 @@ class SetupAction extends _$SetupAction {
+     final hasScript = scriptContent?.isNotEmpty == true;
+     // Chains build on the profile's own proxies and groups, which a base
+     // leaves out for the Core to merge back in.
++    final imported = ref
++        .read(profilesProvider)
++        .getProfile(profileId)
++        ?.importedServiceGroups;
++    final selectiveRules = imported != null && patchConfig.mode == Mode.rule;
+     final profileBase =
+-        wireGuardBody == null &&
++        !selectiveRules &&
++            wireGuardBody == null &&
+             !isCustom &&
+             !hasScript &&
+             setupState.proxyChains.isEmpty
+@@ -1568,6 +1574,9 @@ class SetupAction extends _$SetupAction {
+         : wireGuardBody != null
+         ? Map<String, dynamic>.from(loadYaml(wireGuardBody) as Map)
+         : profileBase?.base.config ?? await _core.getConfig(profileId);
++    if (selectiveRules) {
++      rawConfig = applyImportedServiceGroups(rawConfig, imported.toSet());
++    }
+     // The owner's period, applied to the engine's own groups — in a copy, so a subscription
+     // update never loses it: the file on disk stays the provider's, and only the document that
+     // goes to the core carries our number.
+diff --git a/lib/views/profiles/add.dart b/lib/views/profiles/add.dart
+index 7c79237e..d38d00c7 100644
+--- a/lib/views/profiles/add.dart
++++ b/lib/views/profiles/add.dart
+@@ -26,9 +26,8 @@ class AddProfileMenu extends ConsumerWidget {
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     return Builder(
+-      builder: (innerContext) => builder(
+-        () => unawaited(_openSheet(innerContext, ref)),
+-      ),
++      builder: (innerContext) =>
++          builder(() => unawaited(_openSheet(innerContext, ref))),
+     );
+   }
+ }
+@@ -132,8 +131,17 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+       setState(() => _error = appLocalizations.emptyTip(appLocalizations.link));
+       return;
+     }
+-    final wireGuard = RegExp(r'^\s*\[Interface\]', multiLine: true, caseSensitive: false).hasMatch(value) &&
+-        RegExp(r'^\s*\[Peer\]', multiLine: true, caseSensitive: false).hasMatch(value);
++    final wireGuard =
++        RegExp(
++          r'^\s*\[Interface\]',
++          multiLine: true,
++          caseSensitive: false,
++        ).hasMatch(value) &&
++        RegExp(
++          r'^\s*\[Peer\]',
++          multiLine: true,
++          caseSensitive: false,
++        ).hasMatch(value);
+     if (!value.isUrl && !value.isShareLink && !wireGuard) {
+       setState(() => _error = appLocalizations.invalidLinkTip);
+       return;
+@@ -154,9 +162,13 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+         }
+         return;
+       }
+-      await ref.read(profilesActionProvider.notifier).addProfileFromWireGuardText(value);
++      await ref
++          .read(profilesActionProvider.notifier)
++          .addProfileFromWireGuardText(value);
+     } else {
+-      final profile = await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
++      final profile = await ref
++          .read(profilesActionProvider.notifier)
++          .addProfileFromLink(value, navigateToProfiles: false);
+       if (profile == null) {
+         if (mounted) setState(() => _busy = false);
+         return;
+@@ -201,7 +213,8 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+                   maxLines: 3,
+                   keyboardType: TextInputType.url,
+                   decoration: InputDecoration(
+-                    hintText: widget.hint ?? appLocalizations.insertSubscriptionLink,
++                    hintText:
++                        widget.hint ?? appLocalizations.insertSubscriptionLink,
+                     errorText: _error,
+                     border: const OutlineInputBorder(),
+                     isDense: true,
+@@ -243,22 +256,22 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+           const SizedBox(height: 8),
+           if (widget.showTitle)
+             TextButton(
+-            onPressed: _busy
+-                ? null
+-                : () {
+-                    final profileId = ref
+-                        .read(profilesActionProvider.notifier)
+-                        .addCustomProfile(appLocalizations.unnamed);
+-                    Navigator.of(context).pop();
+-                    unawaited(
+-                      BaseNavigator.push(
+-                        context,
+-                        CustomProfileView(profileId: profileId, isNew: true),
+-                      ),
+-                    );
+-                  },
+-            child: Text(appLocalizations.customProfile),
+-          ),
++              onPressed: _busy
++                  ? null
++                  : () {
++                      final profileId = ref
++                          .read(profilesActionProvider.notifier)
++                          .addCustomProfile(appLocalizations.unnamed);
++                      Navigator.of(context).pop();
++                      unawaited(
++                        BaseNavigator.push(
++                          context,
++                          CustomProfileView(profileId: profileId, isNew: true),
++                        ),
++                      );
++                    },
++              child: Text(appLocalizations.customProfile),
++            ),
+         ],
+       ),
+     );
+diff --git a/lib/views/profiles/import_choices.dart b/lib/views/profiles/import_choices.dart
+new file mode 100644
+index 00000000..c49b50c6
+--- /dev/null
++++ b/lib/views/profiles/import_choices.dart
+@@ -0,0 +1,132 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:flutter/material.dart';
++
++/// The chosen mode/target format and the panel rules to keep in Network mode.
++/// A null result means the user dismissed the dialog; defaults remain intact.
++class SubscriptionImportChoice {
++  const SubscriptionImportChoice({
++    required this.network,
++    required this.simple,
++    required this.services,
++  });
++
++  final bool network;
++  final bool simple;
++  final List<String> services;
++}
++
++/// Ask only when there is a real choice: two usable target formats and/or
++/// service-specific routing rules. A target that cannot run is never offered.
++Future<SubscriptionImportChoice?> showSubscriptionImportDialog(
++  BuildContext context, {
++  required bool networkAvailable,
++  required bool simpleAvailable,
++  bool convertibleToNetwork = false,
++  required List<String> services,
++}) {
++  return showDialog<SubscriptionImportChoice>(
++    context: context,
++    builder: (context) => _ImportChoicesDialog(
++      networkAvailable: networkAvailable,
++      simpleAvailable: simpleAvailable,
++      convertibleToNetwork: convertibleToNetwork,
++      services: services,
++    ),
++  );
++}
++
++class _ImportChoicesDialog extends StatefulWidget {
++  const _ImportChoicesDialog({
++    required this.networkAvailable,
++    required this.simpleAvailable,
++    required this.convertibleToNetwork,
++    required this.services,
++  });
++
++  final bool networkAvailable;
++  final bool simpleAvailable;
++  final bool convertibleToNetwork;
++  final List<String> services;
++
++  @override
++  State<_ImportChoicesDialog> createState() => _ImportChoicesDialogState();
++}
++
++class _ImportChoicesDialogState extends State<_ImportChoicesDialog> {
++  late bool network = widget.networkAvailable && !widget.convertibleToNetwork;
++  late bool simple = widget.simpleAvailable;
++  late final selected = widget.services.toSet();
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = context.appLocalizations;
++    return AlertDialog(
++      title: Text(l10n.import),
++      content: SizedBox(
++        width: 400,
++        child: SingleChildScrollView(
++          child: Column(
++            mainAxisSize: MainAxisSize.min,
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              if (widget.networkAvailable)
++                CheckboxListTile(
++                  title: Text(l10n.formatModeNetwork),
++                  subtitle: const Text('Mihomo'),
++                  value: network,
++                  onChanged: (value) =>
++                      setState(() => network = value ?? false),
++                ),
++              if (widget.convertibleToNetwork)
++                Text(l10n.subscriptionNodeConversionWarning),
++              if (widget.simpleAvailable)
++                CheckboxListTile(
++                  title: Text(l10n.formatModeSimple),
++                  subtitle: const Text('Xray / WireGuard'),
++                  value: simple,
++                  onChanged: (value) => setState(() => simple = value ?? false),
++                ),
++              if (widget.services.isNotEmpty && network) ...[
++                Text(l10n.specialRules),
++                for (final service in widget.services)
++                  CheckboxListTile(
++                    title: Text(service),
++                    value: selected.contains(service),
++                    onChanged: (value) => setState(() {
++                      if (value == true) {
++                        selected.add(service);
++                      } else {
++                        selected.remove(service);
++                      }
++                    }),
++                  ),
++              ],
++            ],
++          ),
++        ),
++      ),
++      actions: [
++        TextButton(
++          onPressed: () => Navigator.pop(context),
++          child: Text(l10n.cancel),
++        ),
++        FilledButton(
++          onPressed: network || simple
++              ? () => Navigator.pop(
++                  context,
++                  SubscriptionImportChoice(
++                    network: network,
++                    simple: simple,
++                    services: [
++                      for (final item in widget.services)
++                        if (selected.contains(item)) item,
++                    ],
++                  ),
++                )
++              : null,
++          child: Text(l10n.import),
++        ),
++      ],
++    );
++  }
++}
+diff --git a/test/core/subscription_import_rules_test.dart b/test/core/subscription_import_rules_test.dart
+new file mode 100644
+index 00000000..ef263dbb
+--- /dev/null
++++ b/test/core/subscription_import_rules_test.dart
+@@ -0,0 +1,60 @@
++import 'package:fl_clash/core/subscription_import_rules.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  final source = <String, dynamic>{
++    'proxies': [
++      {'name': 'Node', 'type': 'vless'},
++    ],
++    'proxy-groups': [
++      {
++        'name': 'Main',
++        'type': 'select',
++        'proxies': ['Node'],
++      },
++      {
++        'name': 'Video',
++        'type': 'select',
++        'proxies': ['Main'],
++      },
++      {
++        'name': 'Banking',
++        'type': 'select',
++        'proxies': ['DIRECT', 'Main'],
++      },
++    ],
++    'rules': [
++      'DOMAIN-SUFFIX,video.example,Video',
++      'DOMAIN,bank.example,Banking,no-resolve',
++      'MATCH,Main',
++    ],
++  };
++
++  test('lists optional service rules but never the default route', () {
++    expect(subscriptionServiceGroups(source), ['Video', 'Banking']);
++  });
++
++  test('converted link nodes get a usable Network default route', () {
++    final result = shareLinksMihomoDocument([
++      {'name': 'Node', 'type': 'vless', 'server': 'node.example', 'port': 443},
++    ]);
++    expect(result['proxy-groups'], [
++      {
++        'name': 'PORTAL',
++        'type': 'select',
++        'proxies': ['Node'],
++      },
++    ]);
++    expect(result['rules'], ['MATCH,PORTAL']);
++  });
++
++  test('chosen rules apply without modifying the source or proxy groups', () {
++    final applied = applyImportedServiceGroups(source, {'Video'});
++    expect(applied['rules'], [
++      'DOMAIN-SUFFIX,video.example,Video',
++      'MATCH,Main',
++    ]);
++    expect(applied['proxy-groups'], same(source['proxy-groups']));
++    expect(source['rules'], hasLength(3));
++  });
++}
+diff --git a/test/database/generated_contract_test.dart b/test/database/generated_contract_test.dart
+index 987f0ebf..9d3c59bb 100644
+--- a/test/database/generated_contract_test.dart
++++ b/test/database/generated_contract_test.dart
+@@ -34,10 +34,11 @@ void main() {
+       ),
+       providerHeaders: const {'announce': 'Welcome'},
+       sendDeviceHeaders: false,
++      convertXrayToNetwork: false,
+     );
+ 
+-    expect(profile.toColumns(true), hasLength(19));
+-    expect(profile.toCompanion(true).toColumns(true), hasLength(19));
++    expect(profile.toColumns(true), hasLength(20));
++    expect(profile.toCompanion(true).toColumns(true), hasLength(20));
+     expect(RawProfile.fromJson(profile.toJson()).toJson(), profile.toJson());
+     expect(profile.copyWith(label: 'Next').label, 'Next');
+     expect(
+@@ -67,10 +68,11 @@ void main() {
+       selectedMap: {},
+       unfoldSet: {},
+       sendDeviceHeaders: true,
++      convertXrayToNetwork: false,
+     );
+-    expect(emptyProfile.toColumns(true), hasLength(10));
+-    expect(emptyProfile.toColumns(false), hasLength(20));
+-    expect(emptyProfile.toCompanion(true).toColumns(true), hasLength(10));
++    expect(emptyProfile.toColumns(true), hasLength(11));
++    expect(emptyProfile.toColumns(false), hasLength(22));
++    expect(emptyProfile.toCompanion(true).toColumns(true), hasLength(11));
+ 
+     final insertedProfile = ProfilesCompanion.insert(
+       type: ProfileType.file,
+diff --git a/test/database/profile_import_choice_test.dart b/test/database/profile_import_choice_test.dart
+new file mode 100644
+index 00000000..435742da
+--- /dev/null
++++ b/test/database/profile_import_choice_test.dart
+@@ -0,0 +1,18 @@
++import 'package:drift/native.dart';
++import 'package:fl_clash/database/database.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test('selected service rules survive a database restart', () async {
++    final database = Database(NativeDatabase.memory());
++    addTearDown(database.close);
++    final profile = Profile.normal(
++      url: 'https://example.invalid/sub',
++    ).copyWith(importedServiceGroups: ['Video'], convertXrayToNetwork: true);
++    await database.profilesDao.putAll([profile.toCompanion()]);
++    final restored = await database.profilesDao.get(profile.id);
++    expect(restored?.importedServiceGroups, ['Video']);
++    expect(restored?.convertXrayToNetwork, isTrue);
++  });
++}
+diff --git a/test/models/profile_update_test.dart b/test/models/profile_update_test.dart
+index adbfb7fd..8aa7a0e0 100644
+--- a/test/models/profile_update_test.dart
++++ b/test/models/profile_update_test.dart
+@@ -4,6 +4,7 @@ import 'dart:typed_data';
+ 
+ import 'package:dio/dio.dart';
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+@@ -88,6 +89,77 @@ void main() {
+   Future<String> saved(Profile profile) async =>
+       (await profile.file).readAsString();
+ 
++  test('an import selection survives profile persistence', () {
++    final profile = Profile.normal(
++      url: _primary,
++    ).copyWith(importedServiceGroups: ['Video']);
++    expect(
++      Profile.fromJson({
++        ...profile.toJson(),
++        'overrides': <String, Object?>{},
++      }).importedServiceGroups,
++      ['Video'],
++    );
++  });
++
++  test(
++    'an Xray-only subscription imports for Simple without claiming Network',
++    () async {
++      const body =
++          '{"outbounds":[{"tag":"Node","protocol":"vless",'
++          '"settings":{"vnext":[{"address":"node.example","port":443,'
++          '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}]}';
++      final answer = Response<Uint8List>(
++        requestOptions: RequestOptions(path: _primary),
++        statusCode: 200,
++        data: Uint8List.fromList(utf8.encode(body)),
++      );
++      final fetch = _Fetcher({_primary: answer});
++      final imported = await profile()
++          .copyWith(label: '')
++          .update(
++            validate: (path, key) async => 'not a Mihomo config',
++            fetch: fetch.call,
++          );
++      expect(imported.subscriptionVariants, isNotEmpty);
++      expect(await saved(imported), body);
++      expect(mihomoHealth(await saved(imported)).usable, isFalse);
++      expect(xrayHealth(await imported.readXrayFormat()).usable, isTrue);
++    },
++  );
++
++  test('an Xray-only refresh keeps the last usable Network document', () async {
++    const xray =
++        '{"outbounds":[{"tag":"Node","protocol":"vless",'
++        '"settings":{"vnext":[{"address":"node.example","port":443,'
++        '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}]}';
++    const yaml =
++        'proxies:\n  - name: Node\n    type: ss\n'
++        '    server: node.example\n    port: 443\n    cipher: aes-128-gcm\n'
++        '    password: synthetic\nrules:\n  - MATCH,Node\n';
++    final firstAnswer = Response<Uint8List>(
++      requestOptions: RequestOptions(path: _primary),
++      statusCode: 200,
++      data: Uint8List.fromList(utf8.encode(yaml)),
++    );
++    final first = await profile().update(
++      validate: valid,
++      fetch: _Fetcher({_primary: firstAnswer}).call,
++    );
++    final before = await saved(first);
++    final response = Response<Uint8List>(
++      requestOptions: RequestOptions(path: _primary),
++      statusCode: 200,
++      data: Uint8List.fromList(utf8.encode(xray)),
++    );
++    final next = await first.update(
++      validate: valid,
++      fetch: _Fetcher({_primary: response}).call,
++    );
++    expect(await saved(next), before);
++    expect(xrayHealth(await next.readXrayFormat()).usable, isTrue);
++  });
++
+   test('a working host is the only one asked', () async {
+     final fetch = _Fetcher({_primary: _answer('old')});
+ 
+@@ -121,6 +193,32 @@ void main() {
+     },
+   );
+ 
++  test('a raw GitHub URL never exposes its host as a subscription label', () {
++    final unnamed = Profile.normal(
++      url: 'https://raw.githubusercontent.com/example/repo/main/sub.yaml',
++    );
++    expect(unnamed.defaultLabel, isNot('raw.githubusercontent.com'));
++  });
++
++  test(
++    'body #profile-title names a raw subscription without a response header',
++    () async {
++      final fetch = _Fetcher({
++        _primary: Response<Uint8List>(
++          requestOptions: RequestOptions(path: _primary),
++          statusCode: 200,
++          data: Uint8List.fromList(
++            utf8.encode('#profile-title: Example Nodes\n${_nodeBody('old')}'),
++          ),
++        ),
++      });
++      final named = await profile()
++          .copyWith(label: '')
++          .update(validate: valid, fetch: fetch.call);
++      expect(named.label, 'Example Nodes');
++    },
++  );
++
+   test('an outage is served by the fallback and the link stays', () async {
+     final fetch = _Fetcher({
+       _primary: _status(_primary, 503),
+diff --git a/test/providers/mixed_subscription_url_test.dart b/test/providers/mixed_subscription_url_test.dart
+new file mode 100644
+index 00000000..a9f499cb
+--- /dev/null
++++ b/test/providers/mixed_subscription_url_test.dart
+@@ -0,0 +1,154 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:dio/dio.dart';
++import 'package:fl_clash/core/controller.dart';
++import 'package:fl_clash/core/interface.dart';
++import 'package:fl_clash/core/subscription_availability.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/action.dart';
++import 'package:fl_clash/providers/core.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:mocktail/mocktail.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/scratch_temp.dart';
++
++class _Core extends Mock implements CoreHandlerInterface {}
++
++class _Action extends ProfilesAction {
++  Future<Profile> fetchProfile(Profile profile) => download(profile);
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late Directory home;
++  setUpAll(() async {
++    home = scratchTempDir('mixed_subscription_url');
++    await useAppPaths(home);
++  });
++  tearDownAll(() => trashDir(home));
++
++  test(
++    'an opted-in Xray subscription refreshes its converted Network body',
++    () async {
++      const body =
++          '{"outbounds":[{"tag":"Node","protocol":"vless",'
++          '"settings":{"vnext":[{"address":"node.example","port":443,'
++          '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}]}';
++      final core = _Core();
++      when(
++        () => core.fetchSubscription(
++          any(),
++          userAgent: any(named: 'userAgent'),
++          headers: any(named: 'headers'),
++          onHeaders: any(named: 'onHeaders'),
++        ),
++      ).thenAnswer((_) async => null);
++      when(() => core.decodeShareLinks([body])).thenAnswer(
++        (_) async => [
++          [
++            {
++              'name': 'Node',
++              'type': 'vless',
++              'server': 'node.example',
++              'port': 443,
++              'uuid': '00000000-0000-4000-8000-000000000001',
++            },
++          ],
++        ],
++      );
++      when(() => core.validateConfig(any())).thenAnswer((_) async => '');
++      final container = ProviderContainer(
++        overrides: [
++          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
++          profilesActionProvider.overrideWith(_Action.new),
++        ],
++      );
++      addTearDown(container.dispose);
++      ProfileExtension.panelProbeForTesting = (_, _) async => null;
++      addTearDown(() => ProfileExtension.panelProbeForTesting = null);
++      (container.read(profilesActionProvider.notifier) as _Action).fetch =
++          (
++            url, {
++            timeout = const Duration(seconds: 10),
++            headers = const {},
++          }) async => Response<Uint8List>(
++            requestOptions: RequestOptions(path: url),
++            statusCode: 200,
++            data: Uint8List.fromList(utf8.encode(body)),
++          );
++      final profile =
++          await (container.read(profilesActionProvider.notifier) as _Action)
++              .fetchProfile(
++                Profile.normal(
++                  url: 'https://example.invalid/xray',
++                  sendDeviceHeaders: false,
++                ).copyWith(convertXrayToNetwork: true),
++              );
++      expect(
++        mihomoHealth(await (await profile.file).readAsString()).usable,
++        isTrue,
++      );
++      expect(await profile.readXrayFormat(), body);
++    },
++  );
++
++  test(
++    'one mixed URL yields usable independent Mihomo and Xray formats',
++    () async {
++      const body =
++          'vless://00000000-0000-4000-8000-000000000001@vl.example:443#VLESS\n'
++          'trojan://secret@tr.example:443#TROJAN';
++      final core = _Core();
++      when(
++        () => core.fetchSubscription(
++          any(),
++          userAgent: any(named: 'userAgent'),
++          headers: any(named: 'headers'),
++          onHeaders: any(named: 'onHeaders'),
++        ),
++      ).thenAnswer((_) async => null);
++      when(
++        () => core.decodeShareLinks([body]),
++      ).thenAnswer((_) async => [parseShareLinks(body)]);
++      when(() => core.validateConfig(any())).thenAnswer((_) async => '');
++      final container = ProviderContainer(
++        overrides: [
++          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
++          profilesActionProvider.overrideWith(_Action.new),
++        ],
++      );
++      addTearDown(container.dispose);
++      ProfileExtension.panelProbeForTesting = (_, _) async => null;
++      addTearDown(() => ProfileExtension.panelProbeForTesting = null);
++      (container.read(profilesActionProvider.notifier) as _Action).fetch =
++          (
++            url, {
++            timeout = const Duration(seconds: 10),
++            headers = const {},
++          }) async => Response<Uint8List>(
++            requestOptions: RequestOptions(path: url),
++            statusCode: 200,
++            data: Uint8List.fromList(utf8.encode(body)),
++          );
++      final profile =
++          await (container.read(profilesActionProvider.notifier) as _Action)
++              .fetchProfile(
++                Profile.normal(
++                  url: 'https://example.invalid/mixed',
++                  sendDeviceHeaders: false,
++                ),
++              );
++      final network = await (await profile.file).readAsString();
++      final simple = await profile.readXrayFormat();
++      expect(mihomoHealth(network).usable, isTrue);
++      expect(xrayHealth(simple).serverCount, 2);
++      expect(profile.bestSimpleVariant()?.format, SimplePortalFormat.xray);
++    },
++  );
++}
+diff --git a/test/providers/profiles_action_test.dart b/test/providers/profiles_action_test.dart
+index 72294fce..c19ff6d5 100644
+--- a/test/providers/profiles_action_test.dart
++++ b/test/providers/profiles_action_test.dart
+@@ -9,6 +9,8 @@ import 'package:fl_clash/core/controller.dart';
+ import 'package:fl_clash/core/interface.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/manager/status_manager.dart';
++import 'package:flutter/material.dart' as fm;
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/action.dart';
+ import 'package:fl_clash/providers/app.dart';
+@@ -16,6 +18,7 @@ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/core.dart';
+ import 'package:fl_clash/providers/database.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/profiles/add.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:mocktail/mocktail.dart';
+@@ -59,6 +62,85 @@ class _ScriptedProfilesAction extends ProfilesAction {
+   }
+ }
+ 
++class _ConvertibleImportAction extends ProfilesAction {
++  static const xray =
++      '{"outbounds":[{"tag":"Node","protocol":"vless",'
++      '"settings":{"vnext":[{"address":"node.example","port":443,'
++      '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}},'
++      '{"tag":"reserve-loop","protocol":"loopback",'
++      '"settings":{"inboundTag":"reserve-in"}}],'
++      '"routing":{"rules":[{"type":"field","balancerTag":"primary"}],'
++      '"balancers":[{"tag":"primary","selector":["Node"],'
++      '"fallbackTag":"reserve-loop"}]},'
++      '"burstObservatory":{"subjectSelector":["Node"],'
++      '"pingConfig":{"interval":"600s"}}}';
++
++  @override
++  Future<Profile> download(
++    Profile profile, {
++    bool Function()? isCurrent,
++  }) async {
++    final file = await profile.file;
++    await file.parent.create(recursive: true);
++    await file.writeAsString(xray);
++    await File('${file.path}.xray.txt').writeAsString(xray);
++    return profile.copyWith(
++      lastUpdateDate: DateTime.now(),
++      subscriptionVariants: [
++        const SubscriptionVariant(
++          id: 'xray-0',
++          format: SimplePortalFormat.xray,
++          userAgent: 'Incy/3.9.9',
++          serverCount: 1,
++        ),
++      ],
++    );
++  }
++}
++
++class _ReadyImportAction extends ProfilesAction {
++  @override
++  Future<Profile> download(
++    Profile profile, {
++    bool Function()? isCurrent,
++  }) async {
++    final file = await profile.file;
++    await file.parent.create(recursive: true);
++    await file.writeAsString('''proxies:
++  - name: Node
++    type: vless
++    uuid: 00000000-0000-4000-8000-000000000001
++    server: node.example
++    port: 443
++proxy-groups:
++  - name: Main
++    type: select
++    proxies: [Node]
++  - name: Video
++    type: select
++    proxies: [Main]
++  - name: Banking
++    type: select
++    proxies: [Main]
++rules:
++  - DOMAIN-SUFFIX,video.example,Video
++  - DOMAIN,bank.example,Banking
++  - MATCH,Main
++''');
++    return profile.copyWith(
++      lastUpdateDate: DateTime.now(),
++      subscriptionVariants: [
++        const SubscriptionVariant(
++          id: 'xray-0',
++          format: SimplePortalFormat.xray,
++          userAgent: 'Incy/3.9.9',
++          serverCount: 1,
++        ),
++      ],
++    );
++  }
++}
++
+ DioException _unreachable() => DioException.connectionError(
+   requestOptions: RequestOptions(path: 'https://sub.example.com'),
+   reason: 'Failed host lookup',
+@@ -160,6 +242,226 @@ void main() {
+     expect(find.textContaining('variant=one'), findsNothing);
+   });
+ 
++  testWidgets('GUI submit leaves the form visible until import completes', (
++    tester,
++  ) async {
++    final action = _ScriptedProfilesAction([Object()])
++      ..gate = Completer<void>();
++    container.dispose();
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        profilesActionProvider.overrideWith(() => action),
++      ],
++    );
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          withStatusManager: true,
++          child: Scaffold(body: AddProfileForm()),
++        ),
++      ),
++    );
++    await tester.enterText(
++      find.byType(TextField).first,
++      'https://sub.example.com/gui',
++    );
++    await tester.tap(find.text('Add').last);
++    await tester.pump();
++    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++    expect(find.byType(AddProfileForm), findsOneWidget);
++    action.gate!.complete();
++    await tester.runAsync(
++      () => Future<void>.delayed(const Duration(milliseconds: 50)),
++    );
++    await tester.pump();
++    await tester.pump(const Duration(seconds: 2));
++    expect(action.downloads, 1);
++    await tester.pumpWidget(const SizedBox());
++  });
++
++  testWidgets('simultaneous imports reserve one URL until the first is saved', (
++    tester,
++  ) async {
++    const url = 'https://sub.example.com/race';
++    final action = _ScriptedProfilesAction([Object(), Object()])
++      ..gate = Completer<void>();
++    container.dispose();
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        profilesActionProvider.overrideWith(() => action),
++      ],
++    );
++    globalState.container = container;
++    await pumpHost(tester);
++    await tester.runAsync(() async {
++      final first = container
++          .read(profilesActionProvider.notifier)
++          .addProfileFromLink(url);
++      final second = container
++          .read(profilesActionProvider.notifier)
++          .addProfileFromLink('$url#different-fragment');
++      action.gate!.complete();
++      await Future.wait([first, second]);
++    });
++    expect(action.downloads, 1);
++    expect(container.read(profilesProvider), hasLength(1));
++  });
++
++  test('batch import deduplicates URLs before parallel downloads', () async {
++    const url = 'https://sub.example.com/feed?token=redacted';
++    final action = _ScriptedProfilesAction([Object(), Object()]);
++    container.dispose();
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        profilesActionProvider.overrideWith(() => action),
++      ],
++    );
++    globalState.container = container;
++    await container.read(profilesActionProvider.notifier).addProfilesFromLinks([
++      url,
++      '$url#fragment',
++    ]);
++    expect(container.read(profilesProvider), hasLength(1));
++    expect(action.downloads, 1);
++  });
++
++  testWidgets('Xray-only import can explicitly convert nodes to Network', (
++    tester,
++  ) async {
++    final core = _MockCoreHandlerInterface();
++    when(
++      () => core.decodeShareLinks([_ConvertibleImportAction.xray]),
++    ).thenAnswer(
++      (_) async => [
++        [
++          {
++            'name': 'Node',
++            'type': 'vless',
++            'server': 'node.example',
++            'port': 443,
++            'uuid': '00000000-0000-4000-8000-000000000001',
++          },
++        ],
++      ],
++    );
++    when(() => core.validateConfig(any())).thenAnswer((_) async => '');
++    container.dispose();
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
++        profilesActionProvider.overrideWith(_ConvertibleImportAction.new),
++      ],
++    );
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: MaterialApp(
++          navigatorKey: globalState.navigatorKey,
++          localizationsDelegates: const [
++            AppLocalizations.delegate,
++            fm.DefaultMaterialLocalizations.delegate,
++            fm.DefaultWidgetsLocalizations.delegate,
++          ],
++          home: const StatusManager(child: Scaffold(body: SizedBox())),
++        ),
++      ),
++    );
++    await tester.runAsync(() async {
++      unawaited(
++        container
++            .read(profilesActionProvider.notifier)
++            .addProfileFromLink('https://sub.example.com/xray-only'),
++      );
++      await Future<void>.delayed(const Duration(milliseconds: 100));
++    });
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.textContaining('Convert server nodes only'), findsOneWidget);
++    await tester.tap(find.text('Portal network'));
++    await tester.tap(find.text('Import').last);
++    await tester.pump(const Duration(milliseconds: 350));
++    for (
++      var attempt = 0;
++      attempt < 10 && container.read(profilesProvider).isEmpty;
++      attempt++
++    ) {
++      await tester.runAsync(
++        () => Future<void>.delayed(const Duration(milliseconds: 30)),
++      );
++      await tester.pump(const Duration(seconds: 1));
++    }
++    final profile = container.read(profilesProvider).single;
++    expect(profile.convertXrayToNetwork, isTrue);
++    await tester.pump();
++    final slots = container.read(portalProfileSlotsProvider);
++    expect(slots.networkProfileId, profile.id);
++    expect(slots.simpleProfileId, profile.id);
++    await tester.runAsync(() async {
++      expect(
++        await (await profile.file).readAsString(),
++        contains('MATCH,PORTAL'),
++      );
++      expect(await profile.readXrayFormat(), _ConvertibleImportAction.xray);
++    });
++  });
++
++  testWidgets('GUI and deep-link import share a slot and rules choice', (
++    tester,
++  ) async {
++    container.dispose();
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        profilesActionProvider.overrideWith(_ReadyImportAction.new),
++      ],
++    );
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: MaterialApp(
++          navigatorKey: globalState.navigatorKey,
++          localizationsDelegates: const [
++            AppLocalizations.delegate,
++            fm.DefaultMaterialLocalizations.delegate,
++            fm.DefaultWidgetsLocalizations.delegate,
++          ],
++          home: const StatusManager(child: Scaffold(body: SizedBox())),
++        ),
++      ),
++    );
++    late Future<Profile?> pending;
++    await tester.runAsync(() async {
++      pending = container
++          .read(profilesActionProvider.notifier)
++          .addProfileFromLink('https://sub.example.com/mixed');
++      await Future<void>.delayed(const Duration(milliseconds: 100));
++    });
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(find.text('Video'), findsOneWidget);
++    await tester.tap(find.text('Banking'));
++    await tester.tap(find.text('Simple mode'));
++    await tester.tap(find.text('Import').last);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 350));
++    final profile = await tester.runAsync(
++      () => pending.timeout(const Duration(seconds: 2)),
++    );
++    expect(profile?.importedServiceGroups, ['Video']);
++    final slots = container.read(portalProfileSlotsProvider);
++    expect(slots.networkProfileId, profile?.id);
++    expect(slots.simpleProfileId, isNull);
++  });
++
+   group('addProfileFromLink with a share link', () {
+     test('saves a file profile named after the proxy it holds', () async {
+       const link = 'vless://id@hk.example.com:443#HK';
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index 9958bcc9..4129b025 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -2476,6 +2476,46 @@ void main() {
+       },
+     );
+ 
++    test('an imported service subset changes the applied rules, not the source', () async {
++      final profile = Profile.normal(label: 'p').copyWith(
++        importedServiceGroups: ['Video']);
++      final raw = <String, dynamic>{
++        'proxies': [{'name': 'Node', 'type': 'ss', 'server': 'node.example',
++          'port': 443, 'cipher': 'aes-128-gcm', 'password': 'synthetic'}],
++        'proxy-groups': [
++          {'name': 'Main', 'type': 'select', 'proxies': ['Node']},
++          {'name': 'Video', 'type': 'select', 'proxies': ['Main']},
++          {'name': 'Banking', 'type': 'select', 'proxies': ['Main']},
++        ],
++        'rule': ['DOMAIN,video.example,Video',
++          'DOMAIN,bank.example,Banking', 'MATCH,Main'],
++      };
++      final core = _MockCoreHandlerInterface();
++      when(() => core.getConfig(any())).thenAnswer((_) async => raw);
++      String? applied;
++      when(() => core.setupConfig(any())).thenAnswer((_) async {
++        applied = await File(await appPath.configFilePath).readAsString();
++        return '';
++      });
++      final scoped = ProviderContainer(overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        setupStateProvider.overrideWith((_, profileId) =>
++          nullProfileSetupState.copyWith(profileId: profileId)),
++        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
++        patchClashConfigProvider.overrideWithBuild((_, _) => _tunOff),
++        setupActionProvider.overrideWith(SetupAction.new),
++      ]);
++      addTearDown(scoped.dispose);
++      expect(await scoped.read(setupActionProvider.notifier)
++          .applyProfile(force: true), isTrue);
++      verifyNever(() => core.getProfileBase(any()));
++      verify(() => core.getConfig(any())).called(1);
++      expect(applied, contains('DOMAIN,video.example,Video'));
++      expect(applied, isNot(contains('DOMAIN,bank.example,Banking')));
++      expect(raw['rule'], hasLength(3));
++    });
++
+     test(
+       'safe mode writes a closed external controller into the profile',
+       () async {
+diff --git a/test/subscription_formats_test.dart b/test/subscription_formats_test.dart
+index 32397c78..d3f1587a 100644
+--- a/test/subscription_formats_test.dart
++++ b/test/subscription_formats_test.dart
+@@ -1,39 +1,102 @@
+ import 'dart:convert';
+ 
+ import 'package:fl_clash/core/subscription_formats.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
+   test('clash yaml is recognised by its proxies list', () {
+     expect(
+-      detectFormat('proxies:\n  - name: a\n    type: vless\nproxy-groups: []\nrules: []\n'),
++      detectFormat(
++        'proxies:\n  - name: a\n    type: vless\nproxy-groups: []\nrules: []\n',
++      ),
+       SubscriptionFormat.mihomo,
+     );
+   });
+ 
+-  test('only complete VLESS link lists are recognised as the xray format', () {
+-    expect(
+-      detectFormat('vless://uuid@host:443?type=ws#node\n'),
+-      SubscriptionFormat.xray,
++  test(
++    'valid VLESS link lists are recognised, malformed mixed bodies are not',
++    () {
++      expect(
++        detectFormat('vless://uuid@host:443?type=ws#node\n'),
++        SubscriptionFormat.xray,
++      );
++      expect(
++        detectFormat('vless://uuid@host:443?type=ws#node\nvmess://abc\n'),
++        isNull,
++      );
++    },
++  );
++
++  test('mixed share links retain VLESS, VMess and Trojan in Simple', () {
++    final vmess = base64Encode(
++      utf8.encode(
++        jsonEncode({
++          'add': 'vm.example',
++          'port': '443',
++          'id': 'vm-id',
++          'ps': 'VM',
++          'aid': '0',
++          'net': 'ws',
++          'path': '/web',
++          'host': 'front.example',
++          'tls': 'tls',
++        }),
++      ),
+     );
++    final body =
++        'vless://uuid@vl.example:443#VL\n'
++        'vmess://$vmess\n'
++        'trojan://secret@tr.example:443?sni=front.example#TR';
++    expect(detectFormat(body), SubscriptionFormat.xray);
++    final servers = parseXraySubscription(body);
++    expect(servers.map((server) => server.name), ['VL', 'VM', 'TR']);
++    expect(servers.map((server) => server.protocol), [
++      'vless',
++      'vmess',
++      'trojan',
++    ]);
++    expect(xrayHealth(body).serverCount, 3);
+     expect(
+-      detectFormat('vless://uuid@host:443?type=ws#node\nvmess://abc\n'),
+-      isNull,
++      (servers[1].config['outbounds'] as List)
++          .first['streamSettings']['wsSettings']['path'],
++      '/web',
+     );
+   });
+ 
++  test('equal names in a mixed list keep their own endpoints', () {
++    const body = 'vless://uuid@first.example:443#Same\n'
++        'trojan://secret@second.example:443#Same';
++    final servers = parseXraySubscription(body);
++    expect(servers.map((server) => server.name), ['Same', 'Same (2)']);
++    expect(servers.map((server) => server.address),
++        ['first.example', 'second.example']);
++  });
++
++  test('mixed conversion refuses an unconverted trailing protocol', () {
++    const body =
++        'vless://uuid@vl.example:443#VL\n'
++        'hysteria2://secret@hy.example:443#HY';
++    expect(detectFormat(body), isNull);
++    expect(parseXraySubscription(body), isEmpty);
++  });
++
+   test('base64 share links are decoded before deciding', () {
+     const inner = 'vless://uuid@host:443?type=ws#node\n';
+     final encoded = base64Encode(utf8.encode(inner));
+     expect(detectFormat(encoded), SubscriptionFormat.xray);
+   });
+ 
+-  test('an error page is not a subscription, however green the light would look', () {
+-    expect(detectFormat('Подписка временно недоступна'), isNull);
+-    expect(detectFormat('<html><body>502 Bad Gateway</body></html>'), isNull);
+-    expect(detectFormat('{"error":"not found"}'), isNull);
+-    expect(detectFormat(''), isNull);
+-  });
++  test(
++    'an error page is not a subscription, however green the light would look',
++    () {
++      expect(detectFormat('Подписка временно недоступна'), isNull);
++      expect(detectFormat('<html><body>502 Bad Gateway</body></html>'), isNull);
++      expect(detectFormat('{"error":"not found"}'), isNull);
++      expect(detectFormat(''), isNull);
++    },
++  );
+ 
+   test('a port-only clash config still counts as the engine format', () {
+     expect(detectFormat('port: 7890\nmode: rule\n'), SubscriptionFormat.mihomo);
+@@ -58,11 +121,20 @@ void main() {
+         '"outbounds":[{"tag":"node","protocol":"vless","settings":{}}]}]';
+     expect(isClientConfig(config), isTrue);
+     expect(isClientConfig('vless://u@a:443#x'), isFalse);
+-    expect(isClientConfig('proxies:\n  - name: a\n    type: socks5\n'), isFalse);
++    expect(
++      isClientConfig('proxies:\n  - name: a\n    type: socks5\n'),
++      isFalse,
++    );
+   });
+ 
+   test('each format asks with its own user-agent', () {
+-    expect(subscriptionUserAgents[SubscriptionFormat.mihomo], contains('mihomo'));
+-    expect(subscriptionUserAgents[SubscriptionFormat.xray], isNot(contains('mihomo')));
++    expect(
++      subscriptionUserAgents[SubscriptionFormat.mihomo],
++      contains('mihomo'),
++    );
++    expect(
++      subscriptionUserAgents[SubscriptionFormat.xray],
++      isNot(contains('mihomo')),
++    );
+   });
+ }
+diff --git a/test/views/profiles/import_choices_test.dart b/test/views/profiles/import_choices_test.dart
+new file mode 100644
+index 00000000..809a14ed
+--- /dev/null
++++ b/test/views/profiles/import_choices_test.dart
+@@ -0,0 +1,47 @@
++import 'package:fl_clash/views/profiles/import_choices.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++
++void main() {
++  testWidgets('ambiguous import asks for a slot and service rules', (
++    tester,
++  ) async {
++    SubscriptionImportChoice? result;
++    await tester.pumpWidget(
++      MaterialApp(
++        localizationsDelegates: const [
++          AppLocalizations.delegate,
++          DefaultMaterialLocalizations.delegate,
++          DefaultWidgetsLocalizations.delegate,
++        ],
++        home: Scaffold(
++          body: Builder(
++            builder: (context) => TextButton(
++              onPressed: () async {
++                result = await showSubscriptionImportDialog(
++                  context,
++                  networkAvailable: true,
++                  simpleAvailable: true,
++                  services: const ['Video', 'Banking'],
++                );
++              },
++              child: const Text('Open'),
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.tap(find.text('Open'));
++    await tester.pumpAndSettle();
++    expect(find.text('Video'), findsOneWidget);
++    expect(find.text('Banking'), findsOneWidget);
++    await tester.tap(find.text('Banking'));
++    await tester.tap(find.text('Simple mode'));
++    await tester.tap(find.text('Import').last);
++    await tester.pumpAndSettle();
++    expect(result?.network, isTrue);
++    expect(result?.simple, isFalse);
++    expect(result?.services, ['Video']);
++  });
++}
+diff --git a/test/views/add_profile_view_test.dart b/test/views/add_profile_view_test.dart
+index 11094ed0..54d659e3 100644
+--- a/test/views/add_profile_view_test.dart
++++ b/test/views/add_profile_view_test.dart
+@@ -23,6 +23,7 @@ class _RecordingProfilesAction extends ProfilesAction {
+     String? label,
+     String ageSecretKey = '',
+     bool sendDeviceHeaders = true,
++    bool navigateToProfiles = true,
+   }) async {
+     singles.add(link);
+     ageSecretKeys.add(ageSecretKey);
