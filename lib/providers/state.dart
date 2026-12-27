@@ -16,7 +16,7 @@ import 'package:fl_clash/core/power_status.dart';
 import 'package:fl_clash/core/delay_trail.dart';
 import 'package:fl_clash/core/subscription_refresh_failures.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
-    show engineDelayProvider, tcpDelayProvider;
+    show engineDelayProvider, tcpDelayProvider, engineFormatProblem;
 import 'package:fl_clash/features/proxy_chains/proxy_chains.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/ui.dart';

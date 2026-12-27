@@ -23,6 +23,52 @@ Profile _profile(int id) => Profile(
 
 void main() {
   testWidgets(
+    'cold Network list shows saved rows before the second format check resolves',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([_profile(1)])),
+          engineFormatStatusProvider.overrideWith((ref) async {
+            await Future<void>.delayed(const Duration(seconds: 10));
+            return (status: EngineFormatStatus.ok, reason: '');
+          }),
+          profilePortalRowsProvider.overrideWith(
+            (ref) async => const [
+              PortalRow(name: 'Cached Network node', type: 'vless'),
+            ],
+          ),
+          xrayServersProvider.overrideWith((ref) async => const []),
+          profilePortalGroupsProvider.overrideWith((ref) async => const []),
+          portalNoteIndexProvider.overrideWith(
+            (ref) async => const PortalNoteIndex.empty(),
+          ),
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
+        ],
+      );
+      globalState.container = container;
+      container.listen(currentProfileIdProvider, (_, _) {});
+      container.read(currentProfileIdProvider.notifier).value = 1;
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: Scaffold(body: PortalServerList(showFilterStrip: false)),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Cached Network node'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
     'a different subscription never inherits the previous engine rows',
     (tester) async {
       final container = ProviderContainer(
