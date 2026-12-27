@@ -42,6 +42,14 @@ class SystemProxyQueue {
   bool _closed = false;
   bool _applied = false;
   bool? _leftByLastRun;
+  int _epoch = 0;
+  int _settled = -1;
+  int? _port;
+
+  /// Native acknowledgement for the latest request only. Zero means no
+  /// Portal-owned proxy; null means pending or a failed platform call.
+  int? get confirmedPort => _settled == _epoch ? _port : null;
+  int get epoch => _epoch;
 
   SystemProxyQueue(this._proxy, this._ownership);
 
@@ -54,7 +62,9 @@ class SystemProxyQueue {
         _applied = true;
         _leftByLastRun = false;
         await _record(true);
-        if (!await _proxy.startProxy(state.port, state.bassDomain)) {
+        if (await _proxy.startProxy(state.port, state.bassDomain)) {
+          _port = state.port;
+        } else {
           _logFailure();
         }
       } else {
@@ -74,6 +84,7 @@ class SystemProxyQueue {
         _logFailure();
         return;
       }
+      _port = 0;
       _applied = false;
       await _record(false);
       return;
@@ -86,6 +97,7 @@ class SystemProxyQueue {
       _leftByLastRun = false;
       await _record(false);
     }
+    _port = 0;
   }
 
   /// Saved on every start, so one that failed is tried again by the next.
@@ -106,7 +118,12 @@ class SystemProxyQueue {
   }
 
   Future<void> _enqueue(Future<void> Function() task) {
-    return _tail = _tail.then((_) => task()).catchError((Object error) {
+    final request = ++_epoch;
+    return _tail = _tail.then((_) async {
+      _port = null;
+      await task();
+      _settled = request;
+    }).catchError((Object error) {
       commonPrint.log(
         'update system proxy failed: $error',
         logLevel: LogLevel.warning,

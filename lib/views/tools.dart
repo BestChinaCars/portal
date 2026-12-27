@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_clash/agent/access.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -68,6 +69,17 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         if (!system.isTV) const _TutorialItem(),
         const _DisclaimerItem(),
         if (enableDeveloperMode) const _DeveloperItem(),
+        if (const bool.fromEnvironment('PORTAL_AGENT_API') &&
+            enableDeveloperMode &&
+            system.isDesktop)
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.cpu),
+            title: Text(context.appLocalizations.agentAccess),
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AgentAccess(),
+            ),
+          ),
         const _InfoItem(),
       ],
     );

@@ -538,3 +538,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 338 (pipeline-only)
 
 - Requirement: R-MAIN-099. PATCH 337 -> 338; VERSION 0.8.03; Android versionCode 2026127338.
+
+## PA-01–07 — desktop agent preview (feature branch only)
+
+- Add opt-in Portal-owned Dart dispatcher, desktop adapters, consent UI and packaged `tool/portal_agent` loopback gateway + stdio client. See [contract, constraints and tests](../../docs/PORTAL_AGENT_API.md).
+- Check `test/agent_*_test.dart` and helper tests with `PORTAL_AGENT_INTEGRATION=1`. Keep installed desktop acceptance separate from fixture and cross-build evidence.
+- Disable with a clean build omitting `PORTAL_AGENT_API`; revert the feature commit for source rollback. No release driver, patch number or version change.

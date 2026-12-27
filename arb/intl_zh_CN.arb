@@ -1,4 +1,11 @@
 {
+  "agentAccess": "智能体访问",
+  "agentEnable": "在此设备上配对",
+  "agentPairHint": "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+  "agentConsent": "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
+  "agentImpact": "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
+  "agentStopped": "智能体访问已停止。请检查 portalctl 和端口 19444。",
+  "agentStop": "停止智能体访问",
   "rule": "规则",
   "rules": "门户网络",
   "global": "简单门户",

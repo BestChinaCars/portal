@@ -504,6 +504,8 @@ class _Build {
   }
 
   List<String> flutterBuildArgs({String? androidArch}) => [
+    if (includeAgent(platform, Platform.environment))
+      '--dart-define=PORTAL_AGENT_API=true',
     for (final arg in createFlutterBuildArgs(
       platform: platform,
       verbose: verbose,
@@ -700,6 +702,7 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
   // there. PORTAL_XRAY_BIN points at a build of it. Packaging stops when the core is missing
   // or built for another architecture; at runtime a missing core is still reported, not fatal.
   _stageDesktopXray(build, app);
+  await _stageAgent(build, p.join(app, 'Contents', 'MacOS'));
   if (identity.isNotEmpty) {
     await _signMacosApp(build, app, identity);
   } else {
@@ -1025,6 +1028,51 @@ void stageXrayCore({
   stdout.writeln('xray: staged ${p.basename(source)} as $name ($target)');
 }
 
+// Separate preview build gate. Never silently package an old gateway left by
+// an incremental build when producing an ordinary release.
+bool includeAgent(String platform, Map<String, String> env) =>
+    const {'macos', 'linux', 'windows'}.contains(platform) &&
+    env['PORTAL_AGENT_API'] == '1';
+
+Future<void> _stageAgent(_Build build, String directory) => stagePortalAgent(
+  build.rootDir,
+  build.platform,
+  build.arch,
+  directory,
+  includeAgent(build.platform, Platform.environment),
+);
+
+Future<void> stagePortalAgent(
+  String root,
+  String platform,
+  String arch,
+  String directory,
+  bool enabled,
+) async {
+  final name = platform == 'windows' ? 'portalctl.exe' : 'portalctl';
+  final target = File(p.join(directory, name)).absolute;
+  if (!enabled) {
+    if (target.existsSync()) {
+      throw StateError('Stale $name in desktop bundle. Use a clean build.');
+    }
+    return;
+  }
+  final cpu = xrayTargetArch(arch);
+  final result = await Process.run(
+    'go',
+    ['build', '-mod=readonly', '-trimpath', '-o', target.path, '.'],
+    workingDirectory: p.join(root, 'tool', 'portal_agent'),
+    environment: {
+      'CGO_ENABLED': '0',
+      'GOOS': platform == 'macos' ? 'darwin' : platform,
+      'GOARCH': cpu == 'x64' ? 'amd64' : cpu,
+    },
+  );
+  if (result.exitCode != 0 || !target.existsSync()) {
+    throw StateError('portalctl build failed: ${result.stderr}');
+  }
+}
+
 /// Puts the Xray binary into a bundle directory under the name that platform
 /// uses.
 void _stageDesktopXrayBinary(_Build build, String directory, String name) {
@@ -1142,6 +1190,7 @@ Future<void> _packageWindows(
     'Release',
   );
   _stageDesktopXrayBinary(build, built, 'xray.exe');
+  await _stageAgent(build, built);
   var bundle = built;
   if (identity.pre) {
     requireChannelMarker(p.join(built, '$_appName.exe'), utf16le('clashx.pre'));
@@ -1328,6 +1377,7 @@ Future<void> _packageLinux(
     );
   }
   _stageDesktopXrayBinary(build, bundle, 'xray');
+  await _stageAgent(build, bundle);
   if (targets.contains('deb')) await _packageDeb(build, bundle, identity);
   if (targets.contains('rpm')) await _packageRpm(build, bundle, identity);
   if (targets.contains('appimage')) {

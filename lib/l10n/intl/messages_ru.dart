@@ -422,6 +422,23 @@ class MessageLookup extends MessageLookupByLibrary {
     "ageSecretKeyRequiredTip": MessageLookupByLibrary.simpleMessage(
       "Подписка зашифрована с помощью age, для расшифровки нужен секретный ключ age",
     ),
+    "agentAccess": MessageLookupByLibrary.simpleMessage("Доступ агента"),
+    "agentConsent": MessageLookupByLibrary.simpleMessage(
+      "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage(
+      "Подключить на этом устройстве",
+    ),
+    "agentImpact": MessageLookupByLibrary.simpleMessage(
+      "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "Только пока открыто это окно. Введите PIN в portalctl, не в чате.",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("Отключить агента"),
+    "agentStopped": MessageLookupByLibrary.simpleMessage(
+      "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
+    ),
     "agree": MessageLookupByLibrary.simpleMessage("Я согласен"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(
       "Все используемые прокси",

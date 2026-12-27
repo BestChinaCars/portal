@@ -360,6 +360,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "ageSecretKeyRequiredTip": MessageLookupByLibrary.simpleMessage(
       "このプロファイルは age で暗号化されており、復号には age 秘密鍵が必要です",
     ),
+    "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
+    "agentConsent": MessageLookupByLibrary.simpleMessage(
+      "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("この端末でペアリング"),
+    "agentImpact": MessageLookupByLibrary.simpleMessage(
+      "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("エージェントのアクセスを停止"),
+    "agentStopped": MessageLookupByLibrary.simpleMessage(
+      "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
+    ),
     "agree": MessageLookupByLibrary.simpleMessage("同意する"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(
       "参照されているすべてのプロキシ",

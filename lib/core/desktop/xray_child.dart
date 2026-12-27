@@ -27,6 +27,10 @@ class DesktopXrayChild {
   static num _lastUp = 0;
   static num _lastDown = 0;
   static bool _hasBaseline = false;
+  static int _incarnation = 0;
+  static int get incarnation => _incarnation;
+  static DateTime? _sampledAt;
+  static DateTime? get sampledAt => running && _hasBaseline ? _sampledAt : null;
   static final _sampleClock = Stopwatch();
 
   /// The loopback port the child listens on, null while it is not running.
@@ -132,6 +136,7 @@ class DesktopXrayChild {
       workingDirectory: binary.parent.path,
       environment: _assetEnvironment(binary),
     );
+    _incarnation++;
     _process = process;
     _port = freePort;
     _apiPort = apiPort;
@@ -230,13 +235,18 @@ class DesktopXrayChild {
   /// previous read is the per-second speed the tray and dashboard show. Returns null when the
   /// child is not running or the Stats API is unreachable.
   static Future<Traffic?> readTraffic() async {
+    final incarnation = _incarnation;
     final apiPort = _apiPort;
     if (apiPort == null) return null;
     final binary = await _binaryPath();
     if (binary == null) return null;
     final uplink = await _queryStat(binary, apiPort, 'uplink');
     final downlink = await _queryStat(binary, apiPort, 'downlink');
-    if (apiPort != _apiPort || uplink == null || downlink == null) return null;
+    if (incarnation != _incarnation || apiPort != _apiPort ||
+        uplink == null || downlink == null) {
+      return null;
+    }
+    _sampledAt = DateTime.now().toUtc();
     if (!_hasBaseline) {
       _lastUp = uplink;
       _lastDown = downlink;

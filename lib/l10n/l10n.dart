@@ -55,6 +55,76 @@ class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
+  /// `Agent access`
+  String get agentAccess {
+    return Intl.message(
+      'Agent access',
+      name: 'agentAccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pair on this device`
+  String get agentEnable {
+    return Intl.message(
+      'Pair on this device',
+      name: 'agentEnable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Only while this window is open. Enter the PIN in portalctl, never in chat.`
+  String get agentPairHint {
+    return Intl.message(
+      'Only while this window is open. Enter the PIN in portalctl, never in chat.',
+      name: 'agentPairHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check the client fingerprint. Grant only the permissions you need for 30 minutes.`
+  String get agentConsent {
+    return Intl.message(
+      'Check the client fingerprint. Grant only the permissions you need for 30 minutes.',
+      name: 'agentConsent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?`
+  String get agentImpact {
+    return Intl.message(
+      'Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?',
+      name: 'agentImpact',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Agent access stopped. Check portalctl and port 19444.`
+  String get agentStopped {
+    return Intl.message(
+      'Agent access stopped. Check portalctl and port 19444.',
+      name: 'agentStopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop agent access`
+  String get agentStop {
+    return Intl.message(
+      'Stop agent access',
+      name: 'agentStop',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Rule`
   String get rule {
     return Intl.message('Rule', name: 'rule', desc: '', args: []);

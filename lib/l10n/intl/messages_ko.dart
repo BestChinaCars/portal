@@ -361,6 +361,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "ageSecretKeyRequiredTip": MessageLookupByLibrary.simpleMessage(
       "이 프로필은 age로 암호화되어 있어 복호화하려면 age 비밀 키가 필요합니다",
     ),
+    "agentAccess": MessageLookupByLibrary.simpleMessage("에이전트 접근"),
+    "agentConsent": MessageLookupByLibrary.simpleMessage(
+      "클라이언트 지문을 확인하세요. 필요한 권한만 30분 동안 허용하세요.",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("이 기기에서 페어링"),
+    "agentImpact": MessageLookupByLibrary.simpleMessage(
+      "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "이 창이 열려 있는 동안만 사용됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("에이전트 접근 중지"),
+    "agentStopped": MessageLookupByLibrary.simpleMessage(
+      "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
+    ),
     "agree": MessageLookupByLibrary.simpleMessage("동의합니다"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage("참조된 모든 프록시"),
     "allReferencedProxyProviders": MessageLookupByLibrary.simpleMessage(
