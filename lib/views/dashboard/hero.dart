@@ -91,7 +91,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   final _connectionsKey = GlobalKey();
   final _subscriptionsKey = GlobalKey();
   final _circuitKey = GlobalKey();
+  final _heroAreaKey = GlobalKey();
   final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
+  bool _showScrollToggle = false;
 
   /// Guards against the tour being pushed twice when the profile list and the first frame
   /// both qualify in the same launch.
@@ -107,6 +109,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // The lock changes what the list does, so the page has to be built again when the tour opens
     // or closes: a physics argument is read at build time and nowhere else.
     tourScrollLocked.addListener(_onLockChanged);
+    heroScroll.addListener(_onHeroScroll);
     // The tour runs once, on the first screen a person can act on: a subscription is loaded
     // and there is something to point at. It is drawn after the frame, because it measures
     // the widgets underneath and they have to be laid out first.
@@ -180,6 +183,16 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     }());
   }
 
+  void _onHeroScroll() {
+    if (!mounted || !heroScroll.hasClients) return;
+    final box = _heroAreaKey.currentContext?.findRenderObject();
+    final show = box is RenderBox &&
+        box.hasSize &&
+        heroScroll.offset >=
+            box.size.height - MediaQuery.paddingOf(context).top - 180;
+    if (_showScrollToggle != show) setState(() => _showScrollToggle = show);
+  }
+
   void _onLockChanged() {
     // The overlay clears the lock while it is unmounting. Defer the rebuild:
     // its listeners run while Flutter has the widget tree locked.
@@ -214,6 +227,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   @override
   void dispose() {
     _gatewayFocusNode.dispose();
+    heroScroll.removeListener(_onHeroScroll);
     tourScrollLocked.removeListener(_onLockChanged);
     _probe.unwatch(routedOutbound);
     super.dispose();
@@ -489,31 +503,30 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       );
     }
 
-    Widget buildControls(double gateWidth) => Column(
+    Widget buildControls(double gateWidth, {required bool withMode}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         gateway(gateWidth),
         const SizedBox(height: 12),
         PortalPlanCard(key: portalPlanCardKey),
         const SizedBox(height: _gap),
-        if (system.isTV)
-          Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onKeyEvent: (_, event) {
-              if (event is! KeyDownEvent ||
-                  event.logicalKey != LogicalKeyboardKey.arrowUp) {
-                return KeyEventResult.ignored;
-              }
-              // The narrow mode controls sit left of the centred gateway;
-              // default vertical traversal jumps over it to the header.
-              _gatewayFocusNode.requestFocus();
-              return KeyEventResult.handled;
-            },
-            child: const PortalModeSwitch(),
-          )
-        else
-          const PortalModeSwitch(),
+        if (withMode)
+          if (system.isTV)
+            Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, event) {
+                if (event is! KeyDownEvent ||
+                    event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                  return KeyEventResult.ignored;
+                }
+                _gatewayFocusNode.requestFocus();
+                return KeyEventResult.handled;
+              },
+              child: const PortalModeSwitch(),
+            )
+          else
+            const PortalModeSwitch(),
       ],
     );
     final physics = tourScrollLocked.value
@@ -524,7 +537,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // mounted by the page shell above DashboardView.
     // The overlay spans the body; each card connects to the nearest screen
     // border, never to the header controls.
-    return PortalDirectBusOverlay(
+    final page = PortalDirectBusOverlay(
       settingsKey: _settingsKey,
       appsKey: _appsKey,
       connectionsKey: _connectionsKey,
@@ -562,12 +575,12 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               getProfilesColumns(width, spacing: 16, minItemWidth: 320) > 1;
           final servers = PortalServerList(
             key: tutorialKeys[TutorialTarget.autoPingColumn],
-            showFilterStrip: !wide,
+            showFilterStrip: false,
           );
           final gateWidth = widget.space && networkOn
               ? PortalCircuitLayout.doorwayWidth(width)
               : _gatewaySide;
-          final controls = buildControls(gateWidth);
+          final controls = buildControls(gateWidth, withMode: wide);
           final panel = widget.space
               ? Consumer(
                   child: controls,
@@ -657,7 +670,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                           const SizedBox(height: 8),
                           panel,
                           const SizedBox(height: 4),
-                          const PortalFilterStrip(),
+                          if (mode == Mode.rule) const PortalFilterStrip(),
                           Expanded(
                             child: SingleChildScrollView(
                               controller: heroScroll,
@@ -673,36 +686,188 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               ),
             );
           }
-          // The narrow layout still scrolls as one page, but it must fill the window
-          // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
-          // Header again stays full-bleed for the corner buttons.
-          return SingleChildScrollView(
+          // The hero scrolls away; the controls live in one pinned sliver so
+          // their tutorial keys and filter selection have only one owner.
+          return CustomScrollView(
             controller: heroScroll,
             physics: physics,
-            padding: EdgeInsets.only(top: padding.top, bottom: _gap),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _heroSide),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  key: _heroAreaKey,
+                  padding: EdgeInsets.only(top: padding.top),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 8),
-                      panel,
-                      const SizedBox(height: 4),
-                      servers,
+                      header,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: _heroSide,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [const SizedBox(height: 8), panel],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _StickyPortalControls(
+                  network: mode == Mode.rule,
+                  topInset: MediaQuery.paddingOf(context).top,
+                  textScale: MediaQuery.textScalerOf(context).scale(1),
+                  gatewayFocusNode: _gatewayFocusNode,
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    _heroSide,
+                    4,
+                    _heroSide,
+                    _gap + padding.bottom,
+                  ),
+                  child: servers,
+                ),
+              ),
+            ],
           );
         },
       ),
     );
+    return Stack(
+      children: [
+        page,
+        if (_showScrollToggle &&
+            !tourScrollLocked.value &&
+            getProfilesColumns(
+                  MediaQuery.sizeOf(context).width - padding.horizontal,
+                  spacing: 16,
+                  minItemWidth: 320,
+                ) <=
+                1)
+          Positioned(
+            right: _heroSide,
+            bottom: 16 + MediaQuery.paddingOf(context).bottom,
+            child: const _FloatingPortalToggle(),
+          ),
+      ],
+    );
   }
+}
+
+class _FloatingPortalToggle extends ConsumerWidget {
+  const _FloatingPortalToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = ref.watch(isStartProvider);
+    final colors = Theme.of(context).colorScheme;
+    final glass = LiquidGlassScope.of(context);
+    return FilledButton(
+      key: const ValueKey('portal-scroll-toggle'),
+      onPressed: () => _togglePortal(ref),
+      style:
+          FilledButton.styleFrom(
+            shape: const CircleBorder(),
+            minimumSize: const Size(56, 56),
+            padding: EdgeInsets.zero,
+            backgroundColor: running ? colors.errorContainer : colors.primary,
+            foregroundColor: running
+                ? colors.onErrorContainer
+                : colors.onPrimary,
+          ).merge(
+            glass
+                ? LiquidGlass.buttonStyle(
+                    (_) => LiquidGlassStyle.tinted(
+                      colors,
+                      running ? colors.errorContainer : colors.primary,
+                    ),
+                  )
+                : const ButtonStyle(),
+          ),
+      child: Tooltip(
+        message: running
+            ? context.appLocalizations.closePortal
+            : context.appLocalizations.openPortal,
+        child: const GlyphIcon(AppGlyphs.power, size: 24),
+      ),
+    );
+  }
+}
+
+class _StickyPortalControls extends SliverPersistentHeaderDelegate {
+  const _StickyPortalControls({
+    required this.network,
+    required this.topInset,
+    required this.textScale,
+    required this.gatewayFocusNode,
+  });
+
+  final bool network;
+  final double topInset;
+  final double textScale;
+  final FocusNode gatewayFocusNode;
+
+  @override
+  double get minExtent => maxExtent;
+
+  @override
+  double get maxExtent =>
+      topInset + (network ? 150 : 78) * textScale.clamp(1, 2);
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox.expand(
+      child: Material(
+        color: colors.surface,
+        elevation: overlapsContent ? 3 : 0,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (system.isTV)
+                Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, event) {
+                    if (event is! KeyDownEvent ||
+                        event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                      return KeyEventResult.ignored;
+                    }
+                    gatewayFocusNode.requestFocus();
+                    return KeyEventResult.handled;
+                  },
+                  child: const PortalModeSwitch(),
+                )
+              else
+                const PortalModeSwitch(),
+              if (network)
+                if (system.isTV)
+                  const Expanded(child: SingleChildScrollView(child: PortalFilterStrip()))
+                else
+                  const PortalFilterStrip(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyPortalControls oldDelegate) =>
+      network != oldDelegate.network ||
+      topInset != oldDelegate.topInset ||
+      textScale != oldDelegate.textScale;
 }
 
 class _EmptyHero extends StatelessWidget {
