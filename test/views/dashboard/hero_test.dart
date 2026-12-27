@@ -23,6 +23,7 @@ import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:fl_clash/ui/liquid_glass.dart';
 import 'package:fl_clash/ui/loading.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/profiles/add.dart';
@@ -1943,7 +1944,7 @@ void main() {
   }
 
   testWidgets(
-    'scroll toggle shows live session time and traffic only while connected',
+    'scroll toggle is just the gateway symbol with a compact connected clock',
     (tester) async {
       final fab = await pumpScrollToggle(tester);
       container.read(runTimeProvider.notifier).value = 3723000;
@@ -1966,45 +1967,35 @@ void main() {
         tester.getSemantics(fab).value,
         'In the portal, 01:02:03, Download ${2048.traffic.show}, Upload ${1024.traffic.show}',
       );
-      expect(inside('01:02:03'), findsOneWidget);
-      expect(inside('↓ ${2048.traffic.show}'), findsOneWidget);
-      expect(inside('↑ ${1024.traffic.show}'), findsOneWidget);
-      container.read(runTimeProvider.notifier).value = 3724000;
+      expect(tester.getSize(fab), const Size.square(48));
+      final text = find.descendant(of: fab, matching: find.byType(Text));
+      expect(text, findsOneWidget);
+      expect(inside('01:02'), findsOneWidget);
+      expect(
+        find.descendant(of: fab, matching: find.byType(Tooltip)),
+        findsNothing,
+      );
+      container.read(runTimeProvider.notifier).value = 3784000;
       container.read(totalTrafficProvider.notifier).value = const Traffic(
         down: 3072,
         up: 1024,
       );
       await tester.pump();
-      expect(inside('01:02:04'), findsOneWidget);
-      expect(inside('↓ ${3072.traffic.show}'), findsOneWidget);
-      final connectedSize = tester.getSize(fab);
-      container.read(totalTrafficProvider.notifier).value = const Traffic(
-        down: 987654321,
-        up: 123456789,
-      );
-      await tester.pump();
+      expect(inside('01:03'), findsOneWidget);
       expect(
-        tester.getSize(fab),
-        connectedSize,
-        reason: 'byte counts must not move the target',
+        tester.getSemantics(fab).value,
+        contains('Download ${3072.traffic.show}'),
       );
       await tester.tap(fab);
       await tester.pump();
       expect(tester.getSemantics(fab).label, 'Open portal');
       expect(tester.getSemantics(fab).value, 'Portal is off');
-      expect(inside('Open portal'), findsOneWidget);
+      expect(text, findsNothing);
       expect(
-        find.descendant(
-          of: fab,
-          matching: find.image(
-            const AssetImage('assets/images/portal_glyph.png'),
-          ),
-        ),
+        find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.power)),
         findsOneWidget,
       );
-      expect(inside('01:02:04'), findsNothing);
-      expect(inside('↑ ${123456789.traffic.show}'), findsNothing);
-      expect(tester.getSize(fab).shortestSide, greaterThanOrEqualTo(48));
+      expect(tester.getSize(fab), const Size.square(48));
       heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
       await tester.pump();
       expect(
@@ -2035,23 +2026,41 @@ void main() {
       }
 
       await publish('Starting');
-      expect(spinner, findsOneWidget);
+      expect(spinner, findsNothing);
+      expect(
+        find.descendant(of: fab, matching: find.byType(Text)),
+        findsNothing,
+      );
       expect(tester.getSemantics(fab).value, 'Connecting…');
       expect(
-        find.descendant(of: fab, matching: find.text('00:00:00')),
-        findsNothing,
+        find.descendant(
+          of: fab,
+          matching: find.byKey(const ValueKey(PortalPowerPhase.starting)),
+        ),
+        findsOneWidget,
       );
       container.read(runTimeProvider.notifier).value = null;
       await tester.pump();
       await publish('Stopping');
-      expect(spinner, findsOneWidget);
+      expect(spinner, findsNothing);
+      expect(
+        find.descendant(of: fab, matching: find.byType(Text)),
+        findsNothing,
+      );
       expect(tester.getSemantics(fab).value, 'Disconnecting…');
+      expect(
+        find.descendant(
+          of: fab,
+          matching: find.byKey(const ValueKey(PortalPowerPhase.stopping)),
+        ),
+        findsOneWidget,
+      );
       await publish('Failed');
       expect(spinner, findsNothing);
       expect(tester.getSemantics(fab).value, 'Portal not responding');
       expect(tester.getSemantics(fab).label, 'Open portal');
       expect(
-        find.descendant(of: fab, matching: find.text('Retry')),
+        find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.warning)),
         findsOneWidget,
       );
       await tester.tap(fab);
@@ -2079,6 +2088,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.getSemantics(fab).value, 'Подключение…');
+    expect(
+      find.descendant(
+        of: fab,
+        matching: find.byKey(const ValueKey(PortalPowerPhase.starting)),
+      ),
+      findsNothing,
+    );
     expect(
       find.descendant(of: fab, matching: find.byType(CommonCircleLoading)),
       findsNothing,
@@ -2116,11 +2132,67 @@ void main() {
   ) async {
     final fab = await pumpScrollToggle(tester, suspended: true);
     expect(tester.getSemantics(fab).value, 'Suspended…');
-    expect(tester.getSemantics(fab).label, 'Close portal');
     expect(
-      find.descendant(of: fab, matching: find.text('00:00:00')),
-      findsNothing,
+      find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.wifiOff)),
+      findsOneWidget,
     );
+    expect(tester.getSemantics(fab).label, 'Close portal');
+    expect(find.descendant(of: fab, matching: find.byType(Text)), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('scroll toggle charges from the feet to a glowing white lintel', (
+    tester,
+  ) async {
+    const tilt = MethodChannel('io.portal.xfc/space_tilt');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(tilt, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(tilt, null));
+    final previous = portalRuntime.status.value;
+    addTearDown(() => portalRuntime.status.value = previous);
+    final fab = await pumpScrollToggle(tester);
+    final symbol = find.byKey(const ValueKey('portal-scroll-symbol'));
+    // Sample the frame, doorway and the *outside* of the frame, not the
+    // foreground glyph (font-dependent) or an unrelated dashboard glow.
+    Future<({int foot, int top, int red, int halo})> sample() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(symbol);
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        try {
+          final data = (await image.toByteData())!;
+          int channel(int x, int y, int c) =>
+              data.getUint8(4 * (2 * y * image.width + 2 * x) + c);
+          return (
+            foot: channel(8, 40, 0),
+            top: channel(24, 7, 0),
+            red: channel(24, 11, 0) - channel(24, 11, 2),
+            halo: channel(3, 7, 2),
+          );
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    final on = await sample();
+    expect(on.top, greaterThan(230));
+    await tester.tap(fab);
+    await tester.pump();
+    final off = await sample();
+    expect(off.top, lessThan(70));
+    expect(off.red, greaterThan(100));
+    portalRuntime.status.value = const PortalRuntimeStatus(
+      generation: 2,
+      phase: 'Starting',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 550));
+    final charging = await sample();
+    expect(charging.foot, greaterThan(charging.top + 100));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect((await sample()).top, greaterThan(charging.top));
+    expect(on.halo, greaterThan(off.halo + 20));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 500));
   });

@@ -59,7 +59,7 @@ final portalHeroProbe = PortalHeroProbe();
 const heroMaxWidth = 520.0;
 
 const _gap = 12.0;
-const _scrollToggleHeight = 56.0;
+const _scrollToggleHeight = 48.0;
 const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
 
 /// Horizontal inset of the dashboard body. The header is exempt: its corner
@@ -770,146 +770,256 @@ class _FloatingPortalToggle extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final strings = context.appLocalizations;
-    final colors = Theme.of(context).colorScheme;
     final running = ref.watch(isStartProvider);
-    final action = running ? strings.closePortal : strings.openPortal;
     final phase = ref.watch(portalPowerPhaseProvider);
-    final connected = phase == PortalPowerPhase.connected;
-    final busy =
-        phase == PortalPowerPhase.starting ||
-        phase == PortalPowerPhase.stopping;
-    final glass = LiquidGlassScope.of(context);
-    final accent = switch (phase) {
-      PortalPowerPhase.connected => colors.primary,
-      PortalPowerPhase.starting || PortalPowerPhase.stopping => colors.tertiary,
-      PortalPowerPhase.suspended => colors.onSurfaceVariant,
-      _ => colors.error,
-    };
-    final surface = colors.surfaceContainerHigh;
-    final title = AppTextStyle.subheadline
-        .of(context, emphasized: true)
-        .copyWith(color: colors.onSurface);
-    final caption = AppTextStyle.caption1
-        .of(context)
-        .copyWith(color: colors.onSurfaceVariant);
+    String? clock;
     final String status;
-    final Widget details;
-    if (busy) {
-      status = phase == PortalPowerPhase.starting
-          ? strings.connecting
-          : strings.portalDisconnecting;
-      details = Text(status, style: title);
-    } else if (phase == PortalPowerPhase.failed) {
-      status = strings.portalNotResponding;
-      details = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(status, style: title.copyWith(color: colors.error)),
-          Text(running ? action : strings.retry, style: caption),
-        ],
-      );
-    } else if (phase == PortalPowerPhase.suspended) {
-      status = strings.suspended;
-      details = Text(status, style: title);
-    } else if (connected) {
-      // Same session clock and counters as the large gateway. Neither a
-      // second timer nor a traffic poller belongs to this scroll overlay.
+    if (phase == PortalPowerPhase.connected) {
+      // Leave both counters and full precision available to screen readers.
       final time = getTimeText(ref.watch(runTimeProvider));
+      clock = time.substring(0, time.lastIndexOf(':'));
       final total = ref.watch(totalTrafficProvider);
-      final down = total.down.traffic.show;
-      final up = total.up.traffic.show;
       status =
           '${strings.inPortal}, $time, '
-          '${strings.download} $down, ${strings.upload} $up';
-      details = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            time,
-            style: title.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('↓ $down', style: caption),
-              const SizedBox(width: 8),
-              Text('↑ $up', style: caption),
-            ],
-          ),
-        ],
-      );
+          '${strings.download} ${total.down.traffic.show}, '
+          '${strings.upload} ${total.up.traffic.show}';
     } else {
-      status = strings.portalOff;
-      details = Text(action, style: title);
+      status = switch (phase) {
+        PortalPowerPhase.starting => strings.connecting,
+        PortalPowerPhase.stopping => strings.portalDisconnecting,
+        PortalPowerPhase.failed => strings.portalNotResponding,
+        PortalPowerPhase.suspended => strings.suspended,
+        _ => strings.portalOff,
+      };
     }
-    return FilledButton(
+    return TextButton(
       key: const ValueKey('portal-scroll-toggle'),
       onPressed: () => _togglePortal(ref),
-      style:
-          FilledButton.styleFrom(
-            shape: AppShape.lg,
-            side: BorderSide(color: connected ? accent : colors.outline),
-            minimumSize: const Size(56, _scrollToggleHeight),
-            maximumSize: const Size(208, _scrollToggleHeight),
-            padding: const EdgeInsets.only(left: 6, right: 14),
-            foregroundColor: colors.onSurface,
-            backgroundColor: glass ? null : surface,
-          ).merge(
-            glass
-                ? LiquidGlass.buttonStyle(
-                    (_) => LiquidGlassStyle.tinted(colors, surface),
-                  )
-                : const ButtonStyle(),
-          ),
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        shape: AppShape.circle,
+        minimumSize: const Size.square(_scrollToggleHeight),
+        fixedSize: const Size.square(_scrollToggleHeight),
+        visualDensity: VisualDensity.standard,
+        backgroundColor: Colors.transparent,
+      ),
       child: Semantics(
-        label: action,
+        label: running ? strings.closePortal : strings.openPortal,
         value: status,
         excludeSemantics: true,
-        child: Tooltip(
-          message: action,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox.square(
-                dimension: 40,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (busy && PortalVisualFocusScope.isActiveOf(context))
-                      CommonCircleLoading(size: 40, color: accent),
-                    if (phase == PortalPowerPhase.failed)
-                      GlyphIcon(
-                        AppGlyphs.warning,
-                        size: 26,
-                        fill: 1,
-                        color: accent,
-                      )
-                    else
-                      Image.asset(
-                        'assets/images/portal_glyph.png',
-                        width: busy ? 22 : 40,
-                        color: accent,
-                        colorBlendMode: BlendMode.srcIn,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 4),
-              // Reserve a stable readout width when the byte units change.
-              Flexible(
-                child: SizedBox(
-                  width: connected ? 136 : null,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: details),
-                ),
-              ),
-            ],
-          ),
+        child: RepaintBoundary(
+          key: const ValueKey('portal-scroll-symbol'),
+          child: _MiniPortal(phase: phase, clock: clock),
         ),
       ),
     );
   }
+}
+
+/// The hit target is square, but only the gateway itself has a surface.
+class _MiniPortal extends StatelessWidget {
+  const _MiniPortal({required this.phase, required this.clock});
+
+  final PortalPowerPhase phase;
+  final String? clock;
+  static final glyph = PortalGlyph(const Rect.fromLTWH(5, 3, 38, 42));
+
+  @override
+  Widget build(BuildContext context) {
+    final starting = phase == PortalPowerPhase.starting;
+    final stopping = phase == PortalPowerPhase.stopping;
+    final charge = switch (phase) {
+      PortalPowerPhase.connected => 1.0,
+      PortalPowerPhase.starting => .88,
+      PortalPowerPhase.stopping => .32,
+      _ => 0.0,
+    };
+    Widget frame(double value) =>
+        CustomPaint(painter: _MiniPortalPainter(phase, value));
+    final animate =
+        (starting || stopping) && PortalVisualFocusScope.isActiveOf(context);
+    return SizedBox.square(
+      dimension: _scrollToggleHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (LiquidGlassScope.of(context))
+            Positioned.fromRect(
+              rect: glyph.opening,
+              child: LiquidGlass(
+                style: LiquidGlassStyle.regular(Theme.of(context).colorScheme),
+                borderRadius: AppRadius.xs,
+              ),
+            ),
+          Positioned.fill(
+            child: animate
+                ? TweenAnimationBuilder<double>(
+                    key: ValueKey(phase),
+                    tween: Tween(begin: starting ? 0.0 : 1.0, end: charge),
+                    duration: const Duration(milliseconds: 1100),
+                    curve: Curves.easeInOut,
+                    builder: (_, value, _) => frame(value),
+                  )
+                : frame(charge),
+          ),
+          if (clock case final time?)
+            Positioned(
+              left: 3,
+              right: 3,
+              top: 21,
+              height: 18,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  time,
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(
+                        color: Colors.white,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 2),
+                        ],
+                      ),
+                ),
+              ),
+            )
+          else
+            Positioned.fromRect(
+              rect: glyph.opening,
+              child: Center(
+                child: GlyphIcon(
+                  switch (phase) {
+                    PortalPowerPhase.failed => AppGlyphs.warning,
+                    PortalPowerPhase.suspended => AppGlyphs.wifiOff,
+                    _ => AppGlyphs.power,
+                  },
+                  size: 21,
+                  color: starting || phase == PortalPowerPhase.suspended
+                      ? Colors.white
+                      : const Color(0xFFFF687A),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniPortalPainter extends CustomPainter {
+  const _MiniPortalPainter(this.phase, this.charge);
+  final PortalPowerPhase phase;
+  final double charge;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glyph = _MiniPortal.glyph;
+    final frame = glyph.frame;
+    final door = glyph.opening;
+    final light = switch (phase) {
+      PortalPowerPhase.connected ||
+      PortalPowerPhase.starting => const Color(0xFF66DDFF),
+      PortalPowerPhase.suspended => const Color(0xFFABB1C5),
+      _ => const Color(0xFFFF344E),
+    };
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      frame,
+      edge
+        ..color = const Color(0xC0070B20)
+        ..strokeWidth = 3,
+    );
+    if (charge > 0) {
+      // A tiny stepped halo follows the frame without a backdrop blur.
+      canvas.drawPath(
+        frame,
+        edge
+          ..color = light.withValues(alpha: .18 * charge)
+          ..strokeWidth = 6,
+      );
+      canvas.drawPath(
+        frame,
+        edge
+          ..color = light.withValues(alpha: .5 * charge)
+          ..strokeWidth = 3,
+      );
+    }
+    // The light climbs the uprights and joins across the lintel. Stop at a
+    // partially lit frame until the owner actually confirms the connection.
+    final front = charge * 1.4 - .2;
+    canvas.drawPath(
+      frame,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Colors.white, light, const Color(0xFF202941)],
+          stops: [
+            (front - .18).clamp(0, 1),
+            front.clamp(0, 1),
+            (front + .18).clamp(0, 1),
+          ],
+        ).createShader(glyph.bounds),
+    );
+    canvas.drawPath(
+      frame,
+      edge
+        ..color = Color.lerp(const Color(0xFF808DAA), Colors.white, charge)!
+        ..strokeWidth = 1,
+    );
+    canvas.drawRect(
+      door,
+      Paint()
+        ..shader = RadialGradient(
+          radius: .85,
+          colors: [const Color(0xE3030614), light.withValues(alpha: .72)],
+          stops: const [.24, 1],
+        ).createShader(door),
+    );
+    final rim = Path()
+      ..moveTo(door.left, door.bottom)
+      ..lineTo(door.left, door.top)
+      ..lineTo(door.right, door.top)
+      ..lineTo(door.right, door.bottom);
+    canvas.drawPath(
+      rim,
+      edge
+        ..color = light.withValues(alpha: .25)
+        ..strokeWidth = 4,
+    );
+    canvas.drawPath(
+      rim,
+      edge
+        ..color = light
+        ..strokeWidth = 1.25,
+    );
+    if (phase == PortalPowerPhase.connected) {
+      // A soft recess keeps light digits readable over the white uprights.
+      const shade = Rect.fromLTWH(2, 19, 44, 23);
+      canvas.drawRect(
+        shade,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Color(0xFF091128),
+              Color(0xFF091128),
+              Colors.transparent,
+            ],
+            stops: [0, .25, .75, 1],
+          ).createShader(shade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MiniPortalPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.charge != charge;
 }
 
 class _StickyPortalControls extends SliverPersistentHeaderDelegate {
