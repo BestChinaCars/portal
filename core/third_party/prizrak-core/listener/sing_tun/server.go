@@ -621,6 +621,17 @@ type cDialerInterfaceFinder struct {
 	defaultInterfaceMonitor tun.DefaultInterfaceMonitor
 }
 
+// RefreshUplink rechecks the current Windows TUN, not whichever listener
+// happened to be active before suspend. A resume need not change the route.
+func RefreshUplink() {
+	if d, ok := dialer.DefaultInterfaceFinder.Load().(*cDialerInterfaceFinder); ok {
+		if m, ok := d.defaultInterfaceMonitor.(interface{ Refresh() }); ok {
+			m.Refresh()
+		}
+	}
+	iface.FlushCache()
+}
+
 func (d *cDialerInterfaceFinder) DefaultInterfaceName(destination netip.Addr) string {
 	if netInterface, _ := DefaultInterfaceFinder.ByAddr(destination); netInterface != nil {
 		return netInterface.Name

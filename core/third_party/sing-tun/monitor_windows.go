@@ -72,6 +72,9 @@ func (m *defaultInterfaceMonitor) usableUplink(iface *winipcfg.MibIPInterfaceRow
 	return iface.Connected && (!m.requireStrongHost || (!iface.ForwardingEnabled && !iface.WeakHostSend))
 }
 
+// Refresh reuses the same serialized check as IP Helper notifications.
+func (m *defaultInterfaceMonitor) Refresh() { m.postCheckUpdate() }
+
 func (m *defaultInterfaceMonitor) checkUpdate() error {
 	rows, err := winipcfg.GetIPForwardTable2(windows.AF_INET)
 	if err != nil {
