@@ -1,5 +1,12 @@
 part of 'portal_stage.dart';
 
+/// Normalized approach: 0 is deep background, 1 is beside the viewer.
+/// Keep the far worlds legible, but softer and cooler than nearby ones.
+({double opacity, double tint, double glow}) portalPlanetDepthHaze(double z) {
+  final far = 1 - z.clamp(0.0, 1.0);
+  return (opacity: 1 - .22 * far, tint: .23 * far, glow: .16 * far);
+}
+
 /// Camera distance integrates speed, so a change of rate never teleports objects.
 class PortalTravel {
   static final codes = portalAtlas.keys.toSet();
@@ -158,9 +165,29 @@ class PortalTravel {
       final o = apex + Offset(math.cos(angle), math.sin(angle)) * 27 * scale;
       final r = (j == 0 ? 16 : 10) * scale;
       final a = (z * 7).clamp(0.0, 1.0);
+      final haze = portalPlanetDepthHaze(z);
+      final planetAlpha = a * haze.opacity;
+      const mist = Color(0xff9bbce5);
+      final light = Color.lerp(tint[0], mist, haze.tint)!;
+      final shadow = Color.lerp(tint[1], mist, haze.tint)!;
+      final rim = Color.lerp(tint[2], mist, haze.tint)!;
       c.save();
       c.translate(o.dx, o.dy);
       c.rotate(-.36);
+      // A diffuse blue halo sits behind each world; the same painter and
+      // visual clock own it, with no blur filter or offscreen layer.
+      c.drawCircle(
+        Offset.zero,
+        r * 2.2,
+        b
+          ..style = PaintingStyle.fill
+          ..color = const Color(0xffffffff)
+          ..shader = ui.Gradient.radial(Offset.zero, r * 2.2, [
+            mist.withValues(alpha: a * haze.glow),
+            const Color(0x00050842),
+          ]),
+      );
+      b.shader = null;
       final ring = Rect.fromCenter(
         center: Offset.zero,
         width: 4 * r,
@@ -169,7 +196,7 @@ class PortalTravel {
       b
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6
-        ..color = tint[2].withValues(alpha: .9 * a);
+        ..color = rim.withValues(alpha: .9 * planetAlpha);
       if (j == 0) c.drawArc(ring, math.pi, math.pi, false, b);
       b.style = PaintingStyle.fill;
       c.drawCircle(
@@ -180,9 +207,9 @@ class PortalTravel {
             Offset(-r * .38, -r * .54),
             r * 1.46,
             [
-              tint[0].withValues(alpha: a),
-              tint[1].withValues(alpha: a),
-              Color.fromRGBO(10, 9, 65, a),
+              light.withValues(alpha: planetAlpha),
+              shadow.withValues(alpha: planetAlpha),
+              Color.fromRGBO(10, 9, 65, planetAlpha),
             ],
             [0, .64, 1],
           ),
@@ -191,7 +218,7 @@ class PortalTravel {
         ..shader = null
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.7
-        ..color = tint[2].withValues(alpha: a);
+        ..color = rim.withValues(alpha: planetAlpha);
       for (int k = 0; k < 32; k++) {
         c.drawArc(
           Rect.fromCircle(center: Offset.zero, radius: r),
