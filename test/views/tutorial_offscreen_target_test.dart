@@ -291,7 +291,7 @@ void main() {
       expect(find.text('Tile in the shade'), findsOneWidget);
       expect(find.text('9 of 9'), findsOneWidget);
       var settings = container.read(appSettingProvider);
-      expect(settings.tutorialStep, 8);
+      expect(settings.tutorialStep, 9);
       expect(settings.tutorialSeen, isFalse);
 
       final ok = find.widgetWithText(FilledButton, 'OK');

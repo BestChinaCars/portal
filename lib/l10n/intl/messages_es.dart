@@ -2437,6 +2437,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
     ),
+    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
+      "La red de portales ya está activa. Confirma para explorar sus filtros.",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
     ),

@@ -2441,6 +2441,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
     ),
+    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
+      "Le mode Réseau des portails est déjà actif. Confirmez pour découvrir ses filtres.",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
     ),

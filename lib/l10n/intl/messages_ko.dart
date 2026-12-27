@@ -1944,6 +1944,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
     ),
+    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
+      "포털 네트워크가 이미 활성화되어 있습니다. 확인하여 필터를 살펴보세요.",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
     ),

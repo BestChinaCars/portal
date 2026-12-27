@@ -766,7 +766,7 @@ void main() {
         expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
         expect(container.read(selectedProxyNameProvider('Omega')), 'Node');
         expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
-        expect(container.read(appSettingProvider).tutorialStep, 5);
+        expect(container.read(appSettingProvider).tutorialStep, 6);
         expect(find.byKey(tutorialCloseKey), findsOneWidget,
             reason: 'the next stage starts with its own close button');
         expect(tester.takeException(), isNull);
@@ -849,7 +849,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Adding exceptions'), findsOneWidget);
-      expect(container.read(appSettingProvider).tutorialStep, 7);
+      expect(container.read(appSettingProvider).tutorialStep, 8);
       expect(find.byKey(tutorialCloseKey), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _disposeSpotlight(tester, container);
@@ -1004,7 +1004,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ReorderableListView), findsNothing);
       expect(find.byKey(tutorialCardKey), findsOneWidget);
-      expect(container.read(appSettingProvider).tutorialStep, 4);
+      expect(container.read(appSettingProvider).tutorialStep, 5);
       expect(tester.takeException(), isNull);
 
       await _disposeSpotlight(tester, container);
@@ -1565,7 +1565,7 @@ void main() {
       expect(card.bottom, lessThanOrEqualTo(900));
       expect(
         container.read(appSettingProvider).tutorialStep,
-        exceptionsIndex,
+        exceptionsIndex + 1,
       );
 
       // Tapping the real Access button opens the real page with its own
@@ -1582,7 +1582,7 @@ void main() {
       expect(done, 0);
       expect(
         container.read(appSettingProvider).tutorialStep,
-        exceptionsIndex,
+        exceptionsIndex + 1,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());

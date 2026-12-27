@@ -415,10 +415,22 @@ void main() {
     },
   );
 
+  test('network intro confirms the active mode in every shipped locale', () async {
+    for (final locale in const [
+      Locale('en'), Locale('ru'), Locale('zh', 'CN'), Locale('es'),
+      Locale('fr'), Locale('ja'), Locale('ko'),
+    ]) {
+      final l = await AppLocalizations.load(locale);
+      expect(l.tutorialBody1Active, isNotEmpty, reason: '$locale');
+    }
+    final ru = await AppLocalizations.load(const Locale('ru'));
+    expect(ru.tutorialBody1Active, contains('Сеть порталов'));
+  });
+
   test(
     'stage 6 reads the phone copy on mobile and the desktop copy on desktop',
     () async {
-      expect(tutorialVersion, 65);
+      expect(tutorialVersion, 66);
       final step = tutorialSteps.firstWhere((s) => s.number == 6);
       expect(step.number, 6);
 

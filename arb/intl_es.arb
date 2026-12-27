@@ -1137,6 +1137,7 @@
   "startVpnSimple": "VPN se inicia en modo simple",
   "testShort": "Test",
   "nextServer": "Next server",
+  "tutorialBody1Active": "La red de portales ya está activa. Confirma para explorar sus filtros.",
   "tutorialBody1Chips": "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
   "tutorialBody2Off": "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
   "tutorialServerListHint": "Activa el primer filtro con su botón de encendido. Tras el primer toque aparece OK para volver al portal dejando el filtro activado.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",

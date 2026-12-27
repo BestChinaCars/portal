@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
     ),
+    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
+      "门户网络模式已启用。确认后查看筛选器。",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
     ),

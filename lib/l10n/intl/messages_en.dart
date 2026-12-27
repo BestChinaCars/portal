@@ -2279,6 +2279,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
     ),
+    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
+      "Portal network is already active. Confirm to explore its filters.",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
     ),
