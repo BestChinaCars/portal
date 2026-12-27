@@ -2127,6 +2127,8 @@ void main() {
     expect(container.read(isStartProvider), isTrue);
     heroScroll.jumpTo(0);
     await tester.pump();
+    expect(fab.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
     expect(fab, findsNothing, reason: 'returning to hero hides the toggle');
     heroScroll.jumpTo(650);
     await tester.pump();
@@ -2168,6 +2170,170 @@ void main() {
   }
 
   testWidgets(
+    'scroll toggle ticks each second from the live session after Starting',
+    (tester) async {
+      final fab = await pumpScrollToggle(tester);
+      final previous = portalRuntime.status.value;
+      addTearDown(() => portalRuntime.status.value = previous);
+      Finder clock(String time) =>
+          find.descendant(of: fab, matching: find.text(time));
+      portalRuntime.status.value = const PortalRuntimeStatus(
+        generation: 2,
+        phase: 'Starting',
+      );
+      await tester.pump();
+      expect(tester.getSemantics(fab).value, 'Connecting…');
+      expect(clock('00:00'), findsNothing);
+      final elapsed = container.read(runTimeProvider.notifier);
+      elapsed.value = 0;
+      portalRuntime.status.value = const PortalRuntimeStatus(
+        generation: 2,
+        phase: 'Active',
+        owner: PortalOwner.mihomo,
+      );
+      await tester.pump();
+      expect(clock('00:00'), findsOneWidget);
+      // Feed the same millisecond bank as SetupAction from Flutter's fake clock.
+      // Nothing else (traffic, mode, owner or scroll) changes between ticks.
+      final tick = Timer.periodic(const Duration(seconds: 1), (_) {
+        elapsed.value = elapsed.value! + 1000;
+      });
+      try {
+        for (final expected in ['00:01', '00:02', '00:03']) {
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.getSemantics(fab).value, contains('00:$expected'));
+          expect(clock(expected), findsOneWidget);
+        }
+        elapsed.value = 3599000;
+        await tester.pump();
+        expect(clock('59:59'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(clock('1:00:00'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(clock('1:00:01'), findsOneWidget);
+      } finally {
+        tick.cancel();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    },
+  );
+
+  double symbolScale(WidgetTester tester) {
+    final box = tester.renderObject<RenderBox>(
+      find.byKey(const ValueKey('portal-scroll-symbol')),
+    );
+    return box.getTransformTo(null).entry(0, 0);
+  }
+
+  testWidgets('scroll toggle grows, reverses and shrinks before removal', (
+    tester,
+  ) async {
+    final fab = await pumpScrollToggle(tester);
+    expect(symbolScale(tester), closeTo(.8, .001));
+    await tester.pump(const Duration(milliseconds: 80));
+    final entering = symbolScale(tester);
+    expect(entering, inExclusiveRange(.8, 1.0));
+    expect(tester.getRect(fab).size, const Size.square(48));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(symbolScale(tester), 1.0);
+    heroScroll.jumpTo(0);
+    await tester.pump();
+    expect(fab.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 80));
+    final exiting = symbolScale(tester);
+    expect(exiting, inExclusiveRange(.8, 1.0));
+    heroScroll.jumpTo(650);
+    await tester.pump();
+    expect(symbolScale(tester), closeTo(exiting, .001));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(symbolScale(tester), greaterThan(exiting));
+    heroScroll.jumpTo(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(fab, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('scroll toggle scales for phase and mode, not data ticks', (
+    tester,
+  ) async {
+    final fab = await pumpScrollToggle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    final symbol = find.byKey(const ValueKey('portal-scroll-symbol'));
+    Future<void> checkPulse() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 96));
+      expect(symbol, findsOneWidget);
+      final shrunken = symbolScale(tester);
+      expect(shrunken, inExclusiveRange(.8, 1.0));
+      // The return leg gets its own first vsync after the dip completes.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 45));
+      expect(symbolScale(tester), inExclusiveRange(shrunken, 1.0));
+      await tester.pump(const Duration(milliseconds: 55));
+      expect(symbolScale(tester), 1.0);
+    }
+
+    await tester.tap(fab);
+    await checkPulse();
+    await tester.tap(fab);
+    await checkPulse();
+    container.read(runTimeProvider.notifier).value = 3723000;
+    container.read(totalTrafficProvider.notifier).value = const Traffic(
+      down: 2048,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(symbolScale(tester), 1.0);
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(portalSimpleIntroSeen: true));
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    await checkPulse();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('scroll toggle cancels the reveal when the dashboard is hidden', (
+    tester,
+  ) async {
+    final fab = await pumpScrollToggle(tester);
+    await tester.pump(const Duration(milliseconds: 60));
+    final fade = tester
+        .widget<FadeTransition>(
+          find.descendant(of: fab, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity;
+    expect(fade.value, inExclusiveRange(0.0, 1.0));
+    final window = container.read(portalWindowVisualProvider.notifier);
+    window.setVisible(false);
+    await tester.pump();
+    await tester.pump();
+    expect(fab, findsNothing);
+    var ticks = 0;
+    void count() => ticks++;
+    fade.addListener(count);
+    container.read(runTimeProvider.notifier).value = 61000;
+    await tester.pump(const Duration(seconds: 1));
+    expect(ticks, 0);
+    fade.removeListener(count);
+    window.setVisible(true);
+    await tester.pump();
+    await tester.pump();
+    expect(symbolScale(tester), 1.0);
+    expect(
+      find.descendant(of: fab, matching: find.text('01:01')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets(
     'scroll toggle is just the gateway symbol with a compact connected clock',
     (tester) async {
       final fab = await pumpScrollToggle(tester);
@@ -2194,7 +2360,7 @@ void main() {
       expect(tester.getSize(fab), const Size.square(48));
       final text = find.descendant(of: fab, matching: find.byType(Text));
       expect(text, findsOneWidget);
-      expect(inside('01:02'), findsOneWidget);
+      expect(inside('1:02:03'), findsOneWidget);
       expect(
         find.descendant(of: fab, matching: find.byType(Tooltip)),
         findsNothing,
@@ -2205,7 +2371,7 @@ void main() {
         up: 1024,
       );
       await tester.pump();
-      expect(inside('01:03'), findsOneWidget);
+      expect(inside('1:03:04'), findsOneWidget);
       expect(
         tester.getSemantics(fab).value,
         contains('Download ${3072.traffic.show}'),
@@ -2312,6 +2478,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.getSemantics(fab).value, 'Подключение…');
+    expect(symbolScale(tester), 1.0);
+    heroScroll.jumpTo(0);
+    await tester.pump();
+    expect(fab, findsNothing);
+    heroScroll.jumpTo(650);
+    await tester.pump();
+    expect(symbolScale(tester), 1.0);
     expect(
       find.descendant(
         of: fab,
@@ -2399,6 +2572,8 @@ void main() {
       }))!;
     }
 
+    // A fully transparent first reveal frame does not paint its subtree.
+    await tester.pump(const Duration(milliseconds: 250));
     final on = await sample();
     expect(on.top, greaterThan(230));
     await tester.tap(fab);
