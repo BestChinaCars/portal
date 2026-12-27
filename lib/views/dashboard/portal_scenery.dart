@@ -7,6 +7,39 @@ part of 'portal_stage.dart';
   return (opacity: 1 - .22 * far, tint: .23 * far, glow: .16 * far);
 }
 
+/// Fade the entire world, including its halo and rings, as its body exits.
+/// Normalize by the smaller of its diameter and the viewport extent so a
+/// close-up that fills the viewport stays fully opaque.
+double portalPlanetBodyVisibility(Offset center, double radius, Rect viewport) {
+  final left = math.max(center.dx - radius, viewport.left);
+  final right = math.min(center.dx + radius, viewport.right);
+  final top = math.max(center.dy - radius, viewport.top);
+  final bottom = math.min(center.dy + radius, viewport.bottom);
+  final visibleX = ((right - left) / math.min(2 * radius, viewport.width))
+      .clamp(0.0, 1.0);
+  final visibleY = ((bottom - top) / math.min(2 * radius, viewport.height))
+      .clamp(0.0, 1.0);
+  return visibleX * visibleY;
+}
+
+/// A foreshortened, inclined dust plane, in planet-local coordinates.
+Rect portalSaturnRingPlane(double radius) => Rect.fromCenter(
+  center: Offset.zero,
+  width: 4.2 * radius,
+  height: 1.7 * radius,
+);
+
+/// Deep-space layers follow the camera gently, less than the foreground.
+Offset portalDeepSpaceParallax(Offset look, double depth) =>
+    look * (4 + 12 * depth.clamp(0.0, 1.0));
+
+Offset portalNebulaCenter(double phase, int layer, Offset look) =>
+    Offset(
+      100 + 105 * math.sin(phase + layer * .73),
+      145 + 117 * math.cos(phase * .77 + layer * .83),
+    ) +
+    portalDeepSpaceParallax(look, (layer + 1) / 8);
+
 /// Camera distance integrates speed, so a change of rate never teleports objects.
 class PortalTravel {
   static final codes = portalAtlas.keys.toSet();
@@ -76,10 +109,7 @@ class PortalTravel {
     // Background drifts independently of foreground velocity.
     final far = time * .042 + distance * .013;
     for (int j = 0; j < 7; j++) {
-      final o = Offset(
-        100 + 105 * math.sin(far + j * .73),
-        145 + 117 * math.cos(far * .77 + j * .83),
-      );
+      final o = portalNebulaCenter(far, j, look);
       c.save();
       c.translate(o.dx, o.dy);
       c.rotate(-.64 + .3 * math.sin(far + j));
@@ -101,10 +131,11 @@ class PortalTravel {
       c.restore();
     }
     for (int j = 0; j < 2; j++) {
+      final shift = portalDeepSpaceParallax(look, .5 + .2 * j);
       c.save();
       c.translate(
-        100 + 82 * math.cos(far + j * 3.1),
-        154 + 101 * math.sin(far * .87 + j * 3.3 - .9),
+        100 + 82 * math.cos(far + j * 3.1) + shift.dx,
+        154 + 101 * math.sin(far * .87 + j * 3.3 - .9) + shift.dy,
       );
       c.rotate(-.61 + j * 1.25);
       c.scale(j == 0 ? 1.12 : .66, j == 0 ? .46 : .32);
@@ -164,7 +195,9 @@ class PortalTravel {
       final tint = _worlds[(2 * u.floor() + j) % _worlds.length];
       final o = apex + Offset(math.cos(angle), math.sin(angle)) * 27 * scale;
       final r = (j == 0 ? 16 : 10) * scale;
-      final a = (z * 7).clamp(0.0, 1.0);
+      final visibility = portalPlanetBodyVisibility(o, r, area);
+      if (visibility == 0) continue;
+      final a = (z * 7).clamp(0.0, 1.0) * visibility;
       final haze = portalPlanetDepthHaze(z);
       final planetAlpha = a * haze.opacity;
       const mist = Color(0xff9bbce5);
@@ -188,16 +221,25 @@ class PortalTravel {
           ]),
       );
       b.shader = null;
-      final ring = Rect.fromCenter(
-        center: Offset.zero,
-        width: 4 * r,
-        height: .74 * r,
-      );
-      b
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = rim.withValues(alpha: .9 * planetAlpha);
-      if (j == 0) c.drawArc(ring, math.pi, math.pi, false, b);
+      final ring = j == 0 ? portalSaturnRingPlane(r) : null;
+      final dustPlane = j == 0
+          ? Rect.fromCenter(
+              center: Offset.zero,
+              width: 3.8 * r,
+              height: 1.53 * r,
+            )
+          : null;
+      b.style = PaintingStyle.stroke;
+      if (ring != null && dustPlane != null) {
+        b
+          ..strokeWidth = .28 * r
+          ..color = rim.withValues(alpha: .34 * planetAlpha);
+        c.drawArc(dustPlane, math.pi, math.pi, false, b);
+        b
+          ..strokeWidth = 1.6
+          ..color = rim.withValues(alpha: .9 * planetAlpha);
+        c.drawArc(ring, math.pi, math.pi, false, b);
+      }
       b.style = PaintingStyle.fill;
       c.drawCircle(
         Offset.zero,
@@ -228,7 +270,16 @@ class PortalTravel {
           b,
         );
       }
-      if (j == 0) c.drawArc(ring, 0, math.pi, false, b);
+      if (ring != null && dustPlane != null) {
+        b
+          ..strokeWidth = .28 * r
+          ..color = rim.withValues(alpha: .34 * planetAlpha);
+        c.drawArc(dustPlane, 0, math.pi, false, b);
+        b
+          ..strokeWidth = 1.6
+          ..color = rim.withValues(alpha: .9 * planetAlpha);
+        c.drawArc(ring, 0, math.pi, false, b);
+      }
       b.style = PaintingStyle.fill;
       c.restore();
     }
