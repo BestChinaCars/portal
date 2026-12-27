@@ -29,6 +29,67 @@ void main() {
   });
 
   group('macOS listing', () {
+    test(
+      'includes running bundles not found by Spotlight and keeps installed icons',
+      () async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          if (call.method == 'listRunning') {
+            return [
+              {
+                'exe': 'Editor',
+                'name': 'Open Editor',
+                'bundle': '/Applications/Editor.app',
+              },
+              {
+                'exe': 'Portable',
+                'name': 'Portable App',
+                'bundle': '/Volumes/Apps/Portable.app',
+              },
+              {
+                'exe': '',
+                'name': 'Invalid',
+                'bundle': '/Volumes/Apps/Invalid.app',
+              },
+            ];
+          }
+          return null;
+        });
+        desktopPackages.runProcess = (executable, args) async {
+          if (executable == '/usr/bin/mdfind') {
+            return ProcessResult(1, 0, '/Applications/Editor.app\x00', '');
+          }
+          return ProcessResult(2, 0, 'Editor\n', '');
+        };
+        final packages = await desktopPackages.getPackages();
+        expect(packages.map((p) => p.packageName), ['Editor', 'Portable']);
+        expect(packages.map((p) => p.label), ['Editor', 'Portable App']);
+        await desktopPackages.iconFor(packages.last);
+        expect(calls.map((call) => call.method), contains('listRunning'));
+        expect(calls.last.arguments['source'], '/Volumes/Apps/Portable.app');
+      },
+      skip: !Platform.isMacOS,
+    );
+
+    test('still lists running apps when Spotlight fails', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'listRunning') {
+          return [
+            {
+              'exe': 'Portable',
+              'name': 'Portable',
+              'bundle': '/Applications/Portable.app',
+            },
+          ];
+        }
+        return null;
+      });
+      desktopPackages.runProcess = (executable, args) async =>
+          throw const ProcessException('mdfind', []);
+      final packages = await desktopPackages.getPackages();
+      expect(packages.map((p) => p.packageName), ['Portable']);
+    }, skip: !Platform.isMacOS);
+
     test('resolves each bundle separately from its executable', () async {
       const bundles = [
         "/Fixture/App's Folder/Editor.app",
@@ -98,17 +159,21 @@ function Get-ChildItem {
   [PSCustomObject]@{ PSChildName = 'Viewer.exe' } |
     Add-Member -MemberType ScriptMethod -Name GetValue -Value { 'C:\Apps\View.exe' } -PassThru
 }
+function Get-Process {
+  [PSCustomObject]@{ ProcessName = 'Portable'; Path = 'D:\Portable\Portable.exe'; MainWindowHandle = 123 }
+}
 ''';
       desktopPackages.runProcess = (command, args) =>
           runProcess(command, [...args.take(3), '$fixture\n${args.last}']);
       final packages = await desktopPackages.listWindowsApps();
-      expect(packages.map((p) => p.label), ['Чат', 'Viewer.exe']);
+      expect(packages.map((p) => p.label), ['Чат', 'Viewer.exe', 'Portable']);
       for (final package in packages) {
         await desktopPackages.iconFor(package);
       }
       expect(calls.map((call) => call.arguments), [
         {'source': r'C:\Apps, Inc\Chat.exe', 'index': 1},
         {'source': r'C:\Apps\View.exe', 'index': 0},
+        {'source': r'D:\Portable\Portable.exe', 'index': 0},
       ]);
     }, skip: !Platform.isWindows);
 
@@ -122,6 +187,8 @@ function Get-ChildItem {
           expect(args.take(3), ['-NoProfile', '-NonInteractive', '-Command']);
           expect(args.last, contains('DisplayIcon'));
           expect(args.last, contains("GetValue('')"));
+          expect(args.last, contains('Get-Process'));
+          expect(args.last, contains('MainWindowHandle'));
           expect(args.last, isNot(contains(exe)));
           return ProcessResult(
             1,
@@ -176,6 +243,85 @@ function Get-ChildItem {
       expect(DesktopPackages.parseWindowsAppsJson(''), isEmpty);
     });
 
+    test('ignores uninstallers without dropping similarly named real apps', () {
+      final packages = DesktopPackages.parseWindowsAppsJson(
+        jsonEncode([
+          {'name': 'Editor', 'icon': r'C:\Apps\Editor\unins000.exe,0'},
+          {'name': 'Chat', 'icon': r'C:\Apps\Chat\Uninstall.exe'},
+          {'exe': 'UNINS001.EXE', 'icon': r'C:\Apps\unins001.exe'},
+          {'exe': 'uninstall.exe', 'icon': r'C:\Apps\uninstall.exe'},
+          {'name': 'Editor', 'icon': r'C:\Apps\Editor\Editor.exe'},
+          {'exe': 'UninstallTool.exe', 'name': 'Uninstall Tool'},
+        ]),
+      );
+      expect(packages.map((p) => p.packageName), [
+        'Editor.exe',
+        'UninstallTool.exe',
+      ]);
+    });
+
+    test(
+      'merges running processes with installed apps by executable',
+      () async {
+        final packages = DesktopPackages.parseWindowsAppsJson(
+          jsonEncode([
+            {
+              'exe': 'Chat.exe',
+              'name': 'Installed Chat',
+              'icon': r'C:\Apps\Chat.exe',
+            },
+            {
+              'exe': 'chat.EXE',
+              'name': 'Open Chat',
+              'icon': r'C:\Apps\Chat.exe',
+              'running': true,
+            },
+            {
+              'exe': 'Portable.exe',
+              'name': 'Portable Chat',
+              'icon': r'D:\Portable\Portable.exe',
+              'running': true,
+            },
+            {'exe': 'unins000.exe', 'name': 'Uninstaller', 'running': true},
+          ]),
+        );
+        expect(packages.map((p) => p.packageName), [
+          'Chat.exe',
+          'Portable.exe',
+        ]);
+        expect(packages.map((p) => p.label), [
+          'Installed Chat',
+          'Portable Chat',
+        ]);
+        expect(jsonEncode(packages), isNot(contains(r'D:\Portable')));
+        await desktopPackages.iconFor(packages.last);
+        expect(calls.last.arguments, {
+          'source': r'D:\Portable\Portable.exe',
+          'index': 0,
+        });
+      },
+    );
+
+    test('marks Windows system processes without hiding user applications', () {
+      final packages = DesktopPackages.parseWindowsAppsJson(
+        jsonEncode([
+          {
+            'exe': 'notepad.exe',
+            'name': 'Notepad',
+            'icon': r'C:\Windows\notepad.exe',
+            'system': true,
+          },
+          {
+            'exe': 'Portable.exe',
+            'name': 'Portable',
+            'icon': r'D:\Portable\Portable.exe',
+            'system': false,
+          },
+        ]),
+      );
+      expect(packages.map((p) => p.system), [true, false]);
+    });
+
     test('parses the PowerShell JSON payload', () {
       final packages = DesktopPackages.parseWindowsAppsJson(
         '[{"exe":"WeChat.exe","name":"WeChat"},'
@@ -202,6 +348,48 @@ function Get-ChildItem {
   });
 
   group('Linux listing', () {
+    test('discovers a live portable executable from proc entries', () {
+      final fixture = Directory.systemTemp.createTempSync('desktop-proc-');
+      addTearDown(() => fixture.deleteSync(recursive: true));
+      final executable = File('${fixture.path}/Portable App');
+      executable.createSync();
+      final process = Directory('${fixture.path}/123');
+      process.createSync();
+      Link('${process.path}/exe').createSync(executable.path);
+      final noise = Directory('${fixture.path}/not-a-pid');
+      noise.createSync();
+      Link('${noise.path}/exe').createSync(executable.path);
+      final apps = DesktopPackages.listLinuxRunningApps(procRoot: fixture.path);
+      expect(apps.map((p) => p.packageName), ['Portable App']);
+    });
+
+    test(
+      'recognizes running executable paths and ignores non-app binaries',
+      () {
+        final portable = DesktopPackages.parseLinuxRunningExecutable(
+          '/home/user/Apps/Portable Chat',
+        );
+        expect(portable?.packageName, 'Portable Chat');
+        expect(portable?.label, 'Portable Chat');
+        expect(
+          DesktopPackages.parseLinuxRunningExecutable(
+            '/usr/bin/editor',
+          )?.system,
+          isTrue,
+        );
+        expect(
+          DesktopPackages.parseLinuxRunningExecutable(
+            '/usr/lib/systemd/systemd',
+          ),
+          isNull,
+        );
+        expect(
+          DesktopPackages.parseLinuxRunningExecutable('/proc/self/exe'),
+          isNull,
+        );
+      },
+    );
+
     test(
       'takes local image files and theme names, not launch arguments',
       () async {

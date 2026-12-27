@@ -10,11 +10,10 @@ import 'package:path/path.dart' as p;
 
 typedef _IconSource = ({String source, int index});
 
-/// Installed desktop applications, discovered via Spotlight on
-/// macOS, the registry through PowerShell on Windows, and `.desktop` files on
-/// Linux. `packageName` carries the name the engine matches with
-/// PROCESS-NAME — the executable basename — so a picked app is also the rule
-/// it becomes.
+/// Desktop applications from installed metadata and running processes.
+/// Spotlight and NSWorkspace serve macOS, the registry and Get-Process serve
+/// Windows, and `.desktop` files and `/proc` serve Linux. `packageName` is the
+/// executable basename matched by the engine's PROCESS-NAME rule.
 class DesktopPackages {
   DesktopPackages._internal();
 
@@ -69,13 +68,37 @@ class DesktopPackages {
 
   Future<List<Package>> getPackages() async {
     try {
-      if (system.isMacOS) return _sortByName(await listMacOSApps());
+      if (system.isMacOS) {
+        List<Package> installed;
+        try {
+          installed = await listMacOSApps();
+        } catch (_) {
+          installed = [];
+        }
+        final running = await listMacOSRunningApps();
+        return _sortByName(_mergeApps(installed, running));
+      }
       if (system.isWindows) return _sortByName(await listWindowsApps());
-      if (system.isLinux) return _sortByName(_listLinuxApps());
+      if (system.isLinux) {
+        return _sortByName(
+          _mergeApps(_listLinuxApps(), listLinuxRunningApps()),
+        );
+      }
     } catch (_) {
       commonPrint.log('desktop app listing failed', logLevel: LogLevel.warning);
     }
     return [];
+  }
+
+  static List<Package> _mergeApps(
+    List<Package> installed,
+    List<Package> running,
+  ) {
+    final packages = <String, Package>{};
+    for (final app in [...installed, ...running]) {
+      packages.putIfAbsent(app.packageName, () => app);
+    }
+    return packages.values.toList();
   }
 
   static List<Package> _sortByName(List<Package> packages) {
@@ -130,6 +153,41 @@ class DesktopPackages {
     return package;
   }
 
+  @visibleForTesting
+  Future<List<Package>> listMacOSRunningApps() async {
+    final List<dynamic> entries;
+    try {
+      entries = await _channel.invokeListMethod<dynamic>('listRunning') ?? [];
+    } catch (_) {
+      // Older hosts may not have this method; preserve the installed list.
+      return [];
+    }
+    final apps = <Package>[];
+    for (final entry in entries.whereType<Map>()) {
+      final exe = entry['exe'];
+      if (exe is! String || exe.isEmpty || exe.contains('/')) continue;
+      final bundle = entry['bundle'];
+      final app = Package(
+        packageName: exe,
+        label: entry['name'] is String && (entry['name'] as String).isNotEmpty
+            ? entry['name'] as String
+            : exe,
+        system:
+            bundle is String &&
+            (bundle.startsWith('/System/') || bundle.startsWith('/Library/')),
+        internet: true,
+        lastUpdateTime: 0,
+      );
+      if (bundle is String &&
+          bundle.startsWith('/') &&
+          bundle.endsWith('.app')) {
+        _sources[app] = (source: bundle, index: 0);
+      }
+      apps.add(app);
+    }
+    return apps;
+  }
+
   /// The executable name an app's processes run as, from its Info.plist —
   /// the exact string PROCESS-NAME matches.
   Future<String> _macOSExecutable(String appPath) async {
@@ -176,6 +234,17 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
   Get-ChildItem $paths | ForEach-Object {
     [PSCustomObject]@{ exe = $_.PSChildName; icon = $_.GetValue('') }
   }
+  # Include portable and currently running apps absent from Uninstall/App Paths.
+  Get-Process | ForEach-Object {
+    $processPath = $_.Path
+    if ($_.MainWindowHandle -ne 0 -or $processPath) {
+      $exeName = if ($processPath) { [IO.Path]::GetFileName($processPath) } else { "$($_.ProcessName).exe" }
+      $description = if ($processPath -and (Test-Path -LiteralPath $processPath)) {
+        try { [Diagnostics.FileVersionInfo]::GetVersionInfo($processPath).FileDescription } catch { $null }
+      }
+      [PSCustomObject]@{ exe = $exeName; name = $(if ($description) { $description } else { $_.ProcessName }); icon = $processPath; system = [bool]($processPath -and $processPath.StartsWith($env:SystemRoot + '\', [StringComparison]::OrdinalIgnoreCase)); running = $true }
+    }
+  }
 } | ConvertTo-Json -Compress
 ''';
 
@@ -208,13 +277,17 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
       // Keep a valid process even if the registry has only a bare filename.
       final exe =
           entry['exe'] ?? (path == null ? null : p.windows.basename(path));
-      if (exe is! String || !_exeName.hasMatch(exe)) continue;
+      if (exe is! String ||
+          !_exeName.hasMatch(exe) ||
+          _windowsUninstaller.hasMatch(exe)) {
+        continue;
+      }
       final package = packages.putIfAbsent(
         exe.toLowerCase(),
         () => Package(
           packageName: exe,
           label: entry['name'] is String ? entry['name'] : exe,
-          system: false,
+          system: entry['system'] == true,
           internet: true,
           lastUpdateTime: 0,
         ),
@@ -231,6 +304,10 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
     return packages.values.toList();
   }
 
+  static final _windowsUninstaller = RegExp(
+    r'^(?:unins\d+|uninstall)\.exe$',
+    caseSensitive: false,
+  );
   static final _exeName = RegExp(
     r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
     caseSensitive: false,
@@ -242,7 +319,55 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
   );
   static final _localPath = RegExp(r'^[A-Za-z]:[\\/][^:]+$');
 
-  // ---- Linux: .desktop entries, executables stripped of launch args ----
+  // ---- Linux: .desktop entries plus executables of live processes ----
+
+  @visibleForTesting
+  static List<Package> listLinuxRunningApps({String procRoot = '/proc'}) {
+    final apps = <Package>[];
+    try {
+      for (final process in Directory(
+        procRoot,
+      ).listSync().whereType<Directory>()) {
+        if (!RegExp(r'^\d+$').hasMatch(p.posix.basename(process.path))) {
+          continue;
+        }
+        try {
+          final executable = Link(
+            '${process.path}/exe',
+          ).resolveSymbolicLinksSync();
+          final app = parseLinuxRunningExecutable(executable);
+          if (app != null) apps.add(app);
+        } on FileSystemException {
+          // Processes exit while the list is read, and some are inaccessible.
+        }
+      }
+    } on FileSystemException {
+      // Preserve the installed list if /proc is unavailable.
+    }
+    return apps;
+  }
+
+  @visibleForTesting
+  static Package? parseLinuxRunningExecutable(String path) {
+    if (!path.startsWith('/') ||
+        path.startsWith('/proc/') ||
+        path.startsWith('/usr/lib/systemd/') ||
+        path.startsWith('/usr/sbin/') ||
+        p.posix.split(path).contains('..')) {
+      return null;
+    }
+    final name = p.posix.basename(path);
+    if (name.isEmpty || name == 'exe' || name.endsWith(' (deleted)')) {
+      return null;
+    }
+    return Package(
+      packageName: name,
+      label: name,
+      system: path.startsWith('/usr/') || path.startsWith('/bin/'),
+      internet: true,
+      lastUpdateTime: 0,
+    );
+  }
 
   static List<Package> _listLinuxApps() {
     final dirs = [
