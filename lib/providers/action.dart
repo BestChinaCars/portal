@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/app_data.dart';
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_reminders.dart';
 import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/core/desktop/xray_child.dart';

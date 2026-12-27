@@ -239,32 +239,36 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m101(days) => "サブスクリプションはあと ${days} 日で終了します";
 
-  static String m102(count) => "保存ファイル内のサーバー: ${count}";
+  static String m102(hours) => "サブスクリプションはあと ${hours} 時間で終了します";
 
-  static String m103(format) => "このサブスクリプションには ${format} プロファイルがありません。";
+  static String m103(minutes) => "サブスクリプションはあと ${minutes} 分で終了します";
 
-  static String m104(count) => "${count} ノード";
+  static String m104(count) => "保存ファイル内のサーバー: ${count}";
 
-  static String m105(value) => "トラフィック: ${value}";
+  static String m105(format) => "このサブスクリプションには ${format} プロファイルがありません。";
 
-  static String m106(value) => "ピーク ${value}";
+  static String m106(count) => "${count} ノード";
 
-  static String m107(value) => "累計 ${value}";
+  static String m107(value) => "トラフィック: ${value}";
 
-  static String m108(transport) => "${transport} リクエストヘッダー";
+  static String m108(value) => "ピーク ${value}";
 
-  static String m109(index, total) => "${index} / ${total}";
+  static String m109(value) => "累計 ${value}";
 
-  static String m110(time) =>
+  static String m110(transport) => "${transport} リクエストヘッダー";
+
+  static String m111(index, total) => "${index} / ${total}";
+
+  static String m112(time) =>
       "更新に失敗しました。サブスクリプションはオフラインで動作を続けます。次回の試行は ${time} です。";
 
-  static String m111(label) => "${label}はURLである必要があります";
+  static String m113(label) => "${label}はURLである必要があります";
 
-  static String m112(appName) => "${appName} の VPN 接続が許可されませんでした";
+  static String m114(appName) => "${appName} の VPN 接続が許可されませんでした";
 
-  static String m113(count) => "${count} 年前";
+  static String m115(count) => "${count} 年前";
 
-  static String m114(count) => "${count} 年前";
+  static String m116(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -1836,16 +1840,21 @@ class MessageLookup extends MessageLookupByLibrary {
       "サブスクリプションは終了しました",
     ),
     "subscriptionExpiresInDays": m101,
+    "subscriptionExpiresInHours": m102,
+    "subscriptionExpiresInMinutes": m103,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションがまもなく終了します",
     ),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションは今日で終了します",
     ),
+    "subscriptionExpiryPaymentWarning": MessageLookupByLibrary.simpleMessage(
+      "終了後に別のVPNがないと、支払いサイトにアクセスできず、更新できなくなる可能性があります。",
+    ),
     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
       "このバージョンはまだコア起動で確認されていません。",
     ),
-    "subscriptionFormatCount": m102,
+    "subscriptionFormatCount": m104,
     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
       "保存ファイルに不完全または未対応のノード定義が含まれています。",
     ),
@@ -1867,7 +1876,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
       "このバージョンではコアを起動できませんでした。ログを確認してください。",
     ),
-    "subscriptionFormatUnavailable": m103,
+    "subscriptionFormatUnavailable": m105,
     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
       "このファイルには共有リンクがありますが、実行可能な X-Ray 設定がありません。",
     ),
@@ -1895,7 +1904,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "復元できる以前の正常なサブスクリプションがありません。",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
-    "subscriptionTicketNodes": m104,
+    "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",
     ),
@@ -1958,12 +1967,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("アップロード量"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxyポート"),
     "traffic": MessageLookupByLibrary.simpleMessage("通信量"),
-    "trafficLine": m105,
-    "trafficPeak": m106,
-    "trafficTotal": m107,
+    "trafficLine": m107,
+    "trafficPeak": m108,
+    "trafficTotal": m109,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("トラフィック統計"),
     "transport": MessageLookupByLibrary.simpleMessage("トランスポート"),
-    "transportHeaders": m108,
+    "transportHeaders": m110,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN の権限を取得できなかったため、オフにしました。",
@@ -2038,7 +2047,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("スキップ"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),
-    "tutorialStepOf": m109,
+    "tutorialStepOf": m111,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("例外の追加"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルター一覧"),
@@ -2109,7 +2118,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "アップデートを完了するため終了しています…",
     ),
-    "updateFailedOffline": m110,
+    "updateFailedOffline": m112,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "開いたインストーラでアップデートを完了してください。",
     ),
@@ -2131,7 +2140,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("アップロード帯域幅"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m111,
+    "urlTip": m113,
     "useHosts": MessageLookupByLibrary.simpleMessage("Hostsを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムのHostsを使用"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("使用済みトラフィック"),
@@ -2156,7 +2165,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN は VpnService でシステムの全トラフィックを自動的にルーティングします。",
     ),
-    "vpnPermissionNotGranted": m112,
+    "vpnPermissionNotGranted": m114,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "このデバイスでは管理者によって VPN が制限されています",
     ),
@@ -2167,8 +2176,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "システムに書き込むを有効にするとシステムクロックも設定します。Android では無視されます。",
     ),
-    "yearsAgo": m113,
-    "yearsAgoShort": m114,
+    "yearsAgo": m115,
+    "yearsAgoShort": m116,
     "yes": MessageLookupByLibrary.simpleMessage("はい"),
     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
   };

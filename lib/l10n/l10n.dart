@@ -8363,6 +8363,36 @@ class AppLocalizations {
     );
   }
 
+  /// `Your subscription expires in {hours, plural, =1{1 hour} other{{hours} hours}}`
+  String subscriptionExpiresInHours(num hours) {
+    return Intl.message(
+      'Your subscription expires in ${Intl.plural(hours, one: '1 hour', other: '$hours hours')}',
+      name: 'subscriptionExpiresInHours',
+      desc: '',
+      args: [hours],
+    );
+  }
+
+  /// `Your subscription expires in {minutes, plural, =1{1 minute} other{{minutes} minutes}}`
+  String subscriptionExpiresInMinutes(num minutes) {
+    return Intl.message(
+      'Your subscription expires in ${Intl.plural(minutes, one: '1 minute', other: '$minutes minutes')}',
+      name: 'subscriptionExpiresInMinutes',
+      desc: '',
+      args: [minutes],
+    );
+  }
+
+  /// `If you have no other VPN after it expires, the payment site may be unreachable and you may not be able to renew.`
+  String get subscriptionExpiryPaymentWarning {
+    return Intl.message(
+      'If you have no other VPN after it expires, the payment site may be unreachable and you may not be able to renew.',
+      name: 'subscriptionExpiryPaymentWarning',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Your subscription expires today`
   String get subscriptionExpiresToday {
     return Intl.message(

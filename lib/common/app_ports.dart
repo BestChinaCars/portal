@@ -3,6 +3,8 @@ import 'dart:ui' show Brightness, Color;
 import 'package:fl_clash/common/provider_reader.dart';
 import 'package:fl_clash/models/models.dart';
 
+import 'subscription_reminders.dart';
+
 abstract interface class WindowPort {
   Future<WindowProps?> captureNormalGeometry(WindowProps current);
 
@@ -57,3 +59,4 @@ WindowPort? windowPort;
 TrayPort? trayPort;
 NavigationPort? navigationPort;
 NotificationPort? notificationPort;
+ExpiryReminderPort? expiryReminderPort;

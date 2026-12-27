@@ -242,32 +242,36 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m101(days) => "구독이 ${days}일 후에 만료됩니다";
 
-  static String m102(count) => "저장된 파일의 서버: ${count}";
+  static String m102(hours) => "구독이 ${hours}시간 후에 만료됩니다";
 
-  static String m103(format) => "이 구독에는 ${format} 프로필이 없습니다.";
+  static String m103(minutes) => "구독이 ${minutes}분 후에 만료됩니다";
 
-  static String m104(count) => "${count}개 노드";
+  static String m104(count) => "저장된 파일의 서버: ${count}";
 
-  static String m105(value) => "트래픽: ${value}";
+  static String m105(format) => "이 구독에는 ${format} 프로필이 없습니다.";
 
-  static String m106(value) => "최고 ${value}";
+  static String m106(count) => "${count}개 노드";
 
-  static String m107(value) => "합계 ${value}";
+  static String m107(value) => "트래픽: ${value}";
 
-  static String m108(transport) => "${transport} 요청 헤더";
+  static String m108(value) => "최고 ${value}";
 
-  static String m109(index, total) => "${index} / ${total}";
+  static String m109(value) => "합계 ${value}";
 
-  static String m110(time) =>
+  static String m110(transport) => "${transport} 요청 헤더";
+
+  static String m111(index, total) => "${index} / ${total}";
+
+  static String m112(time) =>
       "업데이트에 실패했습니다. 구독은 오프라인으로 계속 작동하며, 다음 시도는 ${time}입니다.";
 
-  static String m111(label) => "${label}은(는) URL이어야 합니다";
+  static String m113(label) => "${label}은(는) URL이어야 합니다";
 
-  static String m112(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
+  static String m114(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
 
-  static String m113(count) => "${Intl.plural(count, other: '${count}년 전')}";
+  static String m115(count) => "${Intl.plural(count, other: '${count}년 전')}";
 
-  static String m114(count) => "${Intl.plural(count, other: '${count}년 전')}";
+  static String m116(count) => "${Intl.plural(count, other: '${count}년 전')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -1799,16 +1803,21 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("구독이 만료되었습니다"),
     "subscriptionExpiresInDays": m101,
+    "subscriptionExpiresInHours": m102,
+    "subscriptionExpiresInMinutes": m103,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "구독이 곧 만료됩니다",
     ),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "구독이 오늘 만료됩니다",
     ),
+    "subscriptionExpiryPaymentWarning": MessageLookupByLibrary.simpleMessage(
+      "만료 후 다른 VPN이 없으면 결제 사이트에 접속할 수 없어 구독을 갱신하지 못할 수 있습니다.",
+    ),
     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
       "이 버전은 아직 코어 시작으로 확인되지 않았습니다.",
     ),
-    "subscriptionFormatCount": m102,
+    "subscriptionFormatCount": m104,
     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
       "저장된 파일에 불완전하거나 지원되지 않는 노드 정의가 포함되어 있습니다.",
     ),
@@ -1830,7 +1839,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
       "이 버전으로 코어를 시작할 수 없습니다. 로그를 확인하세요.",
     ),
-    "subscriptionFormatUnavailable": m103,
+    "subscriptionFormatUnavailable": m105,
     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
       "이 파일에는 공유 링크가 있지만 실행 가능한 X-Ray 구성이 없습니다.",
     ),
@@ -1858,7 +1867,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "복원할 이전 정상 구독이 없습니다.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
-    "subscriptionTicketNodes": m104,
+    "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",
     ),
@@ -1923,12 +1932,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("업로드량"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy 포트"),
     "traffic": MessageLookupByLibrary.simpleMessage("트래픽"),
-    "trafficLine": m105,
-    "trafficPeak": m106,
-    "trafficTotal": m107,
+    "trafficLine": m107,
+    "trafficPeak": m108,
+    "trafficTotal": m109,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("트래픽 사용량"),
     "transport": MessageLookupByLibrary.simpleMessage("전송"),
-    "transportHeaders": m108,
+    "transportHeaders": m110,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN 권한을 얻지 못해 끄기로 되돌렸습니다.",
@@ -2003,7 +2012,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("건너뛰기"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),
-    "tutorialStepOf": m109,
+    "tutorialStepOf": m111,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("예외 추가"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 목록"),
@@ -2076,7 +2085,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "업데이트를 완료하기 위해 종료하는 중…",
     ),
-    "updateFailedOffline": m110,
+    "updateFailedOffline": m112,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "열린 설치 프로그램에서 업데이트를 완료하세요.",
     ),
@@ -2100,7 +2109,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("업로드"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("업로드 대역폭"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m111,
+    "urlTip": m113,
     "useHosts": MessageLookupByLibrary.simpleMessage("hosts 사용"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("시스템 hosts 사용"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("사용한 트래픽"),
@@ -2125,7 +2134,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN은 VpnService를 통해 모든 시스템 트래픽을 자동으로 라우팅합니다.",
     ),
-    "vpnPermissionNotGranted": m112,
+    "vpnPermissionNotGranted": m114,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "이 기기에서는 관리자가 VPN을 제한했습니다",
     ),
@@ -2136,8 +2145,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "시스템에 기록하면 시스템 시계도 설정합니다. Android에서는 무시됩니다.",
     ),
-    "yearsAgo": m113,
-    "yearsAgoShort": m114,
+    "yearsAgo": m115,
+    "yearsAgoShort": m116,
     "yes": MessageLookupByLibrary.simpleMessage("예"),
     "zhCN": MessageLookupByLibrary.simpleMessage("중국어 간체"),
   };
