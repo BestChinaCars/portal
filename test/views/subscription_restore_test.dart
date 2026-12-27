@@ -177,7 +177,12 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
-      expect(find.text('Xray'), findsOneWidget);
+      expect(find.textContaining('Xray, '), findsOneWidget);
+      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+      await tester.runAsync(() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+      });
       final ticketRestore = find.byKey(const Key('format-restore-xray'));
       for (var i = 0; i < 100; i++) {
         await tester.runAsync(
@@ -190,6 +195,7 @@ void main() {
         }
       }
       expect(tester.widget<IconButton>(ticketRestore).onPressed, isNotNull);
+      expect(find.textContaining('Last backup:'), findsOneWidget);
       await tester.tap(ticketRestore);
       await tester.pumpAndSettle();
       expect(

@@ -115,9 +115,9 @@ void main() {
     );
     expect(checkbox.onChanged, isNotNull);
 
-    await tester.tap(find.byKey(const Key('format-info-xray')));
+    expect(find.byKey(const Key('format-info-xray')), findsNothing);
     await tester.pumpAndSettle();
-    expect(find.text('Servers in the saved file: 1'), findsOneWidget);
+    expect(find.textContaining(', 1 nodes'), findsOneWidget);
     expect(
       find.text(
         'The saved file contains an incomplete or unsupported node definition.',

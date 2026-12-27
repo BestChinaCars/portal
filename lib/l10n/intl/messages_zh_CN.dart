@@ -1733,6 +1733,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "没有可恢复的上一个可用订阅。",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "订阅更新失败。已保留上次有效的配置。",

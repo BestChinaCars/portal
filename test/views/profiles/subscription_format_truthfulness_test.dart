@@ -59,10 +59,10 @@ void main() {
     );
 
     expect(find.text('Simple mode'), findsOneWidget);
-    expect(find.text('WireGuard'), findsOneWidget);
+    expect(find.textContaining('WireGuard, '), findsOneWidget);
     expect(find.byKey(const Key('format-option-wireguard')), findsOneWidget);
     // The Network slot must not be offered from a WireGuard document.
-    expect(find.text('Mihomo'), findsNothing);
+    expect(find.textContaining('Mihomo, '), findsNothing);
     expect(find.byKey(const Key('format-option-mihomo')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -82,8 +82,8 @@ void main() {
       ),
     );
 
-    expect(find.text('AmneziaWG'), findsOneWidget);
-    expect(find.text('WireGuard'), findsNothing);
+    expect(find.textContaining('AmneziaWG, '), findsOneWidget);
+    expect(find.textContaining('WireGuard, '), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -132,7 +132,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the details dialog reports the failed start truthfully', (
+  testWidgets('the ticket reports the failed start truthfully', (
     tester,
   ) async {
     final profile = _subscription(13);
@@ -153,12 +153,8 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const Key('format-info-mihomo')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Mihomo'), findsWidgets);
-    expect(find.text('Servers in the saved file: 4'), findsOneWidget);
+    expect(find.byKey(const Key('format-info-mihomo')), findsNothing);
+    expect(find.text('Mihomo, 4 nodes'), findsOneWidget);
     expect(
       find.text('The core could not start with this version. Check the log.'),
       findsOneWidget,

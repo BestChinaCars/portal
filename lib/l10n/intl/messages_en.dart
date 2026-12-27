@@ -2221,6 +2221,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "No previous working subscription is available to restore.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Roll back"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Last backup:"),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("No backup available"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "Subscription update failed. The last accepted configuration was kept.",

@@ -2307,6 +2307,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Нет предыдущей рабочей подписки для восстановления.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Откатить"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Последний бэкап:"),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("Нет доступной копии"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось обновить подписку. Сохранена последняя принятая конфигурация.",

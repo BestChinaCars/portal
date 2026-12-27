@@ -1194,6 +1194,8 @@
   "formatModeNetwork": "Réseau des portails",
   "formatModeSimple": "Mode simple",
   "subscriptionLastConnected": "Dernière connexion",
+  "ticketLastBackup": "Dernière sauvegarde :",
+  "ticketNoBackup": "Aucune sauvegarde disponible",
   "subscriptionTicketNodes": "{count} nœuds",
   "@subscriptionTicketNodes": {
     "placeholders": {

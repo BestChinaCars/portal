@@ -95,8 +95,8 @@ void main() {
       expect(find.text('Dual subscription'), findsOneWidget);
       expect(find.text('Portal network'), findsOneWidget);
       expect(find.text('Simple mode'), findsOneWidget);
-      expect(find.text('Xray'), findsOneWidget);
-      expect(find.text('Mihomo'), findsOneWidget);
+      expect(find.textContaining('Xray, '), findsOneWidget);
+      expect(find.textContaining('Mihomo, '), findsOneWidget);
       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
       // The checkbox rows stay inside the card: nothing spills over its edge.
@@ -144,21 +144,19 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Использовать подписку для:'), findsOneWidget);
+    expect(find.text('Использовать подписку для:'), findsNothing);
     expect(find.text('Сеть порталов'), findsOneWidget);
     expect(find.text('Простой режим'), findsOneWidget);
-    expect(find.text('Xray'), findsOneWidget);
-    expect(find.text('Mihomo'), findsOneWidget);
+    expect(find.textContaining('Xray, '), findsOneWidget);
+    expect(find.textContaining('Mihomo, '), findsOneWidget);
     await tester.tap(find.byKey(const Key('profile-settings-3')));
     await tester.pumpAndSettle();
-    var bottom = tester
-        .getRect(find.byKey(const Key('profile-settings-3')))
-        .bottom;
+    var bottom = tester.getRect(find.byType(CommonCard)).top;
     for (final (key, glyph, label) in [
+      ('edit', AppGlyphs.edit, 'Редактировать'),
       ('details', AppGlyphs.info, 'Подробнее'),
       ('extend', AppGlyphs.puzzle, 'Расширение'),
       ('delete', AppGlyphs.delete, 'Удалить'),
-      ('edit', AppGlyphs.edit, 'Редактировать'),
     ]) {
       final button = find.byKey(Key('profile-$key-3'));
       expect(

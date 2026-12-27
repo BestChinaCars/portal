@@ -64,7 +64,7 @@ Future<ProviderContainer> _pumpCard(
 
 void main() {
   testWidgets(
-    'format options fill the right column under the centered heading',
+    'format options fill the right column next to the full-height QR',
     (tester) async {
       await _pumpCard(
         tester,
@@ -298,7 +298,7 @@ Future<double> _measureCard(
   final height = card.height;
   if (variants > 0) {
     final last = tester.getRect(
-      find.byKey(Key('format-restore-xray-${variants - 1}')),
+      find.byKey(Key('format-select-xray-${variants - 1}')),
     );
     final stub = tester.getRect(find.byKey(const Key('profile-qr-1')));
     expect(last.bottom, lessThanOrEqualTo(stub.bottom));

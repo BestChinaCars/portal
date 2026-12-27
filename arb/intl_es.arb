@@ -1194,6 +1194,8 @@
   "formatModeNetwork": "Red de portales",
   "formatModeSimple": "Modo simple",
   "subscriptionLastConnected": "Última conexión",
+  "ticketLastBackup": "Última copia:",
+  "ticketNoBackup": "Sin copia disponible",
   "subscriptionTicketNodes": "{count} nodos",
   "@subscriptionTicketNodes": {
     "placeholders": {

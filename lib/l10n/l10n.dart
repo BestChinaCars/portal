@@ -9876,6 +9876,10 @@ class AppLocalizations {
     );
   }
 
+  String get ticketLastBackup => Intl.message('Last backup:', name: 'ticketLastBackup');
+
+  String get ticketNoBackup => Intl.message('No backup available', name: 'ticketNoBackup');
+
   /// `Use subscription for:`
   String get subscriptionUsageModes {
     return Intl.message(

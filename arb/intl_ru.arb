@@ -1214,6 +1214,8 @@
   "formatModeNetwork": "Сеть порталов",
   "formatModeSimple": "Простой режим",
   "subscriptionLastConnected": "последнее время подключения",
+  "ticketLastBackup": "Последний бэкап:",
+  "ticketNoBackup": "Нет доступной копии",
   "subscriptionTicketNodes": "{count} нод",
   "@subscriptionTicketNodes": {
     "placeholders": {
