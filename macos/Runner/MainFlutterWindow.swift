@@ -42,6 +42,17 @@ private func registerDesktopIcons(_ messenger: FlutterBinaryMessenger) {
     let queue = DispatchQueue(label: name, qos: .userInitiated)
     FlutterMethodChannel(name: name, binaryMessenger: messenger)
         .setMethodCallHandler { call, result in
+            if call.method == "listRunning" {
+                let apps: [[String: String]] = NSWorkspace.shared.runningApplications.compactMap { app in
+                    guard let executable = app.executableURL?.lastPathComponent,
+                          !executable.isEmpty,
+                          app.activationPolicy == .regular || app.bundleURL != nil else { return nil }
+                    return ["exe": executable,
+                            "name": app.localizedName ?? executable,
+                            "bundle": app.bundleURL?.path ?? ""]
+                }
+                return result(apps)
+            }
             guard call.method == "load" else { return result(FlutterMethodNotImplemented) }
             guard let args = call.arguments as? [String: Any],
                   let path = args["source"] as? String else { return result(nil) }
