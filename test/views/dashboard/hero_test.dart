@@ -2157,6 +2157,57 @@ void main() {
     }
   });
 
+  testWidgets('Simple tutorial lock freezes the dashboard scroll beneath its mask', (
+    tester,
+  ) async {
+    setUp_(profiles: [_profile()]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    container.read(appSettingProvider.notifier).update(
+      (settings) => settings.copyWith(portalSimpleIntroSeen: true),
+    );
+    tourScrollLocked.value = false;
+    PortalOverlayPauseToken? pause;
+    try {
+      await pump(tester, size: const Size(360, 260));
+      final page = find.descendant(
+        of: find.byType(HeroDashboard),
+        matching: find.byType(SingleChildScrollView),
+      ).first;
+      expect(tester.widget<SingleChildScrollView>(page).physics,
+          isA<AlwaysScrollableScrollPhysics>());
+      pause = PortalOverlayPause.instance.acquire();
+      tourScrollLocked.value = true;
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<SingleChildScrollView>(page).physics,
+          isA<NeverScrollableScrollPhysics>());
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: page, matching: find.byType(Scrollable)),
+      );
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+      await tester.drag(page, const Offset(0, -180));
+      await tester.pump();
+      expect(scroll.position.pixels, 0);
+      pause.release();
+      tourScrollLocked.value = false;
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<SingleChildScrollView>(page).physics,
+          isA<AlwaysScrollableScrollPhysics>());
+      await tester.drag(page, const Offset(0, -180));
+      await tester.pump();
+      expect(scroll.position.pixels, greaterThan(0));
+    } finally {
+      pause?.release();
+      tourScrollLocked.value = false;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
   testWidgets('an open tutorial overlay pauses portal frames and the circuit timer immediately', (tester) async {
     setUp_(running: true);
     TutorialBus.last.value = null;

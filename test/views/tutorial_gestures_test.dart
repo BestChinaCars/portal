@@ -15,6 +15,8 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
+    show PortalOverlayPause, PortalOverlayPauseToken, PortalVisualFocusScope;
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show
         PortalFilterStrip,
@@ -31,6 +33,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+
+void _noop() {}
 
 Group _group(String name, String server) => Group(
   type: GroupType.Selector,
@@ -211,6 +215,129 @@ void main() {
         });
       },
     ));
+  });
+
+  testWidgets('tutorial filter strip keeps ballistic motion after the finger lifts', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final profile = Profile.normal(url: 'https://example.invalid/strip-fling');
+    final container = ProviderContainer(overrides: [
+      profilesProvider.overrideWith(() => TestProfiles([profile])),
+      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+      groupsProvider.overrideWithValue([
+        for (var i = 0; i < 16; i++) _group('Filter $i', 'Server $i'),
+      ]),
+      portalAvailabilityProvider.overrideWith((ref) => (
+            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
+          )),
+    ]);
+    globalState.container = container;
+    container.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: Mode.rule),
+    );
+    PortalOverlayPauseToken? pause;
+    try {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(
+          locale: Locale('en'),
+          child: Stack(children: [
+            PortalVisualFocusScope(child: Scaffold(body: PortalFilterStrip())),
+            PortalTutorial(fromStep: 1, onDone: _noop),
+          ]),
+        ),
+      ));
+      pause = PortalOverlayPause.instance.acquire();
+      await tester.pump(const Duration(seconds: 1));
+      final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: strip, matching: find.byType(Scrollable)),
+      );
+      expect(scroll.position.maxScrollExtent, greaterThan(300));
+      await tester.fling(strip, const Offset(-110, 0), 1800);
+      final atRelease = scroll.position.pixels;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(scroll.position.pixels, greaterThan(atRelease));
+    } finally {
+      pause?.release();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('tutorial stage 2.2 repaints an enabled filter on the tap', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.view.physicalSize = const Size(1200, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final profile = Profile.normal(url: 'https://example.invalid/toggle-repaint');
+    final container = ProviderContainer(overrides: [
+      profilesProvider.overrideWith(() => TestProfiles([profile])),
+      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+      groupsProvider.overrideWithValue([
+        _group('Alpha', 'Server A'),
+        const Group(
+          type: GroupType.Selector,
+          name: 'Beta',
+          hidden: false,
+          now: 'DIRECT',
+          all: [Proxy(name: 'DIRECT', type: 'Direct'), Proxy(name: 'Server B', type: 'ss')],
+        ),
+      ]),
+      portalAvailabilityProvider.overrideWith((ref) => (
+            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
+          )),
+    ]);
+    globalState.container = container;
+    container.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: Mode.rule),
+    );
+    PortalOverlayPauseToken? pause;
+    try {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(
+          locale: Locale('en'),
+          child: Stack(children: [
+            PortalVisualFocusScope(child: Scaffold(body: PortalFilterStrip())),
+            PortalTutorial(fromStep: 1, onDone: _noop),
+          ]),
+        ),
+      ));
+      pause = PortalOverlayPause.instance.acquire();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      final beta = find.text('Beta');
+      final chip = find.ancestor(of: beta, matching: find.byType(ChoiceChip));
+      double opacity() => tester.widget<Opacity>(
+        find.ancestor(of: chip, matching: find.byType(Opacity)).first,
+      ).opacity;
+      expect(opacity(), 0.45);
+      await tester.tap(beta, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(container.read(portalGroupProvider), 'Beta');
+      expect(tutorialTilePicked.value?.name, 'Beta');
+      await tester.tap(beta, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(container.read(portalPendingProvider)['Beta'], 'Server B');
+      expect(opacity(), 1);
+      expect(find.text('Server B'), findsOneWidget);
+    } finally {
+      pause?.release();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
   });
 
   testWidgets('stage 3 advances only after three double taps', (tester) async {

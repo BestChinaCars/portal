@@ -450,7 +450,9 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(ok, findsOneWidget);
-      expect(TickerMode.valuesOf(tester.element(row)).enabled, isFalse);
+      // A foreground overlay pauses the decorative gate, not the widget's
+      // interaction clock: its Riverpod row must repaint on every tap.
+      expect(TickerMode.valuesOf(tester.element(row)).enabled, isTrue);
       for (final exclude in [true, false, true]) {
         await tester.tap(row);
         await tester.pump();

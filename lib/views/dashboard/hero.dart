@@ -184,7 +184,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     // The overlay clears the lock while it is unmounting. Defer the rebuild:
     // its listeners run while Flutter has the widget tree locked.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && portalGateOpen) setState(() {});
+      // The tour holds an overlay pause lease, so portalGateOpen is false
+      // precisely when the scroll lock changes. Unlike live visual data,
+      // physics must rebuild even behind that overlay; this is a one-shot
+      // gesture-state update, not a background timer.
+      if (mounted) setState(() {});
     });
   }
 
