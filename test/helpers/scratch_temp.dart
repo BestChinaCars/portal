@@ -14,6 +14,19 @@ Directory scratchTempDir(String prefix) {
   return Directory(scratchRoot).createTempSync(prefix);
 }
 
+/// Moves a file to Trash where available, or reversible quarantine.
+Future<void> trashFile(File file) async {
+  if (!file.existsSync()) return;
+  if (!await moveToTrash(file.path)) {
+    final quarantine = Directory('${file.parent.path}/.trash');
+    await quarantine.create(recursive: true);
+    await file.rename(
+      '${quarantine.path}/${file.uri.pathSegments.where((segment) => segment.isNotEmpty).last}'
+      '.${DateTime.now().microsecondsSinceEpoch}',
+    );
+  }
+}
+
 /// Moves [dir] to Trash where available, or reversible quarantine. No test
 /// permanently deletes or unlinks fixtures.
 Future<void> trashDir(Directory dir) async {

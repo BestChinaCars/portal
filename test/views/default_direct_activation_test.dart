@@ -2,11 +2,13 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -52,7 +54,7 @@ void main() {
 
         // Reproduce opening the tutorial after an earlier on/off interaction:
         // its mode simulation resets bypass state, not the saved DIRECT choice.
-        await tester.tap(find.byIcon(Icons.power_settings_new));
+        await tester.tap(find.byGlyph(AppGlyphs.power));
         await tester.pump();
         expect(container.read(currentProfileProvider)?.selectedMap[name], 'DIRECT');
         container.read(patchClashConfigProvider.notifier).update(
@@ -63,7 +65,7 @@ void main() {
               (state) => state.copyWith(mode: Mode.rule),
             );
         await tester.pump();
-        await tester.tap(find.byIcon(Icons.power_settings_new));
+        await tester.tap(find.byGlyph(AppGlyphs.power));
         await tester.pump();
         expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool',
             reason: 'A prior pending pick cannot turn the next enable into disable');

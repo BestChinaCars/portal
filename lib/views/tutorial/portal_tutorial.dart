@@ -23,6 +23,9 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/metrics.dart' show pageToolbarHeight;
 import 'package:fl_clash/ui/segmented_control.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/typography.dart';
+import 'package:fl_clash/ui/shape.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -1769,7 +1772,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
                     child: IconButton(
                       key: tutorialCloseKey,
                       tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                      icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                      icon: const GlyphIcon(AppGlyphs.close, color: Colors.white, size: 18),
                       onPressed: _close,
                     ),
                   ),
@@ -1822,10 +1825,10 @@ class _TutorialCard extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight ?? double.infinity),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
+        shape: AppShape.lg,
+        shadows: const [
           BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
         ],
       ),
@@ -1841,14 +1844,14 @@ class _TutorialCard extends StatelessWidget {
                 children: [
           Text(
             context.appLocalizations.tutorialStepOf(index + 1, total),
-            style: theme.textTheme.labelSmall?.copyWith(
+            style: AppTextStyle.caption2.of(context).copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             step.title(context.appLocalizations),
-            style: theme.textTheme.titleMedium,
+            style: AppTextStyle.headline.of(context),
           ),
           const SizedBox(height: 8),
           if (step.number == 8) ...[
@@ -1857,7 +1860,7 @@ class _TutorialCard extends StatelessWidget {
           ],
           Text(
             bodyOverride ?? step.body(context.appLocalizations),
-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+            style: AppTextStyle.subheadline.of(context).copyWith(height: 1.35),
           ),
           if (step.pictures.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1867,8 +1870,8 @@ class _TutorialCard extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: step.pictures.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) => ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                itemBuilder: (context, index) => ClipRSuperellipse(
+                  borderRadius: AppRadius.all(12),
                   child: Image.asset(
                     step.pictures[index],
                     height: 190,
@@ -1980,11 +1983,11 @@ class _FilterHint extends StatelessWidget {
 
   /// The hint's words, with a line prefixed by `§` drawn as a small footnote — the legend's
   /// main points read at a glance, the fine print under them stays out of the way.
-  TextSpan _bodySpan(ThemeData theme) {
-    final normal = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
-    final small = theme.textTheme.labelSmall?.copyWith(
+  TextSpan _bodySpan(BuildContext context) {
+    final normal = AppTextStyle.subheadline.of(context).copyWith(height: 1.35);
+    final small = AppTextStyle.caption2.of(context).copyWith(
       height: 1.3,
-      color: theme.colorScheme.onSurfaceVariant,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final lines = text.split('\n');
     return TextSpan(
@@ -2069,7 +2072,7 @@ class _FilterHint extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: SingleChildScrollView(
-                                  child: Text.rich(_bodySpan(theme)),
+                                  child: Text.rich(_bodySpan(context)),
                                 ),
                               ),
                               if (ok) ...[
@@ -2131,14 +2134,16 @@ class _HolePainter extends CustomPainter {
       canvas.drawPath(outer, Paint()..color = color);
       return;
     }
-    final inner = Path()
-      ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(18)));
+    final outline = RSuperellipse.fromRectAndRadius(
+      hole, const Radius.circular(18),
+    );
+    final inner = Path()..addRSuperellipse(outline);
     canvas.drawPath(
       Path.combine(PathOperation.difference, outer, inner),
       Paint()..color = color,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(hole, const Radius.circular(18)),
+    canvas.drawRSuperellipse(
+      outline,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2

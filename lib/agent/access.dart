@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/ui/cursor.dart';
+import 'package:fl_clash/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,6 +93,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
                   Tooltip(
                     message: l.copyLink,
                     child: InkWell(
+                      mouseCursor: clickableCursor,
                       key: const Key('agent-short-link'),
                       onTap: () => Clipboard.setData(
                         ClipboardData(text: card['app'] as String),
@@ -123,7 +126,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
                   const Text('PIN'),
                   SelectableText(
                     card['code'] as String,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: AppTextStyle.title2.of(context),
                   ),
                   TextButton(
                     key: const Key('agent-pin-copy'),
@@ -172,9 +175,9 @@ class _AccessState extends ConsumerState<AgentAccess> {
           TextButton(
             key: const Key('agent-stop'),
             onPressed: () {
-              ref.read(appSettingProvider.notifier).update(
-                (s) => s.copyWith(agentAccessEnabled: false),
-              );
+              ref
+                  .read(appSettingProvider.notifier)
+                  .update((s) => s.copyWith(agentAccessEnabled: false));
               Navigator.of(context).pop();
             },
             child: Text(l.agentStop),

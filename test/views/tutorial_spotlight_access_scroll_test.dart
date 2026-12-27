@@ -18,6 +18,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:fl_clash/ui/icons/glyph.dart';
+import 'package:fl_clash/ui/icons/glyph_icon.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
@@ -429,7 +430,9 @@ Rect _rectOfKey(WidgetTester tester, GlobalKey key) {
   WidgetTester tester,
   Rect hole,
 ) {
-  for (final iconElement in find.byIcon(Icons.power_settings_new).evaluate()) {
+  for (final iconElement in find.byWidgetPredicate(
+    (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.power,
+  ).evaluate()) {
     final iconFinder = find.byElementPredicate(
       (candidate) => candidate == iconElement,
     );

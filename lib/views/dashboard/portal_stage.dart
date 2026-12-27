@@ -410,11 +410,11 @@ class PortalStagePainter extends CustomPainter {
       canvas.save();
       canvas.translate(x, y);
       if (vertical) canvas.rotate(math.pi / 2);
-      final socket = RRect.fromRectAndRadius(
+      final socket = ui.RSuperellipse.fromRectAndRadius(
         const Rect.fromLTWH(-17, -8, 34, 16),
         const Radius.circular(4),
       );
-      canvas.drawRRect(socket, paint..color = const Color(0xFF110F3B));
+      canvas.drawRSuperellipse(socket, paint..color = const Color(0xFF110F3B));
       canvas.drawCircle(
         Offset.zero,
         31,
@@ -587,8 +587,8 @@ class PortalWallPainter extends CustomPainter {
       Color color, {
       double radius = 3,
     }) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
+      canvas.drawRSuperellipse(
+        ui.RSuperellipse.fromRectAndRadius(
           Rect.fromLTWH(x, y, w, h),
           Radius.circular(radius),
         ),

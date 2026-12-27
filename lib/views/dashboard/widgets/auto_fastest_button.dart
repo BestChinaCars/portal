@@ -4,6 +4,8 @@ import 'package:fl_clash/ui/button.dart';
 import 'package:fl_clash/ui/context.dart';
 import 'package:fl_clash/ui/liquid_glass.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+import 'package:fl_clash/ui/typography.dart';
+import 'package:fl_clash/ui/shape.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The simple portal's AUTO control, now a two-line label.
@@ -132,17 +134,18 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
     final offColor =
         widget.inactiveColor ??
         colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
-    final base = theme.textTheme.labelSmall;
 
     final label = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           widget.primaryLabel,
-          style: base?.copyWith(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-            height: 1.1,
+          style: AppTextStyle.custom(
+            context,
+            size: 12,
+            leading: 13.2,
+            weight: AppTextStyle.title1.emphasizedWeight,
+          ).copyWith(
             color: enabled ? onColor : offColor,
             // The classic static glow stays for reduced motion.
             shadows: enabled && reduceMotion
@@ -152,10 +155,12 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
         ),
         Text(
           widget.secondaryLabel,
-          style: base?.copyWith(
-            fontWeight: FontWeight.w600,
-            fontSize: 10,
-            height: 1.05,
+          style: AppTextStyle.custom(
+            context,
+            size: 10,
+            leading: 10.5,
+            weight: AppTextStyle.subheadline.emphasizedWeight,
+          ).copyWith(
             color: enabled
                 ? onColor.withValues(alpha: 0.78)
                 : offColor.withValues(alpha: 0.75),
@@ -204,9 +209,9 @@ class _AutoFastestButtonState extends State<AutoFastestButton>
           final breath = 0.5 + 0.5 * math.sin(_pulse.value * 2 * math.pi);
           return Container(
             key: AutoFastestButton.glowKey,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
+            decoration: ShapeDecoration(
+              shape: AppShape.md,
+              shadows: [
                 BoxShadow(
                   color: onColor.withValues(alpha: 0.18 + 0.34 * breath),
                   blurRadius: 3 + 9 * breath,

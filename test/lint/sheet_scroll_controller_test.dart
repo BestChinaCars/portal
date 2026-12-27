@@ -17,14 +17,6 @@ const _allowed = {
   'lib/views/proxies/group_tabs.dart',
 };
 
-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
-/// are postponed until after the functional release. Exact frozen violations
-/// only; any NEW plain ScrollController not listed here still fails the guard.
-const _deferred = <String>{
-  'lib/views/dashboard/hero.dart:482 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
-  'lib/views/dashboard/portal_controls.dart:3133 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
-};
-
 int _lineOf(String source, int offset) =>
     '\n'.allMatches(source.substring(0, offset)).length + 1;
 
@@ -59,9 +51,6 @@ void main() {
       }
     }
 
-    final remaining = offenders
-        .where((offender) => !_deferred.contains(offender))
-        .toList();
-    expect(remaining, isEmpty, reason: remaining.join('\n'));
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 }

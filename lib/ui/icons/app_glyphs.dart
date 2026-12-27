@@ -429,6 +429,16 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.line),
   ]);
 
+  static const emptyBox = Glyph([GlyphBox(3.5, 3.5, 20.5, 20.5, 3)]);
+  static const checkBox = Glyph([
+    GlyphBox(3.5, 3.5, 20.5, 20.5, 3),
+    GlyphPolyline([
+      GlyphVertex(7.3, 12),
+      GlyphVertex(10.4, 15),
+      GlyphVertex(16.8, 8.5),
+    ], role: GlyphRole.detail),
+  ]);
+
   static const checkCircle = Glyph([
     GlyphCircle(12, 12, 8.8),
     GlyphPolyline([
@@ -1233,10 +1243,7 @@ abstract final class AppGlyphs {
       GlyphVertex(5.8, 7.0),
       GlyphVertex(7.4, 5.4),
     ]),
-    GlyphPolyline([
-      GlyphVertex(12, 3.2),
-      GlyphVertex(12, 10.8),
-    ]),
+    GlyphPolyline([GlyphVertex(12, 3.2), GlyphVertex(12, 10.8)]),
   ]);
 
   static const bolt = Glyph([

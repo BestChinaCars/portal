@@ -915,8 +915,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         );
         return TapRegion(
           onTapOutside: _menuOpen ? (_) => _closeMenu() : null,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppCorner.xl),
+          child: ClipRSuperellipse(
+            borderRadius: AppRadius.xl,
             child: TweenAnimationBuilder<double>(
               duration: context.motionDuration(
                 const Duration(milliseconds: 260),
@@ -1003,13 +1003,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     // Never generate the credential for the placeholder, or let the QR's
     // raw data replace the accessible toggle label.
     return InkWell(
+      mouseCursor: clickableCursor,
       key: Key('profile-qr-${profile.id}'),
       onTap: isUpdating
           ? null
           : () => setState(() {
               _qrVisible = !_qrVisible && QrCodeView.fits(profile.url);
             }),
-      borderRadius: AppRadius.md,
+      customBorder: AppShape.md,
       child: Semantics(
         button: true,
         enabled: !isUpdating,

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The intro's own keys, distinct from the first-run tour's and the AUTO
@@ -58,8 +60,10 @@ class SimpleModeIntroPainter extends CustomPainter {
       if (rect.isEmpty) {
         continue;
       }
-      holes.addRRect(
-        RRect.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
+      holes.addRSuperellipse(
+        RSuperellipse.fromRectAndRadius(
+          rect.inflate(6), const Radius.circular(18),
+        ),
       );
     }
     canvas.drawPath(
@@ -72,8 +76,8 @@ class SimpleModeIntroPainter extends CustomPainter {
     if (rect.isEmpty) {
       return;
     }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
@@ -277,7 +281,7 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
     // controls beneath, and only when it overflows does the card need its
     // own scrolls. A card that would cover one of the very controls it
     // explains stays out of their way as well, scrolls or no.
-    final textStyle = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
+    final textStyle = AppTextStyle.subheadline.of(context).copyWith(height: 1.35);
     final cardTextWidth = (screen.width - 68).clamp(0.0, double.infinity);
     final textPainter = TextPainter(
       text: TextSpan(text: widget.body, style: textStyle),
@@ -349,8 +353,8 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
                     tooltip:
                         widget.closeTooltip ??
                         MaterialLocalizations.of(context).closeButtonTooltip,
-                    icon: const Icon(
-                      Icons.close,
+                    icon: const GlyphIcon(
+                      AppGlyphs.close,
                       color: Colors.white,
                       size: 18,
                     ),

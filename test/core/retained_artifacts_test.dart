@@ -72,7 +72,7 @@ void main() {
       root.listSync().where((e) => e.path.contains('.restore.retained.')),
       hasLength(8),
     );
-    await intent.delete();
+    await trashFile(intent);
     await pruneRetainedArtifacts(root.path);
     expect(
       root.listSync().where((e) => e.path.contains('.restore.retained.')),

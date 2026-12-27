@@ -368,7 +368,8 @@ class _AccessViewState extends ConsumerState<AccessView>
                 // In whitelist the selected apps are the live ones; in blacklist the
                 // unselected ones are. With access control off there is no filtering, so
                 // nothing is dimmed.
-                final active = !enabled ||
+                final active =
+                    !enabled ||
                     (mode == AccessControlMode.acceptSelected
                         ? isSelected
                         : !isSelected);
@@ -625,11 +626,10 @@ class _AccessTutorialGuidance extends StatelessWidget {
       key: const Key('tutorial-access-guidance'),
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.primary.withValues(alpha: 0.35),
+        shape: AppShape.md.copyWith(
+          side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.35)),
         ),
       ),
       child: Column(
@@ -638,9 +638,7 @@ class _AccessTutorialGuidance extends StatelessWidget {
         children: [
           Text(
             l.tutorialTitle10,
-            style: AppTextStyle.subheadline
-                .of(context)
-                .copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
+            style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: colorScheme.onSurface),
           ),
           const SizedBox(height: 4),
           Text(
@@ -677,10 +675,7 @@ class _AccessTutorialGuidance extends StatelessWidget {
           const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: onDone,
-              child: Text(l.tutorialOk),
-            ),
+            child: FilledButton(onPressed: onDone, child: Text(l.tutorialOk)),
           ),
         ],
       ),
@@ -703,22 +698,24 @@ class _AccessTutorialRegionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      mouseCursor: clickableCursor,
+      customBorder: AppShape.all(10),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              checked ? Icons.check_box : Icons.check_box_outline_blank,
+            GlyphIcon(
+              checked ? AppGlyphs.checkBox : AppGlyphs.emptyBox,
               size: 22,
+              fill: checked ? 1 : 0,
               color: checked
                   ? theme.colorScheme.primary
                   : theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
-            Text(label, style: theme.textTheme.bodyMedium),
+            Text(label, style: AppTextStyle.subheadline.of(context)),
           ],
         ),
       ),

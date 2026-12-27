@@ -11,6 +11,7 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/profiles/subscription_lights.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fl_clash/ui/loading.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_paths.dart';
@@ -370,14 +371,14 @@ rules: [MATCH,VPN - Main]
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CommonCircleLoading), findsOneWidget);
 
       container.read(runTimeProvider.notifier).value = null;
       container.read(groupsProvider.notifier).value = const [];
       container.read(currentProfileIdProvider.notifier).value = 2;
       await tester.pump();
       expect(
-        find.byType(CircularProgressIndicator),
+        find.byType(CommonCircleLoading),
         findsNothing,
         reason: 'The old profile group cannot keep the mode control testing.',
       );

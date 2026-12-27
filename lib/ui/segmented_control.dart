@@ -31,7 +31,7 @@ class SegmentedControl<T> extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final count = segments.length;
     final index = segments.indexWhere((segment) => segment.$1 == value);
-    final base = Theme.of(context).textTheme.bodyMedium!;
+    final base = AppTextStyle.subheadline.of(context);
     return Container(
       // The control hugs its labels: a minimum height for one line of text, and
       // it grows when a larger text scale wraps a label onto two lines. A fixed

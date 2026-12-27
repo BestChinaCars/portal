@@ -985,11 +985,11 @@ class _PortalFilterCircuitState extends ConsumerState<PortalFilterCircuit>
             alignment: Alignment.centerRight,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 // Opaque: the card's own colour, so the country text runs
                 // behind it and the speed stays fully legible.
                 color: base,
-                borderRadius: BorderRadius.circular(3),
+                shape: AppShape.all(3),
               ),
               child: Text(
                 rate,

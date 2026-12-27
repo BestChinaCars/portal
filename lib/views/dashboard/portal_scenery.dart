@@ -414,8 +414,8 @@ void _view(Canvas c, double t, int i, int shot, String country, Offset look) {
   for (int n = 0; n < 6; n++) {
     final y = 47 + n * 21.0;
     final x = (t * (3 + n * .72) + n * 77) % 310 - 85;
-    c.drawRRect(
-      RRect.fromRectAndRadius(
+    c.drawRSuperellipse(
+      ui.RSuperellipse.fromRectAndRadius(
         Rect.fromLTWH(x, y, 48 + n * 6, 4),
         const Radius.circular(2),
       ),

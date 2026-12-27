@@ -9,12 +9,14 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
 import 'package:fl_clash/views/dashboard/widgets/simple_mode_intro.dart'
     show simpleModeIntroCloseKey, simpleModeIntroKey;
 import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -101,7 +103,7 @@ void main() {
     expect(tourSimulatesSimple.value, isTrue);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.tap(find.byGlyph(AppGlyphs.close).last);
     await tester.pumpAndSettle();
     expect(tourIsShowing, isFalse);
   });
@@ -192,7 +194,7 @@ void main() {
     expect(container.read(patchClashConfigProvider).mode, Mode.global);
     expect(tourSimulatesSimple.value, isTrue);
 
-    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.tap(find.byGlyph(AppGlyphs.close).last);
     await tester.pumpAndSettle();
     expect(tourIsShowing, isFalse);
     tourSimulatesSimple.value = false;

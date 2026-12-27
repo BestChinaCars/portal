@@ -125,8 +125,8 @@ void main() {
         (tester
                     .widget<Container>(find.byKey(AutoFastestButton.glowKey))
                     .decoration!
-                as BoxDecoration)
-            .boxShadow!
+                as ShapeDecoration)
+            .shadows!
             .first;
     final before = glow();
     await tester.pump(const Duration(milliseconds: 400));

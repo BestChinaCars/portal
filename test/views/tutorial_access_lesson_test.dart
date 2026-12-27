@@ -17,6 +17,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:fl_clash/ui/icons/glyph.dart';
+import 'package:fl_clash/ui/icons/glyph_icon.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
@@ -359,7 +360,12 @@ void main() {
         container.read(vpnSettingProvider).accessControlProps.rejectList,
         ['Existing'],
       );
-      expect(find.byIcon(Icons.check_box_outline_blank), findsNWidgets(2));
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.emptyBox,
+        ),
+        findsNWidgets(2),
+      );
 
       // Guidance offers the region presets through the Access draft only.
       await tester.tap(find.text(l.presetRegionRussia));

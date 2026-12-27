@@ -18,6 +18,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
+import 'package:fl_clash/ui/inherited.dart' show sheetScrollController;
 import 'package:fl_clash/views/dashboard/hero.dart'
     show HeroDashboard, heroScroll, tourScrollLocked;
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
@@ -154,11 +155,32 @@ class _WideDashboardShell extends ConsumerWidget {
   }
 }
 
-class _ScrollingDashboardShell extends ConsumerWidget {
+class _ScrollingDashboardShell extends ConsumerStatefulWidget {
   const _ScrollingDashboardShell();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ScrollingDashboardShell> createState() =>
+      _ScrollingDashboardShellState();
+}
+
+class _ScrollingDashboardShellState extends ConsumerState<_ScrollingDashboardShell> {
+  late final ScrollController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = sheetScrollController(context);
+    heroScroll = _controller;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final label = ref.watch(currentPageLabelProvider);
     return Stack(
       children: [
@@ -167,7 +189,7 @@ class _ScrollingDashboardShell extends ConsumerWidget {
           child: _PageSlot(
             child: Scaffold(
               body: SingleChildScrollView(
-                controller: heroScroll,
+                controller: _controller,
                 child: const Column(
                   children: [
                     PortalModeSwitch(),

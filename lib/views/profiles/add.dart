@@ -188,7 +188,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final theme = Theme.of(context);
     return Padding(
       padding: widget.padding,
       child: Column(
@@ -198,7 +197,7 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
           if (widget.showTitle) ...[
             Text(
               appLocalizations.addProfile,
-              style: theme.textTheme.titleMedium,
+              style: AppTextStyle.headline.of(context),
             ),
             const SizedBox(height: 14),
           ],
@@ -229,17 +228,17 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
               IconButton.filledTonal(
                 tooltip: appLocalizations.paste,
                 onPressed: _paste,
-                icon: const Icon(Icons.content_paste),
+                icon: const GlyphIcon(AppGlyphs.paste, fill: 1),
               ),
               IconButton.filledTonal(
                 tooltip: appLocalizations.file,
                 onPressed: _busy ? null : _pickFile,
-                icon: const GlyphIcon(AppGlyphs.importFile),
+                icon: const GlyphIcon(AppGlyphs.importFile, fill: 1),
               ),
               IconButton.filledTonal(
                 tooltip: appLocalizations.qrcode,
                 onPressed: _scan,
-                icon: const GlyphIcon(AppGlyphs.qrCode),
+                icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
               ),
             ],
           ),
