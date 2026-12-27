@@ -1,6 +1,6 @@
 
 import 'dart:async';
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show ImageByteFormat, SemanticsAction;
 
 import '../../helpers/scratch_temp.dart';
 
@@ -34,6 +34,7 @@ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
     show
@@ -134,6 +135,25 @@ Finder _connectionsButton() => find.ancestor(
 /// A real one-pixel PNG icon a panel ships for a group.
 const _icon =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+Future<List<int>> _wallPixel(WidgetTester tester, Key frameKey, {int y = 85}) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(frameKey),
+  );
+  final image = (await tester.runAsync(() => boundary.toImage(pixelRatio: 1)))!;
+  try {
+    final bytes = (await tester.runAsync(
+      () => image.toByteData(format: ImageByteFormat.rawRgba),
+    ))!;
+    final offset = (y * image.width + 2) * 4;
+    return [
+      for (var channel = 0; channel < 3; channel++)
+        bytes.getUint8(offset + channel),
+    ];
+  } finally {
+    image.dispose();
+  }
+}
 
 void main() {
   late ProviderContainer container;
@@ -1327,13 +1347,16 @@ void main() {
     // mirrors the owner's desktop window.
     tester.view.physicalSize = const Size(1280, 800);
     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
-    await tester.pump();
+    // The filter's entrance is clipped to its own row; wait until the chip is visible.
+    await tester.pump(const Duration(milliseconds: 300));
     final chip = find.descendant(
       of: find.byType(PortalFilterStrip),
       matching: find.text('Chat'),
     );
     expect(chip, findsOneWidget);
     await tester.ensureVisible(chip);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tapAt(tester.getCenter(chip));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
@@ -1821,6 +1844,121 @@ void main() {
     expect(tester.getTopLeft(strip).dy, lessThan(240));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('pinned Space header keeps the same wall color as the unscrolled screen', (tester) async {
+    const tiltChannel = MethodChannel('io.portal.xfc/space_tilt');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(tiltChannel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(tiltChannel, null));
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: const RepaintBoundary(
+      key: ValueKey('space-frame'), child: spaceDashboard,
+    ));
+    await tester.pump(const Duration(milliseconds: 600));
+    final before = await _wallPixel(tester, const ValueKey('space-frame'));
+    final selector = find.byType(PortalModeSwitch);
+    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
+    await tester.pump(const Duration(milliseconds: 600));
+    final after = await _wallPixel(tester, const ValueKey('space-frame'));
+    expect(after, before, reason: 'sticky surface must match the same viewport pixels');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('pinned Space wall still matches with an Android status inset', (tester) async {
+    const tiltChannel = MethodChannel('io.portal.xfc/space_tilt');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(tiltChannel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(tiltChannel, null));
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: RepaintBoundary(
+      key: const ValueKey('safe-space-frame'),
+      child: Builder(builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: 24)),
+        child: const SafeArea(bottom: false, child: spaceDashboard),
+      )),
+    ));
+    await tester.pump(const Duration(milliseconds: 600));
+    final before = await _wallPixel(tester, const ValueKey('safe-space-frame'), y: 120);
+    final selector = find.byType(PortalModeSwitch);
+    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 24 - 6);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(await _wallPixel(tester, const ValueKey('safe-space-frame'), y: 120), before);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('pinned standard header keeps the same page color', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: RepaintBoundary(
+      key: const ValueKey('standard-frame'),
+      child: PortalVisualFocusScope(child: Builder(
+        builder: (context) => Material(
+          color: DashboardColors.of(context).page,
+          child: const HeroDashboard(),
+        ),
+      )),
+    ));
+    await tester.pump(const Duration(milliseconds: 600));
+    final before = await _wallPixel(tester, const ValueKey('standard-frame'));
+    final selector = find.byType(PortalModeSwitch);
+    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(await _wallPixel(tester, const ValueKey('standard-frame')), before);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('pinned filter entrance stays in its own row below the mode selector', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard);
+    final selector = find.byType(PortalModeSwitch);
+    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
+    await tester.pump(const Duration(milliseconds: 25));
+    final stripClip = find.ancestor(
+      of: find.byType(PortalFilterStrip), matching: find.byType(ClipRect),
+    ).first;
+    expect(tester.getTopLeft(stripClip).dy - tester.getBottomLeft(selector).dy,
+        inInclusiveRange(4, 12));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('wide filter entrance stays in its own row below the mode selector', (tester) async {
+    setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
+    await tester.pump(const Duration(milliseconds: 25));
+    final clip = find.ancestor(
+      of: find.byType(PortalFilterStrip), matching: find.byType(ClipRect),
+    ).first;
+    final gap = tester.getTopLeft(clip).dy -
+        tester.getBottomLeft(find.byType(PortalModeSwitch)).dy;
+    expect(gap, inInclusiveRange(4, 12));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
   });
 
   testWidgets('pinned network strip ends directly above the first server row', (tester) async {

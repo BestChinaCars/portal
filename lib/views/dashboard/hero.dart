@@ -27,6 +27,7 @@ import 'portal_filter_circuit.dart';
 import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
 import 'portal_stage.dart';
+import 'style.dart';
 import 'portal_route_country.dart' show selectedRouteCountryCode;
 import 'package:fl_clash/core/auto_country_filter.dart' show serverCountryCode;
 import 'portal_visual_focus.dart';
@@ -65,6 +66,12 @@ const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
 /// Horizontal inset of the dashboard body. The header is exempt: its corner
 /// buttons sit flush at the screen's own edges.
 const _heroSide = 16.0;
+
+RadialGradient _spaceWallGradient(Color haze, Color sky) => RadialGradient(
+  center: const Alignment(0, -.68),
+  radius: 1.15,
+  colors: [haze, sky],
+);
 
 /// True while the tour is up: the working screen does not scroll under it.
 ///
@@ -292,13 +299,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             color: Color(PortalPalette.wall.sky),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -.68),
-                  radius: 1.15,
-                  colors: [
-                    Color(PortalPalette.wall.haze),
-                    Color(PortalPalette.wall.sky),
-                  ],
+                gradient: _spaceWallGradient(
+                  Color(PortalPalette.wall.haze),
+                  Color(PortalPalette.wall.sky),
                 ),
               ),
               child: body,
@@ -671,7 +674,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                           const SizedBox(height: 8),
                           panel,
                           const SizedBox(height: 4),
-                          if (mode == Mode.rule) const PortalFilterStrip(),
+                          if (mode == Mode.rule)
+                            const ClipRect(child: PortalFilterStrip()),
                           Expanded(
                             child: SingleChildScrollView(
                               controller: heroScroll,
@@ -718,6 +722,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                 child: _StickyPortalControls(
                   network: mode == Mode.rule,
                   topInset: MediaQuery.paddingOf(context).top,
+                  viewportHeight: constraints.maxHeight,
                   gatewayFocusNode: _gatewayFocusNode,
                 ),
               ),
@@ -1020,15 +1025,56 @@ class _MiniPortalPainter extends CustomPainter {
       oldDelegate.phase != phase || oldDelegate.charge != charge;
 }
 
+class _PinnedWallBackdrop extends CustomPainter {
+  const _PinnedWallBackdrop({
+    required this.space,
+    required this.surface,
+    required this.haze,
+    required this.sky,
+    required this.viewportHeight,
+  });
+
+  final bool space;
+  final Color surface;
+  final Color haze;
+  final Color sky;
+  final double viewportHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    if (space) {
+      // Match the wall's viewport-sized shader at the same screen pixels.
+      // A gradient sized to this short header changes color below the row.
+      paint.shader = _spaceWallGradient(haze, sky).createShader(
+        Rect.fromLTWH(0, 0, size.width, viewportHeight),
+      );
+    } else {
+      paint.color = surface;
+    }
+    canvas.drawRect(Offset.zero & size, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PinnedWallBackdrop oldDelegate) =>
+      space != oldDelegate.space ||
+      surface != oldDelegate.surface ||
+      haze != oldDelegate.haze ||
+      sky != oldDelegate.sky ||
+      viewportHeight != oldDelegate.viewportHeight;
+}
+
 class _StickyPortalControls extends StatelessWidget {
   const _StickyPortalControls({
     required this.network,
     required this.topInset,
+    required this.viewportHeight,
     required this.gatewayFocusNode,
   });
 
   final bool network;
   final double topInset;
+  final double viewportHeight;
   final FocusNode gatewayFocusNode;
 
   @override
@@ -1036,8 +1082,14 @@ class _StickyPortalControls extends StatelessWidget {
     // PinnedHeaderSliver measures this column's real height. A fixed
     // SliverPersistentHeader extent left unused space below the filter tiles
     // (and grew even farther apart at large text scales).
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
+    return CustomPaint(
+      painter: _PinnedWallBackdrop(
+        space: PortalSpaceScope.of(context),
+        surface: DashboardColors.of(context).page,
+        haze: Color(PortalPalette.wall.haze),
+        sky: Color(PortalPalette.wall.sky),
+        viewportHeight: viewportHeight,
+      ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
         child: Column(
@@ -1060,14 +1112,18 @@ class _StickyPortalControls extends StatelessWidget {
               )
             else
               const PortalModeSwitch(),
-            if (network)
+            if (network) ...[
+              const SizedBox(height: 4),
               if (system.isTV)
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 96),
-                  child: const SingleChildScrollView(child: PortalFilterStrip()),
+                  child: const ClipRect(
+                    child: SingleChildScrollView(child: PortalFilterStrip()),
+                  ),
                 )
               else
-                const PortalFilterStrip(),
+                const ClipRect(child: PortalFilterStrip()),
+            ],
           ],
         ),
       ),
