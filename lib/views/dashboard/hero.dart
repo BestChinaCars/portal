@@ -777,7 +777,12 @@ class _FloatingPortalToggle extends ConsumerWidget {
     if (phase == PortalPowerPhase.connected) {
       // Leave both counters and full precision available to screen readers.
       final time = getTimeText(ref.watch(runTimeProvider));
-      clock = time.substring(0, time.lastIndexOf(':'));
+      // Never truncate seconds: HH:MM would look frozen for the first minute.
+      clock = time.startsWith('00:')
+          ? time.substring(3)
+          : time.startsWith('0')
+          ? time.substring(1)
+          : time;
       final total = ref.watch(totalTrafficProvider);
       status =
           '${strings.inPortal}, $time, '

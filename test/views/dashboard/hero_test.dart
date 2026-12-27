@@ -1944,6 +1944,56 @@ void main() {
   }
 
   testWidgets(
+    'scroll toggle ticks each second from the live session after Starting',
+    (tester) async {
+      final fab = await pumpScrollToggle(tester);
+      final previous = portalRuntime.status.value;
+      addTearDown(() => portalRuntime.status.value = previous);
+      Finder clock(String time) =>
+          find.descendant(of: fab, matching: find.text(time));
+      portalRuntime.status.value = const PortalRuntimeStatus(
+        generation: 2,
+        phase: 'Starting',
+      );
+      await tester.pump();
+      expect(tester.getSemantics(fab).value, 'Connecting…');
+      expect(clock('00:00'), findsNothing);
+      final elapsed = container.read(runTimeProvider.notifier);
+      elapsed.value = 0;
+      portalRuntime.status.value = const PortalRuntimeStatus(
+        generation: 2,
+        phase: 'Active',
+        owner: PortalOwner.mihomo,
+      );
+      await tester.pump();
+      expect(clock('00:00'), findsOneWidget);
+      // Feed the same millisecond bank as SetupAction from Flutter's fake clock.
+      // Nothing else (traffic, mode, owner or scroll) changes between ticks.
+      final tick = Timer.periodic(const Duration(seconds: 1), (_) {
+        elapsed.value = elapsed.value! + 1000;
+      });
+      try {
+        for (final expected in ['00:01', '00:02', '00:03']) {
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.getSemantics(fab).value, contains('00:$expected'));
+          expect(clock(expected), findsOneWidget);
+        }
+        elapsed.value = 3599000;
+        await tester.pump();
+        expect(clock('59:59'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(clock('1:00:00'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(clock('1:00:01'), findsOneWidget);
+      } finally {
+        tick.cancel();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    },
+  );
+
+  testWidgets(
     'scroll toggle is just the gateway symbol with a compact connected clock',
     (tester) async {
       final fab = await pumpScrollToggle(tester);
@@ -1970,7 +2020,7 @@ void main() {
       expect(tester.getSize(fab), const Size.square(48));
       final text = find.descendant(of: fab, matching: find.byType(Text));
       expect(text, findsOneWidget);
-      expect(inside('01:02'), findsOneWidget);
+      expect(inside('1:02:03'), findsOneWidget);
       expect(
         find.descendant(of: fab, matching: find.byType(Tooltip)),
         findsNothing,
@@ -1981,7 +2031,7 @@ void main() {
         up: 1024,
       );
       await tester.pump();
-      expect(inside('01:03'), findsOneWidget);
+      expect(inside('1:03:04'), findsOneWidget);
       expect(
         tester.getSemantics(fab).value,
         contains('Download ${3072.traffic.show}'),
