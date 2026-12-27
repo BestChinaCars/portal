@@ -361,6 +361,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
       "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
     ),
+    "agentShare": MessageLookupByLibrary.simpleMessage("分享"),
     "agentStop": MessageLookupByLibrary.simpleMessage("停止智能体访问"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
       "智能体访问已停止。请检查 portalctl 和端口 19444。",
@@ -1733,8 +1734,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "没有可恢复的上一个可用订阅。",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "订阅更新失败。已保留上次有效的配置。",
@@ -1779,6 +1778,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
     "time": MessageLookupByLibrary.simpleMessage("时间"),

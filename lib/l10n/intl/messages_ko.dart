@@ -372,6 +372,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
       "이 창이 열려 있는 동안만 사용됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
     ),
+    "agentShare": MessageLookupByLibrary.simpleMessage("공유"),
     "agentStop": MessageLookupByLibrary.simpleMessage("에이전트 접근 중지"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
       "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
@@ -1886,8 +1887,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "복원할 이전 정상 구독이 없습니다.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",
@@ -1936,6 +1935,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
     "time": MessageLookupByLibrary.simpleMessage("시간"),

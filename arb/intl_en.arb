@@ -6,6 +6,7 @@
   "agentImpact": "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
   "agentStopped": "Agent access stopped. Check portalctl and port 19444.",
   "agentStop": "Stop agent access",
+  "agentShare": "Share",
   "rule": "Rule",
   "rules": "Portal network",
   "global": "Simple portal",

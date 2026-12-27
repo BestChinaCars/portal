@@ -6,6 +6,7 @@
   "agentImpact": "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
   "agentStopped": "Acceso detenido. Comprueba portalctl y el puerto 19444.",
   "agentStop": "Desconectar al agente",
+  "agentShare": "Compartir",
   "rule": "Regla",
   "rules": "Reglas",
   "global": "Global",
