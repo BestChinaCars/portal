@@ -2325,6 +2325,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / fantasma: el formato llega",
     ),
+    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
+      "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
+    ),
     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
       "No se pudo restaurar la suscripción anterior.",
     ),

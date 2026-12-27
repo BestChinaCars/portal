@@ -50,6 +50,12 @@ class Profiles extends Table {
   TextColumn get subscriptionVariants =>
       text().map(const SubscriptionVariantsConverter()).nullable()();
 
+  TextColumn get importedServiceGroups =>
+      text().map(const StringListConverter()).nullable()();
+
+  BoolColumn get convertXrayToNetwork =>
+      boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -211,6 +217,8 @@ extension RawProfilExt on RawProfile {
       providerHeaders: providerHeaders ?? const {},
       sendDeviceHeaders: sendDeviceHeaders,
       subscriptionVariants: subscriptionVariants ?? const [],
+      importedServiceGroups: importedServiceGroups,
+      convertXrayToNetwork: convertXrayToNetwork,
     );
   }
 }
@@ -240,6 +248,8 @@ extension ProfilesCompanionExt on Profile {
       subscriptionVariants: Value(
         subscriptionVariants.isEmpty ? null : subscriptionVariants,
       ),
+      importedServiceGroups: Value(importedServiceGroups),
+      convertXrayToNetwork: Value(convertXrayToNetwork),
     );
   }
 }

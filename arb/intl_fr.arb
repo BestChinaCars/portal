@@ -1183,6 +1183,7 @@
   "filtersTitle": "Filtres",
   "formatModeNetwork": "Réseau des portails",
   "formatModeSimple": "Mode simple",
+  "subscriptionNodeConversionWarning": "Seuls les serveurs sont convertis. Le routage, la réserve et les sondes Xray restent en mode simple ; ils ne sont pas transférables vers Mihomo.",
   "getSubscriptionHere": "Obtenez un abonnement ici",
   "inPortal": "Dans le portail",
   "insertSubscriptionLink": "Collez le lien de votre abonnement",

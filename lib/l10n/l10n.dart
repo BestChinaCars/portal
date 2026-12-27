@@ -9796,6 +9796,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.`
+  String get subscriptionNodeConversionWarning {
+    return Intl.message(
+      'Convert server nodes only. The subscription\'s Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.',
+      name: 'subscriptionNodeConversionWarning',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Servers in the saved file: {count}`
   String subscriptionFormatCount(int count) {
     return Intl.message(

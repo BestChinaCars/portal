@@ -77,14 +77,10 @@ SubscriptionFormat? detectFormat(String body) {
   // It arrives either as an object or wrapped in a one-element array, so both are read.
   if (text.startsWith('{') || text.startsWith('[')) {
     final json = _tryDecodeJson(text);
-    if (_looksLikeClientConfig(json)) return SubscriptionFormat.xray;
+    if (_looksLikeClientConfig(json)) {
+      return SubscriptionFormat.xray;
+    }
   }
-
-  // An Xray client config served under a *client* name. The panel decides by user-agent, and
-  // some panels keep serving the Happ/Incy answer to the mihomo name as well — a body full of
-  // outbounds is not Clash YAML however it arrived, and reading it as a format this mode can
-  // use would let it replace a working config with a document the engine cannot run.
-  if (_looksLikeClientConfig(_tryDecodeJson(text))) return SubscriptionFormat.xray;
 
   // Clash YAML: a mapping with a proxies list, the one thing the engine cannot run without.
   if (RegExp(r'^proxies\s*:', multiLine: true).hasMatch(text)) {
@@ -94,21 +90,16 @@ SubscriptionFormat? detectFormat(String body) {
     return SubscriptionFormat.mihomo;
   }
 
-  // Share links, either plain or wrapped in base64 as most panels ship them.
-  final decoded = _maybeBase64(text);
-  for (final source in [text, decoded]) {
-    if (source == null) continue;
-    final lines = source
-        .split(RegExp(r'\r?\n'))
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList();
-    // The second core's link converter currently builds a runnable document
-    // only for VLESS. A mixed list belongs to the engine converter; advertising
-    // it here would silently hide its other servers from Simple mode.
-    if (lines.isNotEmpty && lines.every((line) => line.startsWith('vless://'))) {
-      return SubscriptionFormat.xray;
-    }
+  // Share-link lists may combine VLESS, VMess and Trojan. Reject an unknown or
+  // malformed member instead of silently publishing only the convertible subset.
+  final decoded = _maybeBase64(text) ?? text;
+  final lines = decoded
+      .split(RegExp(r'\r?\n'))
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty && !line.startsWith('#'))
+      .toList();
+  if (lines.isNotEmpty && lines.every(_validShareLink)) {
+    return SubscriptionFormat.xray;
   }
 
   // A Clash config that only has groups and no proxies is still YAML the engine reads.
@@ -116,6 +107,31 @@ SubscriptionFormat? detectFormat(String body) {
     return SubscriptionFormat.mihomo;
   }
   return null;
+}
+
+bool _validShareLink(String line) {
+  final uri = Uri.tryParse(line);
+  if (uri == null) return false;
+  if (uri.scheme == 'vless' || uri.scheme == 'trojan') {
+    return uri.userInfo.isNotEmpty &&
+        uri.host.isNotEmpty &&
+        uri.port > 0 &&
+        uri.port <= 65535;
+  }
+  if (uri.scheme != 'vmess') return false;
+  try {
+    final json = jsonDecode(
+      utf8.decode(
+        base64Decode(base64Url.normalize(line.substring('vmess://'.length))),
+      ),
+    );
+    return json is Map &&
+        '${json['add'] ?? ''}'.isNotEmpty &&
+        '${json['id'] ?? ''}'.isNotEmpty &&
+        (int.tryParse('${json['port']}') ?? 0) > 0;
+  } catch (_) {
+    return false;
+  }
 }
 
 String? _maybeBase64(String text) {
@@ -161,7 +177,8 @@ Map<String, dynamic>? clientConfigOf(Object? json) {
   }
   if (json is List) {
     for (final item in json) {
-      if (item is Map && (item['outbounds'] != null || item['inbounds'] != null)) {
+      if (item is Map &&
+          (item['outbounds'] != null || item['inbounds'] != null)) {
         return Map<String, dynamic>.from(item);
       }
     }

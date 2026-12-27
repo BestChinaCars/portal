@@ -34,10 +34,11 @@ void main() {
       ),
       providerHeaders: const {'announce': 'Welcome'},
       sendDeviceHeaders: false,
+      convertXrayToNetwork: false,
     );
 
-    expect(profile.toColumns(true), hasLength(19));
-    expect(profile.toCompanion(true).toColumns(true), hasLength(19));
+    expect(profile.toColumns(true), hasLength(20));
+    expect(profile.toCompanion(true).toColumns(true), hasLength(20));
     expect(RawProfile.fromJson(profile.toJson()).toJson(), profile.toJson());
     expect(profile.copyWith(label: 'Next').label, 'Next');
     expect(
@@ -67,10 +68,11 @@ void main() {
       selectedMap: {},
       unfoldSet: {},
       sendDeviceHeaders: true,
+      convertXrayToNetwork: false,
     );
-    expect(emptyProfile.toColumns(true), hasLength(10));
-    expect(emptyProfile.toColumns(false), hasLength(20));
-    expect(emptyProfile.toCompanion(true).toColumns(true), hasLength(10));
+    expect(emptyProfile.toColumns(true), hasLength(11));
+    expect(emptyProfile.toColumns(false), hasLength(22));
+    expect(emptyProfile.toCompanion(true).toColumns(true), hasLength(11));
 
     final insertedProfile = ProfilesCompanion.insert(
       type: ProfileType.file,

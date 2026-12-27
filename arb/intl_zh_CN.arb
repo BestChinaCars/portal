@@ -1236,6 +1236,7 @@
   "site": "网站",
   "formatModeNetwork": "门户网络",
   "formatModeSimple": "简单模式",
+  "subscriptionNodeConversionWarning": "仅转换服务器节点。订阅的 Xray 路由、回退和探测设置保留在简单模式中，无法迁移到 Mihomo。",
   "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
   "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",

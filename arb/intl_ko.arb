@@ -1183,6 +1183,7 @@
   "filtersTitle": "필터",
   "formatModeNetwork": "포털 네트워크",
   "formatModeSimple": "간편 모드",
+  "subscriptionNodeConversionWarning": "서버 노드만 변환합니다. Xray 라우팅, 대체 경로 및 검사 설정은 간편 모드에 남으며 Mihomo로 옮길 수 없습니다.",
   "getSubscriptionHere": "여기에서 구독 받기",
   "inPortal": "포털 사용 중",
   "insertSubscriptionLink": "구독 링크를 붙여넣으세요",

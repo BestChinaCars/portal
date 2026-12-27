@@ -244,6 +244,26 @@ func TestShareLinksReadBackThroughTheConverter(t *testing.T) {
 	}
 }
 
+func TestDecodeMixedSubscriptionForMihomo(t *testing.T) {
+	body := "vless://00000000-0000-4000-8000-000000000001@vl.example:443#VLESS\n" +
+		"trojan://synthetic@tr.example:443#TROJAN"
+	got := handleDecodeShareLinks([]string{body})
+	if len(got) != 1 || len(got[0]) != 2 {
+		t.Fatalf("mixed body produced %d subscription(s), %d proxies", len(got), len(got[0]))
+	}
+	if got[0][0]["type"] != "vless" || got[0][1]["type"] != "trojan" {
+		t.Fatalf("mixed body lost a protocol: %v, %v", got[0][0]["type"], got[0][1]["type"])
+	}
+}
+
+func TestDecodeXrayDocumentNodesForMihomo(t *testing.T) {
+	body := `{"outbounds":[{"tag":"Node","protocol":"vless","settings":{"vnext":[{"address":"node.example","port":443,"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}],"routing":{"rules":[{"type":"field","balancerTag":"primary"}],"balancers":[{"tag":"primary","selector":["Node"],"fallbackTag":"reserve"}]},"burstObservatory":{"subjectSelector":["Node"],"pingConfig":{"interval":"600s"}}}`
+	got := handleDecodeShareLinks([]string{body})
+	if len(got) != 1 || len(got[0]) != 1 || got[0][0]["type"] != "vless" {
+		t.Fatalf("Xray JSON converter did not produce the supported node")
+	}
+}
+
 func TestShareLinksLeaveOutWhatNoLinkCarries(t *testing.T) {
 	links := handleEncodeShareLinks([]map[string]any{
 		{"name": "wg", "type": "wireguard", "server": "a.example", "port": 51820},

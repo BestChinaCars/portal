@@ -494,4 +494,11 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 
 ## R-MAIN-081: Advance the release driver to patch 335
 
-- Status: pipeline-only; Android versionCode 2026127335.
+- Status: pipeline-only; Android versionCode 2026127335; VERSION 0.8.02.
+
+## R-MAIN-082: 0.8.03 mixed and third-party subscriptions
+
+- Source: owner 27 Dec 20:14 and 20:17; supersedes the earlier 0.8.10 deferral in R-MAIN-037.
+- Requirement: one URL's independently usable Mihomo/Xray formats and mixed share links work in their own modes; third-party formats claim only valid slots, with Network unavailable without Mihomo. Ambiguous imports ask for mode/target format and optional service rules; any node-only Xray-to-Mihomo conversion must be explicit, explain that Xray routing/reserve cannot transfer, preserve the original Xray document, and refresh the converted copy. Reject duplicate imports, show active slot assignments, keep GUI and deep-link entry functional and honor body `#profile-title` without a raw-content-host label. Never rewrite a subscription's Xray fallback, loopback or burst observer.
+- Acceptance: parser/conversion, import-dialog, runtime-rule, database persistence, mode-slot and preservation tests; touched-file analyzer and core converter tests. A source test is not installed-device proof.
+- Status: implemented on `fix/third-party-mixed-subscriptions`; targeted Flutter shard and Go converter tests pass, touched-file analyzer clean. No 0.8.03 build or installed Motorola acceptance in this branch; full multi-platform release gates remain pending.

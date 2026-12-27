@@ -1842,6 +1842,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / 고스트: 형식 제공됨",
     ),
+    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
+      "서버 노드만 변환합니다. Xray 라우팅, 대체 경로 및 검사 설정은 간편 모드에 남으며 Mihomo로 옮길 수 없습니다.",
+    ),
     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
       "이전에 정상 작동한 구독을 복원할 수 없습니다.",
     ),

@@ -9,6 +9,8 @@ import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/manager/status_manager.dart';
+import 'package:flutter/material.dart' as fm;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -16,6 +18,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/profiles/add.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -56,6 +59,85 @@ class _ScriptedProfilesAction extends ProfilesAction {
   Future<void> retryWait(Duration delay) async {
     waits.add(delay);
     onWait?.call();
+  }
+}
+
+class _ConvertibleImportAction extends ProfilesAction {
+  static const xray =
+      '{"outbounds":[{"tag":"Node","protocol":"vless",'
+      '"settings":{"vnext":[{"address":"node.example","port":443,'
+      '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}},'
+      '{"tag":"reserve-loop","protocol":"loopback",'
+      '"settings":{"inboundTag":"reserve-in"}}],'
+      '"routing":{"rules":[{"type":"field","balancerTag":"primary"}],'
+      '"balancers":[{"tag":"primary","selector":["Node"],'
+      '"fallbackTag":"reserve-loop"}]},'
+      '"burstObservatory":{"subjectSelector":["Node"],'
+      '"pingConfig":{"interval":"600s"}}}';
+
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async {
+    final file = await profile.file;
+    await file.parent.create(recursive: true);
+    await file.writeAsString(xray);
+    await File('${file.path}.xray.txt').writeAsString(xray);
+    return profile.copyWith(
+      lastUpdateDate: DateTime.now(),
+      subscriptionVariants: [
+        const SubscriptionVariant(
+          id: 'xray-0',
+          format: SimplePortalFormat.xray,
+          userAgent: 'Incy/3.9.9',
+          serverCount: 1,
+        ),
+      ],
+    );
+  }
+}
+
+class _ReadyImportAction extends ProfilesAction {
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async {
+    final file = await profile.file;
+    await file.parent.create(recursive: true);
+    await file.writeAsString('''proxies:
+  - name: Node
+    type: vless
+    uuid: 00000000-0000-4000-8000-000000000001
+    server: node.example
+    port: 443
+proxy-groups:
+  - name: Main
+    type: select
+    proxies: [Node]
+  - name: Video
+    type: select
+    proxies: [Main]
+  - name: Banking
+    type: select
+    proxies: [Main]
+rules:
+  - DOMAIN-SUFFIX,video.example,Video
+  - DOMAIN,bank.example,Banking
+  - MATCH,Main
+''');
+    return profile.copyWith(
+      lastUpdateDate: DateTime.now(),
+      subscriptionVariants: [
+        const SubscriptionVariant(
+          id: 'xray-0',
+          format: SimplePortalFormat.xray,
+          userAgent: 'Incy/3.9.9',
+          serverCount: 1,
+        ),
+      ],
+    );
   }
 }
 
@@ -158,6 +240,226 @@ void main() {
     expect(container.read(profilesProvider), hasLength(1));
     expect(find.textContaining('already exists'), findsWidgets);
     expect(find.textContaining('variant=one'), findsNothing);
+  });
+
+  testWidgets('GUI submit leaves the form visible until import completes', (
+    tester,
+  ) async {
+    final action = _ScriptedProfilesAction([Object()])
+      ..gate = Completer<void>();
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(() => action),
+      ],
+    );
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(
+          withStatusManager: true,
+          child: Scaffold(body: AddProfileForm()),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byType(TextField).first,
+      'https://sub.example.com/gui',
+    );
+    await tester.tap(find.text('Add').last);
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    expect(find.byType(AddProfileForm), findsOneWidget);
+    action.gate!.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(action.downloads, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('simultaneous imports reserve one URL until the first is saved', (
+    tester,
+  ) async {
+    const url = 'https://sub.example.com/race';
+    final action = _ScriptedProfilesAction([Object(), Object()])
+      ..gate = Completer<void>();
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(() => action),
+      ],
+    );
+    globalState.container = container;
+    await pumpHost(tester);
+    await tester.runAsync(() async {
+      final first = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink(url);
+      final second = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('$url#different-fragment');
+      action.gate!.complete();
+      await Future.wait([first, second]);
+    });
+    expect(action.downloads, 1);
+    expect(container.read(profilesProvider), hasLength(1));
+  });
+
+  test('batch import deduplicates URLs before parallel downloads', () async {
+    const url = 'https://sub.example.com/feed?token=redacted';
+    final action = _ScriptedProfilesAction([Object(), Object()]);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(() => action),
+      ],
+    );
+    globalState.container = container;
+    await container.read(profilesActionProvider.notifier).addProfilesFromLinks([
+      url,
+      '$url#fragment',
+    ]);
+    expect(container.read(profilesProvider), hasLength(1));
+    expect(action.downloads, 1);
+  });
+
+  testWidgets('Xray-only import can explicitly convert nodes to Network', (
+    tester,
+  ) async {
+    final core = _MockCoreHandlerInterface();
+    when(
+      () => core.decodeShareLinks([_ConvertibleImportAction.xray]),
+    ).thenAnswer(
+      (_) async => [
+        [
+          {
+            'name': 'Node',
+            'type': 'vless',
+            'server': 'node.example',
+            'port': 443,
+            'uuid': '00000000-0000-4000-8000-000000000001',
+          },
+        ],
+      ],
+    );
+    when(() => core.validateConfig(any())).thenAnswer((_) async => '');
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        profilesActionProvider.overrideWith(_ConvertibleImportAction.new),
+      ],
+    );
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          navigatorKey: globalState.navigatorKey,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            fm.DefaultMaterialLocalizations.delegate,
+            fm.DefaultWidgetsLocalizations.delegate,
+          ],
+          home: const StatusManager(child: Scaffold(body: SizedBox())),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      unawaited(
+        container
+            .read(profilesActionProvider.notifier)
+            .addProfileFromLink('https://sub.example.com/xray-only'),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Portal network'), findsOneWidget);
+    expect(find.textContaining('Convert server nodes only'), findsOneWidget);
+    await tester.tap(find.text('Portal network'));
+    await tester.tap(find.text('Import').last);
+    await tester.pump(const Duration(milliseconds: 350));
+    for (
+      var attempt = 0;
+      attempt < 10 && container.read(profilesProvider).isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final profile = container.read(profilesProvider).single;
+    expect(profile.convertXrayToNetwork, isTrue);
+    await tester.pump();
+    final slots = container.read(portalProfileSlotsProvider);
+    expect(slots.networkProfileId, profile.id);
+    expect(slots.simpleProfileId, profile.id);
+    await tester.runAsync(() async {
+      expect(
+        await (await profile.file).readAsString(),
+        contains('MATCH,PORTAL'),
+      );
+      expect(await profile.readXrayFormat(), _ConvertibleImportAction.xray);
+    });
+  });
+
+  testWidgets('GUI and deep-link import share a slot and rules choice', (
+    tester,
+  ) async {
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        profilesActionProvider.overrideWith(_ReadyImportAction.new),
+      ],
+    );
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          navigatorKey: globalState.navigatorKey,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            fm.DefaultMaterialLocalizations.delegate,
+            fm.DefaultWidgetsLocalizations.delegate,
+          ],
+          home: const StatusManager(child: Scaffold(body: SizedBox())),
+        ),
+      ),
+    );
+    late Future<Profile?> pending;
+    await tester.runAsync(() async {
+      pending = container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink('https://sub.example.com/mixed');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Video'), findsOneWidget);
+    await tester.tap(find.text('Banking'));
+    await tester.tap(find.text('Simple mode'));
+    await tester.tap(find.text('Import').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final profile = await tester.runAsync(
+      () => pending.timeout(const Duration(seconds: 2)),
+    );
+    expect(profile?.importedServiceGroups, ['Video']);
+    final slots = container.read(portalProfileSlotsProvider);
+    expect(slots.networkProfileId, profile?.id);
+    expect(slots.simpleProfileId, isNull);
   });
 
   group('addProfileFromLink with a share link', () {

@@ -2257,6 +2257,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / призрак: формат есть",
     ),
+    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
+      "Конвертируются только серверы. Маршруты, резерв и проверки Xray остаются в Простом режиме — перенести их в Mihomo нельзя.",
+    ),
     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось восстановить предыдущую рабочую подписку.",
     ),
