@@ -2,6 +2,8 @@ package com.follow.clashx.service
 
 import com.follow.clashx.service.models.NotificationParams
 import com.follow.clashx.service.modules.NotificationRefreshGate
+import com.follow.clashx.service.modules.NotificationUpdateKind
+import com.follow.clashx.service.modules.notificationUpdateKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -80,7 +82,22 @@ class NotificationRefreshGateTest {
         assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(pingInFlight = true)))
         assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(pingError = "failed")))
         assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(filter = "group")))
-        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(stats = "active")))
+        val network = first.copy(filter = "group")
+        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(network, network.copy(server = "node-b", stats = "↓ 2KB")))
+    }
+
+    @Test
+    fun `simple portal server change with traffic keeps the content-only update`() {
+        val first = NotificationParams(server = "node-a", latency = "10 ms", stats = "↓ 1KB")
+        val next = first.copy(server = "node-b", latency = "", stats = "↓ 2KB")
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, next))
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(stats = "↓ 2KB")))
+    }
+
+    @Test
+    fun `simple portal server change clears old Test error without a full rebuild`() {
+        val first = NotificationParams(server = "node-a", pingError = "failed")
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(server = "node-b", pingError = "")))
     }
 
     @Test

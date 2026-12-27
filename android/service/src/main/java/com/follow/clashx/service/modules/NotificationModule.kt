@@ -122,9 +122,21 @@ internal class NotificationModule(
                 setTextViewText(R.id.notif_server, params.server)
                 setViewVisibility(R.id.notif_server, if (params.server.isEmpty()) View.GONE else View.VISIBLE)
                 setTextViewText(R.id.notif_latency, if (params.pingError.isNotEmpty()) params.pingError else params.latency)
+                if (previous.pingError != params.pingError && params.pingError.isEmpty()) {
+                    // A route change can clear a red Test failure without rebuilding the card.
+                    val colors = service.theme.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+                    try {
+                        setTextColor(R.id.notif_latency, colors.getColor(0, 0xFFFFFFFF.toInt()))
+                    } finally {
+                        colors.recycle()
+                    }
+                }
                 setViewVisibility(R.id.notif_latency, if (params.latency.isEmpty() && params.pingError.isEmpty()) View.GONE else View.VISIBLE)
                 setViewVisibility(R.id.notif_ping, if (params.showPing && !params.pingInFlight) View.VISIBLE else View.GONE)
                 setViewVisibility(R.id.notif_ping_progress, if (params.showPing && params.pingInFlight) View.VISIBLE else View.GONE)
+                val stats = notificationStatsDisplay(params.stats, params.startedAtMillis)
+                setChronometer(R.id.notif_stats, stats.base, stats.format, stats.started)
+                setViewVisibility(R.id.notif_stats, if (stats.format.isNotEmpty()) View.VISIBLE else View.GONE)
             }
             val collapsed = RemoteViews(service.packageName, R.layout.notification_portal_compact).apply {
                 setTextViewText(R.id.notif_compact_server, params.server.ifEmpty { APP_NAME })
