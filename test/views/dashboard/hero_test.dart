@@ -1954,6 +1954,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
+  testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild', (tester) async {
+    setUp_(profiles: [_profile()], running: true, xrayServers: [
+      for (var i = 0; i < 45; i++)
+        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+    ]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    await pump(tester, child: spaceDashboard);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+    await tester.pump(const Duration(milliseconds: 350));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(fab, findsOneWidget);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    expect(fab, findsNothing);
+    expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
+        greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
   testWidgets('wide simple mode omits the filter strip', (tester) async {
     setUp_(profiles: [_profile()], size: const Size(1280, 800));
     container.read(patchClashConfigProvider.notifier)

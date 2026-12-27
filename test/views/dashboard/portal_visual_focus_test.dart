@@ -95,6 +95,26 @@ class _Probe {
   }
 }
 
+class _PauseAtDispose extends StatefulWidget {
+  const _PauseAtDispose(this.onDispose);
+
+  final void Function(bool paused) onDispose;
+
+  @override
+  State<_PauseAtDispose> createState() => _PauseAtDisposeState();
+}
+
+class _PauseAtDisposeState extends State<_PauseAtDispose> {
+  @override
+  void dispose() {
+    widget.onDispose(PortalOverlayPause.instance.listenable.value);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 /// A repeating animation, like the classic edit sway: it must follow the
 /// scope's TickerMode without knowing anything about the gate.
 class _Repeater extends StatefulWidget {
@@ -759,6 +779,52 @@ void main() {
       expect(PortalOverlayPause.instance.activeCount, 0);
     } finally {
       token.release();
+    }
+  });
+
+  testWidgets('overlay release during unmount notifies after the tree unlocks', (tester) async {
+    final token = PortalOverlayPause.instance.acquire();
+    bool? pausedDuringUnmount;
+    try {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(children: [
+          PortalOverlayPauseBoundary(token: token, child: const SizedBox.shrink()),
+          _PauseAtDispose((paused) => pausedDuringUnmount = paused),
+        ]),
+      ));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(pausedDuringUnmount, isTrue);
+      expect(PortalOverlayPause.instance.listenable.value, isFalse);
+      expect(PortalOverlayPause.instance.activeCount, 0);
+    } finally {
+      token.release();
+    }
+  });
+
+  testWidgets('replacement overlay lease stays closed through unmount', (tester) async {
+    final old = PortalOverlayPause.instance.acquire();
+    final notices = <bool>[];
+    void record() => notices.add(PortalOverlayPause.instance.listenable.value);
+    PortalOverlayPause.instance.listenable.addListener(record);
+    PortalOverlayPauseToken? replacement;
+    try {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(children: [
+          PortalOverlayPauseBoundary(token: old, child: const SizedBox.shrink()),
+          _PauseAtDispose((_) => replacement = PortalOverlayPause.instance.acquire()),
+        ]),
+      ));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(PortalOverlayPause.instance.activeCount, 1);
+      expect(PortalOverlayPause.instance.listenable.value, isTrue);
+      expect(notices, isNot(contains(false)));
+    } finally {
+      old.release();
+      replacement?.release();
+      PortalOverlayPause.instance.listenable.removeListener(record);
+      await tester.pump();
     }
   });
 
