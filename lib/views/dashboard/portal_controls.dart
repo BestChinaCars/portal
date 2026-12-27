@@ -1077,6 +1077,10 @@ PortalShown _portalShown(
       ? const <PortalRow>[]
       : (ref.watch(portalEngineRowsProvider)['$profileKey:$groupName'] ??
             const <PortalRow>[]);
+  final savedRows = simple
+      ? const <PortalRow>[]
+      : (ref.watch(portalSavedRowsProvider)['$profileKey:$groupName'] ??
+            const <PortalRow>[]);
   final profileRows = simple
       ? const <PortalRow>[]
       : (ref.watch(profilePortalRowsProvider).value ?? const <PortalRow>[]);
@@ -1153,6 +1157,14 @@ PortalShown _portalShown(
                 simple: false,
                 servers: const [],
                 engineRows: profileRows,
+              ),
+            ),
+            (
+              'saved',
+              portalFallbackGroup(
+                simple: false,
+                servers: const [],
+                engineRows: savedRows,
               ),
             ),
           ],

@@ -206,6 +206,15 @@ class Bootstrap {
       );
     });
     reconcilePortalMode(container, profiles.map((profile) => profile.id));
+    final slots = container.read(portalProfileSlotsProvider);
+    for (final id in {
+      container.read(currentProfileIdProvider),
+      slots.networkProfileId,
+      slots.simpleProfileId,
+    }) {
+      final profile = container.read(profilesProvider).getProfile(id);
+      if (profile != null) await primePortalSavedRows(container, profile);
+    }
     if (migrated ||
         container.read(patchClashConfigProvider).mode !=
             config.patchClashConfig.mode ||
