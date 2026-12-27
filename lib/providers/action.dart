@@ -16,7 +16,6 @@ import 'package:fl_clash/core/auto_ping_interval.dart';
 import 'package:fl_clash/core/auto_country_filter.dart';
 import 'package:fl_clash/core/auto_node_exclusions.dart';
 import 'package:fl_clash/core/portal_document.dart';
-import 'package:fl_clash/core/portal_feed.dart';
 import 'package:fl_clash/core/xray_shade_catalog.dart';
 import 'package:fl_clash/core/profile_restore.dart';
 import 'package:fl_clash/core/profile_restore_validation.dart';
@@ -45,7 +44,6 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
-import 'package:fl_clash/views/profiles/import_choices.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
     show tourSimulatesSimple;
 import 'package:material_ui/material_ui.dart';

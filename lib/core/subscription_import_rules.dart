@@ -1,3 +1,66 @@
+import 'package:yaml/yaml.dart';
+
+import 'subscription_availability.dart' show parseShareLinks;
+import 'subscription_formats.dart'
+    show SubscriptionFormat, detectFormat, isClientConfig;
+
+/// A generated Mihomo document for the same Xray links is not an independent
+/// Network subscription. Compare its default route and every endpoint before
+/// assigning the Network slot; panel-provided Mihomo documents stay distinct.
+bool isPlainXrayLinkList(String networkBody, String? simpleBody) {
+  if (simpleBody == null ||
+      detectFormat(simpleBody) != SubscriptionFormat.xray ||
+      isClientConfig(simpleBody)) {
+    return false;
+  }
+  try {
+    final document = loadYaml(networkBody);
+    if (document is! Map ||
+        document.keys.toSet().difference({
+          'proxies',
+          'proxy-groups',
+          'rules',
+        }).isNotEmpty) {
+      return false;
+    }
+    final proxies = document['proxies'];
+    final groups = document['proxy-groups'];
+    final rules = document['rules'];
+    if (proxies is! List ||
+        proxies.isEmpty ||
+        groups is! List ||
+        groups.length != 1 ||
+        groups.single is! Map ||
+        rules is! List ||
+        rules.length != 1) {
+      return false;
+    }
+    final group = groups.single as Map;
+    if (group['type'] != 'select' ||
+        group['name'] is! String ||
+        rules.single != 'MATCH,${group['name']}' ||
+        group['proxies'] is! List ||
+        (group['proxies'] as List).join('\u0000') !=
+            proxies
+                .map((node) => node is Map ? node['name'] : null)
+                .join('\u0000')) {
+      return false;
+    }
+    final links = parseShareLinks(simpleBody);
+    if (links.length != proxies.length) return false;
+    String endpoint(Map node) => '${node['server']}:${node['port']}';
+    final fromLinks = [for (final node in links) endpoint(node)]..sort();
+    final fromNetwork = [
+      for (final node in proxies)
+        if (node is Map) endpoint(node),
+    ]..sort();
+    return fromNetwork.length == proxies.length &&
+        fromLinks.join('\u0000') == fromNetwork.join('\u0000');
+  } catch (_) {
+    return false;
+  }
+}
+
 /// A link list has nodes but no routing policy. Give its Mihomo conversion
 /// one explicit default group/rule; never use this for a panel-owned YAML or
 /// Xray client document (those policies belong to the subscription).
@@ -20,9 +83,9 @@ Map<String, dynamic> shareLinksMihomoDocument(
   };
 }
 
-/// Service-specific Mihomo rules are opt-in at import; the panel's original
-/// document, groups, providers and default route remain unchanged on disk.
-/// Only optional named-group rules are omitted from the applied copy.
+/// Legacy service-specific Mihomo selections remain readable on existing
+/// profiles. New imports leave this unset and keep every panel rule by default.
+/// Only optional named-group rules are omitted from a legacy applied copy.
 List<String> subscriptionServiceGroups(Map<String, dynamic> document) {
   final groups = document['proxy-groups'];
   final rules = document['rules'];

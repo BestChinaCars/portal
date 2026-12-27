@@ -48,6 +48,33 @@ void main() {
     expect(result['rules'], ['MATCH,PORTAL']);
   });
 
+  test('a generated link-list body is not an independent Network format', () {
+    const yaml = '''proxies:
+  - name: Node
+    type: vless
+    server: node.example
+    port: 443
+proxy-groups:
+  - name: PORTAL
+    type: select
+    proxies: [Node]
+rules:
+  - MATCH,PORTAL
+''';
+    const links =
+        'vless://00000000-0000-4000-8000-000000000001@node.example:443#Node';
+    expect(isPlainXrayLinkList(yaml, links), isTrue);
+    expect(
+      isPlainXrayLinkList(
+        yaml,
+        links.replaceAll('node.example', 'other.example'),
+      ),
+      isFalse,
+    );
+    expect(isPlainXrayLinkList(yaml, null), isFalse);
+    expect(isPlainXrayLinkList('$yaml\nport: 1', links), isFalse);
+  });
+
   test('chosen rules apply without modifying the source or proxy groups', () {
     final applied = applyImportedServiceGroups(source, {'Video'});
     expect(applied['rules'], [

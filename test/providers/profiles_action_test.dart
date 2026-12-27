@@ -152,6 +152,26 @@ class _MihomoOnlyImportAction extends _ReadyImportAction {
   )).copyWith(subscriptionVariants: []);
 }
 
+class _NoRulesImportAction extends _ReadyImportAction {
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async {
+    final saved = await super.download(profile, isCurrent: isCurrent);
+    final file = await saved.file;
+    final yaml = await file.readAsString();
+    await file.writeAsString(
+      yaml.replaceFirst(
+        'rules:\n  - DOMAIN-SUFFIX,video.example,Video\n'
+            '  - DOMAIN,bank.example,Banking\n  - MATCH,Main\n',
+        '',
+      ),
+    );
+    return saved;
+  }
+}
+
 class _OwnerImportAction extends _ReadyImportAction {
   @override
   Future<Profile> download(
@@ -430,6 +450,39 @@ void main() {
     );
   });
 
+  testWidgets(
+    'subscription without network rules imports silently into Simple',
+    (tester) async {
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          profilesActionProvider.overrideWith(_NoRulesImportAction.new),
+        ],
+      );
+      globalState.container = container;
+      await pumpHost(tester);
+      late Future<Profile?> pending;
+      await tester.runAsync(() async {
+        pending = container
+            .read(profilesActionProvider.notifier)
+            .addProfileFromLink('https://sub.example.com/no-rules');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Mihomo'), findsNothing);
+      expect(find.text('Xray / WireGuard'), findsNothing);
+      final profile = await tester.runAsync(
+        () => pending.timeout(const Duration(seconds: 2)),
+      );
+      expect(profile, isNotNull);
+      expect(profile!.importedServiceGroups, isNull);
+      final slots = container.read(portalProfileSlotsProvider);
+      expect(slots.networkProfileId, isNull);
+      expect(slots.simpleProfileId, profile.id);
+    },
+  );
+
   testWidgets('owner dual-format subscription imports without confirmation', (
     tester,
   ) async {
@@ -560,55 +613,57 @@ void main() {
     });
   });
 
-  testWidgets('mixed link list with independent YAML asks for slots only', (
-    tester,
-  ) async {
-    container.dispose();
-    container = ProviderContainer(
-      overrides: [
-        profilesProvider.overrideWith(TestProfiles.new),
-        profilesActionProvider.overrideWith(_MixedLinksImportAction.new),
-      ],
-    );
-    globalState.container = container;
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          navigatorKey: globalState.navigatorKey,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            fm.DefaultMaterialLocalizations.delegate,
-            fm.DefaultWidgetsLocalizations.delegate,
-          ],
-          home: const StatusManager(child: Scaffold(body: SizedBox())),
+  testWidgets(
+    'third-party dual-format subscription silently fills both slots',
+    (tester) async {
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          profilesActionProvider.overrideWith(_MixedLinksImportAction.new),
+        ],
+      );
+      globalState.container = container;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            navigatorKey: globalState.navigatorKey,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              fm.DefaultMaterialLocalizations.delegate,
+              fm.DefaultWidgetsLocalizations.delegate,
+            ],
+            home: const StatusManager(child: Scaffold(body: SizedBox())),
+          ),
         ),
-      ),
-    );
-    late Future<Profile?> pending;
-    await tester.runAsync(() async {
-      pending = container
-          .read(profilesActionProvider.notifier)
-          .addProfileFromLink('https://sub.example.com/mixed');
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Mihomo'), findsOneWidget);
-    expect(find.text('Xray / WireGuard'), findsOneWidget);
-    expect(find.text('Video'), findsNothing);
-    await tester.tap(find.text('Simple mode'));
-    await tester.tap(find.text('Import').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    final profile = await tester.runAsync(
-      () => pending.timeout(const Duration(seconds: 2)),
-    );
-    expect(profile?.importedServiceGroups, isNull);
-    final slots = container.read(portalProfileSlotsProvider);
-    expect(slots.networkProfileId, profile?.id);
-    expect(slots.simpleProfileId, isNull);
-  });
+      );
+      late Future<Profile?> pending;
+      await tester.runAsync(() async {
+        pending = container
+            .read(profilesActionProvider.notifier)
+            .addProfileFromLink('https://sub.example.com/mixed');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Mihomo'), findsNothing);
+      expect(find.text('Xray / WireGuard'), findsNothing);
+      final profile = await tester.runAsync(
+        () => pending.timeout(const Duration(seconds: 2)),
+      );
+      expect(profile, isNotNull);
+      expect(profile!.importedServiceGroups, isNull);
+      final slots = container.read(portalProfileSlotsProvider);
+      expect(slots.networkProfileId, profile.id);
+      expect(slots.simpleProfileId, profile.id);
+      await tester.runAsync(() async {
+        final network = await (await profile.file).readAsString();
+        expect(network, contains('DOMAIN-SUFFIX,video.example,Video'));
+        expect(network, contains('DOMAIN,bank.example,Banking'));
+        expect(await profile.readXrayFormat(), contains('other.example'));
+      });
+    },
+  );
 
   group('addProfileFromLink with a share link', () {
     test('saves a file profile named after the proxy it holds', () async {
