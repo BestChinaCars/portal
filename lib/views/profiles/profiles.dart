@@ -1048,6 +1048,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
+  // The whole QR panel toggles visibility. Only its caption needs space.
+  static const _qrCaption = 24.0;
+
   Widget _ticket(BuildContext context, bool isUpdating, bool refreshFailed) {
     return LayoutBuilder(
       key: Key(profile.id.toString()),
@@ -1068,7 +1071,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               context.appLocalizations.subscriptionUsageModes,
               style: AppTextStyle.footnote.of(context),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             SubscriptionFormatsLights(
               profile: profile,
               readHealth: readHealth,
@@ -1084,13 +1087,13 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           children: [
             _ticketHeader(context, isUpdating, refreshFailed, width, menuWidth),
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: stacked
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SizedBox(width: side, height: side + 48, child: qr),
-                        const SizedBox(height: 8),
+                        SizedBox(width: side, height: side + _qrCaption, child: qr),
+                        const SizedBox(height: 4),
                         formats,
                       ],
                     )
@@ -1098,7 +1101,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                       alignment: Alignment.centerLeft,
                       children: [
                         ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: side + 48),
+                          constraints: BoxConstraints(minHeight: side + _qrCaption),
                           child: Padding(
                             padding: EdgeInsets.only(left: side + 8),
                             child: Center(child: formats),
@@ -1136,7 +1139,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     final colors = context.colorScheme;
     final eye = SizedBox.square(
       key: const Key('profile-qr-toggle'),
-      dimension: 48,
+      dimension: _qrVisible ? _qrCaption : 48,
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -1145,7 +1148,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         child: Center(
           child: GlyphIcon(
             _qrVisible ? AppGlyphs.eyeOff : AppGlyphs.eye,
-            size: 26,
+            size: _qrVisible ? 18 : 26,
             color: isUpdating
                 ? Theme.of(context).disabledColor
                 : _qrVisible

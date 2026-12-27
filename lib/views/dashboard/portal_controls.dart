@@ -5426,7 +5426,7 @@ class PortalPlanCard extends ConsumerWidget {
       color: theme.colorScheme.surfaceContainerHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -5448,9 +5448,6 @@ class PortalPlanCard extends ConsumerWidget {
                                 : context.appLocalizations.expiresUntil(
                                     facts.expiry,
                                   );
-                            // Three lines, always three: name with its mark, then the traffic,
-                            // then the expiry — a dash says "the panel sent nothing" instead of
-                            // letting the line collapse.
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
@@ -5464,17 +5461,12 @@ class PortalPlanCard extends ConsumerWidget {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                Text(
-                                  facts.traffic,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: meta,
-                                ),
-                                Text(
-                                  expiry,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: meta,
+                                Wrap(
+                                  spacing: 12,
+                                  children: [
+                                    Text(facts.traffic, style: meta),
+                                    Text(expiry, style: meta),
+                                  ],
                                 ),
                               ],
                             );
@@ -5510,9 +5502,9 @@ class PortalPlanCard extends ConsumerWidget {
               ],
             ),
             if (announcement != null && announcement.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 5),
               Divider(height: 1, color: theme.colorScheme.outlineVariant),
-              const SizedBox(height: 8),
+              const SizedBox(height: 5),
               Text(
                 announcement,
                 maxLines: 3,
