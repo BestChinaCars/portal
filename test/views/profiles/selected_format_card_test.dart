@@ -93,10 +93,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('Dual subscription'), findsOneWidget);
-      expect(find.text('Portal network (Mihomo)'), findsOneWidget);
+      expect(find.text('Portal network'), findsOneWidget);
       expect(find.text('Simple mode'), findsOneWidget);
-      expect(find.text('3 nodes x-ray'), findsOneWidget);
-      expect(find.text('4 nodes'), findsOneWidget);
+      expect(find.text('Xray'), findsOneWidget);
+      expect(find.text('Mihomo'), findsOneWidget);
       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
       // The checkbox rows stay inside the card: nothing spills over its edge.
@@ -144,17 +144,21 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('сеть порталов (михомо)'), findsOneWidget);
-    expect(find.text('простой режим'), findsOneWidget);
-    expect(find.text('3 нод x-ray'), findsOneWidget);
-    expect(find.text('4 нод'), findsOneWidget);
+    expect(find.text('Использовать подписку для:'), findsOneWidget);
+    expect(find.text('Сеть порталов'), findsOneWidget);
+    expect(find.text('Простой режим'), findsOneWidget);
+    expect(find.text('Xray'), findsOneWidget);
+    expect(find.text('Mihomo'), findsOneWidget);
     await tester.tap(find.byKey(const Key('profile-settings-3')));
     await tester.pumpAndSettle();
-    for (final (key, glyph, hint) in [
-      ('details', AppGlyphs.info, 'информация'),
-      ('edit', AppGlyphs.edit, 'редактировать'),
-      ('delete', AppGlyphs.delete, 'удалить'),
-      ('extend', AppGlyphs.puzzle, 'расширить'),
+    var bottom = tester
+        .getRect(find.byKey(const Key('profile-settings-3')))
+        .bottom;
+    for (final (key, glyph, label) in [
+      ('details', AppGlyphs.info, 'Подробнее'),
+      ('extend', AppGlyphs.puzzle, 'Расширение'),
+      ('delete', AppGlyphs.delete, 'Удалить'),
+      ('edit', AppGlyphs.edit, 'Редактировать'),
     ]) {
       final button = find.byKey(Key('profile-$key-3'));
       expect(
@@ -162,10 +166,18 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: button, matching: find.byType(Text)),
-        findsNothing,
+        find.descendant(of: button, matching: find.text(label)),
+        findsOneWidget,
       );
-      expect(tester.widget<IconButton>(button).tooltip?.toLowerCase(), hint);
+      final action = tester.widget<TextButton>(button);
+      expect(
+        action.style!.textStyle!.resolve({})!.fontSize,
+        AppTextStyle.subheadline.size,
+      );
+      final rect = tester.getRect(button);
+      expect(rect.top, greaterThanOrEqualTo(bottom));
+      expect(rect.shortestSide, greaterThanOrEqualTo(48));
+      bottom = rect.bottom;
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });

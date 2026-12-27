@@ -1193,12 +1193,6 @@
   "filtersTitle": "Filtres",
   "formatModeNetwork": "Réseau des portails",
   "formatModeSimple": "Mode simple",
-  "ticketSimple": "Mode simple",
-  "ticketNetwork": "Réseau de portails (Mihomo)",
-  "ticketInformation": "Informations",
-  "ticketExtend": "Étendre",
-  "ticketGB": "Go",
-  "ticketXray": "x-ray",
   "subscriptionLastConnected": "Dernière connexion",
   "subscriptionTicketNodes": "{count} nœuds",
   "@subscriptionTicketNodes": {

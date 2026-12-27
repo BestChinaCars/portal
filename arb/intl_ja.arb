@@ -1193,12 +1193,6 @@
   "filtersTitle": "フィルター",
   "formatModeNetwork": "ポータルネットワーク",
   "formatModeSimple": "シンプルモード",
-  "ticketSimple": "シンプルモード",
-  "ticketNetwork": "ポータルネットワーク (Mihomo)",
-  "ticketInformation": "情報",
-  "ticketExtend": "拡張",
-  "ticketGB": "GB",
-  "ticketXray": "x-ray",
   "subscriptionLastConnected": "最終接続",
   "subscriptionTicketNodes": "{count} ノード",
   "@subscriptionTicketNodes": {
