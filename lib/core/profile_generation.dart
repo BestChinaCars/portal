@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'profile_private_path.dart';
+import 'retained_artifacts.dart';
 
 export 'profile_private_path.dart'
     show ProfileGenerationAdapter, ProfileHostPlatform;
@@ -74,7 +75,8 @@ Future<void> _retain(Directory journal) async {
 
 /// Process-death recovery, before preferences, profiles, or engines are read.
 /// A pending transaction always restores the old generation. Retirement of the
-/// journal is the commit point. All backups remain in local quarantine.
+/// journal is the commit point. Recent backups remain in local quarantine;
+/// older completed journals are pruned. Pending journals are never pruned.
 /// This does not promise power-loss durability (Dart lacks directory fsync).
 Future<void> recoverProfileGenerations(
   String profileDirectory, {
@@ -95,6 +97,7 @@ Future<void> recoverProfileGenerations(
         afterRename: afterRecoveryRename,
       );
     }
+    await pruneRetainedArtifactsBestEffort(root);
   }, protectRoot: false);
 }
 
@@ -187,7 +190,7 @@ Future<void> ensureProfileGenerationReady(String profilePath) async {
 }
 
 /// Publishes validated flat files. Pending recovery prevents another
-/// publication. No original or obsolete file is permanently removed.
+/// publication. Recent original files remain in bounded quarantine.
 Future<void> publishProfileGeneration(
   List<ProfileGenerationMember> members, {
   required Future<bool> Function(String path) quarantine,
@@ -273,6 +276,7 @@ Future<void> publishProfileGeneration(
         await afterInstall?.call(i + 1);
       }
       await _retain(pending);
+      await pruneRetainedArtifactsBestEffort(root);
     } catch (_) {
       await _recover(pending, policy);
       rethrow;

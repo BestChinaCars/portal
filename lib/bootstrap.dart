@@ -5,6 +5,8 @@ import 'package:fl_clash/core/profile_generation.dart';
 import 'package:fl_clash/core/profile_private_path.dart';
 import 'package:fl_clash/core/profile_restore.dart';
 import 'package:fl_clash/core/profile_rollback_rotation.dart';
+import 'package:fl_clash/core/retained_artifacts.dart';
+import 'package:fl_clash/core/subscription_refresh_failures.dart';
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:fl_clash/common/boot_guard.dart';
@@ -176,6 +178,17 @@ class Bootstrap {
         if (row == null) return null;
         return restoreMetadataDigest(row);
       },
+    );
+    // Recover every in-flight transaction before removing obsolete quarantine.
+    // This also clears archives left by older versions without requiring a new
+    // refresh or a profile update.
+    await pruneRetainedArtifactsBestEffort(await appPath.profilesPath);
+    // The failure-mark store may not be watched until the subscriptions page
+    // opens. Read it now so upgrades prune old archives on every cold launch,
+    // while preserving the oldest valid candidate if the live file is corrupt.
+    await SubscriptionRefreshFailuresStore(appPath.homeDirPath).read();
+    await pruneRefreshQuarantineBestEffort(
+      '${await appPath.homeDirPath}/refresh_quarantine',
     );
     final migrated = await migrateLegacyPortalSlots(container, profiles, (
       profile,

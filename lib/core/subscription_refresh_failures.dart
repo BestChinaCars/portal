@@ -5,6 +5,8 @@ import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:path/path.dart' show basename, join;
 
+import 'retained_artifacts.dart';
+
 /// Persisted per-profile background-refresh failure marks, ids only.
 ///
 /// The mark must survive a process death (R-060 "until a successful refresh"),
@@ -15,8 +17,9 @@ import 'package:path/path.dart' show basename, join;
 ///   interleave;
 /// - crash-recoverable: a live file that is missing or corrupt falls back to
 ///   the newest retained candidate;
-/// - never destructive: nothing is ever deleted or unlinked, and no secret —
-///   url, header, key or body — is ever written.
+/// - bounded quarantine: keep recent crash-recovery candidates, not an
+///   unlimited history of obsolete markers; no secret — url, header, key or
+///   body — is ever written.
 class SubscriptionRefreshFailuresStore {
   SubscriptionRefreshFailuresStore(this.homePath);
 
@@ -41,7 +44,8 @@ class SubscriptionRefreshFailuresStore {
   }
 
   static String _livePath(String home) => join(home, _fileName);
-  static String _retainedPrefix(String home) => join(home, '$_fileName.retained.');
+  static String _retainedPrefix(String home) =>
+      join(home, '$_fileName.retained.');
 
   Future<void> write(Set<int> ids) {
     final task = _writing.then((_) {
@@ -72,16 +76,39 @@ class SubscriptionRefreshFailuresStore {
       await live.rename(retained.path);
     }
     await staged.rename(live.path);
+    // Only prune after promotion: while live is absent, the retired file is
+    // the only recoverable copy of the current marks.
+    await _prune(home);
+  }
+
+  Future<void> _prune(String home, {String? preserve}) async {
+    try {
+      await pruneRetainedArtifacts(home, preserve: preserve);
+    } catch (error) {
+      commonPrint.log(
+        'refresh failures quarantine prune failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   Future<Set<int>?> read() async {
     final home = await homePath;
     final fromLive = await _tryRead(File(_livePath(home)));
-    if (fromLive != null) return fromLive;
+    if (fromLive != null) {
+      await _prune(home);
+      return fromLive;
+    }
     for (final retained in await _retainedCandidates(home)) {
       final recovered = await _tryRead(retained);
-      if (recovered != null) return recovered;
+      if (recovered != null) {
+        // A corrupt run may exceed the archive limit. Keep the candidate we
+        // actually recovered from, even when it predates the newest five.
+        await _prune(home, preserve: retained.path);
+        return recovered;
+      }
     }
+    await _prune(home);
     return null;
   }
 
@@ -123,8 +150,6 @@ class SubscriptionRefreshFailuresStore {
     return candidates;
   }
 
-  static String _encode(Set<int> ids) => jsonEncode({
-    'version': 1,
-    'failed': ids.toList()..sort(),
-  });
+  static String _encode(Set<int> ids) =>
+      jsonEncode({'version': 1, 'failed': ids.toList()..sort()});
 }
