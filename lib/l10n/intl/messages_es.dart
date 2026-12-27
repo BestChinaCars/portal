@@ -282,28 +282,30 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m103(format) =>
       "Esta suscripción no tiene perfil de ${format}.";
 
-  static String m104(value) => "Tráfico: ${value}";
+  static String m104(count) => "${count} nodos";
 
-  static String m105(value) => "Pico: ${value}";
+  static String m105(value) => "Tráfico: ${value}";
 
-  static String m106(value) => "Total: ${value}";
+  static String m106(value) => "Pico: ${value}";
 
-  static String m107(transport) => "Encabezados ${transport}";
+  static String m107(value) => "Total: ${value}";
 
-  static String m108(index, total) => "${index} de ${total}";
+  static String m108(transport) => "Encabezados ${transport}";
 
-  static String m109(time) =>
+  static String m109(index, total) => "${index} de ${total}";
+
+  static String m110(time) =>
       "La actualización falló. La suscripción sigue funcionando sin conexión; el próximo intento es a las ${time}.";
 
-  static String m110(label) => "${label} debe ser una URL";
+  static String m111(label) => "${label} debe ser una URL";
 
-  static String m111(appName) =>
+  static String m112(appName) =>
       "No permitiste que ${appName} se conectara como VPN";
 
-  static String m112(count) =>
+  static String m113(count) =>
       "${Intl.plural(count, one: 'hace 1 año', other: 'hace ${count} años')}";
 
-  static String m113(count) =>
+  static String m114(count) =>
       "${Intl.plural(count, other: 'hace ${count} a')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -2319,6 +2321,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
       "Información de la suscripción",
     ),
+    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
+      "Última conexión",
+    ),
     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / fantasma: el formato no llega",
     ),
@@ -2338,6 +2343,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "No hay una suscripción anterior en funcionamiento para restaurar.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Revertir"),
+    "subscriptionTicketNodes": m104,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "No se pudo actualizar la suscripción. Se conservó la última configuración aceptada.",
     ),
@@ -2410,12 +2416,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Subido"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Puerto TProxy"),
     "traffic": MessageLookupByLibrary.simpleMessage("Tráfico"),
-    "trafficLine": m104,
-    "trafficPeak": m105,
-    "trafficTotal": m106,
+    "trafficLine": m105,
+    "trafficPeak": m106,
+    "trafficTotal": m107,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Uso de tráfico"),
     "transport": MessageLookupByLibrary.simpleMessage("Transporte"),
-    "transportHeaders": m107,
+    "transportHeaders": m108,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "No se pudo autorizar TUN, por lo que se desactivó.",
@@ -2492,7 +2498,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Omitir"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
-    "tutorialStepOf": m108,
+    "tutorialStepOf": m109,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Red de portales"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
       "Añadir excepciones",
@@ -2585,7 +2591,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Cerrando para terminar la actualización…",
     ),
-    "updateFailedOffline": m109,
+    "updateFailedOffline": m110,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Termina la actualización en el instalador que se abrió.",
     ),
@@ -2615,7 +2621,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ancho de banda de subida",
     ),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m110,
+    "urlTip": m111,
     "useHosts": MessageLookupByLibrary.simpleMessage("Usar hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Usar hosts del sistema",
@@ -2642,7 +2648,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "La VPN enruta automáticamente todo el tráfico del sistema a través de VpnService.",
     ),
-    "vpnPermissionNotGranted": m111,
+    "vpnPermissionNotGranted": m112,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "El administrador de este dispositivo restringe la VPN",
     ),
@@ -2657,8 +2663,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Escribir en el sistema también ajusta el reloj del sistema; Android lo ignora.",
     ),
-    "yearsAgo": m112,
-    "yearsAgoShort": m113,
+    "yearsAgo": m113,
+    "yearsAgoShort": m114,
     "yes": MessageLookupByLibrary.simpleMessage("Sí"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Chino simplificado"),
   };

@@ -277,28 +277,30 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m103(format) => "This subscription has no ${format} profile.";
 
-  static String m104(value) => "Traffic: ${value}";
+  static String m104(count) => "${count} nodes";
 
-  static String m105(value) => "Peak ${value}";
+  static String m105(value) => "Traffic: ${value}";
 
-  static String m106(value) => "Total ${value}";
+  static String m106(value) => "Peak ${value}";
 
-  static String m107(transport) => "${transport} Headers";
+  static String m107(value) => "Total ${value}";
 
-  static String m108(index, total) => "${index} of ${total}";
+  static String m108(transport) => "${transport} Headers";
 
-  static String m109(time) =>
+  static String m109(index, total) => "${index} of ${total}";
+
+  static String m110(time) =>
       "The update failed. The subscription keeps working offline; the next attempt is at ${time}.";
 
-  static String m110(label) => "${label} must be a URL";
+  static String m111(label) => "${label} must be a URL";
 
-  static String m111(appName) =>
+  static String m112(appName) =>
       "You did not allow ${appName} to connect as a VPN";
 
-  static String m112(count) =>
+  static String m113(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
-  static String m113(count) => "${Intl.plural(count, other: '${count}y ago')}";
+  static String m114(count) => "${Intl.plural(count, other: '${count}y ago')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -2165,6 +2167,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
       "Subscription info",
     ),
+    "subscriptionLastConnected": MessageLookupByLibrary.simpleMessage(
+      "Last connected",
+    ),
     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / ghost: the format is not served",
     ),
@@ -2184,6 +2189,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "No previous working subscription is available to restore.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Roll back"),
+    "subscriptionTicketNodes": m104,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "Subscription update failed. The last accepted configuration was kept.",
     ),
@@ -2252,12 +2258,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Uploaded"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy port"),
     "traffic": MessageLookupByLibrary.simpleMessage("Traffic"),
-    "trafficLine": m104,
-    "trafficPeak": m105,
-    "trafficTotal": m106,
+    "trafficLine": m105,
+    "trafficPeak": m106,
+    "trafficTotal": m107,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Traffic usage"),
     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
-    "transportHeaders": m107,
+    "transportHeaders": m108,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN could not be authorized, so it was turned off.",
@@ -2334,7 +2340,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Skip"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
-    "tutorialStepOf": m108,
+    "tutorialStepOf": m109,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
       "Adding exceptions",
@@ -2419,7 +2425,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Closing to finish the update…",
     ),
-    "updateFailedOffline": m109,
+    "updateFailedOffline": m110,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Finish the update in the installer that opened.",
     ),
@@ -2449,7 +2455,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Upload bandwidth"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m110,
+    "urlTip": m111,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("Used traffic"),
@@ -2474,7 +2480,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN routes all system traffic through VpnService automatically.",
     ),
-    "vpnPermissionNotGranted": m111,
+    "vpnPermissionNotGranted": m112,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "VPN is restricted on this device by its administrator",
     ),
@@ -2487,8 +2493,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Write to system also sets the system clock; Android ignores it.",
     ),
-    "yearsAgo": m112,
-    "yearsAgoShort": m113,
+    "yearsAgo": m113,
+    "yearsAgoShort": m114,
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
   };

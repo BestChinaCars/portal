@@ -94,9 +94,9 @@ void main() {
 
       expect(find.text('Dual subscription'), findsOneWidget);
       expect(find.text('Portal network'), findsOneWidget);
-      expect(find.text('Mihomo'), findsOneWidget);
+      expect(find.textContaining(' / Mihomo / '), findsOneWidget);
       expect(find.text('Simple mode'), findsOneWidget);
-      expect(find.text('Xray'), findsOneWidget);
+      expect(find.textContaining(' / Xray / '), findsOneWidget);
       expect(find.byKey(const Key('format-option-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-option-xray')), findsOneWidget);
       // The checkbox rows stay inside the card: nothing spills over its edge.
@@ -147,8 +147,8 @@ void main() {
     expect(find.text('Сеть порталов'), findsOneWidget);
     expect(find.text('Простой режим'), findsOneWidget);
     // The cores keep their own names in every language.
-    expect(find.text('Mihomo'), findsOneWidget);
-    expect(find.text('Xray'), findsOneWidget);
+    expect(find.textContaining(' / Mihomo / '), findsOneWidget);
+    expect(find.textContaining(' / Xray / '), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

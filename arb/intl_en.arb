@@ -1173,6 +1173,15 @@
   "subscriptionRestoreUnavailable": "No previous working subscription is available to restore.",
   "formatModeNetwork": "Portal network",
   "formatModeSimple": "Simple mode",
+  "subscriptionLastConnected": "Last connected",
+  "subscriptionTicketNodes": "{count} nodes",
+  "@subscriptionTicketNodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionNodeConversionWarning": "Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.",
   "subscriptionFormatCount": "Servers in the saved file: {count}",
   "@subscriptionFormatCount": {
