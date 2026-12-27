@@ -3,6 +3,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/proxies/list.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,25 +124,13 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
     final picker = widget.picker;
     final primaryAction = _buildPrimaryAction();
-    final mode = ref.watch(
-      patchClashConfigProvider.select((state) => state.mode),
-    );
     final isTestingAll = ref.watch(
       delayTestingGroupsProvider.select((state) => state.isNotEmpty),
     );
     final appLocalizations = context.appLocalizations;
+    final foldAllAction = !_isTab && !picker ? _buildFoldAllAction() : null;
     final barActions = [
       if (!picker) ...[
-        if (ref.watch(globalModeAllowedProvider))
-          IconButtonData(
-            glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
-            tooltip:
-                '${appLocalizations.outboundMode}: '
-                '${mode == Mode.global ? appLocalizations.global : appLocalizations.rule}',
-            onPressed: () => ref
-                .read(setupActionProvider.notifier)
-                .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
-          ),
         IconButtonData(
           glyph: AppGlyphs.bolt,
           tooltip: appLocalizations.delayTestAll,
@@ -154,26 +143,29 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         ),
       ],
     ];
-    return LiquidGlassScope(
-      enabled: false,
-      child: CommonScaffold(
-        isLoading: isLoading,
-        resizeToAvoidBottomInset: false,
-        // The picker sheet keeps the bar it had, close last.
-        primaryAction: picker ? primaryAction : null,
-        groupActions: !picker,
-        searchActions: [?primaryAction],
-        iconActions: [
-          ...barActions,
-          if (!_isTab && !picker) _buildFoldAllAction(),
-        ],
-        menuItems: picker ? const [] : _buildMenuItems(context),
-        title: context.appLocalizations.proxies,
-        searchState: AppBarSearchState(onSearch: _onSearch),
-        body: switch (proxiesType) {
-          ProxiesType.tab => _tabView,
-          ProxiesType.list => const ProxiesListView(),
-        },
+    return ValueListenableBuilder<bool>(
+      valueListenable: tutorialPortalsLessonActive,
+      builder: (context, inLesson, _) => LiquidGlassScope(
+        enabled: false,
+        child: CommonScaffold(
+          isLoading: isLoading,
+          resizeToAvoidBottomInset: false,
+          // During the Portals lesson, Back and the list remain usable. Toolbar
+          // shortcuts cannot launch an unrelated route over the inline hint.
+          primaryAction: picker && !inLesson ? primaryAction : null,
+          groupActions: !picker && !inLesson,
+          searchActions: inLesson ? const [] : [?primaryAction],
+          iconActions: inLesson
+              ? const []
+              : [...barActions, ?foldAllAction],
+          menuItems: picker || inLesson ? const [] : _buildMenuItems(context),
+          title: context.appLocalizations.proxies,
+          searchState: inLesson ? null : AppBarSearchState(onSearch: _onSearch),
+          body: switch (proxiesType) {
+            ProxiesType.tab => _tabView,
+            ProxiesType.list => const ProxiesListView(),
+          },
+        ),
       ),
     );
   }

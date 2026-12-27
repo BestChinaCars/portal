@@ -579,6 +579,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
         // The server list is the routing rules in full; its symbols are worth a word before the
         // owner starts tapping servers.
         if (_steps[_index].number == 5) {
+          tutorialPortalsLessonActive.value = true;
           _showServerListHint();
         }
         // The exceptions lesson is taught on the real Access screen itself: its
@@ -725,6 +726,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     tutorialScreenClosed.removeListener(_onScreenChanged);
     tutorialSpotlightRegistry.removeListener(_onSpotlightRegistryChanged);
     tutorialAccessLessonActive.value = false;
+    tutorialPortalsLessonActive.value = false;
     _follow?.cancel();
     _waitTimer?.cancel();
     super.dispose();
@@ -1314,6 +1316,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   }
 
   void _next() {
+    tutorialPortalsLessonActive.value = false;
     _spotlightTapStarts.clear();
     _screenSpotlightDismissed = false;
     tutorialAccessLessonActive.value = false;

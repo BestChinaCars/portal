@@ -5,6 +5,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/popup.dart';
+import 'package:fl_clash/ui/icons/glyph_icon.dart';
 import 'package:fl_clash/ui/qr_code.dart';
 import 'package:fl_clash/views/profiles/edit.dart';
 import 'package:fl_clash/views/profiles/extend/extend.dart';
@@ -290,6 +291,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ticket action glyphs are centered in the colored rail', (
+    tester,
+  ) async {
+    for (final width in [320.0, 411.0, 1200.0]) {
+      final profile = _subscription(1);
+      await _pumpProfiles(
+        tester,
+        profiles: [profile],
+        size: Size(width, 900),
+      );
+      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+      await tester.pumpAndSettle();
+      final actions = [
+        for (final name in ['edit', 'details', 'extend', 'delete'])
+          find.byKey(Key('profile-$name-${profile.id}')),
+      ];
+      final rail = tester.getRect(
+        find.ancestor(of: actions.first, matching: find.byType(ColoredBox)).first,
+      );
+      final glyphs = [
+        for (final button in actions)
+          tester.getRect(
+            find.descendant(of: button, matching: find.byType(GlyphIcon)).first,
+          ),
+      ];
+      for (final glyph in glyphs) {
+        expect(glyph.center.dx, closeTo(rail.center.dx, 1), reason: 'width $width');
+      }
+      for (var index = 1; index < glyphs.length; index++) {
+        expect(glyphs[index].center.dy - glyphs[index - 1].center.dy,
+            closeTo(glyphs[1].center.dy - glyphs[0].center.dy, 1));
+      }
+      expect(glyphs.first.top - rail.top,
+          closeTo(rail.bottom - glyphs.last.bottom, 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('opening another gear dismisses the previous overlay in place', (
     tester,
   ) async {
@@ -368,7 +407,7 @@ void main() {
     for (final action in ['details', 'extend', 'delete', 'edit']) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(
-        tester.widget<TextButton>(button).onPressed,
+        tester.widget<IconButton>(button).onPressed,
         isNull,
         reason: action,
       );

@@ -775,6 +775,47 @@ void main() {
     }
   }
 
+  testWidgets('stage 5 blocks unrelated toolbar actions and still advances',
+      (tester) async {
+    final container = _spotlightContainer([_group('Alpha', ['Node'])]);
+    addTearDown(container.dispose);
+    await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
+    await _startTour(tester, fromStep: 4);
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxiesView), findsOneWidget);
+    expect(find.byTooltip('Test every delay'), findsNothing);
+    expect(find.byTooltip('Search'), findsNothing);
+    final hole = _spotlightHole(tester);
+    await tester.tapAt(const Offset(345, 45));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(find.byKey(tutorialScreenHintKey), findsOneWidget);
+    await tester.tapAt(hole.center);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+    await tester.pumpAndSettle();
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    expect(container.read(appSettingProvider).tutorialStep, 6);
+    expect(find.byKey(tutorialCloseKey), findsOneWidget);
+    expect(tutorialPortalsLessonActive.value, isFalse);
+    expect(tester.takeException(), isNull);
+    await _disposeSpotlight(tester, container);
+  });
+
+  testWidgets('disposing the Portals lesson restores normal toolbar controls',
+      (tester) async {
+    final container = _spotlightContainer([_group('Alpha', ['Node'])]);
+    addTearDown(container.dispose);
+    await _pumpSpotlightApp(tester, container);
+    await _startTour(tester, fromStep: 4);
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+    await tester.pumpAndSettle();
+    expect(tutorialPortalsLessonActive.value, isTrue);
+    await _disposeSpotlight(tester, container);
+    expect(tutorialPortalsLessonActive.value, isFalse);
+  });
+
   testWidgets('stage 5 reveals the first filter when the list retained an old scroll position', (tester) async {
     final groups = [for (var i = 0; i < 50; i++) _group('Filter $i', ['Node $i'])];
     final container = _spotlightContainer(groups);

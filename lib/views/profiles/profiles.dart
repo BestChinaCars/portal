@@ -779,7 +779,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
-  Widget _ticketActions(BuildContext context, bool busy, double width) {
+  Widget _ticketActions(BuildContext context, bool busy) {
     final l10n = context.appLocalizations;
     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
       final icon = GlyphIcon(
@@ -793,33 +793,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
       }
 
       final key = Key('profile-$name-${profile.id}');
-      if (width < 110) {
-        return IconButton(
-          key: key,
-          tooltip: label,
-          icon: icon,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          onPressed: busy ? null : invoke,
-        );
-      }
-      return TextButton(
+      return IconButton(
         key: key,
-        style: TextButton.styleFrom(
-          textStyle: AppTextStyle.subheadline.of(context),
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          foregroundColor: name == 'delete' ? context.colorScheme.error : null,
-        ),
+        tooltip: label,
+        icon: icon,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: busy ? null : invoke,
-        child: Row(
-          children: [
-            icon,
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
       );
     }
 
@@ -982,7 +961,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                         bottom: 0,
                         child: IgnorePointer(
                           ignoring: !_menuOpen,
-                          child: _ticketActions(context, busy, rail),
+                          child: _ticketActions(context, busy),
                         ),
                       ),
                   ],
