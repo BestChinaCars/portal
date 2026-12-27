@@ -157,6 +157,21 @@ void main() {
       }
     }
   });
+  test('Distant planets are cooler, dimmer, and more haloed', () {
+    final distant = portalPlanetDepthHaze(.2);
+    final middle = portalPlanetDepthHaze(.5);
+    final nearby = portalPlanetDepthHaze(.8);
+    expect(distant.opacity, lessThan(middle.opacity));
+    expect(middle.opacity, lessThan(nearby.opacity));
+    expect(distant.tint, greaterThan(middle.tint));
+    expect(middle.tint, greaterThan(nearby.tint));
+    expect(distant.glow, greaterThan(middle.glow));
+    expect(middle.glow, greaterThan(nearby.glow));
+    expect(distant.opacity, greaterThan(.75), reason: 'worlds remain visible');
+    expect(portalPlanetDepthHaze(1).glow, 0);
+    expect(portalPlanetDepthHaze(-1), portalPlanetDepthHaze(0));
+    expect(portalPlanetDepthHaze(2), portalPlanetDepthHaze(1));
+  });
   test('Traffic changes velocity without moving backwards', () {
     final travel = PortalTravel();
     for (var n = 0; n < 60; n++) {
