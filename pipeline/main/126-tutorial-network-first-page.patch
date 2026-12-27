@@ -1,0 +1,699 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 5dc83c81..61f61b02 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1228,6 +1228,7 @@
+   "startVpnSimple": "VPN is starting in simple mode",
+   "testShort": "Test",
+   "nextServer": "Next server",
++  "tutorialBody1Active": "Portal network is already active. Confirm to explore its filters.",
+   "tutorialBody1Chips": "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+   "tutorialBody2Off": "Turn off filters you do not need. Try switching off the last filter in the list.",
+   "tutorialServerListHint": "Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index ea3e368d..d1aec443 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1137,6 +1137,7 @@
+   "startVpnSimple": "VPN se inicia en modo simple",
+   "testShort": "Test",
+   "nextServer": "Next server",
++  "tutorialBody1Active": "La red de portales ya está activa. Confirma para explorar sus filtros.",
+   "tutorialBody1Chips": "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
+   "tutorialBody2Off": "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
+   "tutorialServerListHint": "Activa el primer filtro con su botón de encendido. Tras el primer toque aparece OK para volver al portal dejando el filtro activado.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index ff4e6c48..50c712f7 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1137,6 +1137,7 @@
+   "startVpnSimple": "VPN démarre en mode simple",
+   "testShort": "Test",
+   "nextServer": "Next server",
++  "tutorialBody1Active": "Le mode Réseau des portails est déjà actif. Confirmez pour découvrir ses filtres.",
+   "tutorialBody1Chips": "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
+   "tutorialBody2Off": "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",
+   "tutorialServerListHint": "Activez le premier filtre avec son bouton marche/arrêt. Après le premier appui, OK apparaît pour revenir au portail en laissant le filtre activé.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index f1221425..2eb6d945 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1137,6 +1137,7 @@
+   "startVpnSimple": "VPN はシンプルモードで起動します",
+   "testShort": "Test",
+   "nextServer": "Next server",
++  "tutorialBody1Active": "ポータルネットワークはすでに有効です。確認してフィルターを見てみましょう。",
+   "tutorialBody1Chips": "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
+   "tutorialBody2Off": "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",
+   "tutorialServerListHint": "電源ボタンで最初のフィルターをオンにしてください。最初のタップ後に「OK」が表示され、フィルターをオンにしたままポータルに戻れます。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 916db90f..fbfb24d4 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1137,6 +1137,7 @@
+   "startVpnSimple": "VPN이 단순 모드로 시작됩니다",
+   "testShort": "Test",
+   "nextServer": "Next server",
++  "tutorialBody1Active": "포털 네트워크가 이미 활성화되어 있습니다. 확인하여 필터를 살펴보세요.",
+   "tutorialBody1Chips": "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
+   "tutorialBody2Off": "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",
+   "tutorialServerListHint": "전원 버튼으로 첫 번째 필터를 켜세요. 첫 번째 탭 후 OK 버튼이 나타나며, 필터를 켠 채 포털로 돌아갈 수 있습니다.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index a480b85a..bc89e9e0 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1256,6 +1256,7 @@
+   "startVpnSimple": "VPN запускается в простом режиме",
+   "testShort": "Тест",
+   "nextServer": "Следующий сервер",
++  "tutorialBody1Active": "Режим «Сеть порталов» уже включён. Подтвердите, чтобы перейти к фильтрам.",
+   "tutorialBody1Chips": "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+   "tutorialBody2Off": "Отключите ненужные фильтры. Попробуйте выключить последний фильтр в списке.",
+   "tutorialServerListHint": "Включите первый фильтр кнопкой питания. После первого нажатия появится «ОК» — можно вернуться к порталу, оставив фильтр включённым.\n\nЗдесь представлены все правила маршрутизации вашей подписки сразу. Заходите в плитки, выбирайте сервера.\n🔌 — управляет состоянием фильтра: туннелировать через какую-то страну или не надо.\n§ OFF (Выкл.) реализовано через Direct — напрямую, мимо туннеля.\n⚡️ — проверяет задержку, обычно чем ниже, тем лучше.\n§ Ширина канала в условиях блокировок больше зависит от вашего провайдера. Сервер может быть рядом, но канал до него может быть порезан.",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 4366b294..4684457c 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1225,6 +1225,7 @@
+   "startVpnSimple": "VPN 正在以简单模式启动",
+   "testShort": "Test",
+   "nextServer": "Next server",
++  "tutorialBody1Active": "门户网络模式已启用。确认后查看筛选器。",
+   "tutorialBody1Chips": "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+   "tutorialBody2Off": "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",
+   "tutorialServerListHint": "点击电源按钮开启第一个过滤器。首次点击后会出现“确定”按钮，您可以返回门户并保持过滤器开启。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index fbb229c7..abba63dd 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2279,6 +2279,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "Portal network is already active. Confirm to explore its filters.",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+     ),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index ed08f51c..7e2172a0 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2437,6 +2437,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "La red de portales ya está activa. Confirma para explorar sus filtros.",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
+     ),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index c91a137a..14d84fb2 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2441,6 +2441,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "Le mode Réseau des portails est déjà actif. Confirmez pour découvrir ses filtres.",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
+     ),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 747837f3..ec1334d6 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1979,6 +1979,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "稲妻ボタンを長押しすると、サーバーへの遅延の測定方法を設定するオプションが開きます。\n\nトンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "ポータルネットワークはすでに有効です。確認してフィルターを見てみましょう。",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
+     ),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 10aec5c2..7745a6f7 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1944,6 +1944,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "포털 네트워크가 이미 활성화되어 있습니다. 확인하여 필터를 살펴보세요.",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index fd89e326..f719216a 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2373,6 +2373,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Удержание кнопки молнии открывает параметры, которые настраивают, как измеряется задержка до серверов.\n\nНекоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "Режим «Сеть порталов» уже включён. Подтвердите, чтобы перейти к фильтрам.",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+     ),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 815fc8bb..d14424a8 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
+     ),
++    "tutorialBody1Active": MessageLookupByLibrary.simpleMessage(
++      "门户网络模式已启用。确认后查看筛选器。",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+     ),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 9a32599b..95ed1c54 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -10046,6 +10046,16 @@ class AppLocalizations {
+     return Intl.message('Next server', name: 'nextServer', desc: '', args: []);
+   }
+ 
++  /// `Portal network is already active. Confirm to explore its filters.`
++  String get tutorialBody1Active {
++    return Intl.message(
++      'Portal network is already active. Confirm to explore its filters.',
++      name: 'tutorialBody1Active',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.`
+   String get tutorialBody1Chips {
+     return Intl.message(
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 57365ac2..3edb11f6 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -164,7 +164,7 @@ class TutorialStep {
+ /// from the list, so the numbering stays honest.
+ /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
+ /// is compared against it when the app starts.
+-const tutorialVersion = 65;
++const tutorialVersion = 66;
+ 
+ /// The page that teaches exceptions on the real Access screen. It sits just
+ /// before the Android-only Quick Settings page, so a desktop walks it last and
+@@ -179,10 +179,9 @@ const tutorialExceptionsStep = 10;
+ bool Function() tutorialStage6IsMobile = () => system.isMobile;
+ 
+ const tutorialSteps = <TutorialStep>[
+-  // The switch, and only the switch. The app opens in the simple portal, so the switch is off by
+-  // fact, not by paint: the owner's own press is what turns the network on. The card and the mask
+-  // then step aside so the chips arriving is the thing watched, not the words about it; sweeping
+-  // them left and right is the same page.
++  // Page one introduces the mode switch. From Simple, the owner's own press turns the
++  // network on; from Network, the page confirms the active mode without switching it.
++  // Then the focus moves to the chips that have appeared (or were already present).
+   TutorialStep(
+     target: TutorialTarget.modeSwitch,
+     number: 1,
+@@ -270,9 +269,13 @@ int tutorialStartStep({
+   required int visibleSteps,
+ }) {
+   if (visibleSteps <= 0) return 0;
+-  final clamped = step.clamp(0, visibleSteps - 1);
+   if (seen) return 0;
+-  return version >= tutorialVersion ? clamped : 0;
++  // Through version 65, _next saved the destination's zero-based index. Keep
++  // those existing checkpoints on the same page. New checkpoints store the
++  // displayed page number (index + 1), including after an interrupted walk.
++  if (version == 65) return step.clamp(0, visibleSteps - 1);
++  if (version < tutorialVersion) return 0;
++  return (step - 1).clamp(0, visibleSteps - 1);
+ }
+ 
+ /// Counts the actions that unlock the two practice pages.
+@@ -319,6 +322,7 @@ class PortalTutorial extends ConsumerStatefulWidget {
+ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     with WidgetsBindingObserver {
+   late int _index;
++  late final bool _startedInNetworkMode;
+   final _interactionGate = TutorialInteractionGate();
+ 
+   /// The page that asked for a gesture has seen it, and now says what happened.
+@@ -515,6 +519,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // quick-settings step is Android-only, so a desktop `fromStep: 8` has no index 7. Clamp
+     // against the filtered list, not the full `tutorialSteps` length, so the page never
+     // indexes past the end of the pages that exist.
++    _startedInNetworkMode = ref.read(patchClashConfigProvider).mode == Mode.rule;
+     _index = _steps.isEmpty
+         ? 0
+         : widget.fromStep.clamp(0, _steps.length - 1);
+@@ -1312,6 +1317,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     });
+   }
+ 
++  /// A network-mode entry has no switch gesture to perform; its first button
++  /// confirms the mode and reveals the already-present filter strip.
++  void _showNetworkChips() {
++    setState(() {
++      _stepStarted = true;
++      _showingChips = true;
++      _chipScrolls = 0;
++    });
++    tourScrollLocked.value = false;
++  }
++
+   void _next() {
+     _spotlightTapStarts.clear();
+     _screenSpotlightDismissed = false;
+@@ -1342,9 +1358,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _showingChips = false;
+     tourScrollLocked.value = true;
+     AppHaptics.tap();
+-    // The step is written down as it is reached: a tour cut off by a restart resumes here.
++    // Persist the destination's displayed page number. Older version-65
++    // checkpoints used a zero-based index and are decoded separately above.
+     ref.read(appSettingProvider.notifier).update((state) => state.copyWith(
+-      tutorialStep: _index + 1,
++      tutorialStep: _index + 2,
++      tutorialVersion: tutorialVersion,
+     ));
+     if (_index + 1 >= _steps.length) {
+       _finish();
+@@ -1673,6 +1691,20 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               ),
+             ),
+             ..._frameAround(rect, size),
++            // In an already-active network tour, the spotlight confirms the
++            // mode instead of sending a tap through to the Simple segment.
++            // In the simple-mode walk the real switch remains fully tappable.
++            if (step.number == 1 &&
++                _startedInNetworkMode &&
++                !_showingChips &&
++                rect != null)
++              Positioned.fromRect(
++                rect: rect.inflate(6),
++                child: GestureDetector(
++                  behavior: HitTestBehavior.opaque,
++                  onTap: _showNetworkChips,
++                ),
++              ),
+           ],
+           if (!_waiting && !_cardHidden)
+           IgnorePointer(
+@@ -1697,7 +1729,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               step: step,
+               index: _index,
+               total: _steps.length,
+-              bodyOverride: step.number == 3 && _confirmed
++              bodyOverride: step.number == 1 && !_showingChips && _startedInNetworkMode
++                  ? context.appLocalizations.tutorialBody1Active
++                  : step.number == 3 && _confirmed
+                   ? (_tileEnabled
+                       ? context.appLocalizations.tutorialChipOn
+                       : context.appLocalizations.tutorialChipOff)
+@@ -1712,9 +1746,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               // row holds reveal the OK that introduces holding the bolt.
+               isLast: _index == _steps.length - 1 && step.number != 7,
+               holdsMore:
+-                  (step.number == 1 && _showingChips) ||
++                  (step.number == 1 && (_showingChips || _startedInNetworkMode)) ||
+                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
+-              onNext: step.number == tutorialExceptionsStep
++              onNext: step.number == 1 && _startedInNetworkMode && !_showingChips
++                  ? _showNetworkChips
++                  : step.number == tutorialExceptionsStep
+                   ? _openAccessLesson
+                   : step.number == 7 && _showingPings
+                       ? _showStage7Hold
+@@ -2197,9 +2233,8 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   // The walk teaches the network mode from the simple portal, so in the simple mode the switch
+   // must sit on it before the walk opens — whatever launched it — and the `tourSimulatesSimple`
+   // flag keeps a `noglobal` panel from pushing the rule mode back over the lesson mid-walk.
+-  // In the network mode the switch lesson is already done by fact: the walk opens on the first
+-  // network lesson, the active mode is left alone, and the flag stays off so the real switch
+-  // keeps working under the walk.
++  // A network-mode tour still starts with the mode page. The button on that page
++  // confirms the active mode without switching engines; saved indices are unchanged.
+   final simulatesSimple = mode != Mode.rule;
+   tourSimulatesSimple.value = simulatesSimple;
+   // A press made before the tour opened (the owner switched to the simple portal, or any
+@@ -2215,10 +2250,6 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+           .read(proxiesActionProvider.notifier)
+           .updateCurrentGroupName(GroupName.GLOBAL.name);
+     }
+-  } else if (fromStep == 0) {
+-    // The switch page keeps the first index so a stored resume step means the same page it
+-    // always did; a fresh walk in the network mode starts past it, on the first network lesson.
+-    fromStep = 1;
+   }
+   final overlay = Overlay.of(context, rootOverlay: true);
+   final pause = PortalOverlayPause.instance.acquire();
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index ae9a1fe0..307c5c66 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -415,10 +415,22 @@ void main() {
+     },
+   );
+ 
++  test('network intro confirms the active mode in every shipped locale', () async {
++    for (final locale in const [
++      Locale('en'), Locale('ru'), Locale('zh', 'CN'), Locale('es'),
++      Locale('fr'), Locale('ja'), Locale('ko'),
++    ]) {
++      final l = await AppLocalizations.load(locale);
++      expect(l.tutorialBody1Active, isNotEmpty, reason: '$locale');
++    }
++    final ru = await AppLocalizations.load(const Locale('ru'));
++    expect(ru.tutorialBody1Active, contains('Сеть порталов'));
++  });
++
+   test(
+     'stage 6 reads the phone copy on mobile and the desktop copy on desktop',
+     () async {
+-      expect(tutorialVersion, 65);
++      expect(tutorialVersion, 66);
+       final step = tutorialSteps.firstWhere((s) => s.number == 6);
+       expect(step.number, 6);
+ 
+diff --git a/test/views/desktop_tutorial_entry_test.dart b/test/views/desktop_tutorial_entry_test.dart
+index 11f73649..1fc25b8a 100644
+--- a/test/views/desktop_tutorial_entry_test.dart
++++ b/test/views/desktop_tutorial_entry_test.dart
+@@ -91,10 +91,10 @@ void main() {
+     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+     expect(tourIsShowing, isTrue);
+     expect(find.byType(PortalTutorial), findsOneWidget);
+-    // The network is already on: the replay starts on the first network lesson
+-    // and never forces the simple portal back to teach the switch.
+-    expect(find.text('Tap to enable a filter'), findsOneWidget);
+-    expect(find.text('Portal network'), findsNothing);
++    // The network is already on: page one confirms it without forcing the
++    // simple portal back to teach the switch.
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.text('1 of 8'), findsOneWidget);
+     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+     expect(tourSimulatesSimple.value, isFalse);
+     expect(tester.takeException(), isNull);
+@@ -105,7 +105,7 @@ void main() {
+   });
+ 
+   testWidgets(
+-    'desktop manual replay of a completed tour starts on the first network lesson',
++    'desktop manual replay of a completed tour starts on page one',
+     (tester) async {
+       tester.view.physicalSize = const Size(1400, 900);
+       tester.view.devicePixelRatio = 1;
+@@ -180,11 +180,10 @@ void main() {
+     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+     expect(tourIsShowing, isTrue);
+     expect(find.byType(PortalTutorial), findsOneWidget);
+-    // The replay belongs to the enabled mode: the network walk starts on its
+-    // first network lesson, not on the switch page that teaches entering it.
+-    expect(find.text('Tap to enable a filter'), findsOneWidget);
+-    expect(find.text('2 of 8'), findsOneWidget);
+-    expect(find.text('Portal network'), findsNothing);
++    // Manual replay of a completed network tour starts at page one even when
++    // an older saved step remains; the active network mode stays untouched.
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.text('1 of 8'), findsOneWidget);
+     expect(find.text('Adding exceptions'), findsNothing);
+     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+     expect(tourSimulatesSimple.value, isFalse);
+diff --git a/test/views/tutorial_access_lesson_test.dart b/test/views/tutorial_access_lesson_test.dart
+index 7998b7ca..3eea22a9 100644
+--- a/test/views/tutorial_access_lesson_test.dart
++++ b/test/views/tutorial_access_lesson_test.dart
+@@ -445,7 +445,7 @@ void main() {
+       expect(find.text('Tile in the shade'), findsOneWidget);
+       expect(find.text('9 of 9'), findsOneWidget);
+       expect(done, 0);
+-      expect(container.read(appSettingProvider).tutorialStep, visible.length - 1);
++      expect(container.read(appSettingProvider).tutorialStep, visible.length);
+       expect(find.textContaining(l.intelligentSelected), findsNothing);
+ 
+       await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 218d691c..6e153181 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -218,8 +218,18 @@ void main() {
+           step: 3,
+           visibleSteps: visible.length,
+         ),
++        2,
++        reason: 'a saved page number 3 resumes at zero-based index 2',
++      );
++      expect(
++        tutorialStartStep(
++          seen: false,
++          version: 65,
++          step: 3,
++          visibleSteps: visible.length,
++        ),
+         3,
+-        reason: 'an unfinished first-run tour resumes at its stored step',
++        reason: 'a pre-fix version 65 checkpoint keeps its original index',
+       );
+       expect(
+         tutorialStartStep(
+@@ -366,7 +376,7 @@ void main() {
+         expect(find.text('9 of 9'), findsOneWidget);
+         expect(_ok, findsOneWidget);
+         expect(done, 0);
+-        expect(container.read(appSettingProvider).tutorialStep, visible.length - 1);
++        expect(container.read(appSettingProvider).tutorialStep, visible.length);
+ 
+         await tester.tap(_ok);
+         await tester.pump();
+diff --git a/test/views/tutorial_first_launch_entry_test.dart b/test/views/tutorial_first_launch_entry_test.dart
+index fcdeadff..ad77f8b0 100644
+--- a/test/views/tutorial_first_launch_entry_test.dart
++++ b/test/views/tutorial_first_launch_entry_test.dart
+@@ -232,7 +232,8 @@ void main() {
+ 
+     expect(tourIsShowing, isTrue);
+     expect(find.byType(PortalTutorial), findsOneWidget);
+-    expect(find.text('Tap to enable a filter'), findsOneWidget);
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.text('1 of 8'), findsOneWidget);
+ 
+     await tester.tap(find.byKey(tutorialCloseKey));
+     await tester.pump(const Duration(milliseconds: 300));
+@@ -308,7 +309,7 @@ void main() {
+   });
+ 
+   testWidgets(
+-    'first launch in the network mode starts the walk on the first network lesson',
++    'first launch in the network mode starts on page one and advances without switching modes',
+     (tester) async {
+       system.setAndroidForTesting(true);
+       setUpEnv(
+@@ -321,15 +322,25 @@ void main() {
+ 
+       expect(tourIsShowing, isTrue);
+       expect(find.byType(PortalTutorial), findsOneWidget);
+-      // The switch lesson is done by fact: the walk opens on the tile lesson and
+-      // never forces the simple portal back just to teach the switch.
+-      expect(find.text('Tap to enable a filter'), findsOneWidget);
+-      expect(find.text('2 of 9'), findsOneWidget);
+-      expect(find.text('Portal network'), findsNothing);
++      expect(find.text('Portal network'), findsOneWidget);
++      expect(find.text('1 of 9'), findsOneWidget);
++      expect(find.textContaining('already active'), findsOneWidget);
+       expect(find.byKey(simpleModeIntroKey), findsNothing);
+       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+       expect(tourSimulatesSimple.value, isFalse);
+ 
++      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++      await tester.pump();
++      expect(find.text('1 of 9'), findsOneWidget);
++      expect(find.textContaining('Swipe left and right'), findsOneWidget);
++      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++      await tester.pump();
++      expect(find.text('Tap to enable a filter'), findsOneWidget);
++      expect(find.text('2 of 9'), findsOneWidget);
++      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++      expect(container.read(appSettingProvider).tutorialStep, 2);
++      expect(container.read(appSettingProvider).tutorialVersion, tutorialVersion);
++
+       await unmount(tester);
+     },
+   );
+@@ -359,7 +370,8 @@ void main() {
+ 
+       expect(tourIsShowing, isTrue);
+       expect(find.byType(PortalTutorial), findsOneWidget);
+-      expect(find.text('Tap to enable a filter'), findsOneWidget);
++      expect(find.text('Portal network'), findsOneWidget);
++      expect(find.text('1 of 9'), findsOneWidget);
+       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+       expect(tourSimulatesSimple.value, isFalse);
+ 
+@@ -367,6 +379,26 @@ void main() {
+     },
+   );
+ 
++  testWidgets('network intro spotlight tap confirms without switching to simple', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(true);
++    setUpEnv(tutorialSeen: false, mode: Mode.rule);
++    await pumpHero(tester);
++
++    final switchRect = tester.getRect(
++      find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
++    );
++    await tester.tapAt(
++      Offset(switchRect.left + switchRect.width / 4, switchRect.center.dy),
++    );
++    await tester.pump();
++    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    expect(find.text('1 of 9'), findsOneWidget);
++    expect(find.textContaining('Swipe left and right'), findsOneWidget);
++    await unmount(tester);
++  });
++
+   testWidgets('unfinished first-run tutorial resumes at its saved step', (
+     tester,
+   ) async {
+@@ -374,7 +406,7 @@ void main() {
+     setUpEnv(
+       tutorialSeen: false,
+       tutorialVersion: tutorialVersion,
+-      tutorialStep: 2,
++      tutorialStep: 3,
+       mode: Mode.rule,
+     );
+     await pumpHero(tester);
+@@ -386,4 +418,18 @@ void main() {
+ 
+     await unmount(tester);
+   });
++
++  testWidgets('version 65 checkpoint resumes at its original index', (tester) async {
++    system.setAndroidForTesting(true);
++    setUpEnv(
++      tutorialSeen: false,
++      tutorialVersion: 65,
++      tutorialStep: 2,
++      mode: Mode.rule,
++    );
++    await pumpHero(tester);
++    expect(find.text('Tile view'), findsOneWidget);
++    expect(find.text('3 of 9'), findsOneWidget);
++    await unmount(tester);
++  });
+ }
+diff --git a/test/views/tutorial_gestures_test.dart b/test/views/tutorial_gestures_test.dart
+index ade3ce5a..f847ff7b 100644
+--- a/test/views/tutorial_gestures_test.dart
++++ b/test/views/tutorial_gestures_test.dart
+@@ -131,6 +131,32 @@ void main() {
+     });
+   }
+ 
++  testWidgets('simple-mode switch lesson still waits for the real mode change', (tester) async {
++    final container = _container();
++    addTearDown(container.dispose);
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.global),
++    );
++    await _pumpTour(tester, container, fromStep: 0);
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.text('1 of 8'), findsOneWidget);
++    expect(find.textContaining('BEST of BOTH worlds'), findsOneWidget);
++    expect(_ok, findsNothing);
++
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    TutorialBus.fire(TutorialEvent.modeChanged);
++    await tester.pump(const Duration(milliseconds: 500));
++    expect(find.text('1 of 8'), findsOneWidget);
++    expect(find.textContaining('Swipe left and right'), findsOneWidget);
++    expect(_ok, findsOneWidget);
++    await tester.tap(_ok);
++    await tester.pump();
++    expect(find.text('2 of 8'), findsOneWidget);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('close does not return on the second screen of stage 1', (tester) async {
+     final container = _container();
+     addTearDown(container.dispose);
+diff --git a/test/views/tutorial_offscreen_target_test.dart b/test/views/tutorial_offscreen_target_test.dart
+index c230d959..6d62f79f 100644
+--- a/test/views/tutorial_offscreen_target_test.dart
++++ b/test/views/tutorial_offscreen_target_test.dart
+@@ -291,7 +291,7 @@ void main() {
+       expect(find.text('Tile in the shade'), findsOneWidget);
+       expect(find.text('9 of 9'), findsOneWidget);
+       var settings = container.read(appSettingProvider);
+-      expect(settings.tutorialStep, 8);
++      expect(settings.tutorialStep, 9);
+       expect(settings.tutorialSeen, isFalse);
+ 
+       final ok = find.widgetWithText(FilledButton, 'OK');
+diff --git a/test/views/tutorial_spotlight_access_scroll_test.dart b/test/views/tutorial_spotlight_access_scroll_test.dart
+index c0248d46..f9390fc4 100644
+--- a/test/views/tutorial_spotlight_access_scroll_test.dart
++++ b/test/views/tutorial_spotlight_access_scroll_test.dart
+@@ -766,7 +766,7 @@ void main() {
+         expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+         expect(container.read(selectedProxyNameProvider('Omega')), 'Node');
+         expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
+-        expect(container.read(appSettingProvider).tutorialStep, 5);
++        expect(container.read(appSettingProvider).tutorialStep, 6);
+         expect(find.byKey(tutorialCloseKey), findsOneWidget,
+             reason: 'the next stage starts with its own close button');
+         expect(tester.takeException(), isNull);
+@@ -849,7 +849,7 @@ void main() {
+       await tester.pumpAndSettle();
+       expect(find.byType(AlertDialog), findsNothing);
+       expect(find.text('Adding exceptions'), findsOneWidget);
+-      expect(container.read(appSettingProvider).tutorialStep, 7);
++      expect(container.read(appSettingProvider).tutorialStep, 8);
+       expect(find.byKey(tutorialCloseKey), findsOneWidget);
+       expect(tester.takeException(), isNull);
+       await _disposeSpotlight(tester, container);
+@@ -1004,7 +1004,7 @@ void main() {
+       await tester.pumpAndSettle();
+       expect(find.byType(ReorderableListView), findsNothing);
+       expect(find.byKey(tutorialCardKey), findsOneWidget);
+-      expect(container.read(appSettingProvider).tutorialStep, 4);
++      expect(container.read(appSettingProvider).tutorialStep, 5);
+       expect(tester.takeException(), isNull);
+ 
+       await _disposeSpotlight(tester, container);
+@@ -1565,7 +1565,7 @@ void main() {
+       expect(card.bottom, lessThanOrEqualTo(900));
+       expect(
+         container.read(appSettingProvider).tutorialStep,
+-        exceptionsIndex,
++        exceptionsIndex + 1,
+       );
+ 
+       // Tapping the real Access button opens the real page with its own
+@@ -1582,7 +1582,7 @@ void main() {
+       expect(done, 0);
+       expect(
+         container.read(appSettingProvider).tutorialStep,
+-        exceptionsIndex,
++        exceptionsIndex + 1,
+       );
+ 
+       await tester.pumpWidget(const SizedBox.shrink());

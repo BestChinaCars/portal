@@ -431,3 +431,15 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 333 (pipeline-only)
 
 - Requirement: R-MAIN-076. PATCH 332 -> 333; Android versionCode 2026127333; VERSION 0.8.02.
+
+## 125-mode-switch-power-first.patch
+
+- Requirement: R-MAIN-077. Connected mode switch: stop old tunnel, keep old mode visuals through closing animation, then change mode and start new core; CommonCircleLoading on the target selector segment while pending (clears on success/failure; manual Start/Stop wins). Tests: mode suite 60/60, hero/stage/gateway 80/80; analyze clean.
+
+## 126-tutorial-network-first-page.patch
+
+- Requirement: R-MAIN-078. Fresh Portal-network tournament starts at page 1 of 9 (no fromStep=1 skip; page 1 passable when already in network mode without switching to Simple); Simple-start flow unchanged; saved checkpoints keep mapping; new checkpoints use displayed page number. 24 files incl. 7 locales. Tests: 95 tutorial + 660 dashboard pass.
+
+## Release driver patch 334 (pipeline-only)
+
+- Requirement: R-MAIN-079. PATCH 333 -> 334; Android versionCode 2026127334; VERSION 0.8.02.

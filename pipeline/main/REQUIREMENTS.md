@@ -469,3 +469,18 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-076: Advance the release driver to patch 333
 
 - Status: pipeline-only; Android versionCode 2026127333; VERSION 0.8.02.
+
+
+## R-MAIN-077: connected mode switch powers off then on; busy-core spinner
+
+- Source: owner 27 Dec 18:23 (voice).
+- Status: patch 125; commit 182cb3f3.
+
+## R-MAIN-078: tutorial in network mode starts at page 1
+
+- Source: owner 27 Dec 18:46 «начинается почему-то щас с этапа 2 в режиме сети порталов».
+- Status: patch 126; commit 2df21f78.
+
+## R-MAIN-079: Advance the release driver to patch 334
+
+- Status: pipeline-only; Android versionCode 2026127334.

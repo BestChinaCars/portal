@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "dbedd06d8a7397592478670b40a481bba7954527",
+ "product_tree": "8d28c34dde5dd094e6ae66d72acd27ff10b837a7",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -2592,6 +2592,53 @@
    ],
    "sha256": "f53ef626dba5503b0d8a3a6eb0fe44ab47c1567605903fe16b073806518130dc",
    "bytes": 375
+  },
+  {
+   "id": "mode-switch-power-first",
+   "file": "125-mode-switch-power-first.patch",
+   "title": "Mode switch while connected: power off old mode, then start new mode; spinner on target segment while the core is busy",
+   "requirement": "R-MAIN-077: owner 27 Dec 18:23 (voice) — no animation swap before off; show CommonCircleLoading on the target mode button while waiting for the core.",
+   "paths": [
+    "lib/ui/segmented_control.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "test/views/dashboard/portal_mode_switch_race_test.dart"
+   ],
+   "sha256": "d185949b127a2191a81c62fdce4894e4ea42f32845fa50bbf0894ef52942139c",
+   "bytes": 27053
+  },
+  {
+   "id": "tutorial-network-first-page",
+   "file": "126-tutorial-network-first-page.patch",
+   "title": "Tutorial in Portal network mode starts from page 1 and is passable when already in network mode",
+   "requirement": "R-MAIN-078: owner 27 Dec 18:46 — tutorial must start from step 1 in Portal network mode (it started from step 2 since 5495bbfe).",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/views/tutorial/portal_tutorial.dart",
+    "test/tutorial_copy_test.dart",
+    "test/views/desktop_tutorial_entry_test.dart",
+    "test/views/tutorial_access_lesson_test.dart",
+    "test/views/tutorial_exceptions_test.dart",
+    "test/views/tutorial_first_launch_entry_test.dart",
+    "test/views/tutorial_gestures_test.dart",
+    "test/views/tutorial_offscreen_target_test.dart",
+    "test/views/tutorial_spotlight_access_scroll_test.dart"
+   ],
+   "sha256": "c273c8bba902657e622e9a9bb53a02fe230e5e7782f930e452816c515aa0f390",
+   "bytes": 41695
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

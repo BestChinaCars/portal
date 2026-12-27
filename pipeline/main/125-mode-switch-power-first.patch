@@ -1,0 +1,567 @@
+diff --git a/lib/ui/segmented_control.dart b/lib/ui/segmented_control.dart
+index 54b5b034..5d899067 100644
+--- a/lib/ui/segmented_control.dart
++++ b/lib/ui/segmented_control.dart
+@@ -1,4 +1,5 @@
+ import 'package:fl_clash/ui/context.dart';
++import 'package:fl_clash/ui/loading.dart';
+ import 'package:fl_clash/ui/shape.dart';
+ import 'package:fl_clash/ui/surface.dart';
+ import 'package:fl_clash/ui/typography.dart';
+@@ -11,6 +12,7 @@ class SegmentedControl<T> extends StatelessWidget {
+     required this.value,
+     required this.onChanged,
+     this.labelFontSize,
++    this.pendingValue,
+   });
+ 
+   static const double _minHeight = 44;
+@@ -21,6 +23,9 @@ class SegmentedControl<T> extends StatelessWidget {
+   final ValueChanged<T>? onChanged;
+   final double? labelFontSize;
+ 
++  /// Keep the selected segment in place while this target is being entered.
++  final T? pendingValue;
++
+   @override
+   Widget build(BuildContext context) {
+     final colorScheme = context.colorScheme;
+@@ -73,7 +78,10 @@ class SegmentedControl<T> extends StatelessWidget {
+                 Expanded(
+                   child: Semantics(
+                     selected: option == value,
+-                    enabled: onChanged != null,
++                    label: option == pendingValue
++                        ? label.replaceAll('\n', ' ')
++                        : null,
++                    enabled: onChanged != null && pendingValue == null,
+                     button: true,
+                     child: FocusRing(
+                       shape: AppShape.full,
+@@ -91,51 +99,54 @@ class SegmentedControl<T> extends StatelessWidget {
+                               ? NoSplash.splashFactory
+                               : null,
+                           // A null onTap would unfocus the selected segment.
+-                          onTap: onChanged == null
++                          onTap: onChanged == null || pendingValue != null
+                               ? null
+                               : option == value
+                               ? () {}
+                               : () => onChanged!(option),
+                           child: Center(
+                             heightFactor: 1,
+-                            child: AnimatedDefaultTextStyle(
+-                              duration: const Duration(milliseconds: 200),
+-                              // The label keeps the subheadline face but not its
+-                              // forced line height: a two-line label drawn with
+-                              // `height` leading puts its glyph ink toward the
+-                              // top of the pill on Android, so the lines use the
+-                              // font's natural height and the Center above
+-                              // centers the ink itself on every platform.
+-                              style: TextStyle(
+-                                fontFamily: base.fontFamily,
+-                                fontFamilyFallback: base.fontFamilyFallback,
+-                                decoration: base.decoration,
+-                                fontSize:
+-                                    labelFontSize ??
+-                                    AppTextStyle.subheadline.size,
+-                                fontWeight: option == value
+-                                    ? FontWeight.w600
+-                                    : FontWeight.w400,
+-                                letterSpacing: 0,
+-                                color: onChanged == null
+-                                    ? colorScheme.onSurface.withValues(
+-                                        alpha: 0.38,
+-                                      )
+-                                    : option == value
+-                                    ? colorScheme.onPrimary
+-                                    : colorScheme.onSurfaceVariant,
+-                              ),
+-                              // Two lines, not one: a large text scale wraps the
+-                              // label instead of widening the control or clipping
+-                              // the owner's words behind an ellipsis.
+-                              child: Text(
+-                                label,
+-                                maxLines: 2,
+-                                softWrap: true,
+-                                overflow: TextOverflow.ellipsis,
+-                                textAlign: TextAlign.center,
+-                              ),
+-                            ),
++                            child: option == pendingValue
++                                ? const CommonCircleLoading(size: 20)
++                                : AnimatedDefaultTextStyle(
++                                    duration: const Duration(milliseconds: 200),
++                                    // The label keeps the subheadline face but not its
++                                    // forced line height: a two-line label drawn with
++                                    // `height` leading puts its glyph ink toward the
++                                    // top of the pill on Android, so the lines use the
++                                    // font's natural height and the Center above
++                                    // centers the ink itself on every platform.
++                                    style: TextStyle(
++                                      fontFamily: base.fontFamily,
++                                      fontFamilyFallback:
++                                          base.fontFamilyFallback,
++                                      decoration: base.decoration,
++                                      fontSize:
++                                          labelFontSize ??
++                                          AppTextStyle.subheadline.size,
++                                      fontWeight: option == value
++                                          ? FontWeight.w600
++                                          : FontWeight.w400,
++                                      letterSpacing: 0,
++                                      color: onChanged == null
++                                          ? colorScheme.onSurface.withValues(
++                                              alpha: 0.38,
++                                            )
++                                          : option == value
++                                          ? colorScheme.onPrimary
++                                          : colorScheme.onSurfaceVariant,
++                                    ),
++                                    // Two lines, not one: a large text scale wraps the
++                                    // label instead of widening the control or clipping
++                                    // the owner's words behind an ellipsis.
++                                    child: Text(
++                                      label,
++                                      maxLines: 2,
++                                      softWrap: true,
++                                      overflow: TextOverflow.ellipsis,
++                                      textAlign: TextAlign.center,
++                                    ),
++                                  ),
+                           ),
+                         ),
+                       ),
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index eb02d595..f152efc0 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -47,7 +47,7 @@ import 'dart:convert';
+ import 'widgets/auto_exclusion_tutorial.dart';
+ import 'widgets/auto_fastest_button.dart';
+ import 'widgets/simple_mode_intro.dart';
+-import 'hero.dart' show tourScrollLocked;
++import 'hero.dart' show tourScrollLocked, portalClosedAtMs, portalOpenedAtMs;
+ import 'portal_stage.dart';
+ import 'portal_visual_focus.dart';
+ 
+@@ -1374,6 +1374,9 @@ double _widestModeLabel(
+ /// the intro over the dashboard — the one place its targets live.
+ final simpleIntroRequests = ValueNotifier<int>(0);
+ 
++/// Target segment currently waiting for the old core to stop and the new one to start.
++final portalModeSwitchTarget = ValueNotifier<Mode?>(null);
++
+ /// Mode control with the two list controls beside it: sorting and the delay test.
+ class PortalModeSwitch extends ConsumerStatefulWidget {
+   const PortalModeSwitch({super.key});
+@@ -1975,12 +1978,18 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+                     message: bothUnavailable
+                         ? shownReason
+                         : (simple ? engineReason : xrayReason),
+-                    child: SegmentedControl<bool>(
+-                      key: tutorialKeys[TutorialTarget.modeSwitch],
+-                      labelFontSize: selector.labelSize,
+-                      segments: [(false, labels[0]), (true, labels[1])],
+-                      value: mode == Mode.rule,
+-                      onChanged: switchRules,
++                    child: ValueListenableBuilder<Mode?>(
++                      valueListenable: portalModeSwitchTarget,
++                      builder: (context, pending, _) => SegmentedControl<bool>(
++                        key: tutorialKeys[TutorialTarget.modeSwitch],
++                        labelFontSize: selector.labelSize,
++                        segments: [(false, labels[0]), (true, labels[1])],
++                        value: mode == Mode.rule,
++                        pendingValue: pending == null
++                            ? null
++                            : pending == Mode.rule,
++                        onChanged: switchRules,
++                      ),
+                     ),
+                   ),
+                 ),
+@@ -5720,10 +5729,9 @@ var _portalSwitching = false;
+ /// portal carrying nothing with nothing on screen to say why.
+ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+   if (_portalSwitching) return;
+-  // Another entry's transaction — Quick Settings, the quick action, Always-on — is already
+-  // moving the portal; this one waits for it rather than racing it, and the tap is simply
+-  // dropped, which is what the owner asked for by tapping once.
+-  if (portalRuntime.status.value.busy) return;
++  // An in-flight native hand-over is not a lost tap: the target stays visible
++  // while the coordinator and any outstanding measurement release the old core.
++  // The actual stop below serializes with the native owner.
+   // The mode that is not offered is refused before anything is torn down. Stopping the
+   // running portal only to discover that the other mode cannot start leaves the owner with
+   // nothing open and a rollback to read; the reason is the whole answer.
+@@ -5743,6 +5751,7 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+     return;
+   }
+   _portalSwitching = true;
++  portalModeSwitchTarget.value = toSimple ? Mode.global : Mode.rule;
+   portalModeSwitching.value = true;
+   // The tap is zero for both measurements: the record writes click → `phase=active` from its
+   // own hook, the screen writes click → rows once it has them.
+@@ -5750,37 +5759,37 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+   final setup = ref.read(setupActionProvider.notifier);
+   final previousMode = ref.read(patchClashConfigProvider.select((s) => s.mode));
+   final wasRunning = ref.read(runTimeProvider) != null;
+-  final intentBeforeSwitch = setup.runIntent;
+-  var stoppedBeforeSwitch = false;
++  Object? intentAfterStop;
+   try {
+-    if (!toSimple) {
+-      ref.read(tcpDelayProvider.notifier).cancelSweep();
+-      cancelMeasureProcesses();
+-      if (system.isAndroid) {
+-        await portalRuntime.stopMeasure();
+-        final stopped = await portalRuntime.close(reason: 'mode-switch');
+-        if (!stopped.ok) throw _PortalSwitchFailure(stopped.reason);
+-        stoppedBeforeSwitch = true;
+-      } else {
+-        await DesktopXrayChild.stop(immediate: true);
+-      }
+-    }
+-    // Xray has already stopped before applying Mihomo. Desktop additionally
+-    // releases the system proxy/TUN through the existing setup transaction.
+-    if (system.isDesktop) {
+-      // 1. The portal goes down first: the tun must not outlive the core that reads it.
+-      if (wasRunning && !await setup.setRunning(false)) {
++    // The old mode owns every frame of the closing iris. Stop its listener and
++    // tunnel before changing the profile or mode that PortalStage paints.
++    if (wasRunning) {
++      portalClosedAtMs.value = DateTime.now().millisecondsSinceEpoch;
++      if (!await setup.setRunning(false)) {
+         throw const _PortalSwitchFailure('the portal did not stop');
+       }
+-      stoppedBeforeSwitch = wasRunning;
+-      // 2. A desktop has no native coordinator to close: the child is a process this side
+-      // started, and the stop below is what ends it. Without it the Xray core kept running
+-      // after the switch, and its servers — a different subscription document — were still
+-      // there to be read in the network mode.
++      intentAfterStop = setup.runIntent;
++    }
++    ref.read(tcpDelayProvider.notifier).cancelSweep();
++    cancelMeasureProcesses();
++    if (system.isAndroid) {
++      await portalRuntime.stopMeasure();
++      final stopped = await portalRuntime.close(reason: 'mode-switch');
++      if (!stopped.ok) throw _PortalSwitchFailure(stopped.reason);
++    } else if (system.isDesktop) {
+       await DesktopXrayChild.stop();
+     }
+-    // 3-5. The next core, then the mode, then the route — in that order, and only as far
+-    // as each step answers.
++    if (wasRunning) {
++      // The gateway's closing iris takes 1300 ms. Never show the new mode's
++      // scene beneath it, even when both cores answer faster than the paint.
++      final remaining =
++          1300 -
++          (DateTime.now().millisecondsSinceEpoch - portalClosedAtMs.value!);
++      if (remaining > 0) {
++        await Future<void>.delayed(Duration(milliseconds: remaining));
++      }
++    }
++    // With the old portal fully off, select the other mode and its profile.
+     if (toSimple) {
+       final entered = await _enterSimplePortal(ref);
+       if (!entered.ok) {
+@@ -5806,17 +5815,12 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+         throw const _PortalSwitchFailure('the engine refused the profile');
+       }
+     }
+-    if (wasRunning &&
+-        !stoppedBeforeSwitch &&
+-        identical(setup.runIntent, intentBeforeSwitch)) {
+-      // The owner switched mode while the portal was open. The connection is not the point —
+-      // reaching the new mode's list fast is, so the portal stops right now and stays stopped:
+-      // the owner picks a server or pings, and starts again himself. Trying to hand the tunnel
+-      // over while keeping the connection is exactly the "config changed, reload" stall this
+-      // replaces.
+-      final stopped = await setup.setRunning(false);
+-      if (!stopped) {
+-        throw const _PortalSwitchFailure('the portal did not stop');
++    if (wasRunning && identical(setup.runIntent, intentAfterStop)) {
++      // A newer manual Start/Stop wins over this transaction. Otherwise ignite
++      // only after the new mode and profile have been installed.
++      portalOpenedAtMs.value = DateTime.now().millisecondsSinceEpoch;
++      if (!await setup.setRunning(true)) {
++        throw const _PortalSwitchFailure('the portal did not start again');
+       }
+     }
+   } catch (error) {
+@@ -5831,6 +5835,7 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+     _reportSwitchFailure(error);
+   } finally {
+     _portalSwitching = false;
++    portalModeSwitchTarget.value = null;
+     portalModeSwitching.value = false;
+   }
+ }
+@@ -5856,11 +5861,13 @@ Future<void> _rollBackPortal(
+ }) async {
+   final setup = ref.read(setupActionProvider.notifier);
+   try {
+-    final stopped = await portalRuntime.close(reason: 'rollback');
+-    if (!stopped.ok && !stopped.cancelled) {
+-      throw _PortalSwitchFailure(
+-        'the portal core did not stop: ${stopped.reason}',
+-      );
++    if (system.isAndroid) {
++      final stopped = await portalRuntime.close(reason: 'rollback');
++      if (!stopped.ok && !stopped.cancelled) {
++        throw _PortalSwitchFailure(
++          'the portal core did not stop: ${stopped.reason}',
++        );
++      }
+     }
+     if (previousMode == Mode.global) {
+       // The tunnel again, with the child on the node the profile still names.
+@@ -5878,8 +5885,11 @@ Future<void> _rollBackPortal(
+         );
+       }
+     }
+-    if (wasRunning && !await setup.setRunning(true)) {
+-      throw const _PortalSwitchFailure('the portal did not start again');
++    if (wasRunning) {
++      portalOpenedAtMs.value = DateTime.now().millisecondsSinceEpoch;
++      if (!await setup.setRunning(true)) {
++        throw const _PortalSwitchFailure('the portal did not start again');
++      }
+     }
+   } catch (error) {
+     commonPrint.log(
+diff --git a/test/views/dashboard/portal_mode_switch_race_test.dart b/test/views/dashboard/portal_mode_switch_race_test.dart
+index 857e6f2a..9078d293 100644
+--- a/test/views/dashboard/portal_mode_switch_race_test.dart
++++ b/test/views/dashboard/portal_mode_switch_race_test.dart
+@@ -4,10 +4,18 @@ import 'dart:io';
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart'
++    show PortalRuntimeStatus, portalRuntime;
+ import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/loading.dart';
++import 'package:fl_clash/ui/segmented_control.dart';
++import 'package:fl_clash/views/dashboard/hero.dart' show HeroDashboard;
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/dashboard/portal_gateway.dart';
++import 'package:fl_clash/views/dashboard/portal_stage.dart';
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -26,6 +34,7 @@ const Profile _profile = Profile(
+ class _DelayedApplySetupAction extends SetupAction {
+   final List<bool> setRunningCalls = [];
+   final Completer<void> applyEntered = Completer<void>();
++  Completer<bool>? stopGate;
+   Completer<bool>? applyGate;
+   Object? _intent;
+ 
+@@ -59,6 +68,7 @@ class _DelayedApplySetupAction extends SetupAction {
+   @override
+   Future<bool> setRunning(bool running, {bool initialize = false}) async {
+     setRunningCalls.add(running);
++    if (!running && stopGate != null && !await stopGate!.future) return false;
+     _intent = Object();
+     ref.read(runTimeProvider.notifier).value = running ? 1000 : null;
+     return true;
+@@ -106,6 +116,7 @@ ProviderContainer _makeContainer(_DelayedApplySetupAction setup) {
+         (state) => state.copyWith(
+           portalPingRulesEnabled: false,
+           portalPingXrayEnabled: false,
++          portalSimpleIntroSeen: true,
+         ),
+       );
+   container.read(runTimeProvider.notifier).value = 5000;
+@@ -114,24 +125,144 @@ ProviderContainer _makeContainer(_DelayedApplySetupAction setup) {
+ 
+ Future<void> _pumpSwitch(
+   WidgetTester tester,
+-  ProviderContainer container,
+-) async {
++  ProviderContainer container, {
++  bool hero = false,
++}) async {
+   tester.view.physicalSize = const Size(500, 900);
+   tester.view.devicePixelRatio = 1;
++  if (hero) tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+   addTearDown(tester.view.reset);
+   await tester.pumpWidget(
+     UncontrolledProviderScope(
+       container: container,
+-      child: const TestApp(
+-        locale: Locale('en'),
+-        child: Scaffold(body: Center(child: PortalModeSwitch())),
++      child: TestApp(
++        locale: const Locale('en'),
++        child: hero
++            ? const PortalVisualFocusScope(
++                child: Scaffold(body: HeroDashboard(space: true)),
++              )
++            : const Scaffold(body: Center(child: PortalModeSwitch())),
+       ),
+     ),
+   );
++  if (hero) tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+   await tester.pump();
+ }
+ 
+ void main() {
++  testWidgets('dashboard stage and gateway close in the old scene before reigniting', (
++    tester,
++  ) async {
++    final setup = _DelayedApplySetupAction();
++    final container = _makeContainer(setup);
++    container.read(appSettingProvider.notifier).update(
++      (state) => state.copyWith(tutorialSeen: true),
++    );
++    await _pumpSwitch(tester, container, hero: true);
++
++    PortalStage stage() => tester.widget<PortalStage>(find.byType(PortalStage));
++    PortalGatewayCore gateway() =>
++        tester.widget<PortalGatewayCore>(find.byType(PortalGatewayCore));
++    expect(stage().flight, false);
++    expect(stage().powered, true);
++    final gateContext = tester.element(find.byType(PortalGatewayCore));
++    expect(PortalVisualFocusScope.dataVisibleOf(gateContext), true);
++    await tester.tap(find.text('Portal\nnetwork'));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 100));
++    expect(setup.setRunningCalls, [false]);
++    expect(container.read(isStartProvider), false);
++    expect(gateway().isStart, false);
++    expect(stage().flight, false);
++    expect(stage().powered, false);
++    expect(gateway().closedAtMs, isNotNull);
++    await tester.pump(const Duration(milliseconds: 1000));
++    expect(stage().flight, false);
++    await tester.pump(const Duration(milliseconds: 400));
++    await tester.pump();
++    expect(stage().flight, true);
++    expect(stage().powered, true);
++    expect(gateway().isStart, true);
++    expect(gateway().openedAtMs, isNotNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets(
++    'a busy stop keeps the old mode and shows progress on the target segment',
++    (tester) async {
++      final setup = _DelayedApplySetupAction()..stopGate = Completer<bool>();
++      final container = _makeContainer(setup);
++      portalRuntime.status.value = const PortalRuntimeStatus(
++        generation: 1,
++        phase: 'Stopping',
++      );
++      addTearDown(() => portalRuntime.status.value = const PortalRuntimeStatus.unknown());
++      await _pumpSwitch(tester, container);
++
++      await tester.tap(find.text('Portal\nnetwork'));
++      await tester.pump();
++      expect(setup.setRunningCalls, [false]);
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(find.byType(CommonCircleLoading), findsOneWidget);
++      final selector = find.byType(SegmentedControl<bool>);
++      expect(tester.widget<SegmentedControl<bool>>(selector).value, false);
++      expect(
++        tester.getCenter(find.byType(CommonCircleLoading)).dx,
++        greaterThan(tester.getCenter(selector).dx),
++      );
++
++      setup.stopGate!.complete(true);
++      await tester.pumpAndSettle();
++      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++      expect(find.byType(CommonCircleLoading), findsNothing);
++    },
++  );
++
++  testWidgets('a busy Network -> Simple switch keeps Network visible until off', (
++    tester,
++  ) async {
++    final setup = _DelayedApplySetupAction()..stopGate = Completer<bool>();
++    final container = _makeContainer(setup);
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    await _pumpSwitch(tester, container);
++
++    await tester.tap(find.text('Simple\nmode'));
++    await tester.pump();
++    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    final selector = find.byType(SegmentedControl<bool>);
++    expect(tester.widget<SegmentedControl<bool>>(selector).value, true);
++    expect(find.byType(CommonCircleLoading), findsOneWidget);
++    expect(
++      tester.getCenter(find.byType(CommonCircleLoading)).dx,
++      lessThan(tester.getCenter(selector).dx),
++    );
++    setup.stopGate!.complete(true);
++    await tester.pumpAndSettle();
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(setup.setRunningCalls, [false, true]);
++    expect(find.byType(CommonCircleLoading), findsNothing);
++  });
++
++  testWidgets('a refused stop clears the target spinner and retains the old mode', (
++    tester,
++  ) async {
++    final setup = _DelayedApplySetupAction()..stopGate = Completer<bool>();
++    final container = _makeContainer(setup);
++    await _pumpSwitch(tester, container);
++    await tester.tap(find.text('Portal\nnetwork'));
++    await tester.pump();
++    expect(find.byType(CommonCircleLoading), findsOneWidget);
++    setup.stopGate!.complete(false);
++    await tester.pump();
++    await tester.pump(const Duration(seconds: 2));
++    await tester.pump();
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(portalModeSwitchTarget.value, isNull);
++    expect(find.byType(CommonCircleLoading), findsNothing);
++  });
++
+   testWidgets(
+     'desktop Simple -> Network switch does not cancel a Start issued while applyProfile is in flight',
+     (tester) async {
+@@ -143,6 +274,7 @@ void main() {
+       expect(networkLabel, findsOneWidget);
+       await tester.tap(networkLabel);
+       await tester.pump();
++      await tester.pump(const Duration(milliseconds: 1301));
+       await setup.applyEntered.future.timeout(const Duration(seconds: 5));
+ 
+       expect(setup.setRunningCalls, [false]);
+@@ -169,7 +301,7 @@ void main() {
+   );
+ 
+   testWidgets(
+-    'desktop Simple -> Network switch stops once and stays stopped when user does not restart',
++    'desktop Simple -> Network powers off before mode change and powers on again',
+     (tester) async {
+       final setup = _DelayedApplySetupAction();
+       final container = _makeContainer(setup);
+@@ -178,11 +310,17 @@ void main() {
+       final networkLabel = find.text('Portal\nnetwork');
+       expect(networkLabel, findsOneWidget);
+       await tester.tap(networkLabel);
++      await tester.pump();
++      expect(setup.setRunningCalls, [false]);
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(container.read(runTimeProvider), isNull);
++      await tester.pump(const Duration(milliseconds: 1000));
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+       await tester.pumpAndSettle();
+ 
+-      expect(setup.setRunningCalls, [false]);
++      expect(setup.setRunningCalls, [false, true]);
+       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+-      expect(container.read(runTimeProvider), isNull);
++      expect(container.read(runTimeProvider), isNotNull);
+     },
+     skip: !(Platform.isWindows || Platform.isLinux || Platform.isMacOS),
+   );
