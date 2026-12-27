@@ -64,6 +64,28 @@ ProxyState _state({required bool isStart}) {
 }
 
 void main() {
+  test('agent capture evidence tracks acknowledgements, not desired state', () async {
+    final proxy = _FakeProxy();
+    final queue = SystemProxyQueue(proxy, _MemoryOwnership());
+    expect(queue.confirmedPort, isNull);
+    await queue.apply(_state(isStart: false));
+    expect(queue.confirmedPort, 0);
+    final held = Completer<bool>();
+    proxy.held = held.future;
+    final start = queue.apply(_state(isStart: true));
+    expect(queue.confirmedPort, isNull);
+    held.complete(true);
+    await start;
+    expect(queue.confirmedPort, 7890);
+    final epoch = queue.epoch;
+    proxy.held = Future.value(false);
+    await queue.apply(_state(isStart: false));
+    expect(queue.epoch, greaterThan(epoch));
+    expect(queue.confirmedPort, isNull);
+    await queue.close();
+    expect(queue.confirmedPort, 0);
+  });
+
   test('applies changes in the order they come', () async {
     final proxy = _FakeProxy();
     final queue = SystemProxyQueue(proxy, _MemoryOwnership());

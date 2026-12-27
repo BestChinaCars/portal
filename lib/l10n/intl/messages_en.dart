@@ -414,6 +414,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "ageSecretKeyRequiredTip": MessageLookupByLibrary.simpleMessage(
       "This profile is encrypted with age and needs an age secret key to decrypt",
     ),
+    "agentAccess": MessageLookupByLibrary.simpleMessage("Agent access"),
+    "agentConsent": MessageLookupByLibrary.simpleMessage(
+      "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("Pair on this device"),
+    "agentImpact": MessageLookupByLibrary.simpleMessage(
+      "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "Only while this window is open. Enter the PIN in portalctl, never in chat.",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("Stop agent access"),
+    "agentStopped": MessageLookupByLibrary.simpleMessage(
+      "Agent access stopped. Check portalctl and port 19444.",
+    ),
     "agree": MessageLookupByLibrary.simpleMessage("I agree"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(
       "All referenced proxies",

@@ -91,6 +91,9 @@ class ProxiesAction extends _$ProxiesAction {
   final Map<(int?, String), _PendingPicks> _pendingPicks = {};
 
   final Map<String, int> _changingGroups = {};
+  bool get changingSelection => _changingGroups.isNotEmpty ||
+      _pendingSelectedRollback.isNotEmpty;
+  int get selectionEpoch => _settledChanges;
 
   var _settledChanges = 0;
 

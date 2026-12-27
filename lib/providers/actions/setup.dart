@@ -474,7 +474,22 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  Future<bool> setRunning(bool running, {bool initialize = false}) async {
+  Future<bool> setRunning(bool running, {bool initialize = false}) =>
+      _setRunning(running, initialize: initialize);
+
+  /// Check the guarded desktop intent *after* asynchronous profile capture,
+  /// immediately before the existing owner commits its run request.
+  Future<bool> setGuardedRunning(bool running, void Function() validate) =>
+      _setRunning(running, validate: validate);
+
+  int get configEpoch => _configRequests;
+  bool get changingOwner => isChangingRun || _startingChild ||
+      _setupScheduler.isBusy || _pushWaiting;
+
+  Future<bool> _setRunning(bool running, {
+    bool initialize = false,
+    void Function()? validate,
+  }) async {
     if (running && !initialize && !ref.read(initProvider)) {
       // A start from Quick Settings, automation or Always-on can arrive while
       // startup is still deciding the run; it waits for that, and yields to
@@ -516,6 +531,7 @@ class SetupAction extends _$SetupAction {
       if (accepted) await _recordWorkingConnection(profile, workingConfig);
     }
 
+    validate?.call();
     try {
       final opened = await _run(running, initialize: running && initialize);
       if (running && (!opened || kind == FormatKind.xray || initialize)) {

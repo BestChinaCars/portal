@@ -20,6 +20,7 @@ class CoreService extends CoreHandlerInterface {
   static CoreService? _instance;
 
   final DesktopCoreLifecycleController _lifecycle;
+  DesktopCoreState get desktopState => _lifecycle.state;
   final CoreRpcChannel _rpcClient;
   late final StreamSubscription<DesktopCoreFailure> _crashSubscription;
   Future<CoreLifecycleResult>? _closeOperation;

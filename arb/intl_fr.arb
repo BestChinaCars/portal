@@ -1,4 +1,11 @@
 {
+  "agentAccess": "Accès de l’agent",
+  "agentEnable": "Associer sur cet appareil",
+  "agentPairHint": "Uniquement pendant que cette fenêtre est ouverte. Saisissez le PIN dans portalctl, jamais dans le chat.",
+  "agentConsent": "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
+  "agentImpact": "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
+  "agentStopped": "Accès arrêté. Vérifiez portalctl et le port 19444.",
+  "agentStop": "Couper l’accès de l’agent",
   "rule": "Règle",
   "rules": "Règles",
   "global": "Global",

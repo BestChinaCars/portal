@@ -3451,6 +3451,9 @@ Future<XraySweepOutcome> testDelayWithChild(
   bool force = false,
   void Function()? onRequest,
   Stopwatch Function() createStopwatch = Stopwatch.new,
+  bool allowAutoPick = true,
+  bool Function()? stillAuthorized,
+  void Function(int?)? onMeasurement,
 }) {
   const none = (measured: 0, cancelled: false, failure: '');
   if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
@@ -3508,7 +3511,8 @@ Future<XraySweepOutcome> testDelayWithChild(
     delayBusyProvider.notifier,
   ).addAll([for (final entry in pending) entry.name]);
   return _exclusiveSweep(() async {
-    if (delay.sweepId != requestGeneration ||
+    if (stillAuthorized?.call() == false ||
+        delay.sweepId != requestGeneration ||
         read(patchClashConfigProvider).mode != requestMode ||
         read(currentProfileIdProvider) != requestProfile ||
         read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
@@ -3662,6 +3666,7 @@ Future<XraySweepOutcome> testDelayWithChild(
         unanswered(chunk.map((entry) => entry.name));
         for (final name in byName.keys) {
           final value = tally[name];
+          onMeasurement?.call(value);
           delay.record(name, value);
           if (value != null && counted.add(name)) measured++;
         }
@@ -3670,7 +3675,8 @@ Future<XraySweepOutcome> testDelayWithChild(
         // is gated by the same sweep/mode/profile/algorithm fence the loop
         // itself checks, and serialized so two batches cannot restart the
         // child over each other.
-        if (read(appSettingProvider).portalXrayAutoSelectEnabled) {
+        if (allowAutoPick &&
+            read(appSettingProvider).portalXrayAutoSelectEnabled) {
           final freshWinners = {
             for (final name in byName.keys)
               if (tally[name] != null) name,

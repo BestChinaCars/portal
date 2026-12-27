@@ -570,3 +570,9 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-097: Advance the release driver to patch 337
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127337.
+
+## PA-01–07 — local Agent API v1 (feature branch preview)
+
+- Owner request: desktop agent diagnostics and explicit control for Windows debugging, with a thin MCP adapter. Scope and operator instructions: [preview contract](../../docs/PORTAL_AGENT_API.md).
+- Acceptance: default off; local-only pinned TLS, operator PIN and consent, scoped short-lived sessions, no raw secrets; report engine-specific evidence; require approval and safe readback for controls. Revoke without stopping the VPN.
+- Status: subset under developer build flag; real installed-client, engine and OS acceptance still required. Not a release assignment.

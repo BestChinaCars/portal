@@ -350,6 +350,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "ageSecretKeyRequiredTip": MessageLookupByLibrary.simpleMessage(
       "该配置已用 age 加密，需要 age 私钥才能解密",
     ),
+    "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
+    "agentConsent": MessageLookupByLibrary.simpleMessage(
+      "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("在此设备上配对"),
+    "agentImpact": MessageLookupByLibrary.simpleMessage(
+      "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("停止智能体访问"),
+    "agentStopped": MessageLookupByLibrary.simpleMessage(
+      "智能体访问已停止。请检查 portalctl 和端口 19444。",
+    ),
     "agree": MessageLookupByLibrary.simpleMessage("我同意"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage("全部被引用的代理"),
     "allReferencedProxyProviders": MessageLookupByLibrary.simpleMessage(

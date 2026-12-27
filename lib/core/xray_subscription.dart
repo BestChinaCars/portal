@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../common/print.dart';
 import 'subscription_availability.dart'
     show decodeShareLinkBody, parseShareLinks;
 
@@ -162,17 +161,6 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
   }
   if (configs.isEmpty) {
     return const XraySubscriptionResult([], XraySubscriptionProblem.noConfig);
-  }
-
-  // The panel names each configuration in `remarks`; logged once so the shape is visible.
-  // Through the app's own printer, which redacts: the remark is the panel's text, and the
-  // debug sink this used to write to printed it raw and below the level the log screen shows.
-  if (configs.isNotEmpty) {
-    final remarks = configs
-        .take(3)
-        .map((config) => config['remarks'])
-        .join(' | ');
-    commonPrint.log('xray remarks: $remarks');
   }
 
   final servers = <XrayServerConfig>[];
