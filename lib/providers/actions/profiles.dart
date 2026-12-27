@@ -329,7 +329,11 @@ class ProfilesAction extends _$ProfilesAction {
     } catch (_) {
       return;
     }
-    if (!mihomoHealth(source).usable) return;
+    if (source == null ||
+        !mihomoHealth(source).usable ||
+        await _isPlainXrayLinkList(profile, source)) {
+      return;
+    }
     // Another import may have claimed the slot while the file was read.
     if (ref.read(portalProfileSlotsProvider).networkProfileId != null) return;
     ref.read(portalProfileSlotsProvider.notifier).selectNetwork(profile.id);
@@ -845,9 +849,7 @@ class ProfilesAction extends _$ProfilesAction {
       );
       if (profile != null) {
         final choice = link.isShareLink ? null : await _importChoices(profile);
-        var selectedProfile = choice == null
-            ? profile
-            : profile.copyWith(importedServiceGroups: choice.services);
+        var selectedProfile = profile;
         var networkChosen = choice?.network ?? false;
         if (networkChosen &&
             !mihomoHealth(await (await profile.file).readAsString()).usable) {
@@ -935,6 +937,17 @@ class ProfilesAction extends _$ProfilesAction {
     return saved;
   }
 
+  Future<bool> _isPlainXrayLinkList(Profile profile, String source) async {
+    if (profile.bestSimpleVariant()?.format != SimplePortalFormat.xray) {
+      return false;
+    }
+    try {
+      return isPlainXrayLinkList(source, await profile.readXrayFormat());
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// The same choice is reached by the add form and the deep-link path.
   /// Only actually saved, usable formats can claim a slot; undecidable formats
   /// are left unassigned rather than advertising a tunnel that cannot start.
@@ -949,40 +962,22 @@ class ProfilesAction extends _$ProfilesAction {
     }
     final network = mihomoHealth(source).usable;
     final simple = profile.bestSimpleVariant() != null;
-    var convertible = false;
-    if (!network && simple && isClientConfig(source)) {
-      try {
-        final decoded = await _core.decodeShareLinks([source]);
-        convertible = decoded.any(
-          (items) => items.any(
-            (node) =>
-                '${node['name'] ?? ''}'.isNotEmpty &&
-                '${node['server'] ?? ''}'.isNotEmpty,
-          ),
-        );
-      } catch (_) {
-        // A core that cannot translate these nodes must not offer Network.
-      }
+    final convertedLinkList =
+        network && simple && await _isPlainXrayLinkList(profile, source);
+    if (!shouldAskSubscriptionImportChoice(
+      networkAvailable: network && !convertedLinkList,
+      simpleAvailable: simple,
+      ownerProvider: isOwnerSubscription(profile.headers),
+    )) {
+      return null;
     }
-    List<String> services = const [];
-    if (network) {
-      try {
-        final yaml = loadYaml(source);
-        if (yaml is Map) {
-          services = subscriptionServiceGroups(Map<String, dynamic>.from(yaml));
-        }
-      } catch (_) {
-        /* the format preflight already explains invalid YAML */
-      }
-    }
-    if (!(network && simple) && services.isEmpty && !convertible) return null;
+    // Both runnable formats exist: offer both slots without changing the
+    // panel's routing policy or requesting service-rule approval.
     if (!context.mounted) return null;
     return showSubscriptionImportDialog(
       context,
-      networkAvailable: network || convertible,
+      networkAvailable: network,
       simpleAvailable: simple,
-      convertibleToNetwork: convertible,
-      services: services,
     );
   }
 

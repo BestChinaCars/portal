@@ -1,28 +1,100 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/subscription_availability.dart';
+import 'package:fl_clash/core/subscription_formats.dart';
+import 'package:fl_clash/models/provider_headers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yaml/yaml.dart';
 
-/// The chosen mode/target format and the panel rules to keep in Network mode.
-/// A null result means the user dismissed the dialog; defaults remain intact.
+/// The saved Mihomo body may be an automatic reading of the *same* Xray link
+/// list, not a second panel-owned format. Check the generated policy and every
+/// endpoint, so an independent YAML document still prompts for a slot.
+bool isPlainXrayLinkList(String networkBody, String? simpleBody) {
+  if (simpleBody == null ||
+      detectFormat(simpleBody) != SubscriptionFormat.xray ||
+      isClientConfig(simpleBody)) {
+    return false;
+  }
+  try {
+    final document = loadYaml(networkBody);
+    if (document is! Map ||
+        document.keys.toSet().difference({
+          'proxies',
+          'proxy-groups',
+          'rules',
+        }).isNotEmpty) {
+      return false;
+    }
+    final proxies = document['proxies'];
+    final groups = document['proxy-groups'];
+    final rules = document['rules'];
+    if (proxies is! List ||
+        proxies.isEmpty ||
+        groups is! List ||
+        groups.length != 1 ||
+        groups.single is! Map ||
+        rules is! List ||
+        rules.length != 1) {
+      return false;
+    }
+    final group = groups.single as Map;
+    if (group['type'] != 'select' ||
+        group['name'] is! String ||
+        rules.single != 'MATCH,${group['name']}' ||
+        group['proxies'] is! List ||
+        (group['proxies'] as List).join('\u0000') !=
+            proxies
+                .map((node) => node is Map ? node['name'] : null)
+                .join('\u0000')) {
+      return false;
+    }
+    final links = parseShareLinks(simpleBody);
+    if (links.length != proxies.length) return false;
+    String endpoint(Map node) => '${node['server']}:${node['port']}';
+    final fromLinks = [for (final node in links) endpoint(node)]..sort();
+    final fromNetwork = [
+      for (final node in proxies)
+        if (node is Map) endpoint(node),
+    ]..sort();
+    return fromNetwork.length == proxies.length &&
+        fromLinks.join('\u0000') == fromNetwork.join('\u0000');
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Recognize the owner's panel by its public branding, never by a credential URL.
+/// Its profile-title contains usage/status after the exact `portal-connect` name;
+/// the public web-page header is an independent fallback when the title changes.
+bool isOwnerSubscription(ProviderHeaders headers) {
+  final name = headers.displayName?.toLowerCase();
+  final site = Uri.tryParse(headers.webPageUrl ?? '')?.host.toLowerCase();
+  return name == 'portal-connect' ||
+      site == 'portal-connect.io' ||
+      (site?.endsWith('.portal-connect.io') ?? false);
+}
+
+/// Routing-group availability is not a format ambiguity. A single usable
+/// format keeps the downloaded document and its default rules without a prompt.
+bool shouldAskSubscriptionImportChoice({
+  required bool networkAvailable,
+  required bool simpleAvailable,
+  bool ownerProvider = false,
+}) => !ownerProvider && networkAvailable && simpleAvailable;
+
+/// The chosen slots. A null result means the user dismissed the dialog.
 class SubscriptionImportChoice {
-  const SubscriptionImportChoice({
-    required this.network,
-    required this.simple,
-    required this.services,
-  });
+  const SubscriptionImportChoice({required this.network, required this.simple});
 
   final bool network;
   final bool simple;
-  final List<String> services;
 }
 
-/// Ask only when there is a real choice: two usable target formats and/or
-/// service-specific routing rules. A target that cannot run is never offered.
+/// Ask only when two usable target formats exist; service routing is preserved.
 Future<SubscriptionImportChoice?> showSubscriptionImportDialog(
   BuildContext context, {
   required bool networkAvailable,
   required bool simpleAvailable,
   bool convertibleToNetwork = false,
-  required List<String> services,
 }) {
   return showDialog<SubscriptionImportChoice>(
     context: context,
@@ -30,7 +102,6 @@ Future<SubscriptionImportChoice?> showSubscriptionImportDialog(
       networkAvailable: networkAvailable,
       simpleAvailable: simpleAvailable,
       convertibleToNetwork: convertibleToNetwork,
-      services: services,
     ),
   );
 }
@@ -40,13 +111,11 @@ class _ImportChoicesDialog extends StatefulWidget {
     required this.networkAvailable,
     required this.simpleAvailable,
     required this.convertibleToNetwork,
-    required this.services,
   });
 
   final bool networkAvailable;
   final bool simpleAvailable;
   final bool convertibleToNetwork;
-  final List<String> services;
 
   @override
   State<_ImportChoicesDialog> createState() => _ImportChoicesDialogState();
@@ -55,7 +124,6 @@ class _ImportChoicesDialog extends StatefulWidget {
 class _ImportChoicesDialogState extends State<_ImportChoicesDialog> {
   late bool network = widget.networkAvailable && !widget.convertibleToNetwork;
   late bool simple = widget.simpleAvailable;
-  late final selected = widget.services.toSet();
 
   @override
   Widget build(BuildContext context) {
@@ -86,21 +154,6 @@ class _ImportChoicesDialogState extends State<_ImportChoicesDialog> {
                   value: simple,
                   onChanged: (value) => setState(() => simple = value ?? false),
                 ),
-              if (widget.services.isNotEmpty && network) ...[
-                Text(l10n.specialRules),
-                for (final service in widget.services)
-                  CheckboxListTile(
-                    title: Text(service),
-                    value: selected.contains(service),
-                    onChanged: (value) => setState(() {
-                      if (value == true) {
-                        selected.add(service);
-                      } else {
-                        selected.remove(service);
-                      }
-                    }),
-                  ),
-              ],
             ],
           ),
         ),
@@ -114,14 +167,7 @@ class _ImportChoicesDialogState extends State<_ImportChoicesDialog> {
           onPressed: network || simple
               ? () => Navigator.pop(
                   context,
-                  SubscriptionImportChoice(
-                    network: network,
-                    simple: simple,
-                    services: [
-                      for (final item in widget.services)
-                        if (selected.contains(item)) item,
-                    ],
-                  ),
+                  SubscriptionImportChoice(network: network, simple: simple),
                 )
               : null,
           child: Text(l10n.import),
