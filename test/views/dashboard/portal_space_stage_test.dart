@@ -157,6 +157,62 @@ void main() {
       }
     }
   });
+  test('Saturn rings share the body visibility at the viewport edge', () {
+    const viewport = Rect.fromLTWH(0, 0, 200, 300);
+    expect(portalPlanetBodyVisibility(const Offset(100, 150), 16, viewport), 1);
+    expect(
+      portalPlanetBodyVisibility(const Offset(395.8, 64.4), 175.8, viewport),
+      0,
+      reason: 'an off-screen body cannot leave its oversized rings behind',
+    );
+    final fading = portalPlanetBodyVisibility(
+      const Offset(196, 150),
+      16,
+      viewport,
+    );
+    expect(fading, inExclusiveRange(0, 1));
+  });
+  test('Saturn ring plane has visible elliptical depth', () {
+    final plane = portalSaturnRingPlane(16);
+    expect(plane.center, Offset.zero);
+    expect(plane.width, greaterThan(4 * 16));
+    expect(plane.height / plane.width, inExclusiveRange(.35, .5));
+    expect(plane.height, greaterThan(16));
+  });
+  test(
+    'Off-screen Saturn leaves no rings in the middle of the window',
+    () async {
+      Future<Color> pixel(double distance) async {
+        final travel = PortalTravel()..distance = distance;
+        final recorder = ui.PictureRecorder();
+        travel.paint(Canvas(recorder));
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(200, 300);
+        final rgba = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        const i = 4 * (199 * 200 + 150);
+        final result = Color.fromARGB(
+          rgba.getUint8(i + 3),
+          rgba.getUint8(i),
+          rgba.getUint8(i + 1),
+          rgba.getUint8(i + 2),
+        );
+        image.dispose();
+        picture.dispose();
+        return result;
+      }
+
+      // z=.999: body entirely right of x=200, although its old 4r ring
+      // spans the centre. The next frame wraps its depth without a mid-screen
+      // ring flash; the backdrop here barely changes over the transition.
+      final gone = await pixel(34.19);
+      final wrapped = await pixel(34.20);
+      expect((gone.r - wrapped.r).abs(), lessThan(.03));
+      expect((gone.g - wrapped.g).abs(), lessThan(.03));
+      expect((gone.b - wrapped.b).abs(), lessThan(.03));
+    },
+  );
   test('Distant planets are cooler, dimmer, and more haloed', () {
     final distant = portalPlanetDepthHaze(.2);
     final middle = portalPlanetDepthHaze(.5);
@@ -172,6 +228,61 @@ void main() {
     expect(portalPlanetDepthHaze(-1), portalPlanetDepthHaze(0));
     expect(portalPlanetDepthHaze(2), portalPlanetDepthHaze(1));
   });
+  test('Nebula and galaxy parallax is nonzero and depth ordered', () {
+    const look = Offset(.75, -.5);
+    final farNebula = portalDeepSpaceParallax(look, .1);
+    final nearNebula = portalDeepSpaceParallax(look, .7);
+    final galaxy = portalDeepSpaceParallax(look, .5);
+    expect(farNebula.dx, greaterThan(0));
+    expect(farNebula.dy, lessThan(0));
+    expect(nearNebula.dx, greaterThan(galaxy.dx));
+    expect(galaxy.dx, greaterThan(farNebula.dx));
+    expect(nearNebula.dx, lessThan(look.dx * 22));
+    expect(portalDeepSpaceParallax(Offset.zero, .5), Offset.zero);
+  });
+  test('Nebula centre follows its depth-scaled camera offset', () {
+    final still = portalNebulaCenter(0, 3, Offset.zero);
+    final aimed = portalNebulaCenter(0, 3, const Offset(1, -.5));
+    expect(aimed - still, portalDeepSpaceParallax(const Offset(1, -.5), .5));
+    expect(aimed, isNot(still));
+  });
+  test(
+    'Galaxy highlight shifts across the painted scene with parallax',
+    () async {
+      Future<double> highlightX(Offset look) async {
+        final recorder = ui.PictureRecorder();
+        (PortalTravel()..look = look).paint(Canvas(recorder));
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(200, 300);
+        final rgba = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        var weightedX = 0.0;
+        var total = 0.0;
+        for (var y = 35; y < 115; y++) {
+          for (var x = 125; x < 199; x++) {
+            final i = 4 * (y * 200 + x);
+            final red = rgba.getUint8(i);
+            final green = rgba.getUint8(i + 1);
+            if (red > 180 && green > 170) {
+              final weight = (red - 180).toDouble();
+              weightedX += x * weight;
+              total += weight;
+            }
+          }
+        }
+        image.dispose();
+        picture.dispose();
+        expect(total, greaterThan(0));
+        return weightedX / total;
+      }
+
+      expect(
+        await highlightX(Offset.zero) - await highlightX(const Offset(-1, 0)),
+        greaterThan(4),
+      );
+    },
+  );
   test('Traffic changes velocity without moving backwards', () {
     final travel = PortalTravel();
     for (var n = 0; n < 60; n++) {
