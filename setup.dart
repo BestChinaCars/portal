@@ -319,7 +319,7 @@ const stableDesktop = DesktopIdentity(
   packageName: 'flclashx',
   installDir: _appName,
   helperUnit: 'flclashx-helper',
-  windowsDataDir: r'io.portal\xfc',
+  windowsDataDir: r'Portal',
 );
 
 const preDesktop = DesktopIdentity(
@@ -331,7 +331,7 @@ const preDesktop = DesktopIdentity(
   packageName: 'flclashx-pre',
   installDir: 'PortalPre',
   helperUnit: 'flclashx-pre-helper',
-  windowsDataDir: r'io.portal\xfc.pre',
+  windowsDataDir: r'PortalPre',
 );
 
 const _preWindowsAppId = '3B6E2F0A-9C41-4D57-8A2E-7F1D5C0B9E63';

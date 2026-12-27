@@ -652,7 +652,7 @@ hooks:
         expect(pre, contains("HelperService = 'PortalPreHelperService';"));
         expect(pre, contains('AdoptLegacy = False;'));
         expect(pre, contains("KillProcess('PortalPre.exe');"));
-        expect(pre, contains(r'{userappdata}\io.portal\xfc.pre'));
+        expect(pre, contains(r'{userappdata}\PortalPre'));
         expect(
           RegExp(r'\{\{([A-Z_]+)\}\}').allMatches(pre).map((m) => m[1]),
           everyElement('NAME'),
@@ -666,7 +666,7 @@ hooks:
         expect(stable, contains("HelperService = 'PortalHelperService';"));
         expect(stable, contains('AdoptLegacy = True;'));
         expect(stable, contains("KillProcess('Portal.exe');"));
-        expect(stable, contains(r"{userappdata}\io.portal\xfc')"));
+        expect(stable, contains(r"{userappdata}\Portal')"));
       });
 
       test('keeps the Helper demand-start after installer upgrades', () {
