@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_localizations.dart';
 import 'app_ports.dart';
 import 'constant.dart';
 import 'desktop_channel.dart';
 import 'print.dart';
+import 'subscription_reminders.dart';
 import 'system.dart';
 
 const _channelId = 'subscription';
@@ -15,7 +18,7 @@ const _windowsGuid = 'd1075ef0-c7d2-42bc-8f5c-c79bdf4d2c24';
 const _windowsPreGuid = '6f1c3a52-8e47-4d0b-9b6e-2a5d7c9e41f8';
 
 /// Notifications in the system tray or shade, with a link opened on tap.
-class SystemNotifications implements NotificationPort {
+class SystemNotifications implements NotificationPort, ExpiryReminderPort {
   SystemNotifications({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
@@ -65,7 +68,11 @@ class SystemNotifications implements NotificationPort {
   }
 
   void _onTap(NotificationResponse response) {
-    final url = response.payload;
+    final payload = response.payload;
+    final url =
+        payload?.startsWith(SubscriptionReminderScheduler.prefix) == true
+        ? SubscriptionReminderScheduler.renewalUrl(payload)
+        : payload;
     if (url != null && url.isNotEmpty) {
       unawaited(openUrl(url));
     }
@@ -111,6 +118,52 @@ class SystemNotifications implements NotificationPort {
       return false;
     }
   }
+
+  @override
+  Future<List<ExpiryReminderPending>> getPending() async {
+    if (!await _prepare()) {
+      throw StateError('Notification permission not granted');
+    }
+    final requests = await _plugin.pendingNotificationRequests();
+    return [
+      for (final request in requests)
+        ExpiryReminderPending(request.id, request.payload),
+    ];
+  }
+
+  @override
+  Future<void> schedule(ExpiryReminderRequest request) async {
+    if (!await _prepare()) {
+      throw StateError('Notification permission not granted');
+    }
+    await _plugin.zonedSchedule(
+      id: request.id,
+      title: request.title,
+      body: request.body,
+      payload: request.payload,
+      // UTC represents an absolute instant, even if the device changes zone or
+      // crosses daylight saving before this alarm fires.
+      scheduledDate: tz.TZDateTime.from(request.at, tz.UTC),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          request.vibrate
+              ? 'subscription-expiry-vibrate'
+              : 'subscription-expiry-quiet',
+          currentAppLocalizations.subscriptionExpiresSoon,
+          icon: 'ic_service',
+          tag: 'subscription-expiry',
+          importance: Importance.high,
+          priority: Priority.high,
+          enableVibration: request.vibrate,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancel(int id) =>
+      _plugin.cancel(id: id, tag: 'subscription-expiry');
 }
 
 final systemNotifications = SystemNotifications();

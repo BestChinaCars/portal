@@ -277,33 +277,39 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m101(days) =>
       "Tu suscripción caduca en ${Intl.plural(days, one: '1 día', other: '${days} días')}";
 
-  static String m102(count) => "Servidores en el archivo guardado: ${count}";
+  static String m102(hours) =>
+      "Tu suscripción caduca en ${Intl.plural(hours, one: '1 hora', other: '${hours} horas')}";
 
-  static String m103(format) =>
+  static String m103(minutes) =>
+      "Tu suscripción caduca en ${Intl.plural(minutes, one: '1 minuto', other: '${minutes} minutos')}";
+
+  static String m104(count) => "Servidores en el archivo guardado: ${count}";
+
+  static String m105(format) =>
       "Esta suscripción no tiene perfil de ${format}.";
 
-  static String m104(value) => "Tráfico: ${value}";
+  static String m106(value) => "Tráfico: ${value}";
 
-  static String m105(value) => "Pico: ${value}";
+  static String m107(value) => "Pico: ${value}";
 
-  static String m106(value) => "Total: ${value}";
+  static String m108(value) => "Total: ${value}";
 
-  static String m107(transport) => "Encabezados ${transport}";
+  static String m109(transport) => "Encabezados ${transport}";
 
-  static String m108(index, total) => "${index} de ${total}";
+  static String m110(index, total) => "${index} de ${total}";
 
-  static String m109(time) =>
+  static String m111(time) =>
       "La actualización falló. La suscripción sigue funcionando sin conexión; el próximo intento es a las ${time}.";
 
-  static String m110(label) => "${label} debe ser una URL";
+  static String m112(label) => "${label} debe ser una URL";
 
-  static String m111(appName) =>
+  static String m113(appName) =>
       "No permitiste que ${appName} se conectara como VPN";
 
-  static String m112(count) =>
+  static String m114(count) =>
       "${Intl.plural(count, one: 'hace 1 año', other: 'hace ${count} años')}";
 
-  static String m113(count) =>
+  static String m115(count) =>
       "${Intl.plural(count, other: 'hace ${count} a')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -2278,16 +2284,21 @@ class MessageLookup extends MessageLookupByLibrary {
       "Tu suscripción ha caducado",
     ),
     "subscriptionExpiresInDays": m101,
+    "subscriptionExpiresInHours": m102,
+    "subscriptionExpiresInMinutes": m103,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "La suscripción caduca pronto",
     ),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "Tu suscripción caduca hoy",
     ),
+    "subscriptionExpiryPaymentWarning": MessageLookupByLibrary.simpleMessage(
+      "Si no tienes otra VPN cuando caduque, quizá no puedas acceder al sitio de pago ni renovar la suscripción.",
+    ),
     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
       "Esta versión aún no ha sido confirmada por un inicio del núcleo.",
     ),
-    "subscriptionFormatCount": m102,
+    "subscriptionFormatCount": m104,
     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
       "El archivo guardado contiene una definición de nodo incompleta o no compatible.",
     ),
@@ -2309,7 +2320,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
       "El núcleo no pudo iniciarse con esta versión. Revisa el registro.",
     ),
-    "subscriptionFormatUnavailable": m103,
+    "subscriptionFormatUnavailable": m105,
     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
       "Este archivo tiene enlaces para compartir, pero no una configuración X-Ray ejecutable.",
     ),
@@ -2410,12 +2421,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Subido"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Puerto TProxy"),
     "traffic": MessageLookupByLibrary.simpleMessage("Tráfico"),
-    "trafficLine": m104,
-    "trafficPeak": m105,
-    "trafficTotal": m106,
+    "trafficLine": m106,
+    "trafficPeak": m107,
+    "trafficTotal": m108,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Uso de tráfico"),
     "transport": MessageLookupByLibrary.simpleMessage("Transporte"),
-    "transportHeaders": m107,
+    "transportHeaders": m109,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "No se pudo autorizar TUN, por lo que se desactivó.",
@@ -2492,7 +2503,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Omitir"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
-    "tutorialStepOf": m108,
+    "tutorialStepOf": m110,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Red de portales"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
       "Añadir excepciones",
@@ -2585,7 +2596,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Cerrando para terminar la actualización…",
     ),
-    "updateFailedOffline": m109,
+    "updateFailedOffline": m111,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Termina la actualización en el instalador que se abrió.",
     ),
@@ -2615,7 +2626,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ancho de banda de subida",
     ),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m110,
+    "urlTip": m112,
     "useHosts": MessageLookupByLibrary.simpleMessage("Usar hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Usar hosts del sistema",
@@ -2642,7 +2653,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "La VPN enruta automáticamente todo el tráfico del sistema a través de VpnService.",
     ),
-    "vpnPermissionNotGranted": m111,
+    "vpnPermissionNotGranted": m113,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "El administrador de este dispositivo restringe la VPN",
     ),
@@ -2657,8 +2668,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Escribir en el sistema también ajusta el reloj del sistema; Android lo ignora.",
     ),
-    "yearsAgo": m112,
-    "yearsAgoShort": m113,
+    "yearsAgo": m114,
+    "yearsAgoShort": m115,
     "yes": MessageLookupByLibrary.simpleMessage("Sí"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Chino simplificado"),
   };

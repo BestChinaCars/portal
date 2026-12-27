@@ -35,7 +35,21 @@ class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   @override
-  void build() {}
+  void build() {
+    ref.listen(appSettingProvider.select((state) => state.vibration), (_, _) {
+      unawaited(noticeSubscriptionExpiries());
+    });
+    // Covers manual restores and database-backed changes as well as action imports.
+    ref.listen(
+      profilesProvider.select(
+        (profiles) => [
+          for (final p in profiles)
+            '${p.id}:${p.subscriptionInfo?.expire ?? 0}:${p.headers.serviceName ?? p.label}:${p.headers.buyPlan?.url ?? p.headers.supportUrl ?? ''}',
+        ].join('|'),
+      ),
+      (_, _) => unawaited(noticeSubscriptionExpiries()),
+    );
+  }
 
   void updateCurrentSelectedMap(String groupName, String proxyName) {
     final currentProfile = ref.read(currentProfileProvider);
@@ -65,6 +79,7 @@ class ProfilesAction extends _$ProfilesAction {
       if (!stopped) return; // Never delete the document still serving a tunnel.
     }
     await ref.read(profilesProvider.notifier).del(id);
+    await noticeSubscriptionExpiries();
     ref.read(portalProfileSlotsProvider.notifier).forgetProfile(id);
     // A deleted profile can never be refreshed again: its failure mark must
     // not linger on a card that is gone.
@@ -190,81 +205,57 @@ class ProfilesAction extends _$ProfilesAction {
   @protected
   Future<void> retryWait(Duration delay) => Future<void>.delayed(delay);
 
-  static const expiryNoticeDays = [3, 2, 1, 0];
+  Future<void> _reminderSync = Future<void>.value();
 
-  /// 3, 2, 1 and 0 days before the end and once it has passed, each said once
-  /// per expiry date, in a dialog that can lead to renewal.
-  Future<void> noticeSubscriptionExpiry(Profile profile) async {
-    final expire = profile.subscriptionInfo?.expire ?? 0;
-    if (expire == 0) {
-      return;
-    }
-    final expiresAt = DateTime.fromMillisecondsSinceEpoch(expire * 1000);
-    final left = expiresAt.difference(DateTime.now());
-    final threshold = left.isNegative ? -1 : left.inDays;
-    if (threshold > expiryNoticeDays.first) {
-      return;
-    }
-    final key = '${profile.id}:$threshold';
-    final notices = ref.read(appSettingProvider).subscriptionNotices;
-    if (notices[key] == expire) {
-      return;
-    }
-    ref
-        .read(appSettingProvider.notifier)
-        .update(
-          (state) => state.copyWith(
-            subscriptionNotices: {
-              for (final entry in state.subscriptionNotices.entries)
-                if (!entry.key.startsWith('${profile.id}:') ||
-                    entry.value == expire)
-                  entry.key: entry.value,
-              key: expire,
-            },
+  /// Serialize overlapping imports/refreshes so two passes cannot each see
+  /// the same absent OS alarms and schedule them twice.
+  Future<void> noticeSubscriptionExpiries() {
+    return _reminderSync = _reminderSync.then(
+      (_) => _reconcileSubscriptionReminders(),
+    );
+  }
+
+  Future<void> _reconcileSubscriptionReminders() async {
+    final port = expiryReminderPort;
+    if (port == null) return;
+    final l10n = currentAppLocalizations;
+    final profiles = <ReminderSubscription>[
+      for (final profile in ref.read(profilesProvider))
+        if ((profile.subscriptionInfo?.expire ?? 0) > 0)
+          ReminderSubscription(
+            id: profile.id,
+            expiry: DateTime.fromMillisecondsSinceEpoch(
+              profile.subscriptionInfo!.expire * 1000,
+            ),
+            title: profile.headers.serviceName ?? profile.realLabel,
+            renewUrl:
+                profile.headers.buyPlan?.url ?? profile.headers.supportUrl,
           ),
-        );
-    await _showExpiry(profile, threshold);
-  }
-
-  Future<void> noticeSubscriptionExpiries() async {
-    for (final profile in ref.read(profilesProvider)) {
-      await noticeSubscriptionExpiry(profile);
-    }
-  }
-
-  Future<void> _showExpiry(Profile profile, int threshold) async {
-    final appLocalizations = currentAppLocalizations;
-    final headers = profile.headers;
-    final renewUrl = headers.buyPlan?.url ?? headers.supportUrl;
-    final message = threshold < 0
-        ? appLocalizations.subscriptionExpired
-        : threshold == 0
-        ? appLocalizations.subscriptionExpiresToday
-        : appLocalizations.subscriptionExpiresInDays(threshold);
-    final label = headers.serviceName ?? profile.label;
-    final title = label.isEmpty
-        ? appLocalizations.subscriptionExpiresSoon
-        : label;
-    final shown = await notificationPort?.show(
-      title: title,
-      body: message,
-      channelName: appLocalizations.subscriptionExpiresSoon,
-      url: renewUrl,
-    );
-    if (shown == true) {
-      return;
-    }
-    final renew = await dialogs.showMessage(
-      title: title,
-      message: TextSpan(text: message),
-      cancelable: renewUrl != null,
-      cancelText: appLocalizations.confirm,
-      confirmText: renewUrl != null
-          ? appLocalizations.renew
-          : appLocalizations.confirm,
-    );
-    if (renew == true && renewUrl != null) {
-      await dialogs.openUrl(renewUrl);
+    ];
+    try {
+      await SubscriptionReminderScheduler(port).reconcile(
+        profiles: profiles,
+        now: DateTime.now(),
+        vibrate: ref.read(appSettingProvider).vibration,
+        messageFor: (lead) {
+          final text = lead.inDays > 0
+              ? l10n.subscriptionExpiresInDays(lead.inDays)
+              : lead.inHours > 0
+              ? l10n.subscriptionExpiresInHours(lead.inHours)
+              : l10n.subscriptionExpiresInMinutes(lead.inMinutes);
+          return lead <= const Duration(hours: 1)
+              ? '$text\n${l10n.subscriptionExpiryPaymentWarning}'
+              : text;
+        },
+      );
+    } catch (error) {
+      // A revoked notification permission or disabled alarms must not break a
+      // profile refresh. The next launch/refresh reconciles persisted alarms.
+      // Plugin exceptions can contain a notification payload with a renewal URL.
+      commonPrint.log(
+        'subscription reminders unavailable: ${error.runtimeType}',
+        logLevel: LogLevel.warning,
+      );
     }
   }
 
@@ -273,6 +264,7 @@ class ProfilesAction extends _$ProfilesAction {
       ref.read(proxiesActionProvider.notifier).unfoldFirstGroupOnce(profile.id);
     }
     ref.read(profilesProvider.notifier).put(profile);
+    unawaited(noticeSubscriptionExpiries());
     if (ref.read(currentProfileIdProvider) != null) return;
     ref.read(currentProfileIdProvider.notifier).value = profile.id;
   }
@@ -510,7 +502,7 @@ class ProfilesAction extends _$ProfilesAction {
         await appPath.getProfilePath(profile.id.toString()),
       );
       noticeDeviceHeaders(newProfile, before: latest, manual: showLoading);
-      unawaited(noticeSubscriptionExpiry(newProfile));
+      unawaited(noticeSubscriptionExpiries());
       if (!apply) {
         return;
       }

@@ -272,32 +272,38 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m101(days) =>
       "Ваша подписка истекает через ${Intl.plural(days, one: '${days} день', few: '${days} дня', many: '${days} дней', other: '${days} дня')}";
 
-  static String m102(count) => "Серверов в сохранённом файле: ${count}";
+  static String m102(hours) =>
+      "Ваша подписка истекает через ${Intl.plural(hours, one: '${hours} час', few: '${hours} часа', many: '${hours} часов', other: '${hours} часа')}";
 
-  static String m103(format) => "У подписки нет профиля ${format}.";
+  static String m103(minutes) =>
+      "Ваша подписка истекает через ${Intl.plural(minutes, one: '${minutes} минуту', few: '${minutes} минуты', many: '${minutes} минут', other: '${minutes} минуты')}";
 
-  static String m104(value) => "Трафик: ${value}";
+  static String m104(count) => "Серверов в сохранённом файле: ${count}";
 
-  static String m105(value) => "Пик ${value}";
+  static String m105(format) => "У подписки нет профиля ${format}.";
 
-  static String m106(value) => "Всего ${value}";
+  static String m106(value) => "Трафик: ${value}";
 
-  static String m107(transport) => "Заголовки ${transport}";
+  static String m107(value) => "Пик ${value}";
 
-  static String m108(index, total) => "${index} из ${total}";
+  static String m108(value) => "Всего ${value}";
 
-  static String m109(time) =>
+  static String m109(transport) => "Заголовки ${transport}";
+
+  static String m110(index, total) => "${index} из ${total}";
+
+  static String m111(time) =>
       "Обновление не удалось. Подписка продолжит работать в автономном режиме, следующая попытка в ${time}.";
 
-  static String m110(label) => "Значение «${label}» должно быть URL";
+  static String m112(label) => "Значение «${label}» должно быть URL";
 
-  static String m111(appName) =>
+  static String m113(appName) =>
       "Вы не дали ${appName} разрешение на подключение VPN";
 
-  static String m112(count) =>
+  static String m114(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
 
-  static String m113(count) =>
+  static String m115(count) =>
       "${Intl.plural(count, one: '${count} г. назад', few: '${count} г. назад', many: '${count} лет назад', other: '${count} г. назад')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -2210,16 +2216,21 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ваша подписка истекла",
     ),
     "subscriptionExpiresInDays": m101,
+    "subscriptionExpiresInHours": m102,
+    "subscriptionExpiresInMinutes": m103,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Подписка скоро истекает",
     ),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "Ваша подписка истекает сегодня",
     ),
+    "subscriptionExpiryPaymentWarning": MessageLookupByLibrary.simpleMessage(
+      "Если после истечения подписки у вас не будет другого VPN, сайт оплаты может стать недоступен и продлить подписку не получится.",
+    ),
     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
       "Запуск ядра с этой версией пока не подтверждён.",
     ),
-    "subscriptionFormatCount": m102,
+    "subscriptionFormatCount": m104,
     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
       "В сохранённом файле неполный или неподдерживаемый конфиг узла.",
     ),
@@ -2241,7 +2252,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
       "Ядро не запустилось с этой версией. Подробности в журнале.",
     ),
-    "subscriptionFormatUnavailable": m103,
+    "subscriptionFormatUnavailable": m105,
     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
       "В файле ссылки на узлы, но нет конфигурации X-Ray, которую клиент умеет запускать.",
     ),
@@ -2346,12 +2357,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Отдано"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Порт TProxy"),
     "traffic": MessageLookupByLibrary.simpleMessage("Трафик"),
-    "trafficLine": m104,
-    "trafficPeak": m105,
-    "trafficTotal": m106,
+    "trafficLine": m106,
+    "trafficPeak": m107,
+    "trafficTotal": m108,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Статистика трафика"),
     "transport": MessageLookupByLibrary.simpleMessage("Транспорт"),
-    "transportHeaders": m107,
+    "transportHeaders": m109,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось получить права для TUN, поэтому он выключен.",
@@ -2428,7 +2439,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Пропустить"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
-    "tutorialStepOf": m108,
+    "tutorialStepOf": m110,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
       "Добавление исключений",
@@ -2511,7 +2522,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Закрываемся, чтобы завершить обновление…",
     ),
-    "updateFailedOffline": m109,
+    "updateFailedOffline": m111,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Завершите обновление в открывшемся установщике.",
     ),
@@ -2541,7 +2552,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("Отдача"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Скорость отдачи"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m110,
+    "urlTip": m112,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системный hosts",
@@ -2570,7 +2581,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN автоматически направляет весь системный трафик через VpnService.",
     ),
-    "vpnPermissionNotGranted": m111,
+    "vpnPermissionNotGranted": m113,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "VPN на этом устройстве ограничен администратором",
     ),
@@ -2587,8 +2598,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "«Записывать в систему» также устанавливает системные часы; Android это игнорирует.",
     ),
-    "yearsAgo": m112,
-    "yearsAgoShort": m113,
+    "yearsAgo": m114,
+    "yearsAgoShort": m115,
     "yes": MessageLookupByLibrary.simpleMessage("Да"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
   };

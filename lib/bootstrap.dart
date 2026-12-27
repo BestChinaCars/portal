@@ -49,6 +49,7 @@ class Bootstrap {
     trayPort = appTray;
     navigationPort = navigation;
     notificationPort = systemNotifications;
+    expiryReminderPort = system.isAndroid ? systemNotifications : null;
     final dynamicColor = await _initDynamicColor();
     return _initData(version, dynamicColor);
   }

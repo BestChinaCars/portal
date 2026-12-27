@@ -1,74 +1,59 @@
-import 'dart:async';
-
+import 'package:fl_clash/common/subscription_reminders.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
-Profile _profile({
-  required Duration left,
-  String? renew,
-  String? service,
-  int id = 1,
-}) => Profile(
-  id: id,
-  label: 'Plan',
-  type: ProfileType.url,
-  url: 'https://sub.example/x',
-  autoUpdateDuration: const Duration(hours: 24),
-  subscriptionInfo: SubscriptionInfo(
-    expire: DateTime.now().add(left).millisecondsSinceEpoch ~/ 1000,
-  ),
-  providerHeaders: {
-    'flclashx-buyplan': ?renew,
-    'flclashx-servicename': ?service,
-  },
-);
-
-class _FakeNotifications implements NotificationPort {
-  final shown = <({String title, String body, String? url})>[];
-  bool available = true;
-
+class _Port implements ExpiryReminderPort {
+  final pending = <int, ExpiryReminderRequest>{};
   @override
-  Future<bool> show({
-    required String title,
-    required String body,
-    required String channelName,
-    String? url,
-  }) async {
-    if (!available) {
-      return false;
-    }
-    shown.add((title: title, body: body, url: url));
-    return true;
-  }
+  Future<List<ExpiryReminderPending>> getPending() async => [
+    for (final request in pending.values)
+      ExpiryReminderPending(request.id, request.payload),
+  ];
+  @override
+  Future<void> schedule(ExpiryReminderRequest request) async =>
+      pending[request.id] = request;
+  @override
+  Future<void> cancel(int id) async => pending.remove(id);
 }
+
+Profile _profile(int id, DateTime expiry) => Profile(
+  id: id,
+  label: 'Plan $id',
+  type: ProfileType.url,
+  url: 'https://sub.example/$id',
+  autoUpdateDuration: const Duration(days: 1),
+  subscriptionInfo: SubscriptionInfo(
+    expire: expiry.millisecondsSinceEpoch ~/ 1000,
+  ),
+);
 
 void main() {
   late ProviderContainer container;
-  late _FakeNotifications notifications;
+  late _Port port;
 
   setUp(() {
-    notifications = _FakeNotifications();
-    notificationPort = notifications;
-    addTearDown(() => notificationPort = null);
+    port = _Port();
+    expiryReminderPort = port;
+    addTearDown(() => expiryReminderPort = null);
   });
 
-  Future<void> pumpHost(WidgetTester tester) async {
+  Future<void> pumpHost(WidgetTester tester, List<Profile> profiles) async {
     const size = Size(1000, 800);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(() => TestProfiles([]))],
+      overrides: [profilesProvider.overrideWith(() => TestProfiles(profiles))],
     );
     addTearDown(container.dispose);
     globalState.container = container;
@@ -83,121 +68,72 @@ void main() {
     await tester.pump();
   }
 
-  ProfilesAction action() => container.read(profilesActionProvider.notifier);
-
-  testWidgets('two days before the end the system is told, with the link', (
+  testWidgets('changing vibration reschedules future alerts quietly', (
     tester,
   ) async {
-    await pumpHost(tester);
-    final l10n = currentAppLocalizations;
-
-    await action().noticeSubscriptionExpiry(
-      _profile(
-        left: const Duration(days: 2, hours: 3),
-        renew: 'https://pay.example/renew',
-        service: 'MyVPN',
-      ),
-    );
+    await pumpHost(tester, [
+      _profile(101, DateTime.now().add(const Duration(days: 4))),
+    ]);
+    await container
+        .read(profilesActionProvider.notifier)
+        .noticeSubscriptionExpiries();
+    expect(port.pending.values.every((r) => r.vibrate), isTrue);
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(vibration: false));
     await tester.pump();
-
-    expect(notifications.shown, [
-      (
-        title: 'MyVPN',
-        body: l10n.subscriptionExpiresInDays(2),
-        url: 'https://pay.example/renew',
-      ),
-    ]);
-    expect(find.byType(TextButton), findsNothing);
+    expect(port.pending.length, 8);
+    expect(port.pending.values.every((r) => !r.vibrate), isTrue);
   });
 
-  testWidgets('without system notifications a dialog offers to renew', (
+  testWidgets('only the final hour and half-hour carry the payment warning', (
     tester,
   ) async {
-    await pumpHost(tester);
-    notifications.available = false;
-    final l10n = currentAppLocalizations;
-
-    unawaited(
-      action().noticeSubscriptionExpiry(
-        _profile(
-          left: const Duration(days: 2, hours: 3),
-          renew: 'https://pay.example/renew',
-          service: 'MyVPN',
-        ),
-      ),
+    final expiry = DateTime.now().add(const Duration(days: 4));
+    await pumpHost(tester, [_profile(101, expiry)]);
+    await container
+        .read(profilesActionProvider.notifier)
+        .noticeSubscriptionExpiries();
+    final warning = currentAppLocalizations.subscriptionExpiryPaymentWarning;
+    final withWarning = port.pending.values.where(
+      (r) => r.body.contains(warning),
     );
-    await tester.pumpAndSettle();
-
-    expect(find.text('MyVPN'), findsOneWidget);
-    expect(find.text(l10n.subscriptionExpiresInDays(2)), findsOneWidget);
-    expect(find.widgetWithText(TextButton, l10n.renew), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(TextButton, l10n.confirm));
-    await tester.pumpAndSettle();
-    expect(find.text('MyVPN'), findsNothing);
+    expect(
+      withWarning.map((r) => r.lead),
+      containsAll([const Duration(hours: 1), const Duration(minutes: 30)]),
+    );
+    expect(withWarning.length, 2);
+    expect(
+      port.pending.values
+          .singleWhere((r) => r.lead == const Duration(hours: 12))
+          .body,
+      currentAppLocalizations.subscriptionExpiresInHours(12),
+    );
   });
 
-  testWidgets('each step is said once; far-off or missing ends never', (
+  testWidgets('a saved profile expiry update replaces its eight alarms', (
     tester,
   ) async {
-    await pumpHost(tester);
-    final l10n = currentAppLocalizations;
-    final soon = _profile(left: const Duration(hours: 5));
-
-    await action().noticeSubscriptionExpiry(soon);
-    await action().noticeSubscriptionExpiry(soon);
-    await action().noticeSubscriptionExpiry(
-      _profile(left: const Duration(days: 30), id: 2),
-    );
-    await action().noticeSubscriptionExpiry(
-      const Profile(id: 3, autoUpdateDuration: Duration.zero),
-    );
-
-    expect(notifications.shown.map((n) => n.body), [
-      l10n.subscriptionExpiresToday,
-    ]);
+    final expiry = DateTime.now().add(const Duration(days: 4));
+    await pumpHost(tester, [_profile(101, expiry)]);
+    final action = container.read(profilesActionProvider.notifier);
+    await action.noticeSubscriptionExpiries();
+    final oldIds = port.pending.keys.toSet();
+    action.putProfile(_profile(101, expiry.add(const Duration(days: 30))));
+    await tester.pump();
+    expect(port.pending.length, 8);
+    expect(port.pending.keys.toSet().intersection(oldIds), isEmpty);
   });
 
-  testWidgets('a notice for one profile keeps the records of the others', (
-    tester,
-  ) async {
-    await pumpHost(tester);
-    final l10n = currentAppLocalizations;
-    final first = _profile(left: const Duration(days: 1, hours: 3));
-    final second = _profile(left: const Duration(days: 2, hours: 3), id: 2);
-    Iterable<String> recorded() =>
-        container.read(appSettingProvider).subscriptionNotices.keys;
-
-    await action().noticeSubscriptionExpiry(first);
-    await action().noticeSubscriptionExpiry(second);
-    await action().noticeSubscriptionExpiry(first);
-    await action().noticeSubscriptionExpiry(second);
-
-    expect(notifications.shown.map((n) => n.body), [
-      l10n.subscriptionExpiresInDays(1),
-      l10n.subscriptionExpiresInDays(2),
-    ]);
-    expect(recorded(), unorderedEquals(['1:1', '2:2']));
-
-    await action().noticeSubscriptionExpiry(
-      _profile(left: const Duration(hours: 5)),
-    );
-
-    expect(notifications.shown.last.body, l10n.subscriptionExpiresToday);
-    expect(recorded(), unorderedEquals(['1:0', '2:2']));
-  });
-
-  testWidgets('an expired plan says so, without a link to renew', (
-    tester,
-  ) async {
-    await pumpHost(tester);
-    final l10n = currentAppLocalizations;
-
-    await action().noticeSubscriptionExpiry(
-      _profile(left: const Duration(days: -2)),
-    );
-
-    expect(notifications.shown.single.body, l10n.subscriptionExpired);
-    expect(notifications.shown.single.url, isNull);
+  testWidgets('reconcile cancels a deleted saved subscription', (tester) async {
+    final expiry = DateTime.now().add(const Duration(days: 4));
+    await pumpHost(tester, [_profile(101, expiry), _profile(202, expiry)]);
+    final action = container.read(profilesActionProvider.notifier);
+    await action.noticeSubscriptionExpiries();
+    expect(port.pending.length, 16);
+    await container.read(profilesProvider.notifier).del(101);
+    await action.noticeSubscriptionExpiries();
+    expect(port.pending.length, 8);
+    expect(port.pending.values.every((r) => r.title == 'Plan 202'), isTrue);
   });
 }
