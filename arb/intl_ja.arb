@@ -1,7 +1,8 @@
 {
   "agentAccess": "エージェントのアクセス",
+  "agentActive": "設定がオンの間は最小化しても有効",
   "agentEnable": "この端末でペアリング",
-  "agentPairHint": "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
+  "agentPairHint": "この設定がオンの間は、Portal を最小化してもエージェントのアクセスは有効です。PIN はチャットではなく portalctl に入力してください。",
   "agentConsent": "クライアントの指紋を確認し、必要な権限だけを30分間許可してください。",
   "agentImpact": "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
   "agentStopped": "アクセスが停止しました。portalctl とポート 19444 を確認してください。",

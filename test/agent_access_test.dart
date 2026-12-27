@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/agent/access.dart';
+import 'package:fl_clash/agent/gateway.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -40,6 +41,280 @@ class _Gateway implements Process {
 }
 
 void main() {
+  testWidgets('grant expiry rotates the gateway while setting stays enabled', (
+    tester,
+  ) async {
+    final old = _Gateway();
+    final renewed = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    var starts = 0;
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: AgentAccessHost(
+              start: () async => starts++ == 0 ? old : renewed,
+              child: const Scaffold(body: Text('Home')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(starts, 1);
+      await old.output.close(); // The helper closes stdout on grant expiry.
+      await tester.pumpAndSettle();
+      expect(starts, 2);
+      expect(renewed.output.hasListener, isTrue);
+      expect(container.read(appSettingProvider).agentAccessEnabled, isTrue);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('app exit stops an enabled gateway', (tester) async {
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: AgentAccessHost(
+              start: () async => gateway,
+              child: const Scaffold(body: Text('Home')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(gateway.killed, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(gateway.killed, isTrue);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('pairing confirmation appears when the access dialog is closed', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            home: AgentAccessHost(
+              start: () async => gateway,
+              child: const Scaffold(body: Text('Other page')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      gateway.output.add(
+        Uint8List.fromList(
+          utf8.encode(
+            '${jsonEncode({
+              'event': 'pending',
+              'grantId': 'fixture',
+              'clientName': 'Fixture client',
+              'fingerprint': 'sha256:${'c' * 64}',
+              'scopes': ['observe'],
+            })}\n',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AgentAccess), findsOneWidget);
+      expect(find.textContaining('Fixture client'), findsOneWidget);
+      expect(find.textContaining('sha256:${'c' * 64}'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets(
+    'write approval reaches root navigator after access dialog closes',
+    (tester) async {
+      final gateway = _Gateway();
+      final container = ProviderContainer();
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(agentAccessEnabled: true));
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              navigatorKey: globalState.navigatorKey,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              home: AgentAccessHost(
+                start: () async => gateway,
+                child: const Scaffold(body: Text('Other page')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(container.read(agentGatewayProvider).running, isTrue);
+        expect(globalState.navigatorKey.currentContext, isNotNull);
+        final approval = container
+            .read(agentGatewayProvider)
+            .ask('disconnect', {});
+        await tester.pumpAndSettle();
+        expect(find.text('disconnect'), findsOneWidget);
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(await approval, isTrue);
+        expect(gateway.killed, isFalse);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'setting owns one gateway across dialog close, background and reopen',
+    (tester) async {
+      final gateway = _Gateway();
+      final container = ProviderContainer();
+      var starts = 0;
+      final key = GlobalKey<NavigatorState>();
+      Future<Process> start() async {
+        starts++;
+        return gateway;
+      }
+
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              navigatorKey: key,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              home: AgentAccessHost(
+                start: start,
+                child: Builder(
+                  builder: (context) => Scaffold(
+                    body: TextButton(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => const AgentAccess(),
+                      ),
+                      child: const Text('Open access'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(starts, 0);
+        container
+            .read(appSettingProvider.notifier)
+            .update((s) => s.copyWith(agentAccessEnabled: true));
+        await tester.pumpAndSettle();
+        expect(starts, 1);
+        expect(gateway.output.hasListener, isTrue);
+        await tester.tap(find.text('Open access'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(gateway.killed, isFalse);
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          await tester.pump();
+          expect(gateway.killed, isFalse);
+        }
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        await tester.tap(find.text('Open access'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AgentAccess), findsOneWidget);
+        expect(starts, 1);
+        await tester.tap(find.byKey(const Key('agent-stop')));
+        await tester.pump();
+        expect(gateway.killed, isTrue);
+        expect(container.read(appSettingProvider).agentAccessEnabled, isFalse);
+      } finally {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      }
+    },
+  );
+
+  testWidgets('closing access dialog keeps the enabled gateway alive', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [AppLocalizations.delegate],
+            home: Scaffold(body: AgentAccess(start: () async => gateway)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('agent-enable')));
+      await tester.pump();
+      expect(gateway.output.hasListener, isTrue);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: Text('Closed'))),
+        ),
+      );
+      await tester.pump();
+      expect(gateway.killed, isFalse);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
   testWidgets('pairing shows a short clickable endpoint without the SHA-256', (
     tester,
   ) async {
@@ -254,8 +529,10 @@ void main() {
           expect(pair, findsNothing);
           enable(true);
           await tester.pumpAndSettle();
-          await tester.tap(pair);
-          await tester.pump();
+          expect(
+            pair,
+            findsNothing,
+          ); // The setting starts access without a second tap.
           if (!lateStart) {
             process.complete(gateway);
             await tester.pumpAndSettle();
@@ -319,6 +596,10 @@ void main() {
         expect(checked(), isFalse);
         expect(find.byType(AgentAccess), findsNothing);
         await tap(check);
+        expect(
+          find.text('Active while enabled, even when minimized'),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('agent-enable')), findsOneWidget);
         expect(
           container.read(appSettingProvider).toJson()['agentAccessEnabled'],

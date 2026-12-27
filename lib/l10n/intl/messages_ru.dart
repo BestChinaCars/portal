@@ -423,6 +423,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Подписка зашифрована с помощью age, для расшифровки нужен секретный ключ age",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Доступ агента"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "Работает, пока включён, даже в свёрнутом приложении",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Сверьте отпечаток клиента. Разрешите только нужные действия на 30 минут.",
     ),
@@ -433,7 +436,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "Только пока открыто это окно. Введите PIN в portalctl, не в чате.",
+      "Доступ агента работает, пока включена эта настройка, даже если Портал свёрнут. Введите PIN в portalctl, не в чате.",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("Поделиться"),
     "agentStop": MessageLookupByLibrary.simpleMessage("Отключить агента"),

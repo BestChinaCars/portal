@@ -351,6 +351,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "该配置已用 age 加密，需要 age 私钥才能解密",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
+    "agentActive": MessageLookupByLibrary.simpleMessage("设置开启期间持续有效，最小化后也不停止"),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "核对客户端指纹。仅授予所需权限，有效期 30 分钟。",
     ),
@@ -359,7 +360,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "仅在此窗口打开时有效。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+      "只要此设置保持开启，智能体访问就会持续运行，即使 Portal 已最小化。请在 portalctl 中输入 PIN，不要在聊天中输入。",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("分享"),
     "agentStop": MessageLookupByLibrary.simpleMessage("停止智能体访问"),

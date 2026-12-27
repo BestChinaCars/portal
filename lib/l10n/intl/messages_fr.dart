@@ -433,6 +433,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ce profil est chiffré avec age et nécessite une clé secrète age pour être déchiffré",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Accès de l’agent"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "Actif tant que ce réglage est activé, même en arrière-plan",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires pour 30 minutes.",
     ),
@@ -443,7 +446,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "Uniquement pendant que cette fenêtre est ouverte. Saisissez le PIN dans portalctl, jamais dans le chat.",
+      "L’accès de l’agent reste actif tant que ce réglage est activé, même si Portal est réduit. Saisissez le PIN dans portalctl, jamais dans le chat.",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("Partager"),
     "agentStop": MessageLookupByLibrary.simpleMessage(

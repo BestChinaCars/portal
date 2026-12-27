@@ -179,7 +179,7 @@ class _AgentAccessItem extends ConsumerWidget {
     return ListItem(
       leading: const GlyphIcon(AppGlyphs.cpu),
       title: Text(l.agentAccess),
-      subtitle: enabled ? Text(l.agentEnable) : null,
+      subtitle: enabled ? Text(l.agentActive) : null,
       trailing: Checkbox(
         key: const Key('agent-access-checkbox'),
         semanticLabel: l.agentAccess,

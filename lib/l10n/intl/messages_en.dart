@@ -415,6 +415,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "This profile is encrypted with age and needs an age secret key to decrypt",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Agent access"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "Active while enabled, even when minimized",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
     ),
@@ -423,7 +426,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "Only while this window is open. Enter the PIN in portalctl, never in chat.",
+      "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("Share"),
     "agentStop": MessageLookupByLibrary.simpleMessage("Stop agent access"),

@@ -362,6 +362,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "이 프로필은 age로 암호화되어 있어 복호화하려면 age 비밀 키가 필요합니다",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("에이전트 접근"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "설정이 켜져 있으면 최소화해도 활성 상태 유지",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "클라이언트 지문을 확인하세요. 필요한 권한만 30분 동안 허용하세요.",
     ),
@@ -370,7 +373,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
     ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "이 창이 열려 있는 동안만 사용됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+      "이 설정이 켜져 있는 동안에는 Portal을 최소화해도 에이전트 접근이 유지됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
     ),
     "agentShare": MessageLookupByLibrary.simpleMessage("공유"),
     "agentStop": MessageLookupByLibrary.simpleMessage("에이전트 접근 중지"),

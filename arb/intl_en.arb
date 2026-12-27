@@ -1,7 +1,8 @@
 {
   "agentAccess": "Agent access",
+  "agentActive": "Active while enabled, even when minimized",
   "agentEnable": "Pair on this device",
-  "agentPairHint": "Only while this window is open. Enter the PIN in portalctl, never in chat.",
+  "agentPairHint": "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
   "agentConsent": "Check the client fingerprint. Grant only the permissions you need for 30 minutes.",
   "agentImpact": "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
   "agentStopped": "Agent access stopped. Check portalctl and port 19444.",
