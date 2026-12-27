@@ -1,0 +1,227 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 430f8aee..0cacfa39 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -713,12 +713,10 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                   ),
+                 ),
+               ),
+-              SliverPersistentHeader(
+-                pinned: true,
+-                delegate: _StickyPortalControls(
++              PinnedHeaderSliver(
++                child: _StickyPortalControls(
+                   network: mode == Mode.rule,
+                   topInset: MediaQuery.paddingOf(context).top,
+-                  textScale: MediaQuery.textScalerOf(context).scale(1),
+                   gatewayFocusNode: _gatewayFocusNode,
+                 ),
+               ),
+@@ -799,75 +797,59 @@ class _FloatingPortalToggle extends ConsumerWidget {
+   }
+ }
+ 
+-class _StickyPortalControls extends SliverPersistentHeaderDelegate {
++class _StickyPortalControls extends StatelessWidget {
+   const _StickyPortalControls({
+     required this.network,
+     required this.topInset,
+-    required this.textScale,
+     required this.gatewayFocusNode,
+   });
+ 
+   final bool network;
+   final double topInset;
+-  final double textScale;
+   final FocusNode gatewayFocusNode;
+ 
+   @override
+-  double get minExtent => maxExtent;
+-
+-  @override
+-  double get maxExtent =>
+-      topInset + (network ? 150 : 78) * textScale.clamp(1, 2);
+-
+-  @override
+-  Widget build(
+-    BuildContext context,
+-    double shrinkOffset,
+-    bool overlapsContent,
+-  ) {
+-    final colors = Theme.of(context).colorScheme;
+-    return SizedBox.expand(
+-      child: Material(
+-        color: colors.surface,
+-        elevation: overlapsContent ? 3 : 0,
+-        child: Padding(
+-          padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
+-          child: Column(
+-            crossAxisAlignment: CrossAxisAlignment.stretch,
+-            children: [
++  Widget build(BuildContext context) {
++    // PinnedHeaderSliver measures this column's real height. A fixed
++    // SliverPersistentHeader extent left unused space below the filter tiles
++    // (and grew even farther apart at large text scales).
++    return Material(
++      color: Theme.of(context).colorScheme.surface,
++      child: Padding(
++        padding: EdgeInsets.fromLTRB(_heroSide, topInset + 6, _heroSide, 6),
++        child: Column(
++          mainAxisSize: MainAxisSize.min,
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            if (system.isTV)
++              Focus(
++                canRequestFocus: false,
++                skipTraversal: true,
++                onKeyEvent: (_, event) {
++                  if (event is! KeyDownEvent ||
++                      event.logicalKey != LogicalKeyboardKey.arrowUp) {
++                    return KeyEventResult.ignored;
++                  }
++                  gatewayFocusNode.requestFocus();
++                  return KeyEventResult.handled;
++                },
++                child: const PortalModeSwitch(),
++              )
++            else
++              const PortalModeSwitch(),
++            if (network)
+               if (system.isTV)
+-                Focus(
+-                  canRequestFocus: false,
+-                  skipTraversal: true,
+-                  onKeyEvent: (_, event) {
+-                    if (event is! KeyDownEvent ||
+-                        event.logicalKey != LogicalKeyboardKey.arrowUp) {
+-                      return KeyEventResult.ignored;
+-                    }
+-                    gatewayFocusNode.requestFocus();
+-                    return KeyEventResult.handled;
+-                  },
+-                  child: const PortalModeSwitch(),
++                ConstrainedBox(
++                  constraints: const BoxConstraints(maxHeight: 96),
++                  child: const SingleChildScrollView(child: PortalFilterStrip()),
+                 )
+               else
+-                const PortalModeSwitch(),
+-              if (network)
+-                if (system.isTV)
+-                  const Expanded(child: SingleChildScrollView(child: PortalFilterStrip()))
+-                else
+-                  const PortalFilterStrip(),
+-            ],
+-          ),
++                const PortalFilterStrip(),
++          ],
+         ),
+       ),
+     );
+   }
+-
+-  @override
+-  bool shouldRebuild(covariant _StickyPortalControls oldDelegate) =>
+-      network != oldDelegate.network ||
+-      topInset != oldDelegate.topInset ||
+-      textScale != oldDelegate.textScale;
+ }
+ 
+ class _EmptyHero extends StatelessWidget {
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 8acf9ac7..8260da88 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -1819,6 +1819,92 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets('pinned network strip ends directly above the first server row', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard);
++    await tester.pump(const Duration(milliseconds: 600));
++    final selector = find.byType(PortalModeSwitch);
++    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
++    await tester.pump(const Duration(milliseconds: 600));
++    expect(tester.getTopLeft(selector).dy, lessThan(20));
++    final stripBottom = tester.getBottomLeft(
++      find.byKey(tutorialKeys[TutorialTarget.chipStrip]!),
++    ).dy;
++    final rowTop = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy;
++    expect(rowTop - stripBottom, inInclusiveRange(0, 12));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('pinned simple selector ends directly above the first server row', (tester) async {
++    setUp_(profiles: [_profile()], xrayServers: [
++      for (var i = 0; i < 45; i++)
++        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
++    ]);
++    container.read(portalProfileSlotsProvider.notifier)
++        .selectSimple(1, SimplePortalFormat.xray);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    container.read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalSimpleIntroSeen: true));
++    await pump(tester, child: spaceDashboard);
++    await tester.pump(const Duration(milliseconds: 600));
++    final selector = find.byType(PortalModeSwitch);
++    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
++    await tester.pump(const Duration(milliseconds: 600));
++    expect(tester.getTopLeft(selector).dy, lessThan(20));
++    expect(find.byType(PortalFilterStrip), findsNothing);
++    final gap = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy -
++        tester.getBottomLeft(selector).dy;
++    expect(gap, inInclusiveRange(0, 12));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('wide network strip sits tight above the first server row', (tester) async {
++    setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
++    await tester.pump(const Duration(milliseconds: 600));
++    final gap = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy -
++        tester.getBottomLeft(find.byKey(tutorialKeys[TutorialTarget.chipStrip]!)).dy;
++    expect(gap, inInclusiveRange(0, 12));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('wide simple selector sits tight above the first server row', (tester) async {
++    setUp_(profiles: [_profile()], size: const Size(1280, 800), xrayServers: [
++      for (var i = 0; i < 45; i++)
++        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
++    ]);
++    container.read(portalProfileSlotsProvider.notifier)
++        .selectSimple(1, SimplePortalFormat.xray);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    container.read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalSimpleIntroSeen: true));
++    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
++    await tester.pump(const Duration(milliseconds: 600));
++    expect(find.byType(PortalFilterStrip), findsNothing);
++    final gap = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy -
++        tester.getBottomLeft(find.byType(PortalModeSwitch)).dy;
++    expect(gap, inInclusiveRange(0, 12));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
+   testWidgets('scrolled mode switch replaces pinned filter strip without duplicate keys', (tester) async {
+     setUp_(profiles: [_profile()], running: true, groups: [
+       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),

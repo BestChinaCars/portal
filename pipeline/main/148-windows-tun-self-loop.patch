@@ -1,0 +1,911 @@
+diff --git a/core/config.go b/core/config.go
+index 6829ece8..f5885b94 100644
+--- a/core/config.go
++++ b/core/config.go
+@@ -289,6 +289,8 @@ func applyConfig(params *SetupParams) error {
+ 	currentConfig = cfg
+ 	delayProfileID.Store(params.ProfileID)
+ 	delayHistoryScope.Store(&params.HistoryScope)
++	clearStartupUDP := prepareStartupUDP(cfg.General.Tun)
++	defer clearStartupUDP()
+ 	hub.ApplyConfig(mihomoConfig(cfg))
+ 	afterApply(cfg)
+ 	patchSelectGroup(cfg.Proxies, params.SelectedMap)
+diff --git a/core/fetch_subscription.go b/core/fetch_subscription.go
+index 62bea539..c077af9c 100644
+--- a/core/fetch_subscription.go
++++ b/core/fetch_subscription.go
+@@ -5,7 +5,10 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"net/http"
++	"runtime"
+ 	"time"
++
++	"github.com/metacubex/mihomo/component/dialer"
+ )
+ 
+ // fetchSubscriptionParams is one request on behalf of the app.
+@@ -45,6 +48,15 @@ func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionR
+ 		}
+ 	}
+ 	client := &http.Client{Timeout: 45 * time.Second}
++	// An ordinary net/http socket would enter our own Windows TUN. Use
++	// the engine's existing rule-aware download path without changing TLS
++	// verification or retaining connections across a tunnel restart.
++	if runtime.GOOS == "windows" && dialer.DefaultInterfaceFinder.Load() != nil {
++		transport := http.DefaultTransport.(*http.Transport).Clone()
++		transport.DialContext = dialDownload
++		client.Transport = transport
++		defer transport.CloseIdleConnections()
++	}
+ 	response, err := client.Do(request)
+ 	if err != nil {
+ 		return fetchSubscriptionReply{}, err
+diff --git a/core/resume.go b/core/resume.go
+new file mode 100644
+index 00000000..634264ba
+--- /dev/null
++++ b/core/resume.go
+@@ -0,0 +1,71 @@
++//go:build !android
++
++package core
++
++import (
++	"runtime"
++	"sync"
++	"time"
++
++	"github.com/metacubex/mihomo/component/power"
++	"github.com/metacubex/mihomo/component/resolver"
++	"github.com/metacubex/mihomo/listener/sing_tun"
++	"github.com/metacubex/mihomo/log"
++)
++
++// Register once per desktop core, not per TUN restart: Windows callback
++// thunks live for the lifetime of the process. Do no network I/O in one.
++func watchResume() func() {
++	if runtime.GOOS != "windows" {
++		return func() {}
++	}
++	notify, cancel := resumeHandler(time.Second, refreshAfterResume)
++	stop, err := power.NewEventListener(notify)
++	if err != nil {
++		log.Warnln("[TUN] register resume callback: %v", err)
++		return cancel
++	}
++	return func() { stop(); cancel() }
++}
++
++// Automatic and interactive resumes usually arrive together. Give the NIC
++// time to return; subsequent route changes still go to the usual monitor.
++func resumeHandler(delay time.Duration, refresh func()) (func(power.Type), func()) {
++	var mu sync.Mutex
++	var timer *time.Timer
++	stopped := false
++	return func(event power.Type) {
++			mu.Lock()
++			defer mu.Unlock()
++			if stopped {
++				return
++			}
++			if timer != nil {
++				timer.Stop()
++			}
++			if event == power.RESUME || event == power.RESUMEAUTOMATIC {
++				timer = time.AfterFunc(delay, refresh)
++			}
++		}, func() {
++			mu.Lock()
++			defer mu.Unlock()
++			stopped = true
++			if timer != nil {
++				timer.Stop()
++			}
++		}
++}
++
++func refreshAfterResume() {
++	configMu.Lock()
++	defer configMu.Unlock()
++	if !isRunning.Load() || !tunListening() {
++		return
++	}
++	sing_tun.RefreshUplink()
++	// The route can be identical even when pooled DoH sockets went stale.
++	resolver.ClearCache()
++	resolver.ResetConnection()
++	bumpRouteEpoch()
++	log.Infoln("[TUN] refreshed uplink and DNS after resume")
++}
+diff --git a/core/resume_windows_test.go b/core/resume_windows_test.go
+new file mode 100644
+index 00000000..ea2081f2
+--- /dev/null
++++ b/core/resume_windows_test.go
+@@ -0,0 +1,32 @@
++package core
++
++import (
++	"testing"
++	"time"
++
++	"github.com/metacubex/mihomo/component/power"
++)
++
++func TestWindowsResume(t *testing.T) {
++	fired := make(chan struct{}, 2)
++	notify, stop := resumeHandler(40*time.Millisecond, func() { fired <- struct{}{} })
++	defer stop()
++	notify(power.SUSPEND)
++	select {
++	case <-fired:
++		t.Fatal("reset during suspend")
++	case <-time.After(100 * time.Millisecond):
++	}
++	notify(power.RESUMEAUTOMATIC)
++	notify(power.RESUME)
++	select {
++	case <-fired:
++	case <-time.After(2 * time.Second):
++		t.Fatal("no refresh after resume")
++	}
++	select {
++	case <-fired:
++		t.Fatal("duplicate refresh")
++	case <-time.After(100 * time.Millisecond):
++	}
++}
+diff --git a/core/server.go b/core/server.go
+index e62658bd..345d81a6 100644
+--- a/core/server.go
++++ b/core/server.go
+@@ -173,6 +173,8 @@ func StartServer(arg string) {
+ 	if err != nil {
+ 		panic(err.Error())
+ 	}
++	stopResume := watchResume()
++	defer stopResume()
+ 	serve(dialed)
+ }
+ 
+diff --git a/core/startup_other.go b/core/startup_other.go
+new file mode 100644
+index 00000000..526c40fe
+--- /dev/null
++++ b/core/startup_other.go
+@@ -0,0 +1,7 @@
++//go:build !windows
++
++package core
++
++import LC "github.com/metacubex/mihomo/listener/config"
++
++func prepareStartupUDP(LC.Tun) func() { return func() {} }
+diff --git a/core/startup_windows.go b/core/startup_windows.go
+new file mode 100644
+index 00000000..23f1e48e
+--- /dev/null
++++ b/core/startup_windows.go
+@@ -0,0 +1,18 @@
++package core
++
++import (
++	"github.com/metacubex/mihomo/component/dialer"
++	LC "github.com/metacubex/mihomo/listener/config"
++	tun "github.com/metacubex/sing-tun"
++)
++
++// The first TUIC checks can open wildcard UDP sockets in hub.ApplyConfig,
++// before updateListeners installs the TUN finder. They continue sending
++// on those sockets after the more specific TUN routes go live.
++func prepareStartupUDP(conf LC.Tun) func() {
++	if !conf.Enable || !conf.AutoRoute || !conf.AutoDetectInterface || dialer.DefaultInterfaceFinder.Load() != nil {
++		return func() {}
++	}
++	old := dialer.StartupPacketInterface.Swap(tun.StrongHostUplink())
++	return func() { dialer.StartupPacketInterface.Store(old) }
++}
+diff --git a/core/startup_windows_test.go b/core/startup_windows_test.go
+new file mode 100644
+index 00000000..f4606fe5
+--- /dev/null
++++ b/core/startup_windows_test.go
+@@ -0,0 +1,87 @@
++package core
++
++import (
++	"context"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"net/netip"
++	"os"
++	"sync/atomic"
++	"syscall"
++	"testing"
++
++	"github.com/metacubex/mihomo/component/dialer"
++	C "github.com/metacubex/mihomo/constant"
++	LC "github.com/metacubex/mihomo/listener/config"
++	"github.com/metacubex/mihomo/listener/inner"
++)
++
++// No packets are sent. Observe the actual option on the QUIC-style socket
++// the providers open before the application starts the TUN listener.
++func TestWindowsStartupUDP(t *testing.T) {
++	want := os.Getenv("PORTAL_TEST_EGRESS")
++	if want == "" {
++		t.Skip("set PORTAL_TEST_EGRESS to the expected egress name")
++	}
++	nic, err := net.InterfaceByName(want)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cleanup := prepareStartupUDP(LC.Tun{Enable: true, AutoRoute: true, AutoDetectInterface: true})
++	defer cleanup()
++	pc, err := dialer.ListenPacket(context.Background(), "udp", "", netip.MustParseAddrPort("192.0.2.1:443"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer pc.Close()
++	raw, err := pc.(*net.UDPConn).SyscallConn()
++	if err != nil {
++		t.Fatal(err)
++	}
++	var index int
++	var getErr error
++	if err := raw.Control(func(fd uintptr) {
++		index, getErr = syscall.GetsockoptInt(syscall.Handle(fd), syscall.IPPROTO_IP, dialer.IP_UNICAST_IF)
++	}); err != nil {
++		t.Fatal(err)
++	}
++	if getErr != nil || index != nic.Index {
++		t.Fatalf("IP_UNICAST_IF readback %d (%v); want %d", index, getErr, nic.Index)
++	}
++}
++
++type startupTunnel struct {
++	C.Tunnel
++	routed atomic.Bool
++}
++
++func (s *startupTunnel) FindInterfaceName(netip.Addr) string { return "" }
++func (s *startupTunnel) HandleTCPConn(conn net.Conn, metadata *C.Metadata) {
++	defer conn.Close()
++	dst, err := net.Dial("tcp", metadata.RemoteAddress())
++	if err != nil {
++		return
++	}
++	defer dst.Close()
++	s.routed.Store(true)
++	go io.Copy(dst, conn)
++	io.Copy(conn, dst)
++}
++
++func TestWindowsSubscriptionUsesEngine(t *testing.T) {
++	s := &startupTunnel{}
++	old := dialer.DefaultInterfaceFinder.Swap(s)
++	defer dialer.DefaultInterfaceFinder.Store(old)
++	defer inner.New(inner.GetTunnel())
++	inner.New(s)
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
++	defer server.Close()
++	if _, err := handleFetchSubscription(fetchSubscriptionParams{URL: server.URL}); err != nil {
++		t.Fatal(err)
++	}
++	if !s.routed.Load() {
++		t.Fatal("fetch used the host route rather than the TUN engine")
++	}
++}
+diff --git a/core/third_party/prizrak-core/component/dialer/bind_windows.go b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+index 98a076d0..62dd5bab 100644
+--- a/core/third_party/prizrak-core/component/dialer/bind_windows.go
++++ b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+@@ -10,6 +10,7 @@ import (
+ 	"unsafe"
+ 
+ 	"github.com/metacubex/mihomo/component/iface"
++	"github.com/metacubex/mihomo/log"
+ )
+ 
+ const (
+@@ -36,7 +37,7 @@ func bind6(handle syscall.Handle, ifaceIdx int) error {
+ 	return err
+ }
+ 
+-func bindControl(ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
++func bindControl(ifaceName string, ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
+ 	return func(ctx context.Context, network, address string, c syscall.RawConn) (err error) {
+ 		addrPort, err := netip.ParseAddrPort(address)
+ 		if err == nil && !addrPort.Addr().IsGlobalUnicast() {
+@@ -48,6 +49,10 @@ func bindControl(ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
+ 			handle := syscall.Handle(fd)
+ 			bind6err := bind6(handle, ifaceIdx)
+ 			bind4err := bind4(handle, ifaceIdx)
++			if traceTun {
++				idx, getErr := syscall.GetsockoptInt(handle, syscall.IPPROTO_IP, IP_UNICAST_IF)
++				log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
++			}
+ 			switch network {
+ 			case "ip6", "tcp6":
+ 				innerErr = bind6err
+@@ -82,7 +87,7 @@ func bindIfaceToDialer(ifaceName string, dialer *net.Dialer, _ string, destinati
+ 		return err
+ 	}
+ 
+-	addControlToDialer(dialer, bindControl(ifaceObj.Index, netip.AddrPortFrom(destination, 0)))
++	addControlToDialer(dialer, bindControl(ifaceName, ifaceObj.Index, netip.AddrPortFrom(destination, 0)))
+ 	return nil
+ }
+ 
+@@ -92,7 +97,7 @@ func bindIfaceToListenConfig(ifaceName string, lc *net.ListenConfig, _, address
+ 		return "", err
+ 	}
+ 
+-	addControlToListenConfig(lc, bindControl(ifaceObj.Index, rAddrPort))
++	addControlToListenConfig(lc, bindControl(ifaceName, ifaceObj.Index, rAddrPort))
+ 	return address, nil
+ }
+ 
+diff --git a/core/third_party/prizrak-core/component/dialer/dialer.go b/core/third_party/prizrak-core/component/dialer/dialer.go
+index 6a05c8bc..9b90672b 100644
+--- a/core/third_party/prizrak-core/component/dialer/dialer.go
++++ b/core/third_party/prizrak-core/component/dialer/dialer.go
+@@ -50,6 +50,9 @@ func DialContext(ctx context.Context, network, address string, options ...Option
+ 		network = fmt.Sprintf("%s%d", network, opt.network)
+ 	}
+ 
++	if traceTun {
++		ctx = traceCaller(ctx)
++	}
+ 	ips, port, err := parseAddr(ctx, network, address, opt.resolver)
+ 	if err != nil {
+ 		return nil, err
+@@ -83,7 +86,11 @@ func ListenPacket(ctx context.Context, network, address string, rAddrPort netip.
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return lc.ListenPacket(ctx, network, address)
++	pc, err := lc.ListenPacket(ctx, network, address)
++	if traceTun {
++		traceResult(traceCaller(ctx), network, rAddrPort.String(), "packet", pc, err)
++	}
++	return pc, err
+ }
+ 
+ // Listen creates a TCP listener with the same socket policy as ListenPacket.
+@@ -109,6 +116,8 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
+ 		if opt.interfaceName == "" {
+ 			if finder := DefaultInterfaceFinder.Load(); finder != nil {
+ 				opt.interfaceName = finder.FindInterfaceName(rAddrPort.Addr().Unmap())
++			} else if rAddrPort.Addr().Unmap().IsGlobalUnicast() && !rAddrPort.Addr().Unmap().IsPrivate() {
++				opt.interfaceName = StartupPacketInterface.Load()
+ 			}
+ 		}
+ 		if rAddrPort.Addr().Unmap().IsLoopback() || listenAddressIsLoopback(address) {
+@@ -137,11 +146,14 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
+ 	return lc, address, nil
+ }
+ 
+-func dialContext(ctx context.Context, network string, destination netip.Addr, port string, opt option) (net.Conn, error) {
++func dialContext(ctx context.Context, network string, destination netip.Addr, port string, opt option) (conn net.Conn, err error) {
+ 	var address string
+ 	destination, port = resolver.LookupIP4P(destination, port)
+ 	address = net.JoinHostPort(destination.String(), port)
+ 
++	if traceTun {
++		defer func() { traceResult(ctx, network, address, opt.interfaceName, conn, err) }()
++	}
+ 	netDialer := opt.netDialer
+ 	switch netDialer.(type) {
+ 	case nil:
+diff --git a/core/third_party/prizrak-core/component/dialer/options.go b/core/third_party/prizrak-core/component/dialer/options.go
+index c1c622dd..0ac960ec 100644
+--- a/core/third_party/prizrak-core/component/dialer/options.go
++++ b/core/third_party/prizrak-core/component/dialer/options.go
+@@ -14,6 +14,9 @@ var (
+ 	DefaultRoutingMark = atomic.NewInt32(0)
+ 
+ 	DefaultInterfaceFinder = atomic.NewTypedValue[InterfaceFinder](nil)
++	// Windows only, while providers start before the TUN monitor. Never
++	// overrides a configured interface or a live default-interface finder.
++	StartupPacketInterface = atomic.NewTypedValue[string]("")
+ )
+ 
+ type InterfaceFinder interface {
+diff --git a/core/third_party/prizrak-core/component/dialer/portal_trace.go b/core/third_party/prizrak-core/component/dialer/portal_trace.go
+new file mode 100644
+index 00000000..359f01a5
+--- /dev/null
++++ b/core/third_party/prizrak-core/component/dialer/portal_trace.go
+@@ -0,0 +1,39 @@
++package dialer
++
++import (
++	"context"
++	"net"
++	"os"
++	"runtime"
++	"strings"
++
++	"github.com/metacubex/mihomo/log"
++)
++
++// Diagnostic only. Record the caller before parallel dials split into goroutines.
++var traceTun = runtime.GOOS == "windows" && os.Getenv("PORTAL_TUN_TRACE") == "1"
++
++type traceCallerKey struct{}
++
++func traceCaller(ctx context.Context) context.Context {
++	var pcs [16]uintptr
++	n := runtime.Callers(2, pcs[:])
++	frames := runtime.CallersFrames(pcs[:n])
++	for {
++		frame, more := frames.Next()
++		if !strings.Contains(frame.Function, "/component/dialer.") {
++			return context.WithValue(ctx, traceCallerKey{}, strings.TrimPrefix(frame.Function, "github.com/metacubex/mihomo/"))
++		}
++		if !more {
++			return ctx
++		}
++	}
++}
++
++func traceResult(ctx context.Context, network, destination, name string, conn interface{ LocalAddr() net.Addr }, err error) {
++	var local net.Addr
++	if conn != nil {
++		local = conn.LocalAddr()
++	}
++	log.Infoln("[tun-dial] caller=%v network=%s dst=%s iface=%q local=%v err=%T", ctx.Value(traceCallerKey{}), network, destination, name, local, err)
++}
+diff --git a/core/third_party/prizrak-core/component/dialer/tfo.go b/core/third_party/prizrak-core/component/dialer/tfo.go
+index 76fe94d0..99b876ad 100644
+--- a/core/third_party/prizrak-core/component/dialer/tfo.go
++++ b/core/third_party/prizrak-core/component/dialer/tfo.go
+@@ -133,7 +133,11 @@ func dialTFO(ctx context.Context, netDialer net.Dialer, network, address string)
+ 		cancel: cancel,
+ 		ctx:    ctx,
+ 		dialFn: func(ctx context.Context, earlyData []byte) (net.Conn, error) {
+-			return dialer.DialContext(ctx, network, address, earlyData)
++			conn, err := dialer.DialContext(ctx, network, address, earlyData)
++			if traceTun {
++				traceResult(ctx, network, address, "tfo", conn, err)
++			}
++			return conn, err
+ 		},
+ 	}, nil
+ }
+diff --git a/core/third_party/prizrak-core/component/loopback/detector.go b/core/third_party/prizrak-core/component/loopback/detector.go
+index 59d16ca8..5cc11d5f 100644
+--- a/core/third_party/prizrak-core/component/loopback/detector.go
++++ b/core/third_party/prizrak-core/component/loopback/detector.go
+@@ -5,6 +5,7 @@ import (
+ 	"fmt"
+ 	"net/netip"
+ 	"os"
++	"runtime"
+ 	"strconv"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+@@ -12,6 +13,7 @@ import (
+ 	"github.com/metacubex/mihomo/component/iface"
+ 	C "github.com/metacubex/mihomo/constant"
+ 	"github.com/metacubex/mihomo/constant/features"
++	"github.com/metacubex/mihomo/log"
+ )
+ 
+ var disableLoopBackDetector, _ = strconv.ParseBool(os.Getenv("DISABLE_LOOPBACK_DETECTOR"))
+@@ -22,6 +24,8 @@ func init() {
+ 	}
+ }
+ 
++var traceTun = runtime.GOOS == "windows" && os.Getenv("PORTAL_TUN_TRACE") == "1"
++
+ var ErrReject = errors.New("reject loopback connection")
+ 
+ type Detector struct {
+@@ -49,6 +53,9 @@ func (l *Detector) NewConn(conn C.Conn) C.Conn {
+ 		return conn
+ 	}
+ 	l.connMap.Store(connAddr, struct{}{})
++	if traceTun {
++		log.Infoln("[tun-dial] connMap add key=%s local=%s", connAddr, conn.LocalAddr())
++	}
+ 	return callback.NewCloseCallbackConn(conn, func() {
+ 		l.connMap.Delete(connAddr)
+ 	})
+@@ -68,6 +75,9 @@ func (l *Detector) NewPacketConn(conn C.PacketConn) C.PacketConn {
+ 	}
+ 	port := connAddr.Port()
+ 	l.packetConnMap.Store(port, struct{}{})
++	if traceTun {
++		log.Infoln("[tun-dial] packetConnMap add key=%d local=%s", port, connAddr)
++	}
+ 	return callback.NewCloseCallbackPacketConn(conn, func() {
+ 		l.packetConnMap.Delete(port)
+ 	})
+@@ -82,6 +92,9 @@ func (l *Detector) CheckConn(metadata *C.Metadata) error {
+ 		return nil
+ 	}
+ 	if _, ok := l.connMap.Load(connAddr); ok {
++		if traceTun {
++			log.Infoln("[tun-dial] connMap reject key=%v src=%s dst=%s", connAddr, connAddr, metadata.AddrPort())
++		}
+ 		return fmt.Errorf("%w to: %s", ErrReject, metadata.RemoteAddress())
+ 	}
+ 	return nil
+@@ -105,6 +118,9 @@ func (l *Detector) CheckPacketConn(metadata *C.Metadata) error {
+ 	}
+ 
+ 	if _, ok := l.packetConnMap.Load(connAddr.Port()); ok {
++		if traceTun {
++			log.Infoln("[tun-dial] packetConnMap reject key=%v src=%s dst=%s", connAddr.Port(), connAddr, metadata.AddrPort())
++		}
+ 		return fmt.Errorf("%w to: %s", ErrReject, metadata.RemoteAddress())
+ 	}
+ 	return nil
+diff --git a/core/third_party/prizrak-core/component/power/event_windows.go b/core/third_party/prizrak-core/component/power/event_windows.go
+index a9489df4..148e9ee1 100644
+--- a/core/third_party/prizrak-core/component/power/event_windows.go
++++ b/core/third_party/prizrak-core/component/power/event_windows.go
+@@ -60,13 +60,15 @@ func NewEventListener(cb func(Type)) (func(), error) {
+ 	//  [in]  HANDLE        Recipient,
+ 	//  [out] PHPOWERNOTIFY RegistrationHandle
+ 	//);
+-	_, _, err := powerRegisterSuspendResumeNotification.Call(
++	status, _, _ := powerRegisterSuspendResumeNotification.Call(
+ 		_DEVICE_NOTIFY_CALLBACK,
+ 		uintptr(unsafe.Pointer(&params)),
+ 		uintptr(unsafe.Pointer(&handle)),
+ 	)
+-	if err != nil {
+-		return nil, err
++	// This API returns a Win32 status directly. Proc.Call also returns a
++	// non-nil last-error value on success (including ERROR_SUCCESS).
++	if status != 0 {
++		return nil, windows.Errno(status)
+ 	}
+ 
+ 	return func() {
+diff --git a/core/third_party/prizrak-core/component/power/event_windows_test.go b/core/third_party/prizrak-core/component/power/event_windows_test.go
+new file mode 100644
+index 00000000..6aef3276
+--- /dev/null
++++ b/core/third_party/prizrak-core/component/power/event_windows_test.go
+@@ -0,0 +1,11 @@
++package power
++
++import "testing"
++
++func TestWindowsPowerSubscription(t *testing.T) {
++	stop, err := NewEventListener(func(Type) {})
++	if err != nil {
++		t.Fatalf("PowerRegisterSuspendResumeNotification: %v", err)
++	}
++	stop()
++}
+diff --git a/core/third_party/prizrak-core/listener/sing_tun/server.go b/core/third_party/prizrak-core/listener/sing_tun/server.go
+index db36b7f7..83f79d2b 100644
+--- a/core/third_party/prizrak-core/listener/sing_tun/server.go
++++ b/core/third_party/prizrak-core/listener/sing_tun/server.go
+@@ -358,7 +358,11 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+ 		if disable, _ := strconv.ParseBool(os.Getenv("DISABLE_OVERRIDE_ANDROID_VPN")); disable {
+ 			overrideAndroidVPN = false
+ 		}
+-		defaultInterfaceMonitor, err = tun.NewDefaultInterfaceMonitor(networkUpdateMonitor, log.SingLogger, tun.DefaultInterfaceMonitorOptions{InterfaceFinder: interfaceFinder, OverrideAndroidVPN: overrideAndroidVPN})
++		defaultInterfaceMonitor, err = tun.NewDefaultInterfaceMonitor(networkUpdateMonitor, log.SingLogger, tun.DefaultInterfaceMonitorOptions{
++			InterfaceFinder:    interfaceFinder,
++			OverrideAndroidVPN: overrideAndroidVPN,
++			RequireStrongHost:  options.AutoRoute && options.AutoDetectInterface && dialer.DefaultInterface.Load() == "",
++		})
+ 		if err != nil {
+ 			err = E.Cause(err, "create DefaultInterfaceMonitor")
+ 			return
+@@ -617,6 +621,17 @@ type cDialerInterfaceFinder struct {
+ 	defaultInterfaceMonitor tun.DefaultInterfaceMonitor
+ }
+ 
++// RefreshUplink rechecks the current Windows TUN, not whichever listener
++// happened to be active before suspend. A resume need not change the route.
++func RefreshUplink() {
++	if d, ok := dialer.DefaultInterfaceFinder.Load().(*cDialerInterfaceFinder); ok {
++		if m, ok := d.defaultInterfaceMonitor.(interface{ Refresh() }); ok {
++			m.Refresh()
++		}
++	}
++	iface.FlushCache()
++}
++
+ func (d *cDialerInterfaceFinder) DefaultInterfaceName(destination netip.Addr) string {
+ 	if netInterface, _ := DefaultInterfaceFinder.ByAddr(destination); netInterface != nil {
+ 		return netInterface.Name
+diff --git a/core/third_party/sing-tun/monitor.go b/core/third_party/sing-tun/monitor.go
+index 551d525e..05de2470 100644
+--- a/core/third_party/sing-tun/monitor.go
++++ b/core/third_party/sing-tun/monitor.go
+@@ -36,4 +36,6 @@ type DefaultInterfaceMonitorOptions struct {
+ 	InterfaceFinder       control.InterfaceFinder
+ 	OverrideAndroidVPN    bool
+ 	UnderNetworkExtension bool
++	// Windows auto-route needs a strong-host uplink for IP_UNICAST_IF.
++	RequireStrongHost bool
+ }
+diff --git a/core/third_party/sing-tun/monitor_shared.go b/core/third_party/sing-tun/monitor_shared.go
+index 239207b2..347df980 100644
+--- a/core/third_party/sing-tun/monitor_shared.go
++++ b/core/third_party/sing-tun/monitor_shared.go
+@@ -38,6 +38,7 @@ type defaultInterfaceMonitor struct {
+ 	interfaceFinder       control.InterfaceFinder
+ 	overrideAndroidVPN    bool
+ 	underNetworkExtension bool
++	requireStrongHost     bool
+ 	defaultInterface      atomic.Pointer[control.Interface]
+ 	androidVPNEnabled     atomic.Bool
+ 	noRoute               atomic.Bool
+@@ -55,49 +56,57 @@ func NewDefaultInterfaceMonitor(networkMonitor NetworkUpdateMonitor, logger logg
+ 		interfaceFinder:       options.InterfaceFinder,
+ 		overrideAndroidVPN:    options.OverrideAndroidVPN,
+ 		underNetworkExtension: options.UnderNetworkExtension,
++		requireStrongHost:     options.RequireStrongHost,
+ 		networkMonitor:        networkMonitor,
+ 		logger:                logger,
+ 	}, nil
+ }
+ 
++// Do not install auto-routes over a known unsafe uplink at startup. This
++// differs from an offline machine, which should wait for a route as usual.
++var errUnsafeUplink = errors.New("TUN needs an IPv4 uplink without forwarding or weak host send")
++
+ func (m *defaultInterfaceMonitor) Start() error {
+ 	m.element = m.networkMonitor.RegisterCallback(m.delayCheckUpdate)
+-	m.postCheckUpdate()
+-	return nil
++	return m.postCheckUpdate()
+ }
+ 
+ func (m *defaultInterfaceMonitor) delayCheckUpdate() {
+ 	m.access.Lock()
+ 	defer m.access.Unlock()
+ 	if m.checkUpdateTimer == nil {
+-		m.checkUpdateTimer = time.AfterFunc(time.Second, m.postCheckUpdate)
++		m.checkUpdateTimer = time.AfterFunc(time.Second, func() { m.postCheckUpdate() })
+ 	} else {
+ 		m.checkUpdateTimer.Reset(time.Second)
+ 	}
+ }
+ 
+-func (m *defaultInterfaceMonitor) postCheckUpdate() {
++func (m *defaultInterfaceMonitor) postCheckUpdate() error {
+ 	m.checkAccess.Lock()
+ 	defer m.checkAccess.Unlock()
+ 	err := m.interfaceFinder.Update()
+ 	if err != nil {
+ 		m.logger.Error("update interface: ", err)
+ 		m.delayCheckUpdate()
+-		return
++		return nil
+ 	}
+ 	err = m.checkUpdate()
+-	if errors.Is(err, ErrNoRoute) {
++	if errors.Is(err, ErrNoRoute) || err == errUnsafeUplink {
+ 		if !m.noRoute.Load() {
+ 			m.noRoute.Store(true)
+ 			m.defaultInterface.Store(nil)
+ 			m.emit(nil, 0)
+ 		}
++		if err == errUnsafeUplink {
++			return err
++		}
+ 	} else if err != nil {
+ 		m.logger.Error("check interface: ", err)
+ 		m.delayCheckUpdate()
+ 	} else {
+ 		m.noRoute.Store(false)
+ 	}
++	return nil
+ }
+ 
+ func (m *defaultInterfaceMonitor) Close() error {
+diff --git a/core/third_party/sing-tun/monitor_windows.go b/core/third_party/sing-tun/monitor_windows.go
+index 84cf0797..df6a9a63 100644
+--- a/core/third_party/sing-tun/monitor_windows.go
++++ b/core/third_party/sing-tun/monitor_windows.go
+@@ -63,16 +63,59 @@ func (m *networkUpdateMonitor) Close() error {
+ 	return nil
+ }
+ 
+-func (m *defaultInterfaceMonitor) checkUpdate() error {
++// Forwarding (including Windows Internet Connection Sharing) allows a bound
++// socket to use another interface's more specific route. IP_UNICAST_IF can
++// succeed and report the requested index while traffic still re-enters TUN.
++// Filter before metric selection, on every route/interface notification. Do
++// not change the owner's forwarding state, even when no safe uplink is up.
++type uplinkChoice struct {
++	requireStrongHost bool
++	alias, skipped    string
++	index             int
++	metric            uint64
++}
++
++func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow) {
++	if !iface.Connected {
++		return
++	}
++	if c.requireStrongHost && (iface.ForwardingEnabled || iface.WeakHostSend) {
++		c.skipped = alias
++		return
++	}
++	metric := uint64(routeMetric) + uint64(iface.Metric)
++	if c.alias == "" || metric < c.metric {
++		c.metric, c.alias, c.index = metric, alias, index
++	}
++}
++
++func (c *uplinkChoice) err() error {
++	if c.alias != "" {
++		return nil
++	}
++	if c.skipped != "" {
++		return errUnsafeUplink
++	}
++	return ErrNoRoute
++}
++
++// Refresh reuses the same serialized check as IP Helper notifications.
++func (m *defaultInterfaceMonitor) Refresh() { m.postCheckUpdate() }
++
++// StrongHostUplink snapshots the same choice for UDP sockets opened by
++// provider startup before a TUN listener owns the live monitor.
++func StrongHostUplink() string {
++	choice, _ := chooseUplink(true)
++	return choice.alias
++}
++
++func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
++	choice := uplinkChoice{requireStrongHost: requireStrongHost}
+ 	rows, err := winipcfg.GetIPForwardTable2(windows.AF_INET)
+ 	if err != nil {
+-		return err
++		return choice, err
+ 	}
+ 
+-	lowestMetric := ^uint32(0)
+-	alias := ""
+-	var index int
+-
+ 	for _, row := range rows {
+ 		if row.DestinationPrefix.PrefixLength != 0 {
+ 			continue
+@@ -96,23 +139,23 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
+ 			continue
+ 		}
+ 
+-		if !iface.Connected {
+-			continue
+-		}
+-
+-		metric := row.Metric + iface.Metric
+-		if metric < lowestMetric {
+-			lowestMetric = metric
+-			alias = ifrow.Alias()
+-			index = int(ifrow.InterfaceIndex)
+-		}
++		choice.consider(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface)
+ 	}
+ 
+-	if alias == "" {
+-		return ErrNoRoute
++	return choice, choice.err()
++}
++
++func (m *defaultInterfaceMonitor) checkUpdate() error {
++	choice, err := chooseUplink(m.requireStrongHost)
++	alias, skipped := choice.alias, choice.skipped
++	if err != nil {
++		if skipped != "" && !m.noRoute.Load() {
++			m.logger.Warn("[TUN] no safe IPv4 uplink: forwarding or weak host send on ", skipped, " can route bound sockets back into TUN")
++		}
++		return err
+ 	}
+ 
+-	newInterface, err := m.interfaceFinder.ByIndex(index)
++	newInterface, err := m.interfaceFinder.ByIndex(choice.index)
+ 	if err != nil {
+ 		return E.Cause(err, "find updated interface: ", alias)
+ 	}
+@@ -120,6 +163,9 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
+ 	if oldInterface != nil && oldInterface.Equals(*newInterface) {
+ 		return nil
+ 	}
++	if skipped != "" {
++		m.logger.Info("[TUN] skipping IPv4 forwarding/weak host interface ", skipped, "; using ", alias)
++	}
+ 	m.emit(newInterface, 0)
+ 	return nil
+ }
+diff --git a/core/third_party/sing-tun/monitor_windows_test.go b/core/third_party/sing-tun/monitor_windows_test.go
+new file mode 100644
+index 00000000..0c7d57cb
+--- /dev/null
++++ b/core/third_party/sing-tun/monitor_windows_test.go
+@@ -0,0 +1,77 @@
++package tun
++
++import (
++	"os"
++	"testing"
++
++	"github.com/metacubex/sing-tun/internal/winipcfg"
++	"github.com/metacubex/sing/common/control"
++	"github.com/metacubex/sing/common/logger"
++)
++
++func TestStrongHostUplink(t *testing.T) {
++	usable := func(protect bool, row *winipcfg.MibIPInterfaceRow) bool {
++		c := uplinkChoice{requireStrongHost: protect}
++		c.consider("uplink", 1, 0, row)
++		return c.index != 0
++	}
++	// The same adapter may change state on suspend, resume or ICS activation.
++	for _, tc := range []struct{ connected, forwarding, weak, want bool }{
++		{true, false, false, true}, {true, true, false, false}, {true, false, true, false},
++		{false, false, false, false}, {true, false, false, true},
++	} {
++		row := &winipcfg.MibIPInterfaceRow{Connected: tc.connected, ForwardingEnabled: tc.forwarding, WeakHostSend: tc.weak}
++		if got := usable(true, row); got != tc.want {
++			t.Errorf("auto-route %+v: usable=%t", tc, got)
++		}
++		if got := usable(false, row); got != tc.connected {
++			t.Errorf("ordinary monitor %+v: usable=%t", tc, got)
++		}
++	}
++}
++
++func TestWindowsForwardingRoutes(t *testing.T) {
++	for _, tc := range []struct {
++		name                           string
++		wanForwarding, wifiUp, protect bool
++		want                           int
++		fail                           bool
++	}{
++		{"ICS and Wi-Fi", true, true, true, 5, false},
++		{"two ordinary uplinks", false, true, true, 12, false},
++		{"only forwarding WAN", true, false, true, 0, true},
++		{"single strong WAN", false, false, true, 12, false},
++		{"outside auto-route", true, true, false, 12, false},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			c := uplinkChoice{requireStrongHost: tc.protect}
++			c.consider("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: tc.wifiUp, Metric: 30})
++			c.consider("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: tc.wanForwarding})
++			if c.index != tc.want || (c.err() == errUnsafeUplink) != tc.fail {
++				t.Fatalf("uplink=%+v err=%v", c, c.err())
++			}
++		})
++	}
++	if err := (&uplinkChoice{requireStrongHost: true}).err(); err != ErrNoRoute {
++		t.Fatalf("offline machine must still be able to resume: %v", err)
++	}
++}
++
++// Run on a Windows machine with an ICS uplink and a second default route.
++// This only reads the live route table; no adapter or route is modified.
++func TestWindowsTunEgress(t *testing.T) {
++	want := os.Getenv("PORTAL_TEST_EGRESS")
++	if want == "" {
++		t.Skip("set PORTAL_TEST_EGRESS to the expected non-forwarding uplink")
++	}
++	m := &defaultInterfaceMonitor{interfaceFinder: control.NewDefaultInterfaceFinder(), logger: logger.NOP(), requireStrongHost: true}
++	m.postCheckUpdate()
++	got := m.DefaultInterface()
++	if got == nil {
++		t.Fatal("no default interface")
++	}
++	t.Logf("selected %s index=%d", got.Name, got.Index)
++	if got.Name != want {
++		t.Fatalf("got %s; want %s", got.Name, want)
++	}
++}

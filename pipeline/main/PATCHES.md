@@ -544,3 +544,33 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Add opt-in Portal-owned Dart dispatcher, desktop adapters, consent UI and packaged `tool/portal_agent` loopback gateway + stdio client. See [contract, constraints and tests](../../docs/PORTAL_AGENT_API.md).
 - Check `test/agent_*_test.dart` and helper tests with `PORTAL_AGENT_INTEGRATION=1`. Keep installed desktop acceptance separate from fixture and cross-build evidence.
 - Disable with a clean build omitting `PORTAL_AGENT_API`; revert the feature commit for source rollback. No release driver, patch number or version change.
+
+## 143-windows-uninstaller-userdata-path.patch
+
+- Requirement: R-MAIN-100: owner 28 Dec 02:05 — keep the RemoveUserData question but fix the path so it works (option B).
+- Title: Windows uninstaller: user-data prompt targets %APPDATA%\Portal (was %APPDATA%\io.portal\xfc)
+
+## 144-dashboard-sticky-scroll-gap.patch
+
+- Requirement: R-MAIN-101: owner 28 Dec 01:30 — unexplained gap between the pinned row and the server list.
+- Title: Dashboard: pinned header sizes to its controls so no gap remains between the sticky row and the server list
+
+## 145-portal-agent-api.patch
+
+- Requirement: R-MAIN-102: owner 28 Dec 01:21 — implement Portal Agent API v1 to ease agent debugging on Windows.
+- Title: Portal Agent API v1 MVP: loopback HTTPS API with pairing/tokens/capability matrix + MCP gateway (opt-in via PORTAL_AGENT_API)
+
+## 146-portal-power-button.patch
+
+- Requirement: R-MAIN-103: owner 28 Dec 01:32 + 01:58 — Portal-styled compact power symbol with timer.
+- Title: Dashboard corner power button: compact Portal П glyph with states off/starting/connected+HH:MM/failed/suspended
+
+## 147-subscription-ticket-card-v2.patch
+
+- Requirement: R-MAIN-104: owner 28 Dec 01:54 — redo the ticket card.
+- Title: Subscription ticket card v2: larger QR stub, eye toggle + QR placeholder, checkboxes before labels, icon restore, overlay gear column without resizing the card
+
+## 148-windows-tun-self-loop.patch
+
+- Requirement: R-MAIN-105: owner 28 Dec 01:21/02:01/02:18 — Windows TUN reject loopback; must work with multiple interfaces.
+- Title: Windows TUN self-loop: core dials bound to the uplink (IP_UNICAST_IF) no longer return into TUN; QUIC/HTTP panel entries, wake handling, refuse start with only unsafe uplink

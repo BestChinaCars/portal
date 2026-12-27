@@ -585,3 +585,27 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Owner request: desktop agent diagnostics and explicit control for Windows debugging, with a thin MCP adapter. Scope and operator instructions: [preview contract](../../docs/PORTAL_AGENT_API.md).
 - Acceptance: default off; local-only pinned TLS, operator PIN and consent, scoped short-lived sessions, no raw secrets; report engine-specific evidence; require approval and safe readback for controls. Revoke without stopping the VPN.
 - Status: subset under developer build flag; real installed-client, engine and OS acceptance still required. Not a release assignment.
+
+## R-MAIN-100: owner 28 Dec 02:05 — keep the RemoveUserData question but fix the path so it works (option B).
+
+- Status: patch 143; windows-uninstaller-userdata-path.
+
+## R-MAIN-101: owner 28 Dec 01:30 — unexplained gap between the pinned row and the server list.
+
+- Status: patch 144; dashboard-sticky-scroll-gap.
+
+## R-MAIN-102: owner 28 Dec 01:21 — implement Portal Agent API v1 to ease agent debugging on Windows.
+
+- Status: patch 145; portal-agent-api.
+
+## R-MAIN-103: owner 28 Dec 01:32 + 01:58 — Portal-styled compact power symbol with timer.
+
+- Status: patch 146; portal-power-button.
+
+## R-MAIN-104: owner 28 Dec 01:54 — redo the ticket card.
+
+- Status: patch 147; subscription-ticket-card-v2.
+
+## R-MAIN-105: owner 28 Dec 01:21/02:01/02:18 — Windows TUN reject loopback; must work with multiple interfaces.
+
+- Status: patch 148; windows-tun-self-loop.

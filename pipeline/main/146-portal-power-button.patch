@@ -1,0 +1,1117 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 2758ea48..cc99deaa 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1109,6 +1109,8 @@
+   "openPortal": "Open portal",
+   "closePortal": "Close portal",
+   "portalOff": "Portal is off",
++  "portalDisconnecting": "Disconnecting…",
++  "portalNotResponding": "Portal not responding",
+   "inPortal": "In the portal",
+   "trafficLine": "Traffic: {value}",
+   "expiresLine": "Expires: {value}",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 2d7c8b62..6fd31e2c 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1215,6 +1215,8 @@
+   "portalModeProfileMissingCancel": "cancelar",
+   "portalModeProfileMissingAssign": "asignar",
+   "portalOff": "Portal apagado",
++  "portalDisconnecting": "Desconectando…",
++  "portalNotResponding": "El portal no responde",
+   "portalRestoreFilter": "De vuelta al portal",
+   "portalStartFailed": "No se pudo abrir el portal: {reason}",
+   "portalStrikes": "Intentos fallidos seguidos: {count}",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 20c0dbe6..5fe80b60 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1215,6 +1215,8 @@
+   "portalModeProfileMissingCancel": "annuler",
+   "portalModeProfileMissingAssign": "attribuer",
+   "portalOff": "Portail désactivé",
++  "portalDisconnecting": "Déconnexion…",
++  "portalNotResponding": "Le portail ne répond pas",
+   "portalRestoreFilter": "De retour dans le portail",
+   "portalStartFailed": "Impossible d'ouvrir le portail : {reason}",
+   "portalStrikes": "Échecs consécutifs : {count}",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index a5788322..e356fd17 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1215,6 +1215,8 @@
+   "portalModeProfileMissingCancel": "キャンセル",
+   "portalModeProfileMissingAssign": "割り当て",
+   "portalOff": "ポータルはオフ",
++  "portalDisconnecting": "切断中…",
++  "portalNotResponding": "ポータルが応答しません",
+   "portalRestoreFilter": "ポータル経由に戻す",
+   "portalStartFailed": "ポータルを開けませんでした: {reason}",
+   "portalStrikes": "連続失敗回数: {count}",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index da584bf9..9478a58b 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1215,6 +1215,8 @@
+   "portalModeProfileMissingCancel": "취소",
+   "portalModeProfileMissingAssign": "할당",
+   "portalOff": "포털 꺼짐",
++  "portalDisconnecting": "연결 해제 중…",
++  "portalNotResponding": "포털이 응답하지 않습니다",
+   "portalRestoreFilter": "포털 경유로 복원",
+   "portalStartFailed": "포털을 열 수 없습니다: {reason}",
+   "portalStrikes": "연속 실패 횟수: {count}",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 80238eac..159a94a6 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1109,6 +1109,8 @@
+   "openPortal": "Открыть портал",
+   "closePortal": "Закрыть портал",
+   "portalOff": "Портал погашен",
++  "portalDisconnecting": "Отключение…",
++  "portalNotResponding": "Портал не отвечает",
+   "inPortal": "В портале",
+   "trafficLine": "Трафик: {value}",
+   "expiresLine": "Истекает: {value}",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index aa061771..178586df 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -149,6 +149,8 @@
+   "closePortal": "关闭门户",
+   "inPortal": "门户已开启",
+   "portalOff": "门户已关闭",
++  "portalDisconnecting": "正在断开…",
++  "portalNotResponding": "门户无响应",
+   "tilePortal": "门户",
+   "autoPingOff": "关闭",
+   "autoPingAsInSubscription": "与订阅一致",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index dfaa53ae..cd2df9ce 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1525,6 +1525,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("Direct"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage(
++      "Disconnecting…",
++    ),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "No profile is assigned to this mode. Go to the subscriptions list?",
+     ),
+@@ -1548,6 +1551,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoRules": MessageLookupByLibrary.simpleMessage(
+       "this subscription carries no rules for the portal network",
+     ),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
++      "Portal not responding",
++    ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("Portal is off"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
+       "Back into the portal",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 870d9cc2..e94d89cc 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1637,6 +1637,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("Directo"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage(
++      "Desconectando…",
++    ),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "No hay ningún perfil asignado a este modo. ¿Ir a la lista de suscripciones?",
+     ),
+@@ -1660,6 +1663,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoRules": MessageLookupByLibrary.simpleMessage(
+       "esta suscripción no trae reglas para la red de portales",
+     ),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
++      "El portal no responde",
++    ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("Portal apagado"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
+       "De vuelta al portal",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 2e261a1f..f27a9300 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1641,6 +1641,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("Direct"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("Déconnexion…"),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "Aucun profil n\'est attribué à ce mode. Aller à la liste des abonnements ?",
+     ),
+@@ -1664,6 +1665,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoRules": MessageLookupByLibrary.simpleMessage(
+       "cet abonnement ne contient pas de règles pour le réseau des portails",
+     ),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
++      "Le portail ne répond pas",
++    ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("Portail désactivé"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
+       "De retour dans le portail",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 60b3e4d2..4e1bc091 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1315,6 +1315,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("ダイレクト"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("切断中…"),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
+     ),
+@@ -1338,6 +1339,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoRules": MessageLookupByLibrary.simpleMessage(
+       "このサブスクリプションにはポータルネットワークのルールがありません",
+     ),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage("ポータルが応答しません"),
+     "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
+     "portalRules": MessageLookupByLibrary.simpleMessage("ルール"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 3d71cac1..b9227cf7 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1294,6 +1294,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("다이렉트"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("연결 해제 중…"),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "이 모드에는 프로필이 할당되지 않았습니다. 구독 목록으로 이동할까요?",
+     ),
+@@ -1315,6 +1316,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoRules": MessageLookupByLibrary.simpleMessage(
+       "이 구독에는 포털 네트워크 규칙이 없습니다",
+     ),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
++      "포털이 응답하지 않습니다",
++    ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
+     "portalRules": MessageLookupByLibrary.simpleMessage("규칙"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index de695f41..0974c67a 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1593,6 +1593,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("Прямо"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("Отключение…"),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "Для этого режима не назначен профиль. Перейти к списку подписок?",
+     ),
+@@ -1616,6 +1617,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoRules": MessageLookupByLibrary.simpleMessage(
+       "эта подписка не содержит правил для сети порталов",
+     ),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
++      "Портал не отвечает",
++    ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("Портал погашен"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
+       "Вернуть в портал",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index dd8e7502..c3033955 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1195,6 +1195,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalConnectionsMore": m65,
+     "portalDirectHub": MessageLookupByLibrary.simpleMessage("直连"),
++    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("正在断开…"),
+     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+       "此模式未分配配置。要前往订阅列表吗？",
+     ),
+@@ -1210,6 +1211,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalNoCurrentConnections": MessageLookupByLibrary.simpleMessage("当前无连接"),
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage("此订阅不包含简单门户的服务器"),
+     "portalNoRules": MessageLookupByLibrary.simpleMessage("此订阅不包含门户网络的规则"),
++    "portalNotResponding": MessageLookupByLibrary.simpleMessage("门户无响应"),
+     "portalOff": MessageLookupByLibrary.simpleMessage("门户已关闭"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("恢复经由门户"),
+     "portalRules": MessageLookupByLibrary.simpleMessage("规则"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 58b80faf..dfc84731 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9331,6 +9331,26 @@ class AppLocalizations {
+     return Intl.message('Portal is off', name: 'portalOff', desc: '', args: []);
+   }
+ 
++  /// `Disconnecting…`
++  String get portalDisconnecting {
++    return Intl.message(
++      'Disconnecting…',
++      name: 'portalDisconnecting',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Portal not responding`
++  String get portalNotResponding {
++    return Intl.message(
++      'Portal not responding',
++      name: 'portalNotResponding',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `In the portal`
+   String get inPortal {
+     return Intl.message('In the portal', name: 'inPortal', desc: '', args: []);
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 933828ed..c966c8ab 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -474,8 +474,9 @@ class SetupAction extends _$SetupAction {
+     }
+   }
+ 
+-  Future<bool> setRunning(bool running, {bool initialize = false}) =>
+-      _setRunning(running, initialize: initialize);
++  Future<bool> setRunning(bool running, {bool initialize = false}) => ref
++      .read(portalRunFeedbackProvider.notifier)
++      .track(running, () => _setRunning(running, initialize: initialize));
+ 
+   /// Check the guarded desktop intent *after* asynchronous profile capture,
+   /// immediately before the existing owner commits its run request.
+diff --git a/lib/providers/state/portal_status.dart b/lib/providers/state/portal_status.dart
+index 45b27b70..ca13152d 100644
+--- a/lib/providers/state/portal_status.dart
++++ b/lib/providers/state/portal_status.dart
+@@ -1,5 +1,66 @@
+ part of '../state.dart';
+ 
++/// The desktop runtime derives Active from an optimistic session clock. On
++/// Android the clock can also lead (or lag) the coordinator. Never show live
++/// counters during a transition, a refusal or a Wi-Fi suspension.
++enum PortalPowerPhase { off, starting, connected, stopping, failed, suspended }
++
++/// Start and stop can outlive the dashboard (or finish out of order). This
++/// is feedback only: it never changes the run intent, service or session clock.
++class PortalRunFeedback extends Notifier<PortalPowerPhase?> {
++  int _serial = 0;
++
++  @override
++  PortalPowerPhase? build() {
++    // A native tile can start a new session without calling setRunning.
++    ref.listen(isStartProvider, (_, _) {
++      if (state == PortalPowerPhase.failed) state = null;
++    });
++    return null;
++  }
++
++  Future<bool> track(bool running, Future<bool> Function() command) async {
++    final serial = ++_serial;
++    state = running ? PortalPowerPhase.starting : PortalPowerPhase.stopping;
++    var accepted = false;
++    try {
++      accepted = await command();
++      return accepted;
++    } finally {
++      if (ref.mounted && serial == _serial) {
++        state = accepted ? null : PortalPowerPhase.failed;
++      }
++    }
++  }
++}
++
++final portalRunFeedbackProvider =
++    NotifierProvider<PortalRunFeedback, PortalPowerPhase?>(
++      PortalRunFeedback.new,
++    );
++
++final portalPowerPhaseProvider = Provider.autoDispose<PortalPowerPhase>((ref) {
++  final feedback = ref.watch(portalRunFeedbackProvider);
++  if (feedback != null && feedback != PortalPowerPhase.failed) return feedback;
++  final status = ref.watch(portalStatusProvider);
++  final running = ref.watch(isStartProvider);
++  if (status.failed) return PortalPowerPhase.failed;
++  if (status.busy) {
++    return status.phase == 'Starting'
++        ? PortalPowerPhase.starting
++        : PortalPowerPhase.stopping;
++  }
++  if (feedback == PortalPowerPhase.failed) return PortalPowerPhase.failed;
++  if (running && ref.watch(suspendProvider)) return PortalPowerPhase.suspended;
++  // The desktop mirror may still have the previous clock value until the
++  // next frame. Only Android has a separate owner to acknowledge the run.
++  if (!running) return PortalPowerPhase.off;
++  if (system.isAndroid && (!status.active || status.owner == null)) {
++    return PortalPowerPhase.off;
++  }
++  return PortalPowerPhase.connected;
++});
++
+ /// The portal's own record, as a provider: which core holds the tunnel, right now.
+ ///
+ /// The list has to know that before it shows a core's rows: a group stays in memory after its
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 0cacfa39..5b347d7f 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -59,6 +59,7 @@ final portalHeroProbe = PortalHeroProbe();
+ const heroMaxWidth = 520.0;
+ 
+ const _gap = 12.0;
++const _scrollToggleHeight = 48.0;
+ const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
+ 
+ /// Horizontal inset of the dashboard body. The header is exempt: its corner
+@@ -726,7 +727,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                     _heroSide,
+                     4,
+                     _heroSide,
+-                    _gap + padding.bottom,
++                    // Keep the final server reachable above the floating control.
++                    _gap + padding.bottom + _scrollToggleHeight,
+                   ),
+                   child: servers,
+                 ),
+@@ -762,41 +764,262 @@ class _FloatingPortalToggle extends ConsumerWidget {
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
++    if (!PortalVisualFocusScope.dataVisibleOf(context)) {
++      return const SizedBox.shrink();
++    }
++    final strings = context.appLocalizations;
+     final running = ref.watch(isStartProvider);
+-    final colors = Theme.of(context).colorScheme;
+-    final glass = LiquidGlassScope.of(context);
+-    return FilledButton(
++    final phase = ref.watch(portalPowerPhaseProvider);
++    String? clock;
++    final String status;
++    if (phase == PortalPowerPhase.connected) {
++      // Leave both counters and full precision available to screen readers.
++      final time = getTimeText(ref.watch(runTimeProvider));
++      clock = time.substring(0, time.lastIndexOf(':'));
++      final total = ref.watch(totalTrafficProvider);
++      status =
++          '${strings.inPortal}, $time, '
++          '${strings.download} ${total.down.traffic.show}, '
++          '${strings.upload} ${total.up.traffic.show}';
++    } else {
++      status = switch (phase) {
++        PortalPowerPhase.starting => strings.connecting,
++        PortalPowerPhase.stopping => strings.portalDisconnecting,
++        PortalPowerPhase.failed => strings.portalNotResponding,
++        PortalPowerPhase.suspended => strings.suspended,
++        _ => strings.portalOff,
++      };
++    }
++    return TextButton(
+       key: const ValueKey('portal-scroll-toggle'),
+       onPressed: () => _togglePortal(ref),
+-      style:
+-          FilledButton.styleFrom(
+-            shape: const CircleBorder(),
+-            minimumSize: const Size(56, 56),
+-            padding: EdgeInsets.zero,
+-            backgroundColor: running ? colors.errorContainer : colors.primary,
+-            foregroundColor: running
+-                ? colors.onErrorContainer
+-                : colors.onPrimary,
+-          ).merge(
+-            glass
+-                ? LiquidGlass.buttonStyle(
+-                    (_) => LiquidGlassStyle.tinted(
+-                      colors,
+-                      running ? colors.errorContainer : colors.primary,
+-                    ),
++      style: TextButton.styleFrom(
++        padding: EdgeInsets.zero,
++        shape: AppShape.circle,
++        minimumSize: const Size.square(_scrollToggleHeight),
++        fixedSize: const Size.square(_scrollToggleHeight),
++        visualDensity: VisualDensity.standard,
++        backgroundColor: Colors.transparent,
++      ),
++      child: Semantics(
++        label: running ? strings.closePortal : strings.openPortal,
++        value: status,
++        excludeSemantics: true,
++        child: RepaintBoundary(
++          key: const ValueKey('portal-scroll-symbol'),
++          child: _MiniPortal(phase: phase, clock: clock),
++        ),
++      ),
++    );
++  }
++}
++
++/// The hit target is square, but only the gateway itself has a surface.
++class _MiniPortal extends StatelessWidget {
++  const _MiniPortal({required this.phase, required this.clock});
++
++  final PortalPowerPhase phase;
++  final String? clock;
++  static final glyph = PortalGlyph(const Rect.fromLTWH(5, 3, 38, 42));
++
++  @override
++  Widget build(BuildContext context) {
++    final starting = phase == PortalPowerPhase.starting;
++    final stopping = phase == PortalPowerPhase.stopping;
++    final charge = switch (phase) {
++      PortalPowerPhase.connected => 1.0,
++      PortalPowerPhase.starting => .88,
++      PortalPowerPhase.stopping => .32,
++      _ => 0.0,
++    };
++    Widget frame(double value) =>
++        CustomPaint(painter: _MiniPortalPainter(phase, value));
++    final animate =
++        (starting || stopping) && PortalVisualFocusScope.isActiveOf(context);
++    return SizedBox.square(
++      dimension: _scrollToggleHeight,
++      child: Stack(
++        alignment: Alignment.center,
++        children: [
++          if (LiquidGlassScope.of(context))
++            Positioned.fromRect(
++              rect: glyph.opening,
++              child: LiquidGlass(
++                style: LiquidGlassStyle.regular(Theme.of(context).colorScheme),
++                borderRadius: AppRadius.xs,
++              ),
++            ),
++          Positioned.fill(
++            child: animate
++                ? TweenAnimationBuilder<double>(
++                    key: ValueKey(phase),
++                    tween: Tween(begin: starting ? 0.0 : 1.0, end: charge),
++                    duration: const Duration(milliseconds: 1100),
++                    curve: Curves.easeInOut,
++                    builder: (_, value, _) => frame(value),
+                   )
+-                : const ButtonStyle(),
++                : frame(charge),
+           ),
+-      child: Tooltip(
+-        message: running
+-            ? context.appLocalizations.closePortal
+-            : context.appLocalizations.openPortal,
+-        child: const GlyphIcon(AppGlyphs.power, size: 24),
++          if (clock case final time?)
++            Positioned(
++              left: 3,
++              right: 3,
++              top: 21,
++              height: 18,
++              child: FittedBox(
++                fit: BoxFit.scaleDown,
++                child: Text(
++                  time,
++                  style: AppTextStyle.footnote
++                      .of(context, emphasized: true)
++                      .copyWith(
++                        color: Colors.white,
++                        fontFeatures: const [FontFeature.tabularFigures()],
++                        shadows: const [
++                          Shadow(color: Colors.black, blurRadius: 2),
++                        ],
++                      ),
++                ),
++              ),
++            )
++          else
++            Positioned.fromRect(
++              rect: glyph.opening,
++              child: Center(
++                child: GlyphIcon(
++                  switch (phase) {
++                    PortalPowerPhase.failed => AppGlyphs.warning,
++                    PortalPowerPhase.suspended => AppGlyphs.wifiOff,
++                    _ => AppGlyphs.power,
++                  },
++                  size: 21,
++                  color: starting || phase == PortalPowerPhase.suspended
++                      ? Colors.white
++                      : const Color(0xFFFF687A),
++                ),
++              ),
++            ),
++        ],
+       ),
+     );
+   }
+ }
+ 
++class _MiniPortalPainter extends CustomPainter {
++  const _MiniPortalPainter(this.phase, this.charge);
++  final PortalPowerPhase phase;
++  final double charge;
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    final glyph = _MiniPortal.glyph;
++    final frame = glyph.frame;
++    final door = glyph.opening;
++    final light = switch (phase) {
++      PortalPowerPhase.connected ||
++      PortalPowerPhase.starting => const Color(0xFF66DDFF),
++      PortalPowerPhase.suspended => const Color(0xFFABB1C5),
++      _ => const Color(0xFFFF344E),
++    };
++    final edge = Paint()
++      ..style = PaintingStyle.stroke
++      ..strokeJoin = StrokeJoin.round;
++    canvas.drawPath(
++      frame,
++      edge
++        ..color = const Color(0xC0070B20)
++        ..strokeWidth = 3,
++    );
++    if (charge > 0) {
++      // A tiny stepped halo follows the frame without a backdrop blur.
++      canvas.drawPath(
++        frame,
++        edge
++          ..color = light.withValues(alpha: .18 * charge)
++          ..strokeWidth = 6,
++      );
++      canvas.drawPath(
++        frame,
++        edge
++          ..color = light.withValues(alpha: .5 * charge)
++          ..strokeWidth = 3,
++      );
++    }
++    // The light climbs the uprights and joins across the lintel. Stop at a
++    // partially lit frame until the owner actually confirms the connection.
++    final front = charge * 1.4 - .2;
++    canvas.drawPath(
++      frame,
++      Paint()
++        ..shader = LinearGradient(
++          begin: Alignment.bottomCenter,
++          end: Alignment.topCenter,
++          colors: [Colors.white, light, const Color(0xFF202941)],
++          stops: [
++            (front - .18).clamp(0, 1),
++            front.clamp(0, 1),
++            (front + .18).clamp(0, 1),
++          ],
++        ).createShader(glyph.bounds),
++    );
++    canvas.drawPath(
++      frame,
++      edge
++        ..color = Color.lerp(const Color(0xFF808DAA), Colors.white, charge)!
++        ..strokeWidth = 1,
++    );
++    canvas.drawRect(
++      door,
++      Paint()
++        ..shader = RadialGradient(
++          radius: .85,
++          colors: [const Color(0xE3030614), light.withValues(alpha: .72)],
++          stops: const [.24, 1],
++        ).createShader(door),
++    );
++    final rim = Path()
++      ..moveTo(door.left, door.bottom)
++      ..lineTo(door.left, door.top)
++      ..lineTo(door.right, door.top)
++      ..lineTo(door.right, door.bottom);
++    canvas.drawPath(
++      rim,
++      edge
++        ..color = light.withValues(alpha: .25)
++        ..strokeWidth = 4,
++    );
++    canvas.drawPath(
++      rim,
++      edge
++        ..color = light
++        ..strokeWidth = 1.25,
++    );
++    if (phase == PortalPowerPhase.connected) {
++      // A soft recess keeps light digits readable over the white uprights.
++      const shade = Rect.fromLTWH(2, 19, 44, 23);
++      canvas.drawRect(
++        shade,
++        Paint()
++          ..shader = const LinearGradient(
++            begin: Alignment.topCenter,
++            end: Alignment.bottomCenter,
++            colors: [
++              Colors.transparent,
++              Color(0xFF091128),
++              Color(0xFF091128),
++              Colors.transparent,
++            ],
++            stops: [0, .25, .75, 1],
++          ).createShader(shade),
++      );
++    }
++  }
++
++  @override
++  bool shouldRepaint(_MiniPortalPainter oldDelegate) =>
++      oldDelegate.phase != phase || oldDelegate.charge != charge;
++}
++
+ class _StickyPortalControls extends StatelessWidget {
+   const _StickyPortalControls({
+     required this.network,
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index 4129b025..48c1cfac 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -577,6 +577,46 @@ void main() {
+     });
+   });
+ 
++  test(
++    'power phase tracks the command, not the optimistic desktop clock',
++    () async {
++      markInitialized();
++      final phase = container.listen(portalPowerPhaseProvider, (_, _) {});
++      expect(phase.read(), PortalPowerPhase.off);
++      final opening = action.setRunning(true);
++      expect(container.read(isStartProvider), isTrue);
++      expect(phase.read(), PortalPowerPhase.starting);
++      expect(await opening, isTrue);
++      expect(phase.read(), PortalPowerPhase.connected);
++      final stopping = action.setRunning(false);
++      expect(container.read(isStartProvider), isFalse);
++      expect(phase.read(), PortalPowerPhase.stopping);
++      expect(await stopping, isTrue);
++      expect(phase.read(), PortalPowerPhase.off);
++
++      action.coreRunningError = StateError('rejected');
++      await expectLater(action.setRunning(true), throwsStateError);
++      expect(phase.read(), PortalPowerPhase.failed);
++      action.coreRunningError = null;
++      expect(await action.setRunning(true), isTrue);
++      expect(phase.read(), PortalPowerPhase.connected);
++    },
++  );
++
++  test('power phase ignores old failures after a newer stop', () async {
++    final feedback = container.read(portalRunFeedbackProvider.notifier);
++    final old = Completer<bool>();
++    final starting = feedback.track(true, () => old.future);
++    final stop = Completer<bool>();
++    final stopping = feedback.track(false, () => stop.future);
++    old.complete(false);
++    expect(await starting, isFalse);
++    expect(container.read(portalPowerPhaseProvider), PortalPowerPhase.stopping);
++    stop.complete(true);
++    expect(await stopping, isTrue);
++    expect(container.read(portalPowerPhaseProvider), PortalPowerPhase.off);
++  });
++
+   group('run failures', () {
+     test('a start the core rejects stops reporting a run time', () async {
+       markInitialized();
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 8260da88..5a863237 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -10,6 +10,7 @@ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+ import 'package:fl_clash/core/xray_subscription.dart' show XrayServerConfig;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/providers/ip_quality.dart';
+ import 'package:fl_clash/providers/outbound_ip.dart';
+ import 'package:fl_clash/providers/portal_window_visual.dart';
+@@ -20,7 +21,9 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/focus.dart';
+ import 'package:fl_clash/ui/portal_palette.dart';
+ import 'package:fl_clash/ui/liquid_glass.dart';
++import 'package:fl_clash/ui/loading.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+ import 'package:flutter/services.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/profiles/add.dart';
+@@ -146,6 +149,7 @@ void main() {
+     List<Group> groups = const [],
+     List<XrayServerConfig>? xrayServers,
+     bool running = false,
++    bool suspended = false,
+     String? logoPath,
+     DateTime Function()? clock,
+     Size size = const Size(450, 900),
+@@ -168,7 +172,7 @@ void main() {
+           ),
+         ),
+         setupActionProvider.overrideWith(_RecordingSetupAction.new),
+-        suspendProvider.overrideWithValue(false),
++        suspendProvider.overrideWithValue(suspended),
+         viewSizeProvider.overrideWithBuild((_, _) => size),
+         // The working screen's engine controls (filter strip, mode reasons) read
+         // availability from the selected subscription's document. The tests seed the
+@@ -1997,6 +2001,288 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  Future<Finder> pumpScrollToggle(
++    WidgetTester tester, {
++    bool reducedMotion = false,
++    bool suspended = false,
++    String locale = 'en',
++  }) async {
++    setUp_(
++      profiles: [_profile()],
++      running: true,
++      suspended: suspended,
++      groups: [
++        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++      ],
++    );
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(
++      tester,
++      child: spaceDashboard,
++      locale: locale,
++      reducedMotion: reducedMotion,
++    );
++    heroScroll.jumpTo(650);
++    await tester.pump();
++    return find.byKey(const ValueKey('portal-scroll-toggle'));
++  }
++
++  testWidgets(
++    'scroll toggle is just the gateway symbol with a compact connected clock',
++    (tester) async {
++      final fab = await pumpScrollToggle(tester);
++      container.read(runTimeProvider.notifier).value = 3723000;
++      container.read(totalTrafficProvider.notifier).value = const Traffic(
++        down: 2048,
++        up: 1024,
++      );
++      await tester.pump();
++      Finder inside(String text) =>
++          find.descendant(of: fab, matching: find.text(text));
++      expect(
++        tester
++            .getSemantics(fab)
++            .getSemanticsData()
++            .hasAction(SemanticsAction.tap),
++        isTrue,
++      );
++      expect(tester.getSemantics(fab).label, 'Close portal');
++      expect(
++        tester.getSemantics(fab).value,
++        'In the portal, 01:02:03, Download ${2048.traffic.show}, Upload ${1024.traffic.show}',
++      );
++      expect(tester.getSize(fab), const Size.square(48));
++      final text = find.descendant(of: fab, matching: find.byType(Text));
++      expect(text, findsOneWidget);
++      expect(inside('01:02'), findsOneWidget);
++      expect(
++        find.descendant(of: fab, matching: find.byType(Tooltip)),
++        findsNothing,
++      );
++      container.read(runTimeProvider.notifier).value = 3784000;
++      container.read(totalTrafficProvider.notifier).value = const Traffic(
++        down: 3072,
++        up: 1024,
++      );
++      await tester.pump();
++      expect(inside('01:03'), findsOneWidget);
++      expect(
++        tester.getSemantics(fab).value,
++        contains('Download ${3072.traffic.show}'),
++      );
++      await tester.tap(fab);
++      await tester.pump();
++      expect(tester.getSemantics(fab).label, 'Open portal');
++      expect(tester.getSemantics(fab).value, 'Portal is off');
++      expect(text, findsNothing);
++      expect(
++        find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.power)),
++        findsOneWidget,
++      );
++      expect(tester.getSize(fab), const Size.square(48));
++      heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
++      await tester.pump();
++      expect(
++        tester.getRect(find.widgetWithText(ListTile, 'Node 44')).bottom,
++        lessThanOrEqualTo(tester.getRect(fab).top),
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 500));
++    },
++  );
++
++  testWidgets(
++    'scroll toggle follows the native transition, not the optimistic clock',
++    (tester) async {
++      final fab = await pumpScrollToggle(tester);
++      final spinner = find.descendant(
++        of: fab,
++        matching: find.byType(CommonCircleLoading),
++      );
++      final previous = portalRuntime.status.value;
++      addTearDown(() => portalRuntime.status.value = previous);
++      Future<void> publish(String phase) async {
++        portalRuntime.status.value = PortalRuntimeStatus(
++          generation: 2,
++          phase: phase,
++        );
++        await tester.pump();
++      }
++
++      await publish('Starting');
++      expect(spinner, findsNothing);
++      expect(
++        find.descendant(of: fab, matching: find.byType(Text)),
++        findsNothing,
++      );
++      expect(tester.getSemantics(fab).value, 'Connecting…');
++      expect(
++        find.descendant(
++          of: fab,
++          matching: find.byKey(const ValueKey(PortalPowerPhase.starting)),
++        ),
++        findsOneWidget,
++      );
++      container.read(runTimeProvider.notifier).value = null;
++      await tester.pump();
++      await publish('Stopping');
++      expect(spinner, findsNothing);
++      expect(
++        find.descendant(of: fab, matching: find.byType(Text)),
++        findsNothing,
++      );
++      expect(tester.getSemantics(fab).value, 'Disconnecting…');
++      expect(
++        find.descendant(
++          of: fab,
++          matching: find.byKey(const ValueKey(PortalPowerPhase.stopping)),
++        ),
++        findsOneWidget,
++      );
++      await publish('Failed');
++      expect(spinner, findsNothing);
++      expect(tester.getSemantics(fab).value, 'Portal not responding');
++      expect(tester.getSemantics(fab).label, 'Open portal');
++      expect(
++        find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.warning)),
++        findsOneWidget,
++      );
++      await tester.tap(fab);
++      await tester.pump();
++      expect(container.read(isStartProvider), isTrue);
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 500));
++    },
++  );
++
++  testWidgets('scroll toggle respects reduced motion and hidden data gates', (
++    tester,
++  ) async {
++    final fab = await pumpScrollToggle(
++      tester,
++      locale: 'ru',
++      reducedMotion: true,
++    );
++    final window = container.read(portalWindowVisualProvider.notifier);
++    final previous = portalRuntime.status.value;
++    addTearDown(() => portalRuntime.status.value = previous);
++    portalRuntime.status.value = const PortalRuntimeStatus(
++      generation: 2,
++      phase: 'Starting',
++    );
++    await tester.pump(const Duration(milliseconds: 600));
++    expect(tester.getSemantics(fab).value, 'Подключение…');
++    expect(
++      find.descendant(
++        of: fab,
++        matching: find.byKey(const ValueKey(PortalPowerPhase.starting)),
++      ),
++      findsNothing,
++    );
++    expect(
++      find.descendant(of: fab, matching: find.byType(CommonCircleLoading)),
++      findsNothing,
++    );
++    window.setVisible(false);
++    await tester.pump();
++    await tester.pump();
++    expect(fab, findsNothing);
++    container.read(runTimeProvider.notifier).value = 65000;
++    container.read(totalTrafficProvider.notifier).value = const Traffic(
++      down: 4096,
++    );
++    portalRuntime.status.value = const PortalRuntimeStatus(
++      generation: 2,
++      phase: 'Active',
++      owner: PortalOwner.mihomo,
++    );
++    await tester.pump();
++    expect(fab, findsNothing);
++    window.setVisible(true);
++    await tester.pump();
++    await tester.pump();
++    expect(tester.getSemantics(fab).label, 'Закрыть портал');
++    expect(tester.getSemantics(fab).value, contains('01:05'));
++    expect(
++      tester.getSemantics(fab).value,
++      contains('Загрузка ${4096.traffic.show}'),
++    );
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('scroll toggle does not claim traffic while suspended', (
++    tester,
++  ) async {
++    final fab = await pumpScrollToggle(tester, suspended: true);
++    expect(tester.getSemantics(fab).value, 'Suspended…');
++    expect(
++      find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.wifiOff)),
++      findsOneWidget,
++    );
++    expect(tester.getSemantics(fab).label, 'Close portal');
++    expect(find.descendant(of: fab, matching: find.byType(Text)), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('scroll toggle charges from the feet to a glowing white lintel', (
++    tester,
++  ) async {
++    const tilt = MethodChannel('io.portal.xfc/space_tilt');
++    final messenger = tester.binding.defaultBinaryMessenger;
++    messenger.setMockMethodCallHandler(tilt, (_) async => null);
++    addTearDown(() => messenger.setMockMethodCallHandler(tilt, null));
++    final previous = portalRuntime.status.value;
++    addTearDown(() => portalRuntime.status.value = previous);
++    final fab = await pumpScrollToggle(tester);
++    final symbol = find.byKey(const ValueKey('portal-scroll-symbol'));
++    // Sample the frame, doorway and the *outside* of the frame, not the
++    // foreground glyph (font-dependent) or an unrelated dashboard glow.
++    Future<({int foot, int top, int red, int halo})> sample() async {
++      final boundary = tester.renderObject<RenderRepaintBoundary>(symbol);
++      return (await tester.runAsync(() async {
++        final image = await boundary.toImage(pixelRatio: 2);
++        try {
++          final data = (await image.toByteData())!;
++          int channel(int x, int y, int c) =>
++              data.getUint8(4 * (2 * y * image.width + 2 * x) + c);
++          return (
++            foot: channel(8, 40, 0),
++            top: channel(24, 7, 0),
++            red: channel(24, 11, 0) - channel(24, 11, 2),
++            halo: channel(3, 7, 2),
++          );
++        } finally {
++          image.dispose();
++        }
++      }))!;
++    }
++
++    final on = await sample();
++    expect(on.top, greaterThan(230));
++    await tester.tap(fab);
++    await tester.pump();
++    final off = await sample();
++    expect(off.top, lessThan(70));
++    expect(off.red, greaterThan(100));
++    portalRuntime.status.value = const PortalRuntimeStatus(
++      generation: 2,
++      phase: 'Starting',
++    );
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 550));
++    final charging = await sample();
++    expect(charging.foot, greaterThan(charging.top + 100));
++    await tester.pump(const Duration(milliseconds: 650));
++    expect((await sample()).top, greaterThan(charging.top));
++    expect(on.halo, greaterThan(off.halo + 20));
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
+   testWidgets('scroll toggle uses liquid glass only when enabled', (tester) async {
+     setUp_(profiles: [_profile()], running: true, groups: [
+       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+@@ -2040,32 +2326,38 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 500));
+   });
+ 
+-  testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild', (tester) async {
+-    setUp_(profiles: [_profile()], running: true, xrayServers: [
+-      for (var i = 0; i < 45; i++)
+-        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+-    ]);
+-    container.read(portalProfileSlotsProvider.notifier)
+-        .selectSimple(1, SimplePortalFormat.xray);
+-    container.read(patchClashConfigProvider.notifier)
+-        .update((s) => s.copyWith(mode: Mode.global));
+-    await pump(tester, child: spaceDashboard);
+-    await tester.pump(const Duration(milliseconds: 400));
+-    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+-    await tester.pump(const Duration(milliseconds: 350));
+-    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+-    expect(fab, findsOneWidget);
+-    tester.view.physicalSize = const Size(1280, 800);
+-    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+-    await tester.pump();
+-    expect(fab, findsNothing);
+-    expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
+-        greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
+-    expect(find.byType(PortalModeSwitch), findsOneWidget);
+-    expect(tester.takeException(), isNull);
+-    await tester.pumpWidget(const SizedBox.shrink());
+-    await tester.pump(const Duration(milliseconds: 500));
+-  });
++  for (final introSeen in [true, false]) {
++    testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild (intro seen: $introSeen)', (tester) async {
++      setUp_(profiles: [_profile()], running: true, xrayServers: [
++        for (var i = 0; i < 45; i++)
++          XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
++      ]);
++      // The Simple intro has an independent seen flag and pauses the dashboard.
++      container.read(appSettingProvider.notifier)
++          .update((s) => s.copyWith(portalSimpleIntroSeen: introSeen));
++      container.read(portalProfileSlotsProvider.notifier)
++          .selectSimple(1, SimplePortalFormat.xray);
++      container.read(patchClashConfigProvider.notifier)
++          .update((s) => s.copyWith(mode: Mode.global));
++      await pump(tester, child: spaceDashboard);
++      await tester.pump(const Duration(milliseconds: 400));
++      await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
++      await tester.pump(const Duration(milliseconds: 350));
++      final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
++      expect(PortalOverlayPause.instance.isPaused, !introSeen);
++      expect(fab, introSeen ? findsOneWidget : findsNothing);
++      tester.view.physicalSize = const Size(1280, 800);
++      container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
++      await tester.pump();
++      expect(fab, findsNothing);
++      expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
++          greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
++      expect(find.byType(PortalModeSwitch), findsOneWidget);
++      expect(tester.takeException(), isNull);
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 500));
++    });
++  }
+ 
+   testWidgets('wide simple mode omits the filter strip', (tester) async {
+     setUp_(profiles: [_profile()], size: const Size(1280, 800));
