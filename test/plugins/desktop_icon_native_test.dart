@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../helpers/scratch_temp.dart';
+
 // Exercise the actual runner helpers without building or installing Portal.
 // On Windows run flutter test from a Visual Studio Developer PowerShell.
 void main() {
@@ -47,8 +49,8 @@ FileHandle.standardOutput.write(applicationIcon(CommandLine.arguments[1])!)
   test(
     'Windows extracts EXE and ICO icons with legacy masks and modern alpha',
     () async {
-      final dir = await Directory('build').absolute.createTemp('icons_');
-      addTearDown(() => dir.delete(recursive: true));
+      final dir = scratchTempDir('icons_').absolute;
+      addTearDown(() => trashDir(dir));
       final compile = await Process.run('cl.exe', [
         '/nologo',
         '/std:c++17',

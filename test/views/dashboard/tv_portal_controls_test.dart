@@ -48,7 +48,7 @@ void main() {
   testWidgets('TV arrows traverse filter, wrapped tiles and palette', (tester) async {
     system.setTVForTesting(true);
     addTearDown(() => system.setTVForTesting(false));
-    tester.view.physicalSize = const Size(390, 600);
+    tester.view.physicalSize = const Size(280, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final profile = Profile.normal(url: 'https://example.invalid/tv');

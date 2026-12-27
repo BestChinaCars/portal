@@ -5,6 +5,7 @@ import 'package:fl_clash/ui/context.dart';
 import 'package:fl_clash/ui/dialog.dart';
 import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/liquid_glass.dart';
+import 'package:fl_clash/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Findable by tests and by the parent integration: the dim layer, the
@@ -413,7 +414,7 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
               child: SingleChildScrollView(
                 child: Text(
                   widget.hint,
-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                  style: AppTextStyle.subheadline.of(context).copyWith(height: 1.35),
                 ),
               ),
             ),
@@ -512,14 +513,16 @@ class AutoExclusionDimPainter extends CustomPainter {
       canvas.drawPath(outer, Paint()..color = color);
       return;
     }
-    final inner = Path()
-      ..addRRect(RRect.fromRectAndRadius(hole!, const Radius.circular(18)));
+    final outline = RSuperellipse.fromRectAndRadius(
+      hole!, const Radius.circular(18),
+    );
+    final inner = Path()..addRSuperellipse(outline);
     canvas.drawPath(
       Path.combine(PathOperation.difference, outer, inner),
       Paint()..color = color,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(hole!, const Radius.circular(18)),
+    canvas.drawRSuperellipse(
+      outline,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2

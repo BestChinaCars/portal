@@ -1312,7 +1312,7 @@ double _widestModeLabel(
 ) {
   final style = AppTextStyle.subheadline
       .of(context, emphasized: true)
-      .copyWith(fontSize: size);
+      .apply(fontSizeFactor: size / AppTextStyle.subheadline.size);
   final direction = Directionality.of(context);
   final textScaler = MediaQuery.textScalerOf(context);
   var widest = 0.0;
@@ -1917,12 +1917,9 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
                 return;
               },
               icon: testing
-                  ? SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.primary,
-                      ),
+                  ? CommonCircleLoading(
+                      size: 16,
+                      color: theme.colorScheme.primary,
                     )
                   : GlyphIcon(
                       AppGlyphs.bolt,
@@ -2029,7 +2026,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               'Замер: ${ref.watch(delayRunMessageProvider)}',
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: AppTextStyle.caption2.of(context).copyWith(
                 color: theme.colorScheme.error,
               ),
             ),
@@ -2071,6 +2068,7 @@ class _PortalFilterButton extends ConsumerWidget {
       message: context.appLocalizations.tutorialTitle2,
       triggerMode: TooltipTriggerMode.manual,
       child: InkWell(
+        mouseCursor: clickableCursor,
         customBorder: const CircleBorder(),
         onTap: () {
           HapticFeedback.selectionClick();
@@ -2311,7 +2309,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
         padding: const EdgeInsets.all(16),
         child: Text(
           context.appLocalizations.proxyGroupEmpty,
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: AppTextStyle.subheadline.of(context).copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
@@ -3480,7 +3478,9 @@ Future<XraySweepOutcome> testDelayWithChild(
   void Function(int?)? onMeasurement,
 }) {
   const none = (measured: 0, cancelled: false, failure: '');
-  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value(none);
+  if (read(patchClashConfigProvider).mode != Mode.global) {
+    return Future.value(none);
+  }
   if (servers.isEmpty) {
     commonPrint.log(
       'portal test: the simple portal has no servers to measure '
@@ -4096,7 +4096,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.appLocalizations;
-    final meta = theme.textTheme.bodySmall?.copyWith(
+    final meta = AppTextStyle.footnote.of(context).copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     // While "По умолчанию" stands the thumb rests on the stop nearest the subscription's period,
@@ -4114,7 +4114,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.autoPingPeriod, style: theme.textTheme.titleMedium),
+              Text(l10n.autoPingPeriod, style: AppTextStyle.headline.of(context)),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
@@ -4165,7 +4165,7 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
                       : (_enabled
                             ? _periodLabel(l10n, _interval)
                             : l10n.autoPingOff),
-                  style: theme.textTheme.titleMedium,
+                  style: AppTextStyle.headline.of(context),
                 ),
               ),
               const SizedBox(height: 12),
@@ -4273,7 +4273,7 @@ class _GroupStrip extends ConsumerStatefulWidget {
 }
 
 class _GroupStripState extends ConsumerState<_GroupStrip> {
-  final _controller = ScrollController();
+  final _controller = horizontalScrollController();
   final _viewportKey = GlobalKey();
   final _chipKeys = <String, GlobalKey>{};
   var _canBack = false;
@@ -4393,7 +4393,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
             ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: AppTextStyle.footnote.of(context).copyWith(
               color: theme.colorScheme.error,
             ),
           ),
@@ -4769,7 +4769,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
   }
 
   Widget _serverLabel(String name, ThemeData theme) {
-    final style = theme.textTheme.labelSmall?.copyWith(
+    final style = AppTextStyle.caption2.of(context).copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     return Text(
@@ -5028,8 +5028,16 @@ class _ServerRowState extends ConsumerState<_ServerRow>
         final sweep = widget.selected ? (1 - t) : 0.0;
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 1),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+          decoration: ShapeDecoration(
+            shape: AppShape.all(10).copyWith(
+              side: space
+                  ? BorderSide(
+                      color: scheme.primary.withValues(alpha: .07 + .56 * t),
+                      width: .8,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    )
+                  : BorderSide.none,
+            ),
             color: space
                 ? Color.lerp(
                     scheme.surfaceContainer,
@@ -5037,14 +5045,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                     t,
                   )
                 : scheme.primaryContainer.withValues(alpha: 0.16 + 0.84 * t),
-            border: space
-                ? Border.all(
-                    color: scheme.primary.withValues(alpha: .07 + .56 * t),
-                    width: .8,
-                    strokeAlign: BorderSide.strokeAlignOutside,
-                  )
-                : null,
-            gradient: sweep <= 0
+          ),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: AppShape.all(10),
+              gradient: sweep <= 0
                 ? null
                 : LinearGradient(
                     begin: Alignment(-1 + 2 * t, 0),
@@ -5055,8 +5060,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                       scheme.primary.withValues(alpha: 0),
                     ],
                   ),
+            ),
+            child: Material(type: MaterialType.transparency, child: child),
           ),
-          child: Material(type: MaterialType.transparency, child: child),
         );
       },
       // One tap picks the server; both facts about it are on the row at once, so nothing has
@@ -5116,7 +5122,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                     protocolLabel.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
+                    style: AppTextStyle.caption2.of(context).copyWith(
                       color: space ? color : color.withValues(alpha: 0.75),
                       letterSpacing: .4,
                     ),
@@ -5145,12 +5151,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                       if (value != null && value > 0) {
                         return Text(
                           _delayText(value),
-                          style: theme.textTheme.labelMedium?.copyWith(
+                          style: AppTextStyle.caption1.of(context, emphasized: true).copyWith(
                             color: _delayColor(
                               context,
                               value,
                             ).withValues(alpha: opacity),
-                            fontWeight: FontWeight.w600,
                           ),
                         );
                       }
@@ -5172,12 +5177,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                       if (values.length >= 2) push(values[1], 0.25);
                       if (values.isNotEmpty) push(values[0], 0.5);
                       pieces.add(
-                        SizedBox.square(
-                          dimension: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.6,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                        CommonCircleLoading(
+                          size: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       );
                     } else {
@@ -5189,7 +5191,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                         pieces.add(slot(fallbackDelay, 1));
                       } else {
                         pieces.add(
-                          Text('—', style: theme.textTheme.labelMedium),
+                          Text('—', style: AppTextStyle.caption1.of(context)),
                         );
                       }
                     }
@@ -5235,13 +5237,12 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                               loading: () => '',
                               error: (_, _) => '',
                             );
-                  final base = theme.textTheme.bodyLarge?.copyWith(
+                  final base = AppTextStyle.body.of(context, emphasized: widget.selected).copyWith(
                     color: excluded
                         ? color
                         : widget.selected
                         ? scheme.onPrimaryContainer
                         : null,
-                    fontWeight: widget.selected ? FontWeight.w600 : null,
                   );
                   if (under.isEmpty) {
                     return EmojiText(
@@ -5266,7 +5267,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                         under,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
+                        style: AppTextStyle.caption2.of(context).copyWith(
                           color: excluded
                               ? color
                               : widget.selected
@@ -5455,7 +5456,7 @@ class PortalPlanCard extends ConsumerWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       color: theme.colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: AppShape.md,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Column(
@@ -5471,7 +5472,7 @@ class PortalPlanCard extends ConsumerWidget {
                       ? Builder(
                           builder: (context) {
                             final facts = SubscriptionFacts.of(profile);
-                            final meta = theme.textTheme.labelMedium?.copyWith(
+                            final meta = AppTextStyle.caption1.of(context).copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             );
                             final expiry = facts.expiry == '—'
@@ -5487,9 +5488,8 @@ class PortalPlanCard extends ConsumerWidget {
                                   '$name ${facts.mark}'.trim(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium?.copyWith(
+                                  style: AppTextStyle.caption1.of(context, emphasized: true).copyWith(
                                     color: theme.colorScheme.onSurface,
-                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Wrap(
@@ -5505,7 +5505,7 @@ class PortalPlanCard extends ConsumerWidget {
                         )
                       : Text(
                           name,
-                          style: theme.textTheme.labelMedium?.copyWith(
+                          style: AppTextStyle.caption1.of(context).copyWith(
                             color: theme.colorScheme.onSurface,
                           ),
                         ),
@@ -5540,7 +5540,7 @@ class PortalPlanCard extends ConsumerWidget {
                 announcement,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: AppTextStyle.footnote.of(context).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -5587,13 +5587,15 @@ class _FilterEditorSheet extends ConsumerWidget {
             children: [
               Text(
                 context.appLocalizations.filtersHint,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: AppTextStyle.footnote.of(context).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 8),
               Expanded(
                 child: ReorderableListView(
+                  proxyDecorator: (child, index, animation) =>
+                      commonProxyDecorator(child, index, animation),
                   // Keep only the explicit leading drag handle on desktop.
                   buildDefaultDragHandles: false,
                   // The first row must clear the scaffold's floating header, so the top tile's

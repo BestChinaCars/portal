@@ -13,6 +13,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fl_clash/ui/cursor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaml/yaml.dart';
 
@@ -426,19 +427,20 @@ class _SubscriptionFormatsLightsState
       child: ExcludeSemantics(
         // A tint and a genuine checkbox make each assignment visible.
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: selected
                 ? (verdict == LaunchVerdict.failed
                           ? _failedModeColor
                           : _selectedModeColor)
                       .withValues(alpha: 0.12)
                 : Colors.transparent,
-            borderRadius: AppRadius.md,
+            shape: AppShape.md,
           ),
           child: InkWell(
+            mouseCursor: clickableCursor,
             key: Key('format-select-$keySuffix'),
             onTap: canToggle ? () => onToggle(!selected) : null,
-            borderRadius: AppRadius.md,
+            customBorder: AppShape.md,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(

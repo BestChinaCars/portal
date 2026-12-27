@@ -258,8 +258,8 @@ class _AboutHero extends ConsumerWidget {
             onEasterEgg: onEasterEgg,
             // The mark fills the plate and is cropped by its rounding: no inset, no
             // frame of background colour around it.
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(_logoSize * 0.24),
+            child: ClipRSuperellipse(
+              borderRadius: AppRadius.all(_logoSize * 0.24),
               child: Image.asset(
                 'assets/images/icon.png',
                 width: _logoSize,

@@ -274,3 +274,12 @@ ScrollController sheetScrollController(
   }
   return createController(initialScrollOffset: initialScrollOffset);
 }
+
+/// A controller for a tour opened without its working screen (e.g. a settings
+/// replay). It stays unattached; the working screen replaces it with its own
+/// sheet-aware controller when mounted.
+ScrollController detachedScrollController() => ScrollController();
+
+/// A sideways list should not turn its horizontal drag into a vertical sheet
+/// resize. Unlike vertical content scroll, it keeps an independent position.
+ScrollController horizontalScrollController() => ScrollController();

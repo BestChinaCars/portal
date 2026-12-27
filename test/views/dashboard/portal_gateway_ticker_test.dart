@@ -5,7 +5,6 @@ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
 import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart' as m show Icon, Icons;
 import 'package:flutter/material.dart'
     show MaterialPageRoute, MediaQuery, MediaQueryData, TickerMode;
 import 'package:flutter/widgets.dart';
@@ -115,9 +114,9 @@ void main() {
       textDirection: TextDirection.ltr,
       child: PortalGatewayCore(isStart: false, suspended: false, runTime: null),
     ));
-    final glyph = find.byIcon(m.Icons.power_settings_new);
+    final glyph = find.byGlyph(AppGlyphs.power);
     expect(glyph, findsOneWidget);
-    expect(tester.widget<m.Icon>(glyph).color, const Color(0xFFFF687A));
+    expect(tester.widget<GlyphIcon>(glyph).color, const Color(0xFFFF687A));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

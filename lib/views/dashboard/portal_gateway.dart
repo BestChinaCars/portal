@@ -3,7 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/material.dart' as m show Icon, Icons, ImageFiltered;
+import 'package:material_ui/material_ui.dart' as m show ImageFiltered;
 import 'package:flutter/services.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -246,13 +246,11 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
     if (!widget.isStart) {
       // The requested off state: a red central power glyph inside the dark
       // disc, so it cannot be mistaken for ON.
-      core = doorway
-          ? const GlyphIcon(AppGlyphs.power, size: 38, color: Color(0xFFFF687A))
-          : const m.Icon(
-              m.Icons.power_settings_new,
-              size: 38,
-              color: Color(0xFFFF687A),
-            );
+      core = const GlyphIcon(
+        AppGlyphs.power,
+        size: 38,
+        color: Color(0xFFFF687A),
+      );
     } else if (widget.suspended) {
       // An excluded Wi-Fi network suspends the tunnel: the Wi-Fi off glyph
       // must sit over the portal instead of the route mark.
@@ -282,10 +280,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
           if (widget.topText != null) ...[
             Text(
               widget.topText!,
-              style: AppTextStyle.headline
-                  .of(context, emphasized: true)
-                  .copyWith(
-                    fontWeight: FontWeight.w700,
+              style: AppTextStyle.custom(
+                    context,
+                    size: AppTextStyle.headline.size,
+                    leading: AppTextStyle.headline.leading,
+                    weight: AppTextStyle.title1.emphasizedWeight,
+                  ).copyWith(
                     color: Colors.white.withValues(alpha: 0.96),
                     shadows: shadows,
                   ),
@@ -317,9 +317,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
         // a compact caption so long byte totals stay inside the disc.
         style:
             (widget.topText != null
-                    ? AppTextStyle.headline
-                          .of(context, emphasized: true)
-                          .copyWith(fontWeight: FontWeight.w700)
+                    ? AppTextStyle.custom(
+                          context,
+                          size: AppTextStyle.headline.size,
+                          leading: AppTextStyle.headline.leading,
+                          weight: AppTextStyle.title1.emphasizedWeight,
+                        )
                     : AppTextStyle.title3.of(context))
                 .copyWith(
                   color: Colors.white.withValues(alpha: 0.96),

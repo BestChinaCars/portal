@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/provider_reader.dart';
-import 'package:fl_clash/common/window.dart';
+import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,7 +117,7 @@ class AgentGateway extends ChangeNotifier {
   }
 
   void _bringWindowForward() {
-    unawaited(window?.show().catchError((_) {}) ?? Future<void>.value());
+    unawaited(windowPort?.show().catchError((_) {}) ?? Future<void>.value());
   }
 
   Future<void> _surfacePairing() async {

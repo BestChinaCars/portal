@@ -2275,7 +2275,7 @@ void main() {
       }
 
       await publish('Starting');
-      expect(spinner, findsNothing);
+      expect(spinner, findsOneWidget);
       expect(
         find.descendant(of: fab, matching: find.byType(Text)),
         findsNothing,
@@ -2291,7 +2291,7 @@ void main() {
       container.read(runTimeProvider.notifier).value = null;
       await tester.pump();
       await publish('Stopping');
-      expect(spinner, findsNothing);
+      expect(spinner, findsOneWidget);
       expect(
         find.descendant(of: fab, matching: find.byType(Text)),
         findsNothing,

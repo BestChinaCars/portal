@@ -91,6 +91,7 @@ class HeroDashboard extends ConsumerStatefulWidget {
 class _HeroDashboardState extends ConsumerState<HeroDashboard>
     with PortalVisualGateAware<HeroDashboard> {
   late final OutboundIpProbe _probe;
+  late final ScrollController _scrollController;
 
   /// Header buttons remain independent of the screen-edge wires.
   final _settingsKey = GlobalKey();
@@ -112,11 +113,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   @override
   void initState() {
     super.initState();
+    _scrollController = sheetScrollController(context);
+    heroScroll = _scrollController;
     _probe = ref.read(outboundIpProbeProvider.notifier)..watch(routedOutbound);
     // The lock changes what the list does, so the page has to be built again when the tour opens
     // or closes: a physics argument is read at build time and nowhere else.
     tourScrollLocked.addListener(_onLockChanged);
-    heroScroll.addListener(_onHeroScroll);
+    _scrollController.addListener(_onHeroScroll);
     // The tour runs once, on the first screen a person can act on: a subscription is loaded
     // and there is something to point at. It is drawn after the frame, because it measures
     // the widgets underneath and they have to be laid out first.
@@ -191,7 +194,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   }
 
   void _onHeroScroll() {
-    if (!mounted || !heroScroll.hasClients) return;
+    if (!mounted || !_scrollController.hasClients) return;
     final box = _heroAreaKey.currentContext?.findRenderObject();
     final gate = tutorialKeys[TutorialTarget.start]?.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize ||
@@ -199,7 +202,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       return;
     }
     final bottom = gate.localToGlobal(Offset(0, gate.size.height), ancestor: box).dy;
-    final show = heroScroll.offset >= bottom;
+    final show = _scrollController.offset >= bottom;
     if (_showScrollToggle != show) setState(() => _showScrollToggle = show);
   }
 
@@ -237,7 +240,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   @override
   void dispose() {
     _gatewayFocusNode.dispose();
-    heroScroll.removeListener(_onHeroScroll);
+    _scrollController.removeListener(_onHeroScroll);
+    _scrollController.dispose();
     tourScrollLocked.removeListener(_onLockChanged);
     _probe.unwatch(routedOutbound);
     super.dispose();
@@ -680,7 +684,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                             const ClipRect(child: PortalFilterStrip()),
                           Expanded(
                             child: SingleChildScrollView(
-                              controller: heroScroll,
+                              controller: _scrollController,
                               physics: physics,
                               child: servers,
                             ),
@@ -743,7 +747,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
           return Padding(
             padding: EdgeInsets.only(top: inset),
             child: CustomScrollView(
-              controller: heroScroll,
+              controller: _scrollController,
               physics: physics,
               slivers: [
                 SliverToBoxAdapter(
@@ -1049,14 +1053,10 @@ class _MiniPortal extends StatelessWidget {
               ),
             if (transition)
               Positioned.fill(
-                child: TweenAnimationBuilder<double>(
+                child: CommonCircleLoading(
                   key: ValueKey(phase),
-                  tween: Tween(begin: phase == PortalPowerPhase.starting ? 0 : 1,
-                      end: phase == PortalPowerPhase.starting ? .92 : .08),
-                  duration: const Duration(milliseconds: 1100),
-                  builder: (_, value, _) => CircularProgressIndicator(
-                    value: value, strokeWidth: 2, color: accent,
-                  ),
+                  size: _scrollToggleHeight,
+                  color: accent,
                 ),
               ),
             Column(
@@ -1159,7 +1159,7 @@ class _GetSubscriptionLink extends StatelessWidget {
         ),
         child: Text(
           context.appLocalizations.getSubscriptionHere,
-          style: theme.textTheme.bodySmall?.copyWith(
+          style: AppTextStyle.footnote.of(context).copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             decoration: TextDecoration.underline,
             decorationColor: theme.colorScheme.onSurfaceVariant,
@@ -1178,8 +1178,10 @@ final ValueNotifier<int?> portalClosedAtMs = ValueNotifier<int?>(null);
 /// moment the engine reports a tunnel — the picture leads, the task follows.
 final ValueNotifier<int?> portalOpenedAtMs = ValueNotifier<int?>(null);
 
-/// The working screen's own scroll, so the tour can show the owner what is further down.
-final heroScroll = ScrollController();
+/// The active working screen's scroll, also used to reveal controls during the tour.
+/// Until that screen mounts (a tour can be opened from Settings), this has no
+/// clients. The screen replaces it with a sheet-aware, route-local controller.
+ScrollController heroScroll = detachedScrollController();
 
 void _togglePortal(WidgetRef ref, {bool held = false}) {
   final running = ref.read(isStartProvider);
@@ -1314,9 +1316,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     final space = PortalSpaceScope.of(context);
     final shape = !space
         ? const CircleBorder()
-        : const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(3)),
-          );
+        : AppShape.all(3);
     final gateway = PortalGatewayCore(
       size: widget.gateWidth,
       spaceHeight: space ? _gatewaySide : null,
@@ -1347,6 +1347,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
+              mouseCursor: clickableCursor,
               focusNode: widget.focusNode,
               customBorder: shape,
               onTap: () => _togglePortal(ref),

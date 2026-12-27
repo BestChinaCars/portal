@@ -4,16 +4,6 @@ import 'package:test/test.dart';
 
 final _ink = RegExp(r'\b(?:InkWell|InkResponse)\(');
 
-/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
-/// are postponed until after the functional release. Exact frozen `path:line`
-/// violations only; any NEW cursorless InkWell not listed here still fails.
-const _deferred = <String>{
-  'lib/views/access.dart:696',
-  'lib/views/dashboard/hero.dart:571',
-  'lib/views/dashboard/portal_controls.dart:3235',
-  'lib/views/profiles/subscription_lights.dart:354',
-};
-
 /// The arguments of the call opening at [start], up to its closing paren.
 String _arguments(String source, int start) {
   var depth = 1;
@@ -47,16 +37,13 @@ void main() {
         }
       }
     }
-    final remaining = offenders
-        .where((offender) => !_deferred.contains(offender))
-        .toList();
     expect(
-      remaining,
+      offenders,
       isEmpty,
       reason:
           'InkWell has no theme slot for its cursor, so each one passes '
           'clickableCursor from lib/ui/cursor.dart (or a cursor of its own):\n'
-          '${remaining.join('\n')}',
+          '${offenders.join('\n')}',
     );
   });
 

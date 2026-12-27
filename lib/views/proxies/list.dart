@@ -921,8 +921,8 @@ class _GroupActions extends ConsumerWidget {
               TutorialBus.fire(TutorialEvent.filterToggled);
               ref.read(portalBypassProvider.notifier).toggle(ref, group);
             },
-            icon: Icon(
-              Icons.power_settings_new,
+            icon: GlyphIcon(
+              AppGlyphs.power,
               size: TonalButtonSize.compact.icon,
               // Green while the filter runs, red when it is out of the portal (DIRECT): the
               // power icon tells the owner whether this filter is live, the opposite of a
