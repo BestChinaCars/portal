@@ -37,6 +37,13 @@ import '../helpers/test_profiles.dart';
 const _ip = '203.0.113.9';
 
 class _RecordingSetupAction extends SetupAction {
+  int profileApplies = 0;
+
+  @override
+  void applyProfileDebounce({bool silence = false, bool force = false}) {
+    profileApplies++;
+  }
+
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) {
     ref.read(runTimeProvider.notifier).value = running ? 1 : null;
@@ -93,11 +100,8 @@ Profile _profile() => const Profile(
   autoUpdateDuration: Duration.zero,
 );
 
-NavigationItem _navItem(
-  PageLabel label,
-  Glyph glyph,
-  WidgetBuilder builder,
-) => NavigationItem(glyph: glyph, label: label, builder: builder);
+NavigationItem _navItem(PageLabel label, Glyph glyph, WidgetBuilder builder) =>
+    NavigationItem(glyph: glyph, label: label, builder: builder);
 
 /// The window's root route shape: HomeBackScopeContainer around the pages a
 /// sidebar destination switches between, with Access keyed like the real one.
@@ -113,9 +117,7 @@ class _RealShell extends ConsumerWidget {
         children: [
           Offstage(
             offstage: page != PageLabel.dashboard,
-            child: const Scaffold(
-              body: SafeArea(child: HeroDashboard()),
-            ),
+            child: const Scaffold(body: SafeArea(child: HeroDashboard())),
           ),
           Offstage(
             offstage: page != PageLabel.tools,
@@ -196,13 +198,16 @@ ProviderContainer _container({PageLabel page = PageLabel.tools}) {
   container.listen(groupsProvider, (_, _) {});
   container.read(groupsProvider.notifier).value = indexGroupMembers([]);
   container.read(packagesProvider.notifier).value = _packages;
-  container.read(appSettingProvider.notifier).update(
-    (s) => s.copyWith(
-      portalPingRulesEnabled: false,
-      portalPingXrayEnabled: false,
-      tutorialSeen: true,
-    ),
-  );
+  container
+      .read(appSettingProvider.notifier)
+      .update(
+        (s) => s.copyWith(
+          portalPingRulesEnabled: false,
+          portalPingXrayEnabled: false,
+          tutorialSeen: true,
+          portalSimpleIntroSeen: true,
+        ),
+      );
   container.read(currentPageLabelProvider.notifier).toPage(page);
   return container;
 }
@@ -243,9 +248,10 @@ void main() {
 
   Future<void> pumpShell(
     WidgetTester tester,
-    ProviderContainer container,
-  ) async {
-    system.setAndroidForTesting(true);
+    ProviderContainer container, {
+    bool isAndroid = true,
+  }) async {
+    system.setAndroidForTesting(isAndroid);
     tester.view.physicalSize = const Size(450, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -254,10 +260,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(
-          locale: Locale('en'),
-          child: _RealShell(),
-        ),
+        child: const TestApp(locale: Locale('en'), child: _RealShell()),
       ),
     );
     await tester.pump();
@@ -272,9 +275,9 @@ void main() {
   }
 
   void seedSaved(AccessControlProps props) {
-    container.read(vpnSettingProvider.notifier).update(
-      (state) => state.copyWith(accessControlProps: props),
-    );
+    container
+        .read(vpnSettingProvider.notifier)
+        .update((state) => state.copyWith(accessControlProps: props));
   }
 
   testWidgets(
@@ -283,7 +286,10 @@ void main() {
       container = _container(page: PageLabel.tools);
       addTearDown(container.dispose);
       seedSaved(
-        const AccessControlProps(enable: true, rejectList: ['com.example.browser']),
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.browser'],
+        ),
       );
       final l = await AppLocalizations.load(const Locale('en'));
       await pumpShell(tester, container);
@@ -295,21 +301,33 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(container.read(currentPageLabelProvider), PageLabel.access,
-          reason: 'Settings must use the root/sidebar access destination');
+      expect(
+        container.read(currentPageLabelProvider),
+        PageLabel.access,
+        reason: 'Settings must use the root/sidebar access destination',
+      );
       expect(find.byType(AccessView), findsOneWidget);
       expect(find.text('Browser'), findsOneWidget);
       final accessContext = tester.element(find.byType(AccessView));
-      expect(Navigator.of(accessContext).canPop(), isFalse,
-          reason: 'Access must not be a pushed route on top of Settings');
+      expect(
+        Navigator.of(accessContext).canPop(),
+        isFalse,
+        reason: 'Access must not be a pushed route on top of Settings',
+      );
 
       await back(tester);
 
-      expect(container.read(currentPageLabelProvider), PageLabel.dashboard,
-          reason: 'Back from root Access returns to the dashboard');
+      expect(
+        container.read(currentPageLabelProvider),
+        PageLabel.dashboard,
+        reason: 'Back from root Access returns to the dashboard',
+      );
       expect(find.byType(AccessView), findsNothing);
-      expect(find.byType(HeroDashboard), findsOneWidget,
-          reason: 'the dashboard root must be shown, not a blank root');
+      expect(
+        find.byType(HeroDashboard),
+        findsOneWidget,
+        reason: 'the dashboard root must be shown, not a blank root',
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -341,18 +359,120 @@ void main() {
   );
 
   testWidgets(
+    'Network/rule Access Save applies the selected profile without changing Simple assignment',
+    (tester) async {
+      container = _container(page: PageLabel.access);
+      addTearDown(container.dispose);
+      seedSaved(const AccessControlProps(enable: true));
+      container.read(portalProfileSlotsProvider.notifier).selectNetwork(1);
+      container
+          .read(portalProfileSlotsProvider.notifier)
+          .selectSimple(2, SimplePortalFormat.xray);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      final slots = container.read(portalProfileSlotsProvider);
+      final l = await AppLocalizations.load(const Locale('en'));
+      await pumpShell(tester, container, isAndroid: false);
+      final setup =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      final appliesBeforeSave = setup.profileApplies;
+
+      await tester.tap(find.text('Browser'));
+      await tester.pump();
+      expect(
+        setup.profileApplies,
+        appliesBeforeSave,
+        reason: 'an unsaved draft must not reach the core',
+      );
+      await tester.tap(find.byTooltip(l.save));
+      await tester.pump();
+
+      expect(container.read(vpnSettingProvider).accessControlProps.rejectList, [
+        'com.example.browser',
+      ]);
+      expect(
+        setup.profileApplies,
+        appliesBeforeSave + 1,
+        reason: 'a Network/rule save must schedule the live profile apply',
+      );
+      expect(container.read(currentProfileIdProvider), 1);
+      expect(
+        container.read(portalProfileSlotsProvider),
+        slots,
+        reason: 'app access is shared; it must not swap mode assignments',
+      );
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Simple Access Save persists the shared list without scheduling a Network profile',
+    (tester) async {
+      container = _container(page: PageLabel.access);
+      addTearDown(container.dispose);
+      seedSaved(const AccessControlProps(enable: true));
+      container.read(portalProfileSlotsProvider.notifier).selectNetwork(1);
+      container
+          .read(portalProfileSlotsProvider.notifier)
+          .selectSimple(2, SimplePortalFormat.xray);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      final slots = container.read(portalProfileSlotsProvider);
+      final l = await AppLocalizations.load(const Locale('en'));
+      await pumpShell(tester, container, isAndroid: false);
+      final setup =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      final appliesBeforeSave = setup.profileApplies;
+
+      await tester.tap(find.text('Browser'));
+      await tester.pump();
+      await tester.tap(find.byTooltip(l.save));
+      await tester.pump();
+
+      expect(container.read(vpnSettingProvider).accessControlProps.rejectList, [
+        'com.example.browser',
+      ]);
+      expect(
+        setup.profileApplies,
+        appliesBeforeSave,
+        reason: 'Simple bridge changes have their own live-apply path',
+      );
+      expect(container.read(portalProfileSlotsProvider), slots);
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'Back with unsaved Access changes keeps Access and its prompt visible until answered',
     (tester) async {
       container = _container(page: PageLabel.access);
       addTearDown(container.dispose);
       seedSaved(
-        const AccessControlProps(enable: true, rejectList: ['com.example.browser']),
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.browser'],
+        ),
       );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
       final l = await AppLocalizations.load(const Locale('en'));
-      await pumpShell(tester, container);
+      await pumpShell(tester, container, isAndroid: false);
+      final setup =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      final appliesBeforeEdit = setup.profileApplies;
 
       await tester.tap(find.text('Chat'));
       await tester.pump();
+      expect(
+        setup.profileApplies,
+        appliesBeforeEdit,
+        reason: 'unsaved changes must not schedule an apply',
+      );
       expect(
         container.read(accessControlStateProvider).rejectList,
         contains('com.example.chat'),
@@ -360,8 +480,11 @@ void main() {
 
       await back(tester);
       expect(find.text(l.saveChanges), findsOneWidget);
-      expect(container.read(currentPageLabelProvider), PageLabel.access,
-          reason: 'the prompt must keep Access on screen until answered');
+      expect(
+        container.read(currentPageLabelProvider),
+        PageLabel.access,
+        reason: 'the prompt must keep Access on screen until answered',
+      );
       expect(find.byType(AccessView), findsOneWidget);
       expect(find.byType(HeroDashboard), findsNothing);
 
@@ -371,10 +494,9 @@ void main() {
       expect(find.text(l.saveChanges), findsNothing);
       expect(container.read(currentPageLabelProvider), PageLabel.access);
       expect(find.byType(AccessView), findsOneWidget);
-      expect(
-        container.read(vpnSettingProvider).accessControlProps.rejectList,
-        ['com.example.browser'],
-      );
+      expect(container.read(vpnSettingProvider).accessControlProps.rejectList, [
+        'com.example.browser',
+      ]);
 
       // Answering Cancel leaves without applying the draft and returns to the
       // dashboard.
@@ -386,9 +508,13 @@ void main() {
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
       expect(find.byType(AccessView), findsNothing);
       expect(find.byType(HeroDashboard), findsOneWidget);
+      expect(container.read(vpnSettingProvider).accessControlProps.rejectList, [
+        'com.example.browser',
+      ]);
       expect(
-        container.read(vpnSettingProvider).accessControlProps.rejectList,
-        ['com.example.browser'],
+        setup.profileApplies,
+        appliesBeforeEdit,
+        reason: 'discard must neither persist nor apply the draft',
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -401,10 +527,19 @@ void main() {
       container = _container(page: PageLabel.access);
       addTearDown(container.dispose);
       seedSaved(
-        const AccessControlProps(enable: true, rejectList: ['com.example.browser']),
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.browser'],
+        ),
       );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
       final l = await AppLocalizations.load(const Locale('en'));
-      await pumpShell(tester, container);
+      await pumpShell(tester, container, isAndroid: false);
+      final setup =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      final appliesBeforeEdit = setup.profileApplies;
 
       await tester.tap(find.text('Chat'));
       await tester.pump();
@@ -421,6 +556,11 @@ void main() {
         container.read(vpnSettingProvider).accessControlProps.rejectList,
         containsAll(['com.example.browser', 'com.example.chat']),
       );
+      expect(
+        setup.profileApplies,
+        appliesBeforeEdit + 1,
+        reason: 'Back/Confirm must use the same live apply as the Save button',
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -433,7 +573,10 @@ void main() {
       addTearDown(container.dispose);
       // Saved state matches the draft (hasChanges == false) after an earlier Save.
       seedSaved(
-        const AccessControlProps(enable: true, rejectList: ['com.example.browser']),
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.browser'],
+        ),
       );
       await AppLocalizations.load(const Locale('en'));
       system.setAndroidForTesting(true);
@@ -470,10 +613,16 @@ void main() {
 
       await back(tester);
 
-      expect(find.byType(AccessView), findsNothing,
-          reason: 'Back must close the pushed Access page');
-      expect(container.read(currentPageLabelProvider), PageLabel.tools,
-          reason: 'a pushed page must not switch the root destination');
+      expect(
+        find.byType(AccessView),
+        findsNothing,
+        reason: 'Back must close the pushed Access page',
+      );
+      expect(
+        container.read(currentPageLabelProvider),
+        PageLabel.tools,
+        reason: 'a pushed page must not switch the root destination',
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     },

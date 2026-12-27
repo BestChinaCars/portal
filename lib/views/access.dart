@@ -216,6 +216,15 @@ class _AccessViewState extends ConsumerState<AccessView>
             accessControlProps: _getRealAccessControlProps(accessControl),
           ),
         );
+    // Network's desktop PROCESS rules live in the applied profile, unlike the
+    // Simple portal's bridge rules (which already reapply on settings changes).
+    if (system.isDesktop &&
+        !system.isAndroid &&
+        ref.read(patchClashConfigProvider).mode == Mode.rule) {
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(silence: true);
+    }
   }
 
   Future<void> _exportToClipboard() async {
