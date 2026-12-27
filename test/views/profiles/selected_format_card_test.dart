@@ -163,14 +163,11 @@ void main() {
         find.descendant(of: button, matching: find.byGlyph(glyph)),
         findsOneWidget,
       );
+      final action = tester.widget<IconButton>(button);
+      expect(action.tooltip, label);
       expect(
         find.descendant(of: button, matching: find.text(label)),
-        findsOneWidget,
-      );
-      final action = tester.widget<TextButton>(button);
-      expect(
-        action.style!.textStyle!.resolve({})!.fontSize,
-        AppTextStyle.subheadline.size,
+        findsNothing,
       );
       final rect = tester.getRect(button);
       expect(rect.top, greaterThanOrEqualTo(bottom));
