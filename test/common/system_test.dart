@@ -464,6 +464,43 @@ void main() {
     });
   });
 
+  group('Windows Helper restart after a clean exit', () {
+    test(
+      'starts the installed service without elevation and waits for readiness',
+      () async {
+        var probed = false;
+        final started = await startRegisteredHelperService(
+          'PortalHelperService',
+          run: processes.run,
+          waitForReady: () async {
+            probed = true;
+            return true;
+          },
+        );
+        expect(started, isTrue);
+        expect(probed, isTrue);
+        expect(processes.argumentsFor('sc.exe'), [
+          'start',
+          'PortalHelperService',
+        ]);
+      },
+    );
+
+    test('does not wait on a missing or unauthorized service', () async {
+      processes.stub(
+        'sc.exe start',
+        '[SC] OpenService FAILED 1060',
+        exitCode: 1060,
+      );
+      final started = await startRegisteredHelperService(
+        'PortalHelperService',
+        run: processes.run,
+        waitForReady: () async => throw StateError('should not poll'),
+      );
+      expect(started, isFalse);
+    });
+  });
+
   group('Helper registration', () {
     test('reinstalls a stale Helper after an application update', () async {
       var installs = 0;

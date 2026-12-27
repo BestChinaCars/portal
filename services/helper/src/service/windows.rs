@@ -1,9 +1,12 @@
-use crate::service::owner::{owner_sid_arguments, service_command, ServiceCommand};
+use crate::service::owner::{
+    owner_sid_arguments, service_command, service_start_descriptor, ServiceCommand,
+};
 use crate::service::peer::{process_sid, serve_until};
 
 use anyhow::{bail, Context, Result};
 use once_cell::sync::OnceCell;
 use std::ffi::{OsStr, OsString};
+use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -62,6 +65,7 @@ fn run_windows_service() -> Result<()> {
         .cloned()
         .context("the helper service has no owner")?;
     let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+    let request_shutdown_tx = shutdown_tx.clone();
     let status_handle = service_control_handler::register(
         super::identity::helper_name(),
         move |event| -> ServiceControlHandlerResult {
@@ -105,6 +109,7 @@ fn run_windows_service() -> Result<()> {
     let running_status_handle = status_handle;
     let service_result = runtime.block_on(serve_until(
         owner_sid,
+        request_shutdown_tx,
         async move {
             if !*shutdown_rx.borrow() {
                 let _ = shutdown_rx.changed().await;
@@ -158,7 +163,7 @@ fn install_service(owner_pid: u32) -> Result<()> {
         name: OsString::from(super::identity::helper_name()),
         display_name: OsString::from(super::identity::helper_name()),
         service_type: SERVICE_TYPE,
-        start_type: ServiceStartType::AutoStart,
+        start_type: ServiceStartType::OnDemand,
         error_control: ServiceErrorControl::Normal,
         executable_path,
         launch_arguments: owner_sid_arguments(&owner_sid),
@@ -175,12 +180,44 @@ fn install_service(owner_pid: u32) -> Result<()> {
     service
         .update_failure_actions(crash_recovery())
         .context("configure helper service recovery")?;
+    grant_owner_start(super::identity::helper_name(), &owner_sid)?;
     if let Err(error) = service.start::<&OsStr>(&[]) {
         if !has_error_code(&error, ERROR_SERVICE_ALREADY_RUNNING) {
             return Err(error).context("start helper service");
         }
     }
     wait_for_running(&service)
+}
+
+fn grant_owner_start(name: &str, owner_sid: &str) -> Result<()> {
+    let query = Command::new("sc.exe")
+        .args(["sdshow", name])
+        .output()
+        .context("read helper service permissions")?;
+    if !query.status.success() {
+        bail!(
+            "sc sdshow failed: {}",
+            String::from_utf8_lossy(&query.stderr)
+        );
+    }
+    let output = String::from_utf8_lossy(&query.stdout);
+    let current = output
+        .lines()
+        .map(str::trim)
+        .find(|line| line.starts_with("D:"))
+        .context("sc sdshow returned no service DACL")?;
+    let descriptor = service_start_descriptor(current, owner_sid)?;
+    let update = Command::new("sc.exe")
+        .args(["sdset", name, &descriptor])
+        .output()
+        .context("grant helper owner permission to start the service")?;
+    if !update.status.success() {
+        bail!(
+            "sc sdset failed: {}",
+            String::from_utf8_lossy(&update.stderr)
+        );
+    }
+    Ok(())
 }
 
 /// The SCM side of the Linux unit's `Restart=on-failure`; a clean stop stays stopped.

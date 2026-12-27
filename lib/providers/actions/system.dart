@@ -30,6 +30,7 @@ class SystemAction extends _$SystemAction {
       watchdogDuration: exitWatchdogDuration,
       closeWindow: closeWindow,
       closeCore: closeCore,
+      stopHelperService: stopHelperService,
       exitApplication: exitApplication,
     );
     return coordinator.exit(cleanup: () => cleanupExitResources(needSave));
@@ -114,6 +115,19 @@ class SystemAction extends _$SystemAction {
       if (system.isDesktop) await DesktopXrayChild.stop();
     }
     commonPrint.log('exit');
+  }
+
+  @protected
+  Future<void> stopHelperService() async {
+    if (!system.isWindows || windows?.serviceRegistered != true) return;
+    try {
+      await helperClient.shutdownService();
+    } catch (error) {
+      commonPrint.log(
+        'Helper shutdown failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   @protected

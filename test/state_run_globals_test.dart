@@ -59,6 +59,52 @@ void main() {
     });
   });
 
+  test('Windows starts the Helper before the Core on every launch', () async {
+    final calls = <String>[];
+    await startCoreWithWindowsHelper(
+      isWindows: true,
+      ensureHelper: () async {
+        calls.add('helper');
+      },
+      startCore: () async {
+        calls.add('core');
+      },
+    );
+    expect(calls, ['helper', 'core']);
+  });
+
+  test('portable Windows without a registered service starts Core directly', () async {
+    final calls = <String>[];
+    await startCoreWithWindowsHelper(
+      isWindows: true,
+      hasInstalledService: false,
+      ensureHelper: () async {
+        calls.add('helper');
+      },
+      startCore: () async {
+        calls.add('core');
+      },
+    );
+    expect(calls, ['core']);
+  });
+
+  test(
+    'other platforms start the Core without touching Windows services',
+    () async {
+      final calls = <String>[];
+      await startCoreWithWindowsHelper(
+        isWindows: false,
+        ensureHelper: () async {
+          calls.add('helper');
+        },
+        startCore: () async {
+          calls.add('core');
+        },
+      );
+      expect(calls, ['core']);
+    },
+  );
+
   group('attach', () {
     test('an already attached app never re-runs startup', () async {
       globalState.isAttach = true;

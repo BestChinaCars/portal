@@ -11,6 +11,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:win32_registry/win32_registry.dart';
 
 typedef ProcessRunner =
     Future<ProcessResult> Function(String executable, List<String> arguments);
@@ -420,7 +421,29 @@ class Windows {
   static String installArguments(int ownerPid) =>
       'install --owner-pid $ownerPid';
 
-  Future<AuthorizeCode> registerService() {
+  /// A portable ZIP has no SCM service. Do not request elevation just because
+  /// its bundled Helper executable exists beside the app.
+  bool get serviceRegistered {
+    try {
+      LOCAL_MACHINE
+          .open('SYSTEM\\CurrentControlSet\\Services\\$appHelperService')
+          .close();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<AuthorizeCode> registerService() async {
+    if (await helperClient.readiness(logFailure: false) ==
+        HelperReadiness.notReady) {
+      final restarted = await startRegisteredHelperService(
+        appHelperService,
+        run: system.runProcess,
+        waitForReady: _waitForHelperService,
+      );
+      if (restarted) return AuthorizeCode.none;
+    }
     return registerHelperService(
       () async =>
           runas(appPath.helperPath, installArguments(pid), showWindow: false),
@@ -504,6 +527,34 @@ Future<bool> _waitForHelperService({
     final delay = timeout - stopwatch.elapsed;
     if (delay <= Duration.zero) return false;
     await Future.delayed(delay < interval ? delay : interval);
+  }
+}
+
+/// A demand-start Helper can be started by the registered account after the
+/// previous full exit. The install grants SERVICE_START/QUERY_STATUS to that SID.
+@visibleForTesting
+Future<bool> startRegisteredHelperService(
+  String name, {
+  required Future<ProcessResult> Function(String, List<String>) run,
+  required Future<bool> Function() waitForReady,
+}) async {
+  try {
+    final result = await run('sc.exe', [
+      'start',
+      name,
+    ]).timeout(const Duration(seconds: 5));
+    if (result.exitCode != 0 &&
+        !result.stdout.toString().contains('1056') &&
+        !result.stderr.toString().contains('1056')) {
+      return false;
+    }
+    return await waitForReady();
+  } catch (error) {
+    commonPrint.log(
+      'Could not start registered Helper: ${compactError(error)}',
+      logLevel: LogLevel.warning,
+    );
+    return false;
   }
 }
 

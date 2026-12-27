@@ -669,6 +669,25 @@ hooks:
         expect(stable, contains(r"{userappdata}\io.portal\xfc')"));
       });
 
+      test('keeps the Helper demand-start after installer upgrades', () {
+        expect(
+          template,
+          contains(
+            "if InstallSucceeded then\n    RunHidden('sc.exe', 'config \"' + HelperService + '\" start= demand')",
+          ),
+        );
+      });
+
+      test('does not relaunch the Helper after setup unless the app starts', () {
+        expect(template, contains("if not InstallSucceeded then\n    RunHidden('sc.exe', 'start \"' + HelperService + '\"');"));
+        expect(template, matches(RegExp(r'InstallSucceeded := True;\s+ReleaseHelper;')));
+      });
+
+      test('restores the original startup mode if setup aborts', () {
+        expect(template, contains("RegQueryDWordValue(HKEY_LOCAL_MACHINE,\n      'SYSTEM\\CurrentControlSet\\Services\\' + HelperService, 'Start', HelperStartMode)"));
+        expect(template, contains('else if HelperStartMode = 2 then'));
+      });
+
       test('stops only the Core started from its own install', () {
         expect(template, isNot(contains("KillProcess('FlClashCore.exe')")));
         expect(template, matches(RegExp(r'KillCore;\s+Sleep\(1000\);')));

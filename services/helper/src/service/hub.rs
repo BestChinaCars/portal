@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use std::{io, thread};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use warp::http::StatusCode;
 use warp::{Filter, Rejection, Reply};
 #[cfg(windows)]
@@ -805,7 +805,16 @@ struct ForbiddenClient;
 
 impl warp::reject::Reject for ForbiddenClient {}
 
+#[cfg(any(test, not(all(target_os = "windows", feature = "windows-service"))))]
 pub(super) fn routes() -> impl Filter<Extract = (impl Reply,), Error = Infallible> + Clone {
+    routes_with_shutdown(None)
+}
+
+/// The SCM service passes a shutdown signal; the portable Helper and Linux
+/// never expose an active service-stop endpoint.
+pub(super) fn routes_with_shutdown(
+    shutdown: Option<watch::Sender<bool>>,
+) -> impl Filter<Extract = (impl Reply,), Error = Infallible> + Clone {
     let native_client = warp::header::optional::<String>("origin")
         .and(warp::header::optional::<String>("host"))
         .and_then(|origin: Option<String>, host: Option<String>| async move {
@@ -850,8 +859,28 @@ pub(super) fn routes() -> impl Filter<Extract = (impl Reply,), Error = Infallibl
         .and(warp::get())
         .map(get_logs);
 
+    let api_shutdown = warp::path("shutdown")
+        .and(warp::path::end())
+        .and(warp::post())
+        .and_then(move || {
+            let shutdown = shutdown.clone();
+            async move {
+                let Some(shutdown) = shutdown else {
+                    return Err(warp::reject::not_found());
+                };
+                let _ = shutdown.send(true);
+                Ok::<_, Rejection>(warp::reply::json(&serde_json::json!({"stopping": true})))
+            }
+        });
+
     native_client
-        .and(api_ping.or(api_start).or(api_stop).or(api_logs))
+        .and(
+            api_ping
+                .or(api_start)
+                .or(api_stop)
+                .or(api_logs)
+                .or(api_shutdown),
+        )
         .recover(handle_rejection)
 }
 
@@ -1040,6 +1069,39 @@ mod tests {
             stop_decision(Some(other), requested),
             StopDecision::SessionMismatch
         );
+    }
+
+    #[tokio::test]
+    async fn shutdown_endpoint_signals_the_service_only_when_enabled() {
+        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let response = warp::test::request()
+            .method("POST")
+            .path("/shutdown")
+            .reply(&routes_with_shutdown(Some(shutdown_tx)))
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(&response.body()[..], br#"{"stopping":true}"#);
+        assert!(*shutdown_rx.borrow());
+
+        let disabled = warp::test::request()
+            .method("POST")
+            .path("/shutdown")
+            .reply(&routes())
+            .await;
+        assert_eq!(disabled.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn shutdown_endpoint_rejects_browser_origins() {
+        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let response = warp::test::request()
+            .method("POST")
+            .path("/shutdown")
+            .header("origin", "https://example.com")
+            .reply(&routes_with_shutdown(Some(shutdown_tx)))
+            .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(!*shutdown_rx.borrow());
     }
 
     #[tokio::test]
