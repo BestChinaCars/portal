@@ -47,7 +47,7 @@ import 'dart:convert';
 import 'widgets/auto_exclusion_tutorial.dart';
 import 'widgets/auto_fastest_button.dart';
 import 'widgets/simple_mode_intro.dart';
-import 'hero.dart' show tourScrollLocked;
+import 'hero.dart' show tourScrollLocked, portalClosedAtMs, portalOpenedAtMs;
 import 'portal_stage.dart';
 import 'portal_visual_focus.dart';
 
@@ -1374,6 +1374,9 @@ double _widestModeLabel(
 /// the intro over the dashboard — the one place its targets live.
 final simpleIntroRequests = ValueNotifier<int>(0);
 
+/// Target segment currently waiting for the old core to stop and the new one to start.
+final portalModeSwitchTarget = ValueNotifier<Mode?>(null);
+
 /// Mode control with the two list controls beside it: sorting and the delay test.
 class PortalModeSwitch extends ConsumerStatefulWidget {
   const PortalModeSwitch({super.key});
@@ -1975,12 +1978,18 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
                     message: bothUnavailable
                         ? shownReason
                         : (simple ? engineReason : xrayReason),
-                    child: SegmentedControl<bool>(
-                      key: tutorialKeys[TutorialTarget.modeSwitch],
-                      labelFontSize: selector.labelSize,
-                      segments: [(false, labels[0]), (true, labels[1])],
-                      value: mode == Mode.rule,
-                      onChanged: switchRules,
+                    child: ValueListenableBuilder<Mode?>(
+                      valueListenable: portalModeSwitchTarget,
+                      builder: (context, pending, _) => SegmentedControl<bool>(
+                        key: tutorialKeys[TutorialTarget.modeSwitch],
+                        labelFontSize: selector.labelSize,
+                        segments: [(false, labels[0]), (true, labels[1])],
+                        value: mode == Mode.rule,
+                        pendingValue: pending == null
+                            ? null
+                            : pending == Mode.rule,
+                        onChanged: switchRules,
+                      ),
                     ),
                   ),
                 ),
@@ -5720,10 +5729,9 @@ var _portalSwitching = false;
 /// portal carrying nothing with nothing on screen to say why.
 Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
   if (_portalSwitching) return;
-  // Another entry's transaction — Quick Settings, the quick action, Always-on — is already
-  // moving the portal; this one waits for it rather than racing it, and the tap is simply
-  // dropped, which is what the owner asked for by tapping once.
-  if (portalRuntime.status.value.busy) return;
+  // An in-flight native hand-over is not a lost tap: the target stays visible
+  // while the coordinator and any outstanding measurement release the old core.
+  // The actual stop below serializes with the native owner.
   // The mode that is not offered is refused before anything is torn down. Stopping the
   // running portal only to discover that the other mode cannot start leaves the owner with
   // nothing open and a rollback to read; the reason is the whole answer.
@@ -5743,6 +5751,7 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
     return;
   }
   _portalSwitching = true;
+  portalModeSwitchTarget.value = toSimple ? Mode.global : Mode.rule;
   portalModeSwitching.value = true;
   // The tap is zero for both measurements: the record writes click → `phase=active` from its
   // own hook, the screen writes click → rows once it has them.
@@ -5750,37 +5759,37 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
   final setup = ref.read(setupActionProvider.notifier);
   final previousMode = ref.read(patchClashConfigProvider.select((s) => s.mode));
   final wasRunning = ref.read(runTimeProvider) != null;
-  final intentBeforeSwitch = setup.runIntent;
-  var stoppedBeforeSwitch = false;
+  Object? intentAfterStop;
   try {
-    if (!toSimple) {
-      ref.read(tcpDelayProvider.notifier).cancelSweep();
-      cancelMeasureProcesses();
-      if (system.isAndroid) {
-        await portalRuntime.stopMeasure();
-        final stopped = await portalRuntime.close(reason: 'mode-switch');
-        if (!stopped.ok) throw _PortalSwitchFailure(stopped.reason);
-        stoppedBeforeSwitch = true;
-      } else {
-        await DesktopXrayChild.stop(immediate: true);
-      }
-    }
-    // Xray has already stopped before applying Mihomo. Desktop additionally
-    // releases the system proxy/TUN through the existing setup transaction.
-    if (system.isDesktop) {
-      // 1. The portal goes down first: the tun must not outlive the core that reads it.
-      if (wasRunning && !await setup.setRunning(false)) {
+    // The old mode owns every frame of the closing iris. Stop its listener and
+    // tunnel before changing the profile or mode that PortalStage paints.
+    if (wasRunning) {
+      portalClosedAtMs.value = DateTime.now().millisecondsSinceEpoch;
+      if (!await setup.setRunning(false)) {
         throw const _PortalSwitchFailure('the portal did not stop');
       }
-      stoppedBeforeSwitch = wasRunning;
-      // 2. A desktop has no native coordinator to close: the child is a process this side
-      // started, and the stop below is what ends it. Without it the Xray core kept running
-      // after the switch, and its servers — a different subscription document — were still
-      // there to be read in the network mode.
+      intentAfterStop = setup.runIntent;
+    }
+    ref.read(tcpDelayProvider.notifier).cancelSweep();
+    cancelMeasureProcesses();
+    if (system.isAndroid) {
+      await portalRuntime.stopMeasure();
+      final stopped = await portalRuntime.close(reason: 'mode-switch');
+      if (!stopped.ok) throw _PortalSwitchFailure(stopped.reason);
+    } else if (system.isDesktop) {
       await DesktopXrayChild.stop();
     }
-    // 3-5. The next core, then the mode, then the route — in that order, and only as far
-    // as each step answers.
+    if (wasRunning) {
+      // The gateway's closing iris takes 1300 ms. Never show the new mode's
+      // scene beneath it, even when both cores answer faster than the paint.
+      final remaining =
+          1300 -
+          (DateTime.now().millisecondsSinceEpoch - portalClosedAtMs.value!);
+      if (remaining > 0) {
+        await Future<void>.delayed(Duration(milliseconds: remaining));
+      }
+    }
+    // With the old portal fully off, select the other mode and its profile.
     if (toSimple) {
       final entered = await _enterSimplePortal(ref);
       if (!entered.ok) {
@@ -5806,17 +5815,12 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
         throw const _PortalSwitchFailure('the engine refused the profile');
       }
     }
-    if (wasRunning &&
-        !stoppedBeforeSwitch &&
-        identical(setup.runIntent, intentBeforeSwitch)) {
-      // The owner switched mode while the portal was open. The connection is not the point —
-      // reaching the new mode's list fast is, so the portal stops right now and stays stopped:
-      // the owner picks a server or pings, and starts again himself. Trying to hand the tunnel
-      // over while keeping the connection is exactly the "config changed, reload" stall this
-      // replaces.
-      final stopped = await setup.setRunning(false);
-      if (!stopped) {
-        throw const _PortalSwitchFailure('the portal did not stop');
+    if (wasRunning && identical(setup.runIntent, intentAfterStop)) {
+      // A newer manual Start/Stop wins over this transaction. Otherwise ignite
+      // only after the new mode and profile have been installed.
+      portalOpenedAtMs.value = DateTime.now().millisecondsSinceEpoch;
+      if (!await setup.setRunning(true)) {
+        throw const _PortalSwitchFailure('the portal did not start again');
       }
     }
   } catch (error) {
@@ -5831,6 +5835,7 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
     _reportSwitchFailure(error);
   } finally {
     _portalSwitching = false;
+    portalModeSwitchTarget.value = null;
     portalModeSwitching.value = false;
   }
 }
@@ -5856,11 +5861,13 @@ Future<void> _rollBackPortal(
 }) async {
   final setup = ref.read(setupActionProvider.notifier);
   try {
-    final stopped = await portalRuntime.close(reason: 'rollback');
-    if (!stopped.ok && !stopped.cancelled) {
-      throw _PortalSwitchFailure(
-        'the portal core did not stop: ${stopped.reason}',
-      );
+    if (system.isAndroid) {
+      final stopped = await portalRuntime.close(reason: 'rollback');
+      if (!stopped.ok && !stopped.cancelled) {
+        throw _PortalSwitchFailure(
+          'the portal core did not stop: ${stopped.reason}',
+        );
+      }
     }
     if (previousMode == Mode.global) {
       // The tunnel again, with the child on the node the profile still names.
@@ -5878,8 +5885,11 @@ Future<void> _rollBackPortal(
         );
       }
     }
-    if (wasRunning && !await setup.setRunning(true)) {
-      throw const _PortalSwitchFailure('the portal did not start again');
+    if (wasRunning) {
+      portalOpenedAtMs.value = DateTime.now().millisecondsSinceEpoch;
+      if (!await setup.setRunning(true)) {
+        throw const _PortalSwitchFailure('the portal did not start again');
+      }
     }
   } catch (error) {
     commonPrint.log(
