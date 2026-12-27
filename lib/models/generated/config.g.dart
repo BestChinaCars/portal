@@ -523,7 +523,7 @@ _ThemeProps _$ThemePropsFromJson(Map<String, dynamic> json) => _ThemeProps(
       ThemeMode.system,
   style:
       $enumDecodeNullable(_$ThemeStyleEnumMap, json['style']) ??
-      ThemeStyle.original,
+      ThemeStyle.space,
   colorStyle:
       $enumDecodeNullable(
         _$ColorStyleEnumMap,

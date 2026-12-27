@@ -303,7 +303,7 @@ class Migration {
 /// access-control preset is seeded at the call site, where the platform is
 /// known.
 Config _freshInstall(Config config) => config.copyWith(
-  themeProps: config.themeProps.copyWith(style: ThemeStyle.enhanced),
+  themeProps: config.themeProps.copyWith(style: ThemeStyle.space),
 );
 
 Config _resetThemeColors(Config config) => config.copyWith(

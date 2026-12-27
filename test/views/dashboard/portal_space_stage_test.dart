@@ -6,11 +6,16 @@ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
 import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride, TargetPlatform;
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   for (final fallback in [false, true]) {
     final renderer = fallback ? 'fallback' : 'shader';
     test('Space v3 $renderer paints standby, rail front and sweep', () async {
@@ -88,7 +93,85 @@ void main() {
   PortalStagePainter frame(WidgetTester tester) =>
       tester.widget<CustomPaint>(stage).painter! as PortalStagePainter;
 
-  testWidgets('Space v3 reduced motion snaps and disables both clocks', (
+  test('Country lookup uses explicit labels, not arbitrary notes', () {
+    expect(portalDisplayCountry('Dubai'), 'AE');
+    expect(portalDisplayCountry('Албания'), 'AL');
+    expect(portalDisplayCountry('Test', flag: 'lv'), 'LV');
+    expect(portalDisplayCountry('Youtube France service'), isNull);
+  });
+  testWidgets(
+    'Interactive input follows system preference and page visibility',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      const channel = MethodChannel('io.portal.xfc/space_tilt');
+      final calls = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      try {
+        await setPortalParallax(true);
+        await tester.pumpWidget(host(on: true, reduced: true));
+        await tester.pump();
+        expect(calls, isEmpty);
+        await tester.pumpWidget(host(on: true));
+        await tester.pump();
+        expect(calls, ['listen']);
+        await tester.pumpWidget(host(on: true, reduced: true));
+        await tester.pump();
+        expect(calls, ['listen', 'cancel']);
+        await tester.pumpWidget(host(on: true));
+        await tester.pump();
+        await tester.pumpWidget(host(on: true, active: false));
+        await tester.pump();
+        expect(calls, ['listen', 'cancel', 'listen', 'cancel']);
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+    },
+  );
+  test('Space atlas contains two scenes per route', () {
+    expect(portalAtlas.length, 101);
+    expect(
+      portalAtlas.keys,
+      containsAll(['AL', 'AE', 'EU', 'KG', 'MK', 'RU', 'FR', 'US']),
+    );
+    for (final entry in portalAtlas.entries) {
+      expect(entry.value.length, 2);
+      expect(entry.value.first.$1, isNot(entry.value.last.$1));
+      for (final t in [1, 31, 45]) {
+        final recorder = ui.PictureRecorder();
+        final clock = ValueNotifier(Duration(seconds: t));
+        PortalStagePainter(
+          shader: null,
+          country: entry.key,
+          clock: clock,
+          power: 1,
+        ).paint(Canvas(recorder), const Size.square(600));
+        recorder.endRecording().dispose();
+        clock.dispose();
+      }
+    }
+  });
+  test('Traffic changes velocity without moving backwards', () {
+    final travel = PortalTravel();
+    for (var n = 0; n < 60; n++) {
+      travel.advance(.05, 24000000);
+    }
+    final peak = travel.speed;
+    final atPeak = travel.distance;
+    for (var n = 0; n < 100; n++) {
+      travel.advance(.05, 0);
+    }
+    expect(peak, greaterThan(3));
+    expect(travel.speed, lessThan(.4));
+    expect(travel.distance, greaterThan(atPeak));
+  });
+  testWidgets('Space keeps scripted animation under reduced motion', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -99,16 +182,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 450));
     expect(frame(tester).power, closeTo(.2, .001));
     await tester.pumpWidget(host(on: true, reduced: true));
+    expect(frame(tester).power, closeTo(.2, .001));
+    final before = frame(tester).time;
+    await tester.pump(const Duration(seconds: 3));
+    expect(frame(tester).time, greaterThan(before));
     expect(frame(tester).power, 1);
-    expect(tester.binding.transientCallbackCount, 0);
     await tester.pumpWidget(host(reduced: true));
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(frame(tester).power, inExclusiveRange(0, 1));
+    await tester.pump(const Duration(seconds: 2));
     expect(frame(tester).power, 0);
-    final time = frame(tester).time;
-    await tester.pump(const Duration(seconds: 5));
-    expect(frame(tester).time, time);
-    await tester.pumpWidget(host(on: true, reduced: true));
-    expect(frame(tester).power, 1);
-    expect(tester.binding.transientCallbackCount, 0);
+    final standby = frame(tester).time;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(frame(tester).time, greaterThan(standby));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

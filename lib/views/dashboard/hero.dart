@@ -5,7 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
-import 'package:fl_clash/enum/enum.dart' show Mode, PageLabel;
+import 'package:fl_clash/enum/enum.dart'
+    show Mode, PageLabel, SimplePortalFormat;
 import 'package:fl_clash/manager/theme_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -26,6 +27,8 @@ import 'portal_filter_circuit.dart';
 import 'portal_filter_flow.dart';
 import 'portal_gateway.dart';
 import 'portal_stage.dart';
+import 'portal_route_country.dart' show selectedRouteCountryCode;
+import 'package:fl_clash/core/auto_country_filter.dart' show serverCountryCode;
 import 'portal_visual_focus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -368,25 +371,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         ),
       ),
     );
-    final headers = profile.headers;
     return Stack(
       alignment: Alignment.center,
       children: [
-        Padding(
-          padding: EdgeInsets.only(
-            left: mode == Mode.global ? 112 : 96,
-            right: mode == Mode.global ? 112 : 168,
-          ),
-          // Resolve the title colour inside the dashboard's own theme.
-          child: Builder(
-            builder: (context) => EmojiText(
-              headers.displayName ?? headers.serviceName ?? PortalPalette.brand,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.title3.of(context, emphasized: true),
-            ),
-          ),
-        ),
         Row(
           children: [
             SizedBox(
@@ -574,12 +561,67 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
               : _gatewaySide;
           final controls = buildControls(gateWidth);
           final panel = widget.space
-              ? PortalStage(
-                  gateSize: Size(gateWidth, _gatewaySide),
-                  wallInset: _heroSide,
-                  powered: running,
-                  suspended: suspended,
+              ? Consumer(
                   child: controls,
+                  builder: (context, scope, child) {
+                    final live =
+                        running &&
+                        !suspended &&
+                        PortalVisualFocusScope.dataVisibleOf(context);
+                    final rate = live && mode == Mode.rule
+                        ? scope.watch(
+                            portalLiveProvider.select((v) => v.down + v.up),
+                          )
+                        : 0;
+                    String? region;
+                    if (live &&
+                        mode == Mode.global &&
+                        slots.simpleProfileFormat == SimplePortalFormat.xray) {
+                      final pick = scope.watch(
+                        portalSelectionProvider.select((s) => s.xray),
+                      );
+                      final server = scope
+                          .watch(xrayServersProvider)
+                          .value
+                          ?.firstWhereOrNull((v) => v.name == pick);
+                      if (server != null) {
+                        region =
+                            serverCountryCode(server) ??
+                            portalDisplayCountry(
+                              server.name,
+                              flag: server.flag,
+                            );
+                      }
+                    } else if (live && mode == Mode.global) {
+                      final groups = scope.watch(groupsProvider);
+                      final current = scope.watch(
+                        currentProfileProvider.select(
+                          (p) => p?.currentGroupName,
+                        ),
+                      );
+                      final selected =
+                          groups.firstWhereOrNull((g) => g.name == current) ??
+                          groups.firstWhereOrNull(
+                            (g) => !isBuiltinOutboundName(g.name),
+                          );
+                      if (selected != null) {
+                        region = selectedRouteCountryCode(
+                          selected.name,
+                          groups,
+                        );
+                      }
+                    }
+                    return PortalStage(
+                      country: mode == Mode.global ? (region ?? '') : null,
+                      bytesPerSecond: rate,
+                      gateSize: Size(gateWidth, _gatewaySide),
+                      wallInset: _heroSide,
+                      flight: mode == Mode.rule,
+                      powered: running,
+                      suspended: suspended,
+                      child: child!,
+                    );
+                  },
                 )
               : controls;
           if (wide) {
@@ -890,7 +932,9 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
       suspended: suspended,
       runTime: runTime,
       topText: sessionText,
-      center: _mark,
+      center: space && PortalStage.hasLandmark(context)
+          ? const SizedBox(height: 56)
+          : _mark,
       connections: live.connections,
       rateText: live.connections == 0
           ? null

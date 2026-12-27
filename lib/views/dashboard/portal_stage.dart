@@ -2,12 +2,19 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, TargetPlatform, kIsWeb;
+import 'package:flutter/services.dart' show EventChannel;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'portal_visual_focus.dart';
 import '../../ui/portal_palette.dart';
+
+part 'portal_scenery.dart';
+part 'portal_landmarks.dart';
+part 'portal_parallax.dart';
 
 /// Only descendants of the Space hero use its dark palette. Dialogs and other
 /// routes keep the app's selected brightness and ordinary controls.
@@ -54,13 +61,22 @@ class PortalStage extends StatefulWidget {
     super.key,
     required this.gateSize,
     this.wallInset = 0,
+    this.country,
+    this.bytesPerSecond = 0,
+    this.flight = false,
     required this.powered,
     required this.suspended,
     required this.child,
   });
 
   final Size gateSize;
+  final String? country;
+  final int bytesPerSecond;
+  static bool hasLandmark(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PortalPower>()?.landmark ??
+      false;
   final double wallInset;
+  final bool flight;
   final bool powered;
   final bool suspended;
   final Widget child;
@@ -74,12 +90,14 @@ class PortalStage extends StatefulWidget {
 
 /// Only the readout follows the power ramp. Ambient motion never rebuilds it.
 class _PortalPower extends InheritedWidget {
-  const _PortalPower(this.value, {required super.child});
+  final bool landmark;
+  const _PortalPower(this.value, this.landmark, {required super.child});
 
   final double value;
 
   @override
-  bool updateShouldNotify(_PortalPower oldWidget) => value != oldWidget.value;
+  bool updateShouldNotify(_PortalPower oldWidget) =>
+      value != oldWidget.value || landmark != oldWidget.landmark;
 }
 
 class _PortalStageState extends State<PortalStage>
@@ -96,6 +114,15 @@ class _PortalStageState extends State<PortalStage>
   ui.FragmentShader? _shader;
   bool _requested = false;
   bool _reducedMotion = false;
+  bool _tickerEnabled = false;
+  final _input = _PortalInput();
+  @override
+  void initState() {
+    super.initState();
+    portalParallax.addListener(_sync);
+    unawaited(loadPortalParallax());
+  }
+
   bool _wasVisible = false;
 
   Duration _epoch = Duration.zero;
@@ -126,7 +153,8 @@ class _PortalStageState extends State<PortalStage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final active = PortalVisualFocusScope.activeListenableOf(context);
+    final active = PortalVisualFocusScope.dataListenableOf(context);
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (!identical(active, _active)) {
       _active?.removeListener(_sync);
       _active = active;
@@ -156,7 +184,12 @@ class _PortalStageState extends State<PortalStage>
     _sync();
   }
 
+  final _travel = PortalTravel();
+  String? _lastRegion;
   void _tick(Duration elapsed) {
+    final dt = (_epoch + elapsed - _clock.value).inMicroseconds / 1e6;
+    _travel.look = _input.advance(dt);
+    if (widget.flight) _travel.advance(dt, widget.bytesPerSecond);
     _clock.value = _epoch + elapsed;
     if (_power == _goal) return;
     final t = (_clock.value - _since).inMicroseconds / _duration.inMicroseconds;
@@ -167,7 +200,14 @@ class _PortalStageState extends State<PortalStage>
   void _sync() {
     // Stop both clocks synchronously, even when there is no next frame.
     final animate =
-        (_active?.value ?? false) && !_reducedMotion && !widget.suspended;
+        (_active?.value ?? false) && _tickerEnabled && !widget.suspended;
+    _input.sync(
+      animate && widget.powered && !_reducedMotion && portalParallax.value,
+    );
+    if (!animate) {
+      _input.reset();
+      _travel.look = Offset.zero;
+    }
     if (!animate && portalGateOpen) _power = _goal;
     final idle = animate && !widget.powered && _power == 0;
     if (!idle) {
@@ -193,6 +233,8 @@ class _PortalStageState extends State<PortalStage>
 
   @override
   void dispose() {
+    portalParallax.removeListener(_sync);
+    _input.sync(false);
     _active?.removeListener(_sync);
     _standby?.cancel();
     _ticker.dispose();
@@ -208,9 +250,16 @@ class _PortalStageState extends State<PortalStage>
     final blurred =
         widget.suspended ||
         (visual == PortalVisualState.dimmed && !portalGateOpen);
+    if (portalGateOpen && !widget.suspended && widget.powered) {
+      _lastRegion = widget.country;
+    }
+    final country = widget.flight ? null : _lastRegion;
     final scene = CustomPaint(
       painter: PortalStagePainter(
         shader: _shader,
+        flight: widget.flight,
+        travel: _travel,
+        country: country,
         clock: _clock,
         power: _power,
       ),
@@ -257,7 +306,25 @@ class _PortalStageState extends State<PortalStage>
               ),
             ),
           ),
-        _PortalPower(_power, child: widget.child),
+        _PortalPower(
+          _power,
+          PortalTravel.codes.contains(country),
+          child: MouseRegion(
+            opaque: false,
+            onHover: (event) {
+              final box = context.findRenderObject();
+              if (box is RenderBox && box.hasSize && !box.size.isEmpty) {
+                final pos = box.globalToLocal(event.position);
+                _input.aim(
+                  2 * pos.dx / box.size.width - 1,
+                  2 * pos.dy / gate.height - 1,
+                );
+              }
+            },
+            onExit: (_) => _input.aim(0, 0),
+            child: widget.child,
+          ),
+        ),
       ],
     );
   }
@@ -266,11 +333,17 @@ class _PortalStageState extends State<PortalStage>
 class PortalStagePainter extends CustomPainter {
   PortalStagePainter({
     required this.shader,
+    this.travel,
+    this.country,
+    this.flight = false,
     required this.clock,
     required this.power,
   }) : super(repaint: clock);
 
+  final PortalTravel? travel;
+  final String? country;
   final ui.FragmentShader? shader;
+  final bool flight;
   final ValueListenable<Duration> clock;
   final double power;
 
@@ -292,6 +365,22 @@ class PortalStagePainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 600, size.height / 600);
     if (effect == null) _paintFallback(canvas);
+    if (power > .62 && (flight || country != null)) {
+      final k = ((power - .54) / .42).clamp(0.0, 1.0);
+      final opened = k * k * (3 - 2 * k);
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(203, math.max(200.0, 518 - 345 * opened), 397, 493),
+      );
+      canvas.translate(201, 198);
+      canvas.scale(.99);
+      if (flight) {
+        (travel ?? PortalTravel()).paint(canvas, time: time);
+      } else {
+        _city(canvas, time, country!, travel?.look ?? Offset.zero);
+      }
+      canvas.restore();
+    }
     _signals(canvas);
     canvas.restore();
   }
@@ -300,6 +389,9 @@ class PortalStagePainter extends CustomPainter {
   bool shouldRepaint(PortalStagePainter oldDelegate) =>
       oldDelegate.shader != shader ||
       oldDelegate.clock != clock ||
+      oldDelegate.flight != flight ||
+      oldDelegate.country != country ||
+      oldDelegate.travel != travel ||
       oldDelegate.power != power;
 
   // Reuse the gated stage clock, including slow standby and reduced motion.

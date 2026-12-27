@@ -613,7 +613,7 @@ Future<MigrationData> migrateLegacyConfig({
   if (appSettingProps['newDashboard'] == true) {
     themeProps['style'] = ThemeStyle.enhanced.name;
   } else {
-    themeProps['style'] ??= ThemeStyle.original.name;
+    themeProps['style'] ??= ThemeStyle.space.name;
   }
   configMap['themeProps'] = themeProps;
   configMap['proxiesStyleProps'] = configMap['proxiesStyle'];

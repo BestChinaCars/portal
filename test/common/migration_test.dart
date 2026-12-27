@@ -462,7 +462,7 @@ void main() {
             ('space', ThemeStyle.space),
             ('enhanced', ThemeStyle.enhanced),
             ('original', ThemeStyle.original),
-            (null, ThemeStyle.original),
+            (null, ThemeStyle.space),
           ]) {
             final map = _createConfigMap();
             final theme = map['themeProps']! as Map<String, Object?>;
@@ -483,7 +483,7 @@ void main() {
       );
 
       test(
-        'a new install starts on Portal Classic and records it once',
+        'a new install starts on Portal Space and records it once',
         () async {
           final store = _FakeMigrationStore(
             configMap: null,
@@ -495,9 +495,9 @@ void main() {
 
           expect(
             config.themeProps,
-            defaultThemeProps.copyWith(style: ThemeStyle.enhanced),
+            defaultThemeProps.copyWith(style: ThemeStyle.space),
           );
-          expect(store.savedConfig?.themeProps.style, ThemeStyle.enhanced);
+          expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
           expect(store.upgradeVersion, Migration.upgradeVersion);
           expect(
             store.events.where((event) => event == 'saveConfig'),

@@ -1,0 +1,77 @@
+part of 'portal_stage.dart';
+
+const _pref = 'portal.space.interactive.v1';
+final _enabled = ValueNotifier(false);
+ValueListenable<bool> get portalParallax => _enabled;
+Future<void>? _loaded;
+Future<void> loadPortalParallax() => _loaded ??= _readInputSetting();
+Future<void> _readInputSetting() async {
+  try {
+    _enabled.value =
+        (await SharedPreferences.getInstance()).getBool(_pref) ?? true;
+  } catch (_) {
+    _enabled.value = true;
+  }
+}
+
+Future<void> setPortalParallax(bool value) async {
+  await loadPortalParallax();
+  _enabled.value = value;
+  try {
+    await (await SharedPreferences.getInstance()).setBool(_pref, value);
+  } catch (_) {
+    debugPrint('Space: could not persist parallax preference');
+  }
+}
+
+class _PortalInput {
+  static const _events = EventChannel('io.portal.xfc/space_tilt');
+  static final _stream = _events.receiveBroadcastStream();
+  StreamSubscription<dynamic>? _sub;
+  bool _listening = false;
+  Offset _target = Offset.zero, _current = Offset.zero;
+  void sync(bool enable) {
+    if (enable == _listening) return;
+    _listening = enable;
+    if (!enable) {
+      _target = Offset.zero;
+      unawaited(_sub?.cancel());
+      _sub = null;
+      return;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _sub = _stream.listen(
+        (dynamic data) {
+          if (data is List &&
+              data.length == 2 &&
+              data[0] is num &&
+              data[1] is num) {
+            aim((data[0] as num).toDouble(), (data[1] as num).toDouble());
+          }
+        },
+        onError: (Object error) {
+          _target = Offset.zero;
+        },
+      );
+    }
+  }
+
+  void aim(double x, double y) {
+    if (!_listening || !x.isFinite || !y.isFinite) return;
+    _target = Offset(x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0));
+  }
+
+  Offset advance(double dt) {
+    _current = Offset.lerp(
+      _current,
+      _target,
+      1 - math.exp(-dt.clamp(0.0, .1) / .18),
+    )!;
+    if ((_current - _target).distanceSquared < .00001) _current = _target;
+    return _current;
+  }
+
+  void reset() {
+    _current = _target = Offset.zero;
+  }
+}

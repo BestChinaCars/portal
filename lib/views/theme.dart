@@ -14,6 +14,47 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+class _PortalTiltItem extends StatefulWidget {
+  const _PortalTiltItem();
+  @override
+  State<_PortalTiltItem> createState() => _PortalTiltItemState();
+}
+
+class _PortalTiltItemState extends State<_PortalTiltItem> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(loadPortalParallax());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ru = Localizations.localeOf(context).languageCode == 'ru';
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return ValueListenableBuilder<bool>(
+      valueListenable: portalParallax,
+      builder: (context, value, child) => ListItem.toggle(
+        title: Text(
+          ru
+              ? 'Космос · интерактивный параллакс'
+              : 'Space · interactive parallax',
+        ),
+        subtitle: Text(
+          reduced
+              ? (ru
+                    ? 'Отключён системным уменьшением движения'
+                    : 'Disabled by system reduce motion')
+              : (ru
+                    ? 'Наклон Android-устройства или движение мыши'
+                    : 'Android tilt or mouse movement'),
+        ),
+        value: value,
+        onChanged: (v) => unawaited(setPortalParallax(v)),
+      ),
+    );
+  }
+}
+
 class ThemeView extends StatelessWidget {
   const ThemeView({super.key});
 
@@ -133,6 +174,11 @@ class _ThemeStyleItem extends ConsumerWidget {
                 .update((state) => state.copyWith(style: value));
           },
         ),
+        if (style == ThemeStyle.space) ...const [
+          SizedBox(height: 8),
+          _PortalTiltItem(),
+          SizedBox(height: 8),
+        ],
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
           child: Text(
