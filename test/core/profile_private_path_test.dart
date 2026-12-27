@@ -86,7 +86,11 @@ Set-Acl -LiteralPath $p -AclObject $acl
   expect(result.exitCode, 0, reason: '${result.stderr}');
 }
 
-Future<void> _expectPrivateAcl(String path, {required bool directory}) async {
+Future<void> _expectPrivateAcl(
+  String path, {
+  required bool directory,
+  bool systemWrite = false,
+}) async {
   final acl = await _acl(path);
   final sid = await _currentSid();
   final rules = (acl['Rules'] as List).cast<Map<String, dynamic>>();
@@ -98,7 +102,10 @@ Future<void> _expectPrivateAcl(String path, {required bool directory}) async {
   final owner = rules.singleWhere((rule) => rule['Sid'] == sid);
   final system = rules.singleWhere((rule) => rule['Sid'] == 'S-1-5-18');
   expect(owner['Rights'], await _rights('FullControl'));
-  expect(system['Rights'], await _rights('ReadAndExecute'));
+  expect(
+    system['Rights'],
+    await _rights(systemWrite ? 'Modify' : 'ReadAndExecute'),
+  );
   final inheritance = directory ? 'ContainerInherit, ObjectInherit' : 'None';
   expect(owner['Inheritance'], inheritance);
   expect(system['Inheritance'], inheritance);
@@ -148,10 +155,75 @@ void main() {
       expect(await sibling.readAsString(), 'synthetic sibling');
     });
 
+    test(
+      'provider cache alone grants SYSTEM Modify, including old files',
+      () async {
+        final storage = Directory('${root.path}/profiles');
+        final rules = Directory('${storage.path}/providers/394919/rules');
+        await rules.create(recursive: true);
+        final cache = File('${rules.path}/hash.yaml');
+        final secret = File('${storage.path}/394919.yaml');
+        final other = Directory('${storage.path}/providers-old');
+        await other.create();
+        await cache.writeAsString('old cache');
+        await secret.writeAsString('private subscription');
+        await _ownerOnly(other.path, true);
+        for (final path in [
+          storage.path,
+          rules.parent.parent.path,
+          rules.parent.path,
+          rules.path,
+        ]) {
+          await _ownerOnly(path, true);
+        }
+        await _ownerOnly(cache.path, false);
+        await _ownerOnly(secret.path, false);
+
+        await secureProfilePrivateTree(storage.path);
+        await secureProfilePrivateTree(storage.path);
+        await _expectPrivateAcl(storage.path, directory: true);
+        await _expectPrivateAcl(secret.path, directory: false);
+        await _expectPrivateAcl(other.path, directory: true);
+        for (final path in [
+          rules.parent.parent.path,
+          rules.parent.path,
+          rules.path,
+        ]) {
+          await _expectPrivateAcl(path, directory: true, systemWrite: true);
+        }
+        await _expectPrivateAcl(
+          cache.path,
+          directory: false,
+          systemWrite: true,
+        );
+        expect(await cache.readAsString(), 'old cache');
+        expect(await secret.readAsString(), 'private subscription');
+
+        final newRule = File('${rules.path}/new-hash.yaml');
+        await newRule.writeAsString('new cache');
+        final inherited = await _acl(newRule.path);
+        final rulesOnNewFile = (inherited['Rules'] as List)
+            .cast<Map<String, dynamic>>();
+        final expectedModify = await _rights('Modify');
+        expect(
+          rulesOnNewFile.any(
+            (rule) =>
+                rule['Sid'] == 'S-1-5-18' && rule['Rights'] == expectedModify,
+          ),
+          isTrue,
+        );
+      },
+    );
+
     test('creates missing storage and rejects a missing file', () async {
       final storage = Directory('${root.path}/new/profiles');
       await secureProfilePrivateTree(storage.path);
       await _expectPrivateAcl(storage.path, directory: true);
+      await _expectPrivateAcl(
+        '${storage.path}/providers',
+        directory: true,
+        systemWrite: true,
+      );
 
       await expectLater(
         secureProfilePrivatePath(
@@ -215,6 +287,28 @@ void main() {
       expect(await _acl(outside.path), before);
     });
   }, skip: Platform.isWindows ? false : 'Windows ACL integration tests');
+
+  test(
+    'Windows ACL script targets only provider descendants for SYSTEM writes',
+    () {
+      final args = windowsPrivateAclArguments(tree: true);
+      expect(args, contains('-EncodedCommand'));
+      final bytes = base64Decode(args.last);
+      final script = String.fromCharCodes([
+        for (var i = 0; i < bytes.length; i += 2)
+          bytes[i] | (bytes[i + 1] << 8),
+      ]);
+      expect(script, contains("Join-Path \$root 'providers'"));
+      expect(script, contains("\$systemRights = 'ReadAndExecute'"));
+      expect(
+        script,
+        contains("if (\$SystemWrite) { \$systemRights = 'Modify' }"),
+      );
+      expect(script, contains('-SystemWrite \$underProviders'));
+      expect(script, contains('OrdinalIgnoreCase'));
+      expect(script, contains('PRIVATE_TREE_OK'));
+    },
+  );
 
   test('startup migrates profile ACLs before generation recovery', () {
     final bootstrap = File('lib/bootstrap.dart').readAsStringSync();
