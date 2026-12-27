@@ -116,6 +116,8 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
 		if opt.interfaceName == "" {
 			if finder := DefaultInterfaceFinder.Load(); finder != nil {
 				opt.interfaceName = finder.FindInterfaceName(rAddrPort.Addr().Unmap())
+			} else if rAddrPort.Addr().Unmap().IsGlobalUnicast() && !rAddrPort.Addr().Unmap().IsPrivate() {
+				opt.interfaceName = StartupPacketInterface.Load()
 			}
 		}
 		if rAddrPort.Addr().Unmap().IsLoopback() || listenAddressIsLoopback(address) {

@@ -102,13 +102,19 @@ func (c *uplinkChoice) err() error {
 // Refresh reuses the same serialized check as IP Helper notifications.
 func (m *defaultInterfaceMonitor) Refresh() { m.postCheckUpdate() }
 
-func (m *defaultInterfaceMonitor) checkUpdate() error {
+// StrongHostUplink snapshots the same choice for UDP sockets opened by
+// provider startup before a TUN listener owns the live monitor.
+func StrongHostUplink() string {
+	choice, _ := chooseUplink(true)
+	return choice.alias
+}
+
+func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
+	choice := uplinkChoice{requireStrongHost: requireStrongHost}
 	rows, err := winipcfg.GetIPForwardTable2(windows.AF_INET)
 	if err != nil {
-		return err
+		return choice, err
 	}
-
-	choice := uplinkChoice{requireStrongHost: m.requireStrongHost}
 
 	for _, row := range rows {
 		if row.DestinationPrefix.PrefixLength != 0 {
@@ -136,8 +142,13 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 		choice.consider(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface)
 	}
 
+	return choice, choice.err()
+}
+
+func (m *defaultInterfaceMonitor) checkUpdate() error {
+	choice, err := chooseUplink(m.requireStrongHost)
 	alias, skipped := choice.alias, choice.skipped
-	if err := choice.err(); err != nil {
+	if err != nil {
 		if skipped != "" && !m.noRoute.Load() {
 			m.logger.Warn("[TUN] no safe IPv4 uplink: forwarding or weak host send on ", skipped, " can route bound sockets back into TUN")
 		}
