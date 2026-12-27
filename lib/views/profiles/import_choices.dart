@@ -1,5 +1,5 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The chosen mode/target format and the panel rules to keep in Network mode.
 /// A null result means the user dismissed the dialog; defaults remain intact.
