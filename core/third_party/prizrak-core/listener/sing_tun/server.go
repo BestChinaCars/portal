@@ -358,7 +358,11 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
 		if disable, _ := strconv.ParseBool(os.Getenv("DISABLE_OVERRIDE_ANDROID_VPN")); disable {
 			overrideAndroidVPN = false
 		}
-		defaultInterfaceMonitor, err = tun.NewDefaultInterfaceMonitor(networkUpdateMonitor, log.SingLogger, tun.DefaultInterfaceMonitorOptions{InterfaceFinder: interfaceFinder, OverrideAndroidVPN: overrideAndroidVPN})
+		defaultInterfaceMonitor, err = tun.NewDefaultInterfaceMonitor(networkUpdateMonitor, log.SingLogger, tun.DefaultInterfaceMonitorOptions{
+			InterfaceFinder:    interfaceFinder,
+			OverrideAndroidVPN: overrideAndroidVPN,
+			RequireStrongHost:  options.AutoRoute && options.AutoDetectInterface && dialer.DefaultInterface.Load() == "",
+		})
 		if err != nil {
 			err = E.Cause(err, "create DefaultInterfaceMonitor")
 			return
@@ -615,6 +619,17 @@ func (l *Listener) OnReload() {
 type cDialerInterfaceFinder struct {
 	tunName                 string
 	defaultInterfaceMonitor tun.DefaultInterfaceMonitor
+}
+
+// RefreshUplink rechecks the current Windows TUN, not whichever listener
+// happened to be active before suspend. A resume need not change the route.
+func RefreshUplink() {
+	if d, ok := dialer.DefaultInterfaceFinder.Load().(*cDialerInterfaceFinder); ok {
+		if m, ok := d.defaultInterfaceMonitor.(interface{ Refresh() }); ok {
+			m.Refresh()
+		}
+	}
+	iface.FlushCache()
 }
 
 func (d *cDialerInterfaceFinder) DefaultInterfaceName(destination netip.Addr) string {

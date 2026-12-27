@@ -14,6 +14,9 @@ var (
 	DefaultRoutingMark = atomic.NewInt32(0)
 
 	DefaultInterfaceFinder = atomic.NewTypedValue[InterfaceFinder](nil)
+	// Windows only, while providers start before the TUN monitor. Never
+	// overrides a configured interface or a live default-interface finder.
+	StartupPacketInterface = atomic.NewTypedValue[string]("")
 )
 
 type InterfaceFinder interface {

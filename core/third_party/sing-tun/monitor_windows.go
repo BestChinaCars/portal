@@ -63,15 +63,58 @@ func (m *networkUpdateMonitor) Close() error {
 	return nil
 }
 
-func (m *defaultInterfaceMonitor) checkUpdate() error {
+// Forwarding (including Windows Internet Connection Sharing) allows a bound
+// socket to use another interface's more specific route. IP_UNICAST_IF can
+// succeed and report the requested index while traffic still re-enters TUN.
+// Filter before metric selection, on every route/interface notification. Do
+// not change the owner's forwarding state, even when no safe uplink is up.
+type uplinkChoice struct {
+	requireStrongHost bool
+	alias, skipped    string
+	index             int
+	metric            uint64
+}
+
+func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow) {
+	if !iface.Connected {
+		return
+	}
+	if c.requireStrongHost && (iface.ForwardingEnabled || iface.WeakHostSend) {
+		c.skipped = alias
+		return
+	}
+	metric := uint64(routeMetric) + uint64(iface.Metric)
+	if c.alias == "" || metric < c.metric {
+		c.metric, c.alias, c.index = metric, alias, index
+	}
+}
+
+func (c *uplinkChoice) err() error {
+	if c.alias != "" {
+		return nil
+	}
+	if c.skipped != "" {
+		return errUnsafeUplink
+	}
+	return ErrNoRoute
+}
+
+// Refresh reuses the same serialized check as IP Helper notifications.
+func (m *defaultInterfaceMonitor) Refresh() { m.postCheckUpdate() }
+
+// StrongHostUplink snapshots the same choice for UDP sockets opened by
+// provider startup before a TUN listener owns the live monitor.
+func StrongHostUplink() string {
+	choice, _ := chooseUplink(true)
+	return choice.alias
+}
+
+func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
+	choice := uplinkChoice{requireStrongHost: requireStrongHost}
 	rows, err := winipcfg.GetIPForwardTable2(windows.AF_INET)
 	if err != nil {
-		return err
+		return choice, err
 	}
-
-	lowestMetric := ^uint32(0)
-	alias := ""
-	var index int
 
 	for _, row := range rows {
 		if row.DestinationPrefix.PrefixLength != 0 {
@@ -96,29 +139,32 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 			continue
 		}
 
-		if !iface.Connected {
-			continue
-		}
-
-		metric := row.Metric + iface.Metric
-		if metric < lowestMetric {
-			lowestMetric = metric
-			alias = ifrow.Alias()
-			index = int(ifrow.InterfaceIndex)
-		}
+		choice.consider(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface)
 	}
 
-	if alias == "" {
-		return ErrNoRoute
+	return choice, choice.err()
+}
+
+func (m *defaultInterfaceMonitor) checkUpdate() error {
+	choice, err := chooseUplink(m.requireStrongHost)
+	alias, skipped := choice.alias, choice.skipped
+	if err != nil {
+		if skipped != "" && !m.noRoute.Load() {
+			m.logger.Warn("[TUN] no safe IPv4 uplink: forwarding or weak host send on ", skipped, " can route bound sockets back into TUN")
+		}
+		return err
 	}
 
-	newInterface, err := m.interfaceFinder.ByIndex(index)
+	newInterface, err := m.interfaceFinder.ByIndex(choice.index)
 	if err != nil {
 		return E.Cause(err, "find updated interface: ", alias)
 	}
 	oldInterface := m.defaultInterface.Swap(newInterface)
 	if oldInterface != nil && oldInterface.Equals(*newInterface) {
 		return nil
+	}
+	if skipped != "" {
+		m.logger.Info("[TUN] skipping IPv4 forwarding/weak host interface ", skipped, "; using ", alias)
 	}
 	m.emit(newInterface, 0)
 	return nil

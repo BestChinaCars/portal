@@ -173,6 +173,8 @@ func StartServer(arg string) {
 	if err != nil {
 		panic(err.Error())
 	}
+	stopResume := watchResume()
+	defer stopResume()
 	serve(dialed)
 }
 

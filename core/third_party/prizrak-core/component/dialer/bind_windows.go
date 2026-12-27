@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/metacubex/mihomo/component/iface"
+	"github.com/metacubex/mihomo/log"
 )
 
 const (
@@ -36,7 +37,7 @@ func bind6(handle syscall.Handle, ifaceIdx int) error {
 	return err
 }
 
-func bindControl(ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
+func bindControl(ifaceName string, ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
 	return func(ctx context.Context, network, address string, c syscall.RawConn) (err error) {
 		addrPort, err := netip.ParseAddrPort(address)
 		if err == nil && !addrPort.Addr().IsGlobalUnicast() {
@@ -48,6 +49,10 @@ func bindControl(ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
 			handle := syscall.Handle(fd)
 			bind6err := bind6(handle, ifaceIdx)
 			bind4err := bind4(handle, ifaceIdx)
+			if traceTun {
+				idx, getErr := syscall.GetsockoptInt(handle, syscall.IPPROTO_IP, IP_UNICAST_IF)
+				log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
+			}
 			switch network {
 			case "ip6", "tcp6":
 				innerErr = bind6err
@@ -82,7 +87,7 @@ func bindIfaceToDialer(ifaceName string, dialer *net.Dialer, _ string, destinati
 		return err
 	}
 
-	addControlToDialer(dialer, bindControl(ifaceObj.Index, netip.AddrPortFrom(destination, 0)))
+	addControlToDialer(dialer, bindControl(ifaceName, ifaceObj.Index, netip.AddrPortFrom(destination, 0)))
 	return nil
 }
 
@@ -92,7 +97,7 @@ func bindIfaceToListenConfig(ifaceName string, lc *net.ListenConfig, _, address 
 		return "", err
 	}
 
-	addControlToListenConfig(lc, bindControl(ifaceObj.Index, rAddrPort))
+	addControlToListenConfig(lc, bindControl(ifaceName, ifaceObj.Index, rAddrPort))
 	return address, nil
 }
 

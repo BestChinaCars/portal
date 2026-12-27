@@ -50,6 +50,9 @@ func DialContext(ctx context.Context, network, address string, options ...Option
 		network = fmt.Sprintf("%s%d", network, opt.network)
 	}
 
+	if traceTun {
+		ctx = traceCaller(ctx)
+	}
 	ips, port, err := parseAddr(ctx, network, address, opt.resolver)
 	if err != nil {
 		return nil, err
@@ -83,7 +86,11 @@ func ListenPacket(ctx context.Context, network, address string, rAddrPort netip.
 	if err != nil {
 		return nil, err
 	}
-	return lc.ListenPacket(ctx, network, address)
+	pc, err := lc.ListenPacket(ctx, network, address)
+	if traceTun {
+		traceResult(traceCaller(ctx), network, rAddrPort.String(), "packet", pc, err)
+	}
+	return pc, err
 }
 
 // Listen creates a TCP listener with the same socket policy as ListenPacket.
@@ -109,6 +116,8 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
 		if opt.interfaceName == "" {
 			if finder := DefaultInterfaceFinder.Load(); finder != nil {
 				opt.interfaceName = finder.FindInterfaceName(rAddrPort.Addr().Unmap())
+			} else if rAddrPort.Addr().Unmap().IsGlobalUnicast() && !rAddrPort.Addr().Unmap().IsPrivate() {
+				opt.interfaceName = StartupPacketInterface.Load()
 			}
 		}
 		if rAddrPort.Addr().Unmap().IsLoopback() || listenAddressIsLoopback(address) {
@@ -137,11 +146,14 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
 	return lc, address, nil
 }
 
-func dialContext(ctx context.Context, network string, destination netip.Addr, port string, opt option) (net.Conn, error) {
+func dialContext(ctx context.Context, network string, destination netip.Addr, port string, opt option) (conn net.Conn, err error) {
 	var address string
 	destination, port = resolver.LookupIP4P(destination, port)
 	address = net.JoinHostPort(destination.String(), port)
 
+	if traceTun {
+		defer func() { traceResult(ctx, network, address, opt.interfaceName, conn, err) }()
+	}
 	netDialer := opt.netDialer
 	switch netDialer.(type) {
 	case nil:

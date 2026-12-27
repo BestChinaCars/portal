@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"runtime"
 	"time"
+
+	"github.com/metacubex/mihomo/component/dialer"
 )
 
 // fetchSubscriptionParams is one request on behalf of the app.
@@ -45,6 +48,15 @@ func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionR
 		}
 	}
 	client := &http.Client{Timeout: 45 * time.Second}
+	// An ordinary net/http socket would enter our own Windows TUN. Use
+	// the engine's existing rule-aware download path without changing TLS
+	// verification or retaining connections across a tunnel restart.
+	if runtime.GOOS == "windows" && dialer.DefaultInterfaceFinder.Load() != nil {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.DialContext = dialDownload
+		client.Transport = transport
+		defer transport.CloseIdleConnections()
+	}
 	response, err := client.Do(request)
 	if err != nil {
 		return fetchSubscriptionReply{}, err

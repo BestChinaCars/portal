@@ -289,6 +289,8 @@ func applyConfig(params *SetupParams) error {
 	currentConfig = cfg
 	delayProfileID.Store(params.ProfileID)
 	delayHistoryScope.Store(&params.HistoryScope)
+	clearStartupUDP := prepareStartupUDP(cfg.General.Tun)
+	defer clearStartupUDP()
 	hub.ApplyConfig(mihomoConfig(cfg))
 	afterApply(cfg)
 	patchSelectGroup(cfg.Proxies, params.SelectedMap)
