@@ -1201,6 +1201,15 @@
   "subscriptionRestoreUnavailable": "Нет предыдущей рабочей подписки для восстановления.",
   "formatModeNetwork": "Сеть порталов",
   "formatModeSimple": "Простой режим",
+  "subscriptionLastConnected": "последнее время подключения",
+  "subscriptionTicketNodes": "{count} нод",
+  "@subscriptionTicketNodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionNodeConversionWarning": "Конвертируются только серверы. Маршруты, резерв и проверки Xray остаются в Простом режиме — перенести их в Mihomo нельзя.",
   "subscriptionFormatCount": "Серверов в сохранённом файле: {count}",
   "@subscriptionFormatCount": {

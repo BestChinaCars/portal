@@ -249,10 +249,9 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     // until the card builds, whatever its real height.
     final position = _controller.position;
     final estimate = _profileItemHeight + widget.spacing;
-    final target = math.max(
-      index * estimate,
-      position.pixels + position.viewportDimension,
-    ).clamp(position.minScrollExtent, position.maxScrollExtent);
+    final target = math
+        .max(index * estimate, position.pixels + position.viewportDimension)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
     if (target > position.pixels) {
       _controller.jumpTo(target);
     } else {
@@ -285,33 +284,65 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   @override
   Widget build(BuildContext context) {
     final profiles = widget.profiles;
-    // One full-width column at every size: a subscription row carries three
-    // lines and its format lights, which a narrow grid cell clipped.
-    return ListView.separated(
-      key: profilesStoreKey,
-      controller: _controller,
-      padding: _padding,
-      itemCount: profiles.length,
-      separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
-      itemBuilder: (context, index) {
-        final profile = profiles[index];
-        return ProfileItem(
-          key: profile.id == widget.currentProfileId
+    // Measure the viewport, but let the column grow naturally when its
+    // tickets exceed it. No intrinsic pass (cards contain LayoutBuilders).
+    // Preserve lazy construction for a long list; short lists need their real
+    // content height to position the tickets against the bottom inset.
+    if (profiles.length > 8) {
+      return ListView.separated(
+        key: profilesStoreKey,
+        controller: _controller,
+        padding: _padding,
+        itemCount: profiles.length,
+        separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+        itemBuilder: (context, index) => ProfileItem(
+          key: profiles[index].id == widget.currentProfileId
               ? _selectedKey
-              : ValueKey(profile.id),
-          profile: profile,
+              : ValueKey(profiles[index].id),
+          profile: profiles[index],
           groupValue: widget.currentProfileId,
           readHealth: widget.readHealth,
-          onChanged: (profileId) {
-            ref.read(currentProfileIdProvider.notifier).value = profileId;
-          },
-        );
-      },
+          onChanged: (profileId) =>
+              ref.read(currentProfileIdProvider.notifier).value = profileId,
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, viewport) => SingleChildScrollView(
+        key: profilesStoreKey,
+        controller: _controller,
+        padding: _padding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, viewport.maxHeight - _padding.vertical),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              for (var index = 0; index < profiles.length; index++) ...[
+                if (index != 0) SizedBox(height: widget.spacing),
+                ProfileItem(
+                  key: profiles[index].id == widget.currentProfileId
+                      ? _selectedKey
+                      : ValueKey(profiles[index].id),
+                  profile: profiles[index],
+                  groupValue: widget.currentProfileId,
+                  readHealth: widget.readHealth,
+                  onChanged: (profileId) {
+                    ref.read(currentProfileIdProvider.notifier).value =
+                        profileId;
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class ProfileItem extends ConsumerWidget {
+class ProfileItem extends ConsumerStatefulWidget {
   final Profile profile;
   final int? groupValue;
   final void Function(int? value) onChanged;
@@ -324,6 +355,29 @@ class ProfileItem extends ConsumerWidget {
     required this.onChanged,
     this.readHealth = readSubscriptionHealth,
   });
+
+  @override
+  ConsumerState<ProfileItem> createState() => _ProfileItemState();
+}
+
+class _ProfileItemState extends ConsumerState<ProfileItem> {
+  Profile get profile => widget.profile;
+  int? get groupValue => widget.groupValue;
+  SubscriptionHealthReader get readHealth => widget.readHealth;
+  void onChanged(int? id) => widget.onChanged(id);
+
+  bool _qrVisible = false;
+  bool _editMode = false;
+
+  @override
+  void didUpdateWidget(ProfileItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.id != profile.id ||
+        oldWidget.profile.url != profile.url) {
+      _qrVisible = false;
+      _editMode = false;
+    }
+  }
 
   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
@@ -461,14 +515,6 @@ class ProfileItem extends ConsumerWidget {
     }
   }
 
-  void _handleQrCode(BuildContext context) {
-    dialogs.showQrCode(
-      title: profile.realLabel,
-      data: profile.url,
-      message: context.appLocalizations.shareQrcodeTip,
-    );
-  }
-
   List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final isUrl = profile.type == ProfileType.url;
@@ -561,8 +607,210 @@ class ProfileItem extends ConsumerWidget {
     ];
   }
 
+  void _showTicketDetails(BuildContext context) {
+    if (groupValue == profile.id) {
+      showProfileDetailSheet(context);
+      return;
+    }
+    final l10n = context.appLocalizations;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(profile.headers.displayName ?? profile.realLabel),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final line in _subtitle(dialogContext)) Text(line),
+            if (profile.lastUpdateDate case final date?)
+              Text(
+                '${l10n.lastUpdated}: '
+                '${MaterialLocalizations.of(dialogContext).formatMediumDate(date.toLocal())} '
+                '${TimeOfDay.fromDateTime(date.toLocal()).format(dialogContext)}',
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ticket(
+    BuildContext context,
+    WidgetRef ref,
+    bool isUpdating,
+    bool refreshFailed,
+  ) {
+    final l10n = context.appLocalizations;
+    Widget action(
+      String name,
+      Glyph glyph,
+      String label,
+      VoidCallback callback,
+    ) => TextButton(
+      key: Key('profile-$name-${profile.id}'),
+      onPressed: isUpdating ? null : callback,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        alignment: AlignmentDirectional.centerStart,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GlyphIcon(glyph, size: 18),
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, softWrap: true)),
+        ],
+      ),
+    );
+
+    return Padding(
+      key: Key(profile.id.toString()),
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 84,
+            constraints: const BoxConstraints(minHeight: 120),
+            decoration: BoxDecoration(
+              border: Border(
+                right: BorderSide(color: context.colorScheme.outlineVariant),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Center(
+                child: InkWell(
+                  key: Key('profile-qr-${profile.id}'),
+                  onTap: isUpdating
+                      ? null
+                      : () => setState(() => _qrVisible = !_qrVisible),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Semantics(
+                    button: true,
+                    label:
+                        '${_qrVisible ? l10n.close : l10n.show} ${l10n.qrcode}',
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Center(
+                        child: _qrVisible && QrCodeView.fits(profile.url)
+                            ? TweenAnimationBuilder<double>(
+                                key: const ValueKey('revealed-qr'),
+                                tween: Tween(begin: 0, end: 1),
+                                duration: context.motionDuration(
+                                  commonDuration,
+                                ),
+                                builder: (context, opacity, child) =>
+                                    Opacity(opacity: opacity, child: child),
+                                child: QrCodeView(data: profile.url, size: 76),
+                              )
+                            : const GlyphIcon(AppGlyphs.eye, size: 26),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _ProfileCardTitle(
+                        profile: profile,
+                        statusMark: _statusMark(),
+                        lines: _subtitle(context),
+                        refreshFailed: refreshFailed,
+                      ),
+                    ),
+                    IconButton(
+                      key: Key('profile-refresh-${profile.id}'),
+                      tooltip: l10n.sync,
+                      onPressed: isUpdating ? null : () => updateProfile(ref),
+                      icon: const GlyphIcon(AppGlyphs.sync, size: 18),
+                    ),
+                    IconButton(
+                      key: Key('profile-settings-${profile.id}'),
+                      tooltip: l10n.settings,
+                      onPressed: isUpdating
+                          ? null
+                          : () => setState(() => _editMode = !_editMode),
+                      icon: const GlyphIcon(AppGlyphs.settings, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SubscriptionFormatsLights(
+                  profile: profile,
+                  readHealth: readHealth,
+                  ticketMode: true,
+                  editMode: _editMode,
+                ),
+                AnimatedSize(
+                  duration: context.motionDuration(commonDuration),
+                  alignment: Alignment.topCenter,
+                  child: _editMode
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            action(
+                              'details',
+                              AppGlyphs.info,
+                              l10n.profileDetails,
+                              () => _showTicketDetails(context),
+                            ),
+                            action(
+                              'extend',
+                              AppGlyphs.puzzle,
+                              l10n.extend,
+                              () => _handlePushGenProfilePage(
+                                context,
+                                profile.id,
+                              ),
+                            ),
+                            action(
+                              'delete',
+                              AppGlyphs.delete,
+                              l10n.delete,
+                              () => _handleDeleteProfile(context, ref),
+                            ),
+                            action(
+                              'edit',
+                              AppGlyphs.edit,
+                              l10n.edit,
+                              () => _handleEdit(context),
+                            ),
+                          ],
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+                _buildTrailing(context, isUpdating: isUpdating),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
     final refreshFailed = ref.watch(
       subscriptionRefreshFailuresProvider.select(
@@ -583,115 +831,9 @@ class ProfileItem extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (profile.type == ProfileType.url) ...[
-              Padding(
-                key: Key(profile.id.toString()),
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final facts = _ProfileCardTitle(
-                          profile: profile,
-                          statusMark: _statusMark(),
-                          lines: _subtitle(context),
-                          refreshFailed: refreshFailed,
-                        );
-                        final formats = SubscriptionFormatsLights(
-                          profile: profile,
-                          readHealth: readHealth,
-                        );
-                        if (constraints.maxWidth >= 600) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: facts),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      context
-                                          .appLocalizations
-                                          .subscriptionUsageModes,
-                                      style: AppTextStyle.footnote.of(context),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    formats,
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                        // The options themselves label both modes on a phone.
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [facts, const SizedBox(height: 8), formats],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 2,
-                      runSpacing: 0,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        IconButton(
-                          key: Key('profile-refresh-${profile.id}'),
-                          tooltip: context.appLocalizations.sync,
-                          onPressed: isUpdating
-                              ? null
-                              : () => updateProfile(ref),
-                          icon: const GlyphIcon(AppGlyphs.sync, size: 18),
-                        ),
-                        IconButton(
-                          key: Key('profile-qr-${profile.id}'),
-                          tooltip: context.appLocalizations.qrcode,
-                          onPressed: isUpdating
-                              ? null
-                              : () => _handleQrCode(context),
-                          icon: const GlyphIcon(AppGlyphs.qrCode, size: 18),
-                        ),
-                        IconButton(
-                          key: Key('profile-edit-${profile.id}'),
-                          tooltip: context.appLocalizations.edit,
-                          onPressed: isUpdating
-                              ? null
-                              : () => _handleEdit(context),
-                          icon: const GlyphIcon(AppGlyphs.edit, size: 18),
-                        ),
-                        IconButton(
-                          key: Key('profile-delete-${profile.id}'),
-                          tooltip: context.appLocalizations.delete,
-                          onPressed: isUpdating
-                              ? null
-                              : () => _handleDeleteProfile(context, ref),
-                          icon: const GlyphIcon(AppGlyphs.delete, size: 18),
-                        ),
-                        CommonPopupBox(
-                          targetBuilder: (open) => IconButton(
-                            key: Key('profile-settings-${profile.id}'),
-                            tooltip: context.appLocalizations.settings,
-                            onPressed: isUpdating ? null : open,
-                            icon: const GlyphIcon(AppGlyphs.settings, size: 18),
-                          ),
-                          popupBuilder: (_) =>
-                              CommonPopupMenu(items: _menuItems(context, ref)),
-                        ),
-                        _buildTrailing(context, isUpdating: isUpdating),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ] else
+            if (profile.type == ProfileType.url)
+              _ticket(context, ref, isUpdating, refreshFailed)
+            else
               ListItem(
                 key: Key(profile.id.toString()),
                 minTileHeight: _profileItemHeight,

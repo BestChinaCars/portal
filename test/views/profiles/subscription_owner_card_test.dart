@@ -50,8 +50,9 @@ Future<ProviderContainer> _pumpCard(
         child: Scaffold(
           body: Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
               child: SingleChildScrollView(
                 child: ProfileItem(
                   profile: profile ?? _profile(),
@@ -71,66 +72,159 @@ Future<ProviderContainer> _pumpCard(
 }
 
 void main() {
+  testWidgets('ticket hides the credential QR until the eye is tapped', (
+    tester,
+  ) async {
+    await _pumpCard(tester, 411);
+    final card = tester.getRect(find.byType(CommonCard));
+    final eye = tester.getRect(find.byKey(const Key('profile-qr-42')));
+    final name = tester.getRect(find.text('Example subscription'));
+    expect(eye.left, greaterThanOrEqualTo(card.left));
+    expect(eye.right, lessThan(name.left));
+    expect(find.byType(QrCodeView), findsNothing);
+    await tester.tap(find.byKey(const Key('profile-qr-42')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(QrCodeView), findsOneWidget);
+    await tester.tap(find.byKey(const Key('profile-qr-42')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(QrCodeView), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'gear replaces assignments with restore and opens a four-action column',
+    (tester) async {
+      await _pumpCard(tester, 411);
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(
+        find.textContaining('Portal network / Mihomo / 4'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Simple mode / Xray / 3'), findsOneWidget);
+      expect(find.byKey(const Key('profile-delete-42')), findsNothing);
+      await tester.tap(find.byKey(const Key('profile-settings-42')));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
+      expect(find.byKey(const Key('format-restore-xray')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('format-restore-xray')))
+            .onPressed,
+        isNull,
+        reason: 'restore must not run without a certified backup',
+      );
+      for (final key in ['details', 'extend', 'delete', 'edit']) {
+        expect(find.byKey(Key('profile-$key-42')), findsOneWidget);
+      }
+      final details = tester.getRect(
+        find.byKey(const Key('profile-details-42')),
+      );
+      final extend = tester.getRect(find.byKey(const Key('profile-extend-42')));
+      final delete = tester.getRect(find.byKey(const Key('profile-delete-42')));
+      final edit = tester.getRect(find.byKey(const Key('profile-edit-42')));
+      expect(details.bottom, lessThanOrEqualTo(extend.top));
+      expect(extend.bottom, lessThanOrEqualTo(delete.top));
+      expect(delete.bottom, lessThanOrEqualTo(edit.top));
+      await tester.tap(find.byKey(const Key('profile-settings-42')));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(find.byKey(const Key('profile-delete-42')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    '320 dp large text keeps the edit actions and restore rows inside',
+    (tester) async {
+      await _pumpCard(tester, 320, scale: 3);
+      await tester.tap(find.byKey(const Key('profile-settings-42')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      final card = tester.getRect(find.byType(CommonCard));
+      expect(
+        tester.getSize(find.byKey(const Key('format-option-mihomo'))).height,
+        lessThan(700),
+        reason: 'restore must wrap below the description, not squeeze it',
+      );
+      for (final key in [
+        'format-restore-mihomo',
+        'format-restore-xray',
+        'profile-details-42',
+        'profile-extend-42',
+        'profile-delete-42',
+        'profile-edit-42',
+      ]) {
+        final rect = tester.getRect(find.byKey(Key(key)));
+        expect(rect.right, lessThanOrEqualTo(card.right), reason: key);
+        expect(rect.left, greaterThanOrEqualTo(card.left), reason: key);
+        expect(rect.height, greaterThanOrEqualTo(48), reason: key);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final width in [320.0, 1200.0]) {
-    testWidgets('two variant Restore controls stay beside their own info at $width',
-        (tester) async {
-      final profile = _profile().copyWith(subscriptionVariants: const [
-        SubscriptionVariant(
-          id: 'xray-0',
-          format: SimplePortalFormat.xray,
-          userAgent: 'Client A',
-          serverCount: 2,
-        ),
-        SubscriptionVariant(
-          id: 'xray-1',
-          format: SimplePortalFormat.xray,
-          userAgent: 'Client B',
-          serverCount: 3,
-        ),
-      ]);
+    testWidgets('each variant gets its own restore action at $width', (
+      tester,
+    ) async {
+      final profile = _profile().copyWith(
+        subscriptionVariants: const [
+          SubscriptionVariant(
+            id: 'xray-0',
+            format: SimplePortalFormat.xray,
+            userAgent: 'Client A',
+            serverCount: 2,
+          ),
+          SubscriptionVariant(
+            id: 'xray-1',
+            format: SimplePortalFormat.xray,
+            userAgent: 'Client B',
+            serverCount: 3,
+          ),
+        ],
+      );
       await _pumpCard(tester, width, profile: profile);
+      expect(find.textContaining('Client A'), findsOneWidget);
+      expect(find.textContaining('Client B'), findsOneWidget);
       for (final id in ['xray-0', 'xray-1']) {
-        final info = tester.getRect(find.byKey(Key('format-info-$id')));
+        expect(find.byKey(Key('format-info-$id')), findsOneWidget);
+        expect(find.byKey(Key('format-restore-$id')), findsNothing);
+      }
+      await tester.tap(find.byKey(const Key('profile-settings-42')));
+      await tester.pump(const Duration(milliseconds: 350));
+      for (final id in ['xray-0', 'xray-1']) {
         final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
-        expect(restore.left, greaterThan(info.left));
-        expect((restore.center.dy - info.center.dy).abs(), lessThan(1));
+        expect(
+          restore.right,
+          lessThanOrEqualTo(tester.getRect(find.byType(CommonCard)).right),
+        );
       }
       expect(find.byKey(const Key('profile-restore-42')), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets('full-width card puts facts beside two mode checkboxes', (
+  testWidgets('ticket keeps QR on left, header above formats on right', (
     tester,
   ) async {
     await _pumpCard(tester, 1200);
     final card = tester.getRect(find.byType(CommonCard));
+    final qr = tester.getRect(find.byKey(const Key('profile-qr-42')));
     final name = tester.getRect(find.text('Example subscription'));
-    final traffic = tester.getRect(find.textContaining('Traffic:'));
-    final expiry = tester.getRect(find.textContaining('Expires:'));
     final network = tester.getRect(
       find.byKey(const Key('format-select-mihomo')),
     );
     final simple = tester.getRect(find.byKey(const Key('format-select-xray')));
-    expect(name.left, lessThan(network.left));
-    expect(name.top, lessThan(traffic.top));
-    expect(traffic.top, lessThan(expiry.top));
-    expect(network.top, lessThan(simple.top));
-    expect(find.byType(Checkbox), findsNWidgets(2));
-    expect(find.text('Use subscription for:'), findsOneWidget);
     final refresh = tester.getRect(find.byKey(const Key('profile-refresh-42')));
-    final restore = tester.getRect(
-      find.byKey(const Key('format-restore-xray')),
-    );
-    expect(refresh.top, greaterThan(expiry.bottom));
-    expect(restore.top, closeTo(simple.top, 20));
-    expect(
-      restore.left,
-      greaterThan(
-        tester.getRect(find.byKey(const Key('format-info-xray'))).left,
-      ),
-    );
-    expect(find.byKey(const Key('profile-restore-42')), findsNothing);
-    expect(restore.right, lessThanOrEqualTo(card.right));
+    final gear = tester.getRect(find.byKey(const Key('profile-settings-42')));
+    expect(qr.right, lessThan(name.left));
+    expect(name.top, lessThan(network.top));
+    expect(network.bottom, lessThanOrEqualTo(simple.top));
+    expect(refresh.top, lessThan(network.top));
+    expect(gear.left, greaterThan(refresh.left));
+    expect(simple.right, lessThan(card.right));
+    expect(find.byType(Checkbox), findsNWidgets(2));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -155,11 +249,7 @@ void main() {
       'format-info-xray',
       'profile-refresh-42',
       'profile-qr-42',
-      'profile-delete-42',
-      'profile-edit-42',
       'profile-settings-42',
-      'format-restore-mihomo',
-      'format-restore-xray',
     ]) {
       final rect = tester.getRect(find.byKey(Key(key)));
       expect(rect.right, lessThanOrEqualTo(card.right), reason: key);
@@ -197,11 +287,7 @@ void main() {
       'format-info-xray',
       'profile-refresh-42',
       'profile-qr-42',
-      'profile-delete-42',
-      'profile-edit-42',
       'profile-settings-42',
-      'format-restore-mihomo',
-      'format-restore-xray',
     ]) {
       final rect = tester.getRect(find.byKey(Key(key)));
       expect(rect.right, lessThanOrEqualTo(card.right), reason: key);

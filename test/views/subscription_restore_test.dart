@@ -9,6 +9,7 @@ import 'package:fl_clash/core/profile_rollback_working.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/profiles/subscription_lights.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,6 +146,60 @@ void main() {
         expect(await hasProfileRestoreIntent(path), isFalse);
       });
       expect(container.read(profilesProvider).single, profile);
+
+      // The ticket's gear exposes the same verified restore target and dialog.
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TestApp(
+              locale: const Locale('en'),
+              withStatusManager: true,
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ProfileItem(
+                    profile: profile,
+                    groupValue: null,
+                    onChanged: (_) {},
+                    readHealth: (_) async => (
+                      mihomo: const FormatHealth(1, null),
+                      xray: const FormatHealth(0, FormatProblem.invalid),
+                      wireguard: const FormatHealth(0, FormatProblem.missing),
+                      amnezia: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      expect(find.textContaining(' / Xray / 0 nodes'), findsNothing);
+      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+      await tester.pump();
+      final ticketRestore = find.byKey(const Key('format-restore-xray'));
+      for (var i = 0; i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+        if (ticketRestore.evaluate().isNotEmpty &&
+            tester.widget<TextButton>(ticketRestore).onPressed != null) {
+          break;
+        }
+      }
+      expect(tester.widget<TextButton>(ticketRestore).onPressed, isNotNull);
+      await tester.tap(ticketRestore);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Restore the previous working subscription?'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

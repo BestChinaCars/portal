@@ -1183,6 +1183,15 @@
   "filtersTitle": "Filtros",
   "formatModeNetwork": "Red de portales",
   "formatModeSimple": "Modo simple",
+  "subscriptionLastConnected": "Última conexión",
+  "subscriptionTicketNodes": "{count} nodos",
+  "@subscriptionTicketNodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionNodeConversionWarning": "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
   "getSubscriptionHere": "Consigue una suscripción aquí",
   "inPortal": "Dentro del portal",

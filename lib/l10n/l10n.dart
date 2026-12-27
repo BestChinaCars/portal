@@ -9796,6 +9796,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Last connected`
+  String get subscriptionLastConnected {
+    return Intl.message(
+      'Last connected',
+      name: 'subscriptionLastConnected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} nodes`
+  String subscriptionTicketNodes(int count) {
+    return Intl.message(
+      '$count nodes',
+      name: 'subscriptionTicketNodes',
+      desc: '',
+      args: [count],
+    );
+  }
+
   /// `Convert server nodes only. The subscription's Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.`
   String get subscriptionNodeConversionWarning {
     return Intl.message(

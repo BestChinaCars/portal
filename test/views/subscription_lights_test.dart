@@ -66,6 +66,40 @@ void main() {
     },
   );
 
+  testWidgets(
+    'ticket edit description uses the last certified connection time',
+    (tester) async {
+      final profile = Profile.normal(url: 'https://example.invalid/secret');
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('ru'),
+          wrapInProviderScope: true,
+          child: Scaffold(
+            body: SubscriptionFormatsLights(
+              profile: profile,
+              readHealth: (_) async => _dual(),
+              ticketMode: true,
+              editMode: true,
+              readConnectedAt: (_, key, member) async => key == 'network:mihomo'
+                  ? DateTime(2026, 12, 25, 22, 24)
+                  : null,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('25 декабря 2026'), findsOneWidget);
+      expect(find.textContaining('22:24'), findsOneWidget);
+      expect(
+        find.textContaining('последнее время подключения / —'),
+        findsOneWidget,
+      );
+      expect(find.byType(Checkbox), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('both formats read as radio options that name their mode', (
     tester,
   ) async {
