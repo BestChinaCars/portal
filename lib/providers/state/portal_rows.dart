@@ -62,14 +62,16 @@ Group portalGroupOfRows(List<PortalRow> rows) => Group(
 /// The engine's groups arrive only after a config has been applied, and the child's list only
 /// after its subscription file has been read; before either, the file itself is the honest
 /// source and it is already on disk.
-List<PortalRow> parsePortalRows(String body) {
+List<PortalRow> parsePortalRows(String body, {Object? parsed}) {
   final text = body.trim();
   if (text.isEmpty) return const [];
-  Object? document;
-  try {
-    document = loadYaml(text);
-  } catch (_) {
-    return const [];
+  Object? document = parsed;
+  if (document == null) {
+    try {
+      document = loadYaml(text);
+    } catch (_) {
+      return const [];
+    }
   }
   if (document is! Map) return const [];
   // Rows are the members of the panel's own group, in the order the panel wrote them — the way
@@ -406,6 +408,19 @@ PortalShown portalShownRows({
 /// which core's rows they are.
 typedef PortalShown = ({Group? group, String source, RowsOwner owner});
 
+/// Validate the Network shape before publishing saved rows. This removes the
+/// need for a second asynchronous file read in the list widget.
+List<PortalRow> validatedPortalRows(String body) {
+  if (body.trim().isEmpty) return const [];
+  try {
+    final document = loadYaml(body);
+    if (engineFormatProblem(document) != null) return const [];
+    return parsePortalRows(body, parsed: document);
+  } catch (_) {
+    return const [];
+  }
+}
+
 /// The current profile's own servers: the last resort of the list, and never a guess.
 final profilePortalRowsProvider =
     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
@@ -414,7 +429,7 @@ final profilePortalRowsProvider =
   try {
     final file = await profile.file;
     if (!await file.exists()) return const [];
-    return parsePortalRows(await file.readAsString());
+    return validatedPortalRows(await file.readAsString());
   } catch (_) {
     // An unreadable profile is not a list of servers; the caller keeps what it had.
     return const [];

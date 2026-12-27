@@ -31,6 +31,18 @@ void main() {
     PortalRow(name: '🇫🇮 Финляндия 01', type: 'vless'),
   ];
 
+  test('network fallback rejects a Simple-only body before publishing rows', () {
+    expect(validatedPortalRows('''
+proxies:
+  - {name: Xray-only row, type: vless}
+'''), isEmpty);
+    expect(validatedPortalRows('''
+proxies:
+  - {name: Network row, type: vless}
+rules: [MATCH,DIRECT]
+''').single.name, 'Network row');
+  });
+
   group('the fallback belongs to the mode', () {
     test('the simple portal draws the Xray servers and never the engine rows', () {
       final group = portalFallbackGroup(

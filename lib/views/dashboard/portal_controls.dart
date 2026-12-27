@@ -1149,14 +1149,11 @@ PortalShown _portalShown(
             ),
             (
               'profile',
-              ref.watch(engineFormatStatusProvider).value?.status ==
-                      EngineFormatStatus.ok
-                  ? portalFallbackGroup(
-                      simple: false,
-                      servers: const [],
-                      engineRows: profileRows,
-                    )
-                  : null,
+              portalFallbackGroup(
+                simple: false,
+                servers: const [],
+                engineRows: profileRows,
+              ),
             ),
           ],
     remember: remember,
