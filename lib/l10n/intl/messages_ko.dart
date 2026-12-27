@@ -1279,6 +1279,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalConnectionsMore": m65,
     "portalDirectHub": MessageLookupByLibrary.simpleMessage("다이렉트"),
+    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("연결 해제 중…"),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "이 모드에는 프로필이 할당되지 않았습니다. 구독 목록으로 이동할까요?",
     ),
@@ -1299,6 +1300,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalNoRules": MessageLookupByLibrary.simpleMessage(
       "이 구독에는 포털 네트워크 규칙이 없습니다",
+    ),
+    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
+      "포털이 응답하지 않습니다",
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),

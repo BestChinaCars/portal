@@ -474,7 +474,11 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  Future<bool> setRunning(bool running, {bool initialize = false}) async {
+  Future<bool> setRunning(bool running, {bool initialize = false}) => ref
+      .read(portalRunFeedbackProvider.notifier)
+      .track(running, () => _setRunning(running, initialize: initialize));
+
+  Future<bool> _setRunning(bool running, {required bool initialize}) async {
     if (running && !initialize && !ref.read(initProvider)) {
       // A start from Quick Settings, automation or Always-on can arrive while
       // startup is still deciding the run; it waits for that, and yields to

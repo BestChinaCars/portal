@@ -1102,6 +1102,8 @@
   "openPortal": "Open portal",
   "closePortal": "Close portal",
   "portalOff": "Portal is off",
+  "portalDisconnecting": "Disconnecting…",
+  "portalNotResponding": "Portal not responding",
   "inPortal": "In the portal",
   "trafficLine": "Traffic: {value}",
   "expiresLine": "Expires: {value}",

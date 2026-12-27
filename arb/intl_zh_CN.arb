@@ -142,6 +142,8 @@
   "closePortal": "关闭门户",
   "inPortal": "门户已开启",
   "portalOff": "门户已关闭",
+  "portalDisconnecting": "正在断开…",
+  "portalNotResponding": "门户无响应",
   "tilePortal": "门户",
   "autoPingOff": "关闭",
   "autoPingAsInSubscription": "与订阅一致",

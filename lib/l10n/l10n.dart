@@ -9261,6 +9261,26 @@ class AppLocalizations {
     return Intl.message('Portal is off', name: 'portalOff', desc: '', args: []);
   }
 
+  /// `Disconnecting…`
+  String get portalDisconnecting {
+    return Intl.message(
+      'Disconnecting…',
+      name: 'portalDisconnecting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Portal not responding`
+  String get portalNotResponding {
+    return Intl.message(
+      'Portal not responding',
+      name: 'portalNotResponding',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `In the portal`
   String get inPortal {
     return Intl.message('In the portal', name: 'inPortal', desc: '', args: []);

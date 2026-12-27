@@ -1102,6 +1102,8 @@
   "openPortal": "Открыть портал",
   "closePortal": "Закрыть портал",
   "portalOff": "Портал погашен",
+  "portalDisconnecting": "Отключение…",
+  "portalNotResponding": "Портал не отвечает",
   "inPortal": "В портале",
   "trafficLine": "Трафик: {value}",
   "expiresLine": "Истекает: {value}",

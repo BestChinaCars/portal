@@ -1300,6 +1300,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalConnectionsMore": m65,
     "portalDirectHub": MessageLookupByLibrary.simpleMessage("ダイレクト"),
+    "portalDisconnecting": MessageLookupByLibrary.simpleMessage("切断中…"),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
     ),
@@ -1323,6 +1324,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalNoRules": MessageLookupByLibrary.simpleMessage(
       "このサブスクリプションにはポータルネットワークのルールがありません",
     ),
+    "portalNotResponding": MessageLookupByLibrary.simpleMessage("ポータルが応答しません"),
     "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
     "portalRules": MessageLookupByLibrary.simpleMessage("ルール"),

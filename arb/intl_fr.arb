@@ -1208,6 +1208,8 @@
   "portalModeProfileMissingCancel": "annuler",
   "portalModeProfileMissingAssign": "attribuer",
   "portalOff": "Portail désactivé",
+  "portalDisconnecting": "Déconnexion…",
+  "portalNotResponding": "Le portail ne répond pas",
   "portalRestoreFilter": "De retour dans le portail",
   "portalStartFailed": "Impossible d'ouvrir le portail : {reason}",
   "portalStrikes": "Échecs consécutifs : {count}",

@@ -577,6 +577,46 @@ void main() {
     });
   });
 
+  test(
+    'power phase tracks the command, not the optimistic desktop clock',
+    () async {
+      markInitialized();
+      final phase = container.listen(portalPowerPhaseProvider, (_, _) {});
+      expect(phase.read(), PortalPowerPhase.off);
+      final opening = action.setRunning(true);
+      expect(container.read(isStartProvider), isTrue);
+      expect(phase.read(), PortalPowerPhase.starting);
+      expect(await opening, isTrue);
+      expect(phase.read(), PortalPowerPhase.connected);
+      final stopping = action.setRunning(false);
+      expect(container.read(isStartProvider), isFalse);
+      expect(phase.read(), PortalPowerPhase.stopping);
+      expect(await stopping, isTrue);
+      expect(phase.read(), PortalPowerPhase.off);
+
+      action.coreRunningError = StateError('rejected');
+      await expectLater(action.setRunning(true), throwsStateError);
+      expect(phase.read(), PortalPowerPhase.failed);
+      action.coreRunningError = null;
+      expect(await action.setRunning(true), isTrue);
+      expect(phase.read(), PortalPowerPhase.connected);
+    },
+  );
+
+  test('power phase ignores old failures after a newer stop', () async {
+    final feedback = container.read(portalRunFeedbackProvider.notifier);
+    final old = Completer<bool>();
+    final starting = feedback.track(true, () => old.future);
+    final stop = Completer<bool>();
+    final stopping = feedback.track(false, () => stop.future);
+    old.complete(false);
+    expect(await starting, isFalse);
+    expect(container.read(portalPowerPhaseProvider), PortalPowerPhase.stopping);
+    stop.complete(true);
+    expect(await stopping, isTrue);
+    expect(container.read(portalPowerPhaseProvider), PortalPowerPhase.off);
+  });
+
   group('run failures', () {
     test('a start the core rejects stops reporting a run time', () async {
       markInitialized();

@@ -59,6 +59,7 @@ final portalHeroProbe = PortalHeroProbe();
 const heroMaxWidth = 520.0;
 
 const _gap = 12.0;
+const _scrollToggleHeight = 56.0;
 const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
 
 /// Horizontal inset of the dashboard body. The header is exempt: its corner
@@ -728,7 +729,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                     _heroSide,
                     4,
                     _heroSide,
-                    _gap + padding.bottom,
+                    // Keep the final server reachable above the floating control.
+                    _gap + padding.bottom + _scrollToggleHeight,
                   ),
                   child: servers,
                 ),
@@ -764,36 +766,147 @@ class _FloatingPortalToggle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final running = ref.watch(isStartProvider);
+    if (!PortalVisualFocusScope.dataVisibleOf(context)) {
+      return const SizedBox.shrink();
+    }
+    final strings = context.appLocalizations;
     final colors = Theme.of(context).colorScheme;
+    final running = ref.watch(isStartProvider);
+    final action = running ? strings.closePortal : strings.openPortal;
+    final phase = ref.watch(portalPowerPhaseProvider);
+    final connected = phase == PortalPowerPhase.connected;
+    final busy =
+        phase == PortalPowerPhase.starting ||
+        phase == PortalPowerPhase.stopping;
     final glass = LiquidGlassScope.of(context);
+    final accent = switch (phase) {
+      PortalPowerPhase.connected => colors.primary,
+      PortalPowerPhase.starting || PortalPowerPhase.stopping => colors.tertiary,
+      PortalPowerPhase.suspended => colors.onSurfaceVariant,
+      _ => colors.error,
+    };
+    final surface = colors.surfaceContainerHigh;
+    final title = AppTextStyle.subheadline
+        .of(context, emphasized: true)
+        .copyWith(color: colors.onSurface);
+    final caption = AppTextStyle.caption1
+        .of(context)
+        .copyWith(color: colors.onSurfaceVariant);
+    final String status;
+    final Widget details;
+    if (busy) {
+      status = phase == PortalPowerPhase.starting
+          ? strings.connecting
+          : strings.portalDisconnecting;
+      details = Text(status, style: title);
+    } else if (phase == PortalPowerPhase.failed) {
+      status = strings.portalNotResponding;
+      details = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(status, style: title.copyWith(color: colors.error)),
+          Text(running ? action : strings.retry, style: caption),
+        ],
+      );
+    } else if (phase == PortalPowerPhase.suspended) {
+      status = strings.suspended;
+      details = Text(status, style: title);
+    } else if (connected) {
+      // Same session clock and counters as the large gateway. Neither a
+      // second timer nor a traffic poller belongs to this scroll overlay.
+      final time = getTimeText(ref.watch(runTimeProvider));
+      final total = ref.watch(totalTrafficProvider);
+      final down = total.down.traffic.show;
+      final up = total.up.traffic.show;
+      status =
+          '${strings.inPortal}, $time, '
+          '${strings.download} $down, ${strings.upload} $up';
+      details = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            time,
+            style: title.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('↓ $down', style: caption),
+              const SizedBox(width: 8),
+              Text('↑ $up', style: caption),
+            ],
+          ),
+        ],
+      );
+    } else {
+      status = strings.portalOff;
+      details = Text(action, style: title);
+    }
     return FilledButton(
       key: const ValueKey('portal-scroll-toggle'),
       onPressed: () => _togglePortal(ref),
       style:
           FilledButton.styleFrom(
-            shape: const CircleBorder(),
-            minimumSize: const Size(56, 56),
-            padding: EdgeInsets.zero,
-            backgroundColor: running ? colors.errorContainer : colors.primary,
-            foregroundColor: running
-                ? colors.onErrorContainer
-                : colors.onPrimary,
+            shape: AppShape.lg,
+            side: BorderSide(color: connected ? accent : colors.outline),
+            minimumSize: const Size(56, _scrollToggleHeight),
+            maximumSize: const Size(208, _scrollToggleHeight),
+            padding: const EdgeInsets.only(left: 6, right: 14),
+            foregroundColor: colors.onSurface,
+            backgroundColor: glass ? null : surface,
           ).merge(
             glass
                 ? LiquidGlass.buttonStyle(
-                    (_) => LiquidGlassStyle.tinted(
-                      colors,
-                      running ? colors.errorContainer : colors.primary,
-                    ),
+                    (_) => LiquidGlassStyle.tinted(colors, surface),
                   )
                 : const ButtonStyle(),
           ),
-      child: Tooltip(
-        message: running
-            ? context.appLocalizations.closePortal
-            : context.appLocalizations.openPortal,
-        child: const GlyphIcon(AppGlyphs.power, size: 24),
+      child: Semantics(
+        label: action,
+        value: status,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: action,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: 40,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (busy && PortalVisualFocusScope.isActiveOf(context))
+                      CommonCircleLoading(size: 40, color: accent),
+                    if (phase == PortalPowerPhase.failed)
+                      GlyphIcon(
+                        AppGlyphs.warning,
+                        size: 26,
+                        fill: 1,
+                        color: accent,
+                      )
+                    else
+                      Image.asset(
+                        'assets/images/portal_glyph.png',
+                        width: busy ? 22 : 40,
+                        color: accent,
+                        colorBlendMode: BlendMode.srcIn,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              // Reserve a stable readout width when the byte units change.
+              Flexible(
+                child: SizedBox(
+                  width: connected ? 136 : null,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: details),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

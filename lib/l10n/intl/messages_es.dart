@@ -1620,6 +1620,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalConnectionsMore": m65,
     "portalDirectHub": MessageLookupByLibrary.simpleMessage("Directo"),
+    "portalDisconnecting": MessageLookupByLibrary.simpleMessage(
+      "Desconectando…",
+    ),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "No hay ningún perfil asignado a este modo. ¿Ir a la lista de suscripciones?",
     ),
@@ -1642,6 +1645,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalNoRules": MessageLookupByLibrary.simpleMessage(
       "esta suscripción no trae reglas para la red de portales",
+    ),
+    "portalNotResponding": MessageLookupByLibrary.simpleMessage(
+      "El portal no responde",
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("Portal apagado"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(

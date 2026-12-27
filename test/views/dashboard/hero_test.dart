@@ -10,6 +10,7 @@ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/core/xray_subscription.dart' show XrayServerConfig;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/portal_window_visual.dart';
@@ -20,6 +21,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/focus.dart';
 import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:fl_clash/ui/liquid_glass.dart';
+import 'package:fl_clash/ui/loading.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
@@ -146,6 +148,7 @@ void main() {
     List<Group> groups = const [],
     List<XrayServerConfig>? xrayServers,
     bool running = false,
+    bool suspended = false,
     String? logoPath,
     DateTime Function()? clock,
     Size size = const Size(450, 900),
@@ -168,7 +171,7 @@ void main() {
           ),
         ),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
-        suspendProvider.overrideWithValue(false),
+        suspendProvider.overrideWithValue(suspended),
         viewSizeProvider.overrideWithBuild((_, _) => size),
         // The working screen's engine controls (filter strip, mode reasons) read
         // availability from the selected subscription's document. The tests seed the
@@ -1911,6 +1914,217 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  Future<Finder> pumpScrollToggle(
+    WidgetTester tester, {
+    bool reducedMotion = false,
+    bool suspended = false,
+    String locale = 'en',
+  }) async {
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      suspended: suspended,
+      groups: [
+        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(
+      tester,
+      child: spaceDashboard,
+      locale: locale,
+      reducedMotion: reducedMotion,
+    );
+    heroScroll.jumpTo(650);
+    await tester.pump();
+    return find.byKey(const ValueKey('portal-scroll-toggle'));
+  }
+
+  testWidgets(
+    'scroll toggle shows live session time and traffic only while connected',
+    (tester) async {
+      final fab = await pumpScrollToggle(tester);
+      container.read(runTimeProvider.notifier).value = 3723000;
+      container.read(totalTrafficProvider.notifier).value = const Traffic(
+        down: 2048,
+        up: 1024,
+      );
+      await tester.pump();
+      Finder inside(String text) =>
+          find.descendant(of: fab, matching: find.text(text));
+      expect(
+        tester
+            .getSemantics(fab)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+      expect(tester.getSemantics(fab).label, 'Close portal');
+      expect(
+        tester.getSemantics(fab).value,
+        'In the portal, 01:02:03, Download ${2048.traffic.show}, Upload ${1024.traffic.show}',
+      );
+      expect(inside('01:02:03'), findsOneWidget);
+      expect(inside('↓ ${2048.traffic.show}'), findsOneWidget);
+      expect(inside('↑ ${1024.traffic.show}'), findsOneWidget);
+      container.read(runTimeProvider.notifier).value = 3724000;
+      container.read(totalTrafficProvider.notifier).value = const Traffic(
+        down: 3072,
+        up: 1024,
+      );
+      await tester.pump();
+      expect(inside('01:02:04'), findsOneWidget);
+      expect(inside('↓ ${3072.traffic.show}'), findsOneWidget);
+      final connectedSize = tester.getSize(fab);
+      container.read(totalTrafficProvider.notifier).value = const Traffic(
+        down: 987654321,
+        up: 123456789,
+      );
+      await tester.pump();
+      expect(
+        tester.getSize(fab),
+        connectedSize,
+        reason: 'byte counts must not move the target',
+      );
+      await tester.tap(fab);
+      await tester.pump();
+      expect(tester.getSemantics(fab).label, 'Open portal');
+      expect(tester.getSemantics(fab).value, 'Portal is off');
+      expect(inside('Open portal'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: fab,
+          matching: find.image(
+            const AssetImage('assets/images/portal_glyph.png'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inside('01:02:04'), findsNothing);
+      expect(inside('↑ ${123456789.traffic.show}'), findsNothing);
+      expect(tester.getSize(fab).shortestSide, greaterThanOrEqualTo(48));
+      heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
+      await tester.pump();
+      expect(
+        tester.getRect(find.widgetWithText(ListTile, 'Node 44')).bottom,
+        lessThanOrEqualTo(tester.getRect(fab).top),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  );
+
+  testWidgets(
+    'scroll toggle follows the native transition, not the optimistic clock',
+    (tester) async {
+      final fab = await pumpScrollToggle(tester);
+      final spinner = find.descendant(
+        of: fab,
+        matching: find.byType(CommonCircleLoading),
+      );
+      final previous = portalRuntime.status.value;
+      addTearDown(() => portalRuntime.status.value = previous);
+      Future<void> publish(String phase) async {
+        portalRuntime.status.value = PortalRuntimeStatus(
+          generation: 2,
+          phase: phase,
+        );
+        await tester.pump();
+      }
+
+      await publish('Starting');
+      expect(spinner, findsOneWidget);
+      expect(tester.getSemantics(fab).value, 'Connecting…');
+      expect(
+        find.descendant(of: fab, matching: find.text('00:00:00')),
+        findsNothing,
+      );
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      await publish('Stopping');
+      expect(spinner, findsOneWidget);
+      expect(tester.getSemantics(fab).value, 'Disconnecting…');
+      await publish('Failed');
+      expect(spinner, findsNothing);
+      expect(tester.getSemantics(fab).value, 'Portal not responding');
+      expect(tester.getSemantics(fab).label, 'Open portal');
+      expect(
+        find.descendant(of: fab, matching: find.text('Retry')),
+        findsOneWidget,
+      );
+      await tester.tap(fab);
+      await tester.pump();
+      expect(container.read(isStartProvider), isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  );
+
+  testWidgets('scroll toggle respects reduced motion and hidden data gates', (
+    tester,
+  ) async {
+    final fab = await pumpScrollToggle(
+      tester,
+      locale: 'ru',
+      reducedMotion: true,
+    );
+    final window = container.read(portalWindowVisualProvider.notifier);
+    final previous = portalRuntime.status.value;
+    addTearDown(() => portalRuntime.status.value = previous);
+    portalRuntime.status.value = const PortalRuntimeStatus(
+      generation: 2,
+      phase: 'Starting',
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getSemantics(fab).value, 'Подключение…');
+    expect(
+      find.descendant(of: fab, matching: find.byType(CommonCircleLoading)),
+      findsNothing,
+    );
+    window.setVisible(false);
+    await tester.pump();
+    await tester.pump();
+    expect(fab, findsNothing);
+    container.read(runTimeProvider.notifier).value = 65000;
+    container.read(totalTrafficProvider.notifier).value = const Traffic(
+      down: 4096,
+    );
+    portalRuntime.status.value = const PortalRuntimeStatus(
+      generation: 2,
+      phase: 'Active',
+      owner: PortalOwner.mihomo,
+    );
+    await tester.pump();
+    expect(fab, findsNothing);
+    window.setVisible(true);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getSemantics(fab).label, 'Закрыть портал');
+    expect(tester.getSemantics(fab).value, contains('01:05'));
+    expect(
+      tester.getSemantics(fab).value,
+      contains('Загрузка ${4096.traffic.show}'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('scroll toggle does not claim traffic while suspended', (
+    tester,
+  ) async {
+    final fab = await pumpScrollToggle(tester, suspended: true);
+    expect(tester.getSemantics(fab).value, 'Suspended…');
+    expect(tester.getSemantics(fab).label, 'Close portal');
+    expect(
+      find.descendant(of: fab, matching: find.text('00:00:00')),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
   testWidgets('scroll toggle uses liquid glass only when enabled', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [
       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
@@ -1954,32 +2168,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild', (tester) async {
-    setUp_(profiles: [_profile()], running: true, xrayServers: [
-      for (var i = 0; i < 45; i++)
-        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
-    ]);
-    container.read(portalProfileSlotsProvider.notifier)
-        .selectSimple(1, SimplePortalFormat.xray);
-    container.read(patchClashConfigProvider.notifier)
-        .update((s) => s.copyWith(mode: Mode.global));
-    await pump(tester, child: spaceDashboard);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
-    await tester.pump(const Duration(milliseconds: 350));
-    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
-    expect(fab, findsOneWidget);
-    tester.view.physicalSize = const Size(1280, 800);
-    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
-    await tester.pump();
-    expect(fab, findsNothing);
-    expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
-        greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
-    expect(find.byType(PortalModeSwitch), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 500));
-  });
+  for (final introSeen in [true, false]) {
+    testWidgets('scrolled Simple resize pins hero and hides FAB without a locked rebuild (intro seen: $introSeen)', (tester) async {
+      setUp_(profiles: [_profile()], running: true, xrayServers: [
+        for (var i = 0; i < 45; i++)
+          XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+      ]);
+      // The Simple intro has an independent seen flag and pauses the dashboard.
+      container.read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(portalSimpleIntroSeen: introSeen));
+      container.read(portalProfileSlotsProvider.notifier)
+          .selectSimple(1, SimplePortalFormat.xray);
+      container.read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.global));
+      await pump(tester, child: spaceDashboard);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+      await tester.pump(const Duration(milliseconds: 350));
+      final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+      expect(PortalOverlayPause.instance.isPaused, !introSeen);
+      expect(fab, introSeen ? findsOneWidget : findsNothing);
+      tester.view.physicalSize = const Size(1280, 800);
+      container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+      await tester.pump();
+      expect(fab, findsNothing);
+      expect(tester.getRect(find.byType(PortalGatewayCore).first).top,
+          greaterThanOrEqualTo(0), reason: 'wide layout pins the hero');
+      expect(find.byType(PortalModeSwitch), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+  }
 
   testWidgets('wide simple mode omits the filter strip', (tester) async {
     setUp_(profiles: [_profile()], size: const Size(1280, 800));

@@ -1208,6 +1208,8 @@
   "portalModeProfileMissingCancel": "취소",
   "portalModeProfileMissingAssign": "할당",
   "portalOff": "포털 꺼짐",
+  "portalDisconnecting": "연결 해제 중…",
+  "portalNotResponding": "포털이 응답하지 않습니다",
   "portalRestoreFilter": "포털 경유로 복원",
   "portalStartFailed": "포털을 열 수 없습니다: {reason}",
   "portalStrikes": "연속 실패 횟수: {count}",
