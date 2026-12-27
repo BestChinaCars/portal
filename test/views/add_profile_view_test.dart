@@ -23,6 +23,7 @@ class _RecordingProfilesAction extends ProfilesAction {
     String? label,
     String ageSecretKey = '',
     bool sendDeviceHeaders = true,
+    bool navigateToProfiles = true,
   }) async {
     singles.add(link);
     ageSecretKeys.add(ageSecretKey);
