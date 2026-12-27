@@ -1278,8 +1278,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     setState(() {
       _showingPings = false;
       _holdingBolt = true;
+      // Keep the spotlight bands active while the dashboard scrolls back to
+      // the bolt. An unmasked transition exposes unrelated page controls.
       _cardHidden = true;
-      _noMask = true;
     });
     final target = tutorialKeys[TutorialTarget.autoPing]?.currentContext;
     final reveal = target == null
@@ -1293,10 +1294,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     unawaited(
       reveal.whenComplete(() {
         if (!mounted || !_holdingBolt || _boltMenuOpen) return;
-        setState(() {
-          _cardHidden = false;
-          _noMask = false;
-        });
+        setState(() => _cardHidden = false);
       }),
     );
   }
