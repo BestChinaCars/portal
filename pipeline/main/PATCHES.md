@@ -574,3 +574,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-MAIN-105: owner 28 Dec 01:21/02:01/02:18 — Windows TUN reject loopback; must work with multiple interfaces.
 - Title: Windows TUN self-loop: core dials bound to the uplink (IP_UNICAST_IF) no longer return into TUN; QUIC/HTTP panel entries, wake handling, refuse start with only unsafe uplink
+
+## 149-windows-tun-multi-uplink.patch
+
+- Requirement: R-MAIN-106: choose usable uplink when several interfaces exist (no Forwarding/WeakHostSend), don't let host-only virtual interfaces displace the gateway, enforce IPv4 UDP bind.
+
+## Release driver patch 339 (pipeline-only)
+
+- Requirement: R-MAIN-107. PATCH 338 -> 339; VERSION 0.8.03; Android versionCode 2026127339.

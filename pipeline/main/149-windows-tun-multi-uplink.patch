@@ -1,0 +1,321 @@
+diff --git a/core/third_party/prizrak-core/component/dialer/bind_windows.go b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+index 62dd5bab..e5025fb8 100644
+--- a/core/third_party/prizrak-core/component/dialer/bind_windows.go
++++ b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+@@ -39,8 +39,8 @@ func bind6(handle syscall.Handle, ifaceIdx int) error {
+ 
+ func bindControl(ifaceName string, ifaceIdx int, rAddrPort netip.AddrPort) controlFn {
+ 	return func(ctx context.Context, network, address string, c syscall.RawConn) (err error) {
+-		addrPort, err := netip.ParseAddrPort(address)
+-		if err == nil && !addrPort.Addr().IsGlobalUnicast() {
++		addrPort, _ := netip.ParseAddrPort(address)
++		if !windowsShouldBind(addrPort.Addr(), rAddrPort.Addr()) {
+ 			return
+ 		}
+ 
+@@ -53,24 +53,7 @@ func bindControl(ifaceName string, ifaceIdx int, rAddrPort netip.AddrPort) contr
+ 				idx, getErr := syscall.GetsockoptInt(handle, syscall.IPPROTO_IP, IP_UNICAST_IF)
+ 				log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
+ 			}
+-			switch network {
+-			case "ip6", "tcp6":
+-				innerErr = bind6err
+-			case "ip4", "tcp4", "udp4":
+-				innerErr = bind4err
+-			case "udp6":
+-				// golang will set network to udp6 when listenUDP on wildcard ip (eg: ":0", "")
+-				if (!addrPort.Addr().IsValid() || addrPort.Addr().IsUnspecified()) && bind6err != nil && rAddrPort.Addr().Unmap().Is4() {
+-					// try bind ipv6, if failed, ignore. it's a workaround for windows disable interface ipv6
+-					if bind4err != nil {
+-						innerErr = fmt.Errorf("%w (%s)", bind6err, bind4err)
+-					} else {
+-						innerErr = nil
+-					}
+-				} else {
+-					innerErr = bind6err
+-				}
+-			}
++			innerErr = windowsBindError(network, addrPort.Addr(), rAddrPort.Addr(), bind4err, bind6err)
+ 		})
+ 
+ 		if innerErr != nil {
+diff --git a/core/third_party/prizrak-core/component/dialer/bind_windows_policy.go b/core/third_party/prizrak-core/component/dialer/bind_windows_policy.go
+new file mode 100644
+index 00000000..68a13ee9
+--- /dev/null
++++ b/core/third_party/prizrak-core/component/dialer/bind_windows_policy.go
+@@ -0,0 +1,38 @@
++package dialer
++
++import "net/netip"
++
++// Keep the Windows socket-family decision independent of Winsock so it can
++// also be exercised by the cross-build tests.
++func windowsShouldBind(address, remote netip.Addr) bool {
++	// Control receives a listener's local address, not the QUIC/UDP peer.
++	return !address.IsValid() || address.IsGlobalUnicast() ||
++		(address.IsUnspecified() && remote.Unmap().IsGlobalUnicast())
++}
++
++func windowsBindError(network string, address, remote netip.Addr, bind4, bind6 error) error {
++	switch network {
++	case "ip4", "tcp4", "udp4":
++		return bind4
++	case "ip6", "tcp6":
++		return bind6
++	case "udp6":
++		// Wildcard net.ListenPacket("udp", ...) can be a dual-stack udp6
++		// socket. A successful IPV6_UNICAST_IF says nothing about IPv4 traffic.
++		if (!address.IsValid() || address.IsUnspecified()) && remote.Unmap().Is4() {
++			return bind4
++		}
++		return bind6
++	case "tcp", "udp", "ip":
++		if remote.IsValid() {
++			address = remote
++		}
++		if address.Unmap().Is4() {
++			return bind4
++		}
++		if address.Is6() {
++			return bind6
++		}
++	}
++	return nil
++}
+diff --git a/core/third_party/prizrak-core/component/dialer/bind_windows_policy_test.go b/core/third_party/prizrak-core/component/dialer/bind_windows_policy_test.go
+new file mode 100644
+index 00000000..19a3197e
+--- /dev/null
++++ b/core/third_party/prizrak-core/component/dialer/bind_windows_policy_test.go
+@@ -0,0 +1,42 @@
++package dialer
++
++import (
++	"errors"
++	"net/netip"
++	"testing"
++)
++
++func TestWindowsOutboundBindPolicy(t *testing.T) {
++	v4 := netip.MustParseAddr("192.0.2.1")
++	v6 := netip.MustParseAddr("2001:db8::1")
++	err4, err6 := errors.New("bind4"), errors.New("bind6")
++	for _, tc := range []struct {
++		network, local     string
++		peer               netip.Addr
++		bind4, bind6, want error
++	}{
++		{"tcp4", "192.0.2.1:443", v4, nil, err6, nil},
++		{"tcp", "192.0.2.1:443", v4, err4, nil, err4},
++		{"udp6", ":0", v4, err4, nil, err4},
++		{"udp6", "[::]:0", v4, err4, nil, err4},
++		{"udp6", "[::]:0", v4, nil, err6, nil},
++		{"udp6", "[::]:0", v6, err4, err6, err6},
++		{"udp4", "0.0.0.0:0", v4, err4, nil, err4},
++		{"udp", "[::]:0", v6, nil, err6, err6},
++		{"tcp6", "[2001:db8::1]:443", v6, err4, nil, nil},
++	} {
++		local, _ := netip.ParseAddrPort(tc.local)
++		if !windowsShouldBind(local.Addr(), tc.peer) {
++			t.Errorf("skipped %s %s for %s", tc.network, tc.local, tc.peer)
++		}
++		got := windowsBindError(tc.network, local.Addr(), tc.peer, tc.bind4, tc.bind6)
++		if !errors.Is(got, tc.want) {
++			t.Errorf("%s %s -> %s: got %v; want %v", tc.network, tc.local, tc.peer, got, tc.want)
++		}
++	}
++	for _, local := range []string{"127.0.0.1", "::1", "224.0.0.1"} {
++		if windowsShouldBind(netip.MustParseAddr(local), v4) {
++			t.Errorf("bound local address %s", local)
++		}
++	}
++}
+diff --git a/core/third_party/sing-tun/monitor_windows.go b/core/third_party/sing-tun/monitor_windows.go
+index df6a9a63..0eac0f93 100644
+--- a/core/third_party/sing-tun/monitor_windows.go
++++ b/core/third_party/sing-tun/monitor_windows.go
+@@ -73,9 +73,10 @@ type uplinkChoice struct {
+ 	alias, skipped    string
+ 	index             int
+ 	metric            uint64
++	virtualOnLink     bool
+ }
+ 
+-func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow) {
++func (c *uplinkChoice) considerRoute(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow, virtualOnLink bool) {
+ 	if !iface.Connected {
+ 		return
+ 	}
+@@ -84,7 +85,12 @@ func (c *uplinkChoice) consider(alias string, index int, routeMetric uint32, ifa
+ 		return
+ 	}
+ 	metric := uint64(routeMetric) + uint64(iface.Metric)
+-	if c.alias == "" || metric < c.metric {
++	// Host-only vSwitches can advertise a cheap on-link default as normal
++	// Ethernet. Prefer a real gateway, but retain the virtual fallback for
++	// machines on which it is the only egress. Routed VM NICs keep their metric.
++	virtualOnLink = c.requireStrongHost && virtualOnLink
++	if c.alias == "" || (c.virtualOnLink && !virtualOnLink) || (c.virtualOnLink == virtualOnLink && metric < c.metric) {
++		c.virtualOnLink = virtualOnLink
+ 		c.metric, c.alias, c.index = metric, alias, index
+ 	}
+ }
+@@ -139,7 +145,9 @@ func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
+ 			continue
+ 		}
+ 
+-		choice.consider(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface)
++		virtualOnLink := ifrow.Type == winipcfg.IfTypeEthernetCSMACD &&
++			ifrow.InterfaceAndOperStatusFlags&winipcfg.IAOSFHardwareInterface == 0 && row.NextHop.Addr().IsUnspecified()
++		choice.considerRoute(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface, virtualOnLink)
+ 	}
+ 
+ 	return choice, choice.err()
+diff --git a/core/third_party/sing-tun/monitor_windows_test.go b/core/third_party/sing-tun/monitor_windows_test.go
+index 0c7d57cb..c44811d5 100644
+--- a/core/third_party/sing-tun/monitor_windows_test.go
++++ b/core/third_party/sing-tun/monitor_windows_test.go
+@@ -12,7 +12,7 @@ import (
+ func TestStrongHostUplink(t *testing.T) {
+ 	usable := func(protect bool, row *winipcfg.MibIPInterfaceRow) bool {
+ 		c := uplinkChoice{requireStrongHost: protect}
+-		c.consider("uplink", 1, 0, row)
++		c.considerRoute("uplink", 1, 0, row, false)
+ 		return c.index != 0
+ 	}
+ 	// The same adapter may change state on suspend, resume or ICS activation.
+@@ -45,8 +45,8 @@ func TestWindowsForwardingRoutes(t *testing.T) {
+ 	} {
+ 		t.Run(tc.name, func(t *testing.T) {
+ 			c := uplinkChoice{requireStrongHost: tc.protect}
+-			c.consider("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: tc.wifiUp, Metric: 30})
+-			c.consider("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: tc.wanForwarding})
++			c.considerRoute("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: tc.wifiUp, Metric: 30}, false)
++			c.considerRoute("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: tc.wanForwarding}, false)
+ 			if c.index != tc.want || (c.err() == errUnsafeUplink) != tc.fail {
+ 				t.Fatalf("uplink=%+v err=%v", c, c.err())
+ 			}
+@@ -57,6 +57,42 @@ func TestWindowsForwardingRoutes(t *testing.T) {
+ 	}
+ }
+ 
++// A virtual switch can appear as ordinary Ethernet (not IfTypePropVirtual).
++// A host-only virtual on-link default must not outrank a usable gateway.
++func TestWindowsVirtualDefaultRoute(t *testing.T) {
++	for _, reverse := range []bool{false, true} {
++		c := uplinkChoice{requireStrongHost: true}
++		wifi := func() {
++			c.considerRoute("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 30}, false)
++		}
++		virtual := func() {
++			c.considerRoute("vEthernet", 28, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 1}, true)
++		}
++		if reverse {
++			wifi()
++			virtual()
++		} else {
++			virtual()
++			wifi()
++		}
++		c.considerRoute("WAN", 12, 0, &winipcfg.MibIPInterfaceRow{Connected: true, Metric: 25, ForwardingEnabled: true}, false)
++		if c.index != 5 {
++			t.Fatalf("selected %+v, want Wi-Fi", c)
++		}
++		c = uplinkChoice{requireStrongHost: true}
++		virtual()
++		if c.index != 28 {
++			t.Fatal("a VM with no alternative lost its only uplink")
++		}
++		c = uplinkChoice{}
++		wifi()
++		virtual()
++		if c.index != 28 {
++			t.Fatal("unexpected change to ordinary non-TUN metric selection")
++		}
++	}
++}
++
+ // Run on a Windows machine with an ICS uplink and a second default route.
+ // This only reads the live route table; no adapter or route is modified.
+ func TestWindowsTunEgress(t *testing.T) {
+diff --git a/tool/windows_tun_gate.ps1 b/tool/windows_tun_gate.ps1
+new file mode 100644
+index 00000000..bc807b02
+--- /dev/null
++++ b/tool/windows_tun_gate.ps1
+@@ -0,0 +1,74 @@
++# Read-only Windows multi-uplink check. Run from the signed-in Portal account
++# with TUN already up. No changes to NIC state, sharing, routes or the app.
++param(
++    [string]$Wan = 'WAN', [string]$Secondary = 'Wi-Fi', [string]$SharedLan = 'LAN',
++    [string]$Tun = 'Portal', [string]$LanIP = '192.168.137.1',
++    [string]$PortalDir = 'C:\Program Files\Portal',
++    [string]$LogDir = "$env:APPDATA\Portal\Portal\logs"
++)
++$ErrorActionPreference = 'Stop'
++$ProgressPreference = 'SilentlyContinue'
++function Get-State {
++    $core = @(Get-Process FlClashCore | Where-Object Path -eq "$PortalDir\FlClashCore.exe")
++    if ($core.Count -ne 1) { throw 'Expected one installed Portal core' }
++    $routes = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0'
++    foreach ($alias in $Wan, $Secondary, $SharedLan, $Tun) {
++        $ip = Get-NetIPInterface -InterfaceAlias $alias -AddressFamily IPv4 -PolicyStore ActiveStore
++        if ($ip.ConnectionState -ne 'Connected') { throw "$alias not connected" }
++        if (($alias -in $Wan, $Secondary) -and ($alias -notin $routes.InterfaceAlias)) { throw "No default on $alias" }
++        if ($alias -eq $Wan -and $ip.Forwarding -ne 'Enabled') { throw 'Forwarding WAN condition not reproduced' }
++        if ($alias -eq $Secondary -and ($ip.Forwarding -ne 'Disabled' -or $ip.WeakHostSend -ne 'Disabled')) {
++            throw 'No strong secondary uplink'
++        }
++        Write-Host "$alias index=$($ip.InterfaceIndex) metric=$($ip.InterfaceMetric) forwarding=$($ip.Forwarding)"
++    }
++    if ($LanIP -notin (Get-NetIPAddress -InterfaceAlias $SharedLan -AddressFamily IPv4).IPAddress) { throw 'Shared LAN address missing' }
++    if ('198.18.0.1' -notin (Get-NetIPAddress -InterfaceAlias $Tun -AddressFamily IPv4).IPAddress) { throw 'Portal TUN address missing' }
++    if (-not (Get-NetRoute -InterfaceAlias $Tun -AddressFamily IPv4 | Where-Object NextHop -eq '198.18.0.2')) { throw 'No Portal auto-routes' }
++    Write-Host "$(Get-Date -Format o) core=$($core[0].Id) SHA256=$((Get-FileHash $core[0].Path).Hash)"
++    return $core[0].Id
++}
++
++# Read exactly the deltas, including new files created by log rotation.
++function Get-NewLines($offsets) {
++    foreach ($log in Get-ChildItem -LiteralPath $LogDir -Filter 'Portal_*.log') {
++        $from = [long]$offsets[$log.Name]
++        if ($log.Length -lt $from) { $from = 0 }
++        if ($log.Length -eq $from) { continue }
++        Write-Host "$($log.Name) bytes $from..$($log.Length)"
++        $file = [IO.File]::Open($log.FullName, 'Open', 'Read', 'ReadWrite,Delete')
++        try {
++            $file.Position = $from
++            $bytes = [IO.BinaryReader]::new($file).ReadBytes([int]($log.Length - $from))
++            [Text.Encoding]::UTF8.GetString($bytes) -split "`n"
++        } finally { $file.Dispose() }
++    }
++}
++
++$before = Get-State
++$offsets = @{}
++Get-ChildItem -LiteralPath $LogDir -Filter 'Portal_*.log' | ForEach-Object { $offsets[$_.Name] = $_.Length }
++$problems = @()
++foreach ($domain in 'www.baidu.com', 'dns.google', 'cloudflare-dns.com') {
++    try {
++        $a = @(Resolve-DnsName $domain -Type A -DnsOnly -QuickTimeout -Server '198.18.0.2' | Where-Object Type -eq A)
++        if (!$a) { throw 'No A answer' }
++        Write-Host "$domain DNS=$($a.IPAddress -join ',')"
++    } catch { $problems += "DNS $domain" }
++}
++foreach ($domain in 'www.baidu.com', 'www.google.com') {
++    $response = curl.exe --noproxy '*' -sS -m 8 -o NUL -w '%{http_code} %{local_ip}' "https://$domain/"
++    Write-Host "$domain code/source=$response exit=$LASTEXITCODE"
++    if ($LASTEXITCODE -ne 0 -or $response -ne '200 198.18.0.1') { $problems += "HTTPS via TUN: $domain" }
++}
++Start-Sleep -Seconds 4
++if ((Get-State) -ne $before) { throw 'Core changed during the test' }
++$lines = @(Get-NewLines $offsets)
++if (!$lines.Count) { $problems += 'No fresh logs; enable logging and rerun' }
++foreach ($pattern in 'reject loopback', '\(FlClashCore\.exe\) -->') {
++    $count = @($lines -match $pattern).Count
++    Write-Host "$pattern count=$count"
++    if ($count) { $problems += $pattern }
++}
++if ($problems.Count) { throw ($problems -join '; ') }
++Write-Host 'Network checks passed. Verify fresh pings in the active Portal window separately.'

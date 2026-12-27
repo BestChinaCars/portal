@@ -609,3 +609,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-105: owner 28 Dec 01:21/02:01/02:18 — Windows TUN reject loopback; must work with multiple interfaces.
 
 - Status: patch 148; windows-tun-self-loop.
+
+## R-MAIN-106: Windows TUN multi-uplink
+
+- Source: owner 28 Dec 02:18.
+- Status: patch 149; commit 5f83a3db.
+
+## R-MAIN-107: Advance the release driver to patch 339
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127339.
