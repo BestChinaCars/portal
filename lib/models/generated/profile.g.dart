@@ -73,6 +73,10 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
           ?.map((e) => SubscriptionVariant.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const [],
+  importedServiceGroups: (json['importedServiceGroups'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  convertXrayToNetwork: json['convertXrayToNetwork'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
@@ -96,6 +100,8 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
   'providerHeaders': instance.providerHeaders,
   'sendDeviceHeaders': instance.sendDeviceHeaders,
   'subscriptionVariants': instance.subscriptionVariants,
+  'importedServiceGroups': instance.importedServiceGroups,
+  'convertXrayToNetwork': instance.convertXrayToNetwork,
 };
 
 const _$ProfileTypeEnumMap = {

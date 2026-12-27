@@ -112,8 +112,32 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
     return const XraySubscriptionResult([], XraySubscriptionProblem.empty);
   }
   final links = _vlessLinkConfigs(text);
-  if (links.isNotEmpty) {
-    return XraySubscriptionResult(_uniqueServerNames(links));
+  final otherLinks = _otherLinkConfigs(text);
+  if (links.isNotEmpty || otherLinks.isNotEmpty) {
+    // Keep the panel's original link order, not protocol buckets.
+    final remaining = [...links, ...otherLinks];
+    final ordered = <XrayServerConfig>[];
+    for (final line in decodeShareLinkBody(text).split(RegExp(r'\r?\n'))) {
+      final parsed = parseShareLinks(line);
+      if (parsed.isEmpty) continue;
+      final node = parsed.first;
+      final index = remaining.indexWhere(
+        (server) =>
+            server.name == node['name'] &&
+            server.protocol == node['type'] &&
+            server.address == node['server'],
+      );
+      if (index >= 0) ordered.add(remaining.removeAt(index));
+    }
+    final lines = decodeShareLinkBody(text)
+        .split(RegExp(r'\r?\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty && !line.startsWith('#'))
+        .toList();
+    if (ordered.length != lines.length) {
+      return const XraySubscriptionResult([], XraySubscriptionProblem.noConfig);
+    }
+    return XraySubscriptionResult(_uniqueServerNames(ordered));
   }
   Object? decoded;
   try {
@@ -231,6 +255,83 @@ List<XrayServerConfig> _uniqueServerNames(List<XrayServerConfig> servers) {
           );
         })(),
   ];
+}
+
+/// Convert supported VMess/Trojan links into the same per-server Xray documents
+/// as VLESS. Unknown transports are not guessed; preflight rejects partial lists.
+List<XrayServerConfig> _otherLinkConfigs(String body) {
+  final result = <XrayServerConfig>[];
+  for (final line in decodeShareLinkBody(body).split(RegExp(r'\r?\n'))) {
+    final nodes = parseShareLinks(line);
+    if (nodes.isEmpty) continue;
+    final node = nodes.first;
+    final protocol = '${node['type']}';
+    if (protocol != 'vmess' && protocol != 'trojan') continue;
+    final network = '${node['network'] ?? 'tcp'}';
+    if (!const {'tcp', 'ws', 'grpc'}.contains(network)) continue;
+    final address = '${node['server'] ?? ''}';
+    final port = node['port'];
+    if (address.isEmpty || port is! int || port < 2 || port > 65535) continue;
+    final name = '${node['name'] ?? '$address:$port'}';
+    final tls = node['tls'] == true || protocol == 'trojan';
+    final stream = <String, dynamic>{
+      'network': network,
+      'security': tls ? 'tls' : 'none',
+      if (network == 'ws')
+        'wsSettings': {
+          'path': node['ws-path'] ?? '/',
+          if (node['ws-headers'] is Map) 'headers': node['ws-headers'],
+        },
+      if (network == 'grpc')
+        'grpcSettings': {'serviceName': node['grpc-service-name'] ?? ''},
+      if (tls)
+        'tlsSettings': {
+          if (node['servername'] != null) 'serverName': node['servername'],
+          if (node['skip-cert-verify'] == true) 'allowInsecure': true,
+        },
+    };
+    final settings = protocol == 'vmess'
+        ? <String, dynamic>{
+            'vnext': [
+              {
+                'address': address,
+                'port': port,
+                'users': [
+                  {
+                    'id': node['uuid'],
+                    'alterId': node['alterId'] ?? 0,
+                    'security': node['cipher'] ?? 'auto',
+                  },
+                ],
+              },
+            ],
+          }
+        : <String, dynamic>{
+            'servers': [
+              {'address': address, 'port': port, 'password': node['password']},
+            ],
+          };
+    result.add(
+      XrayServerConfig(
+        name: name,
+        protocol: protocol,
+        address: address,
+        port: port,
+        config: {
+          'remarks': name,
+          'outbounds': [
+            {
+              'tag': name,
+              'protocol': protocol,
+              'settings': settings,
+              'streamSettings': stream,
+            },
+          ],
+        },
+      ),
+    );
+  }
+  return result;
 }
 
 List<XrayServerConfig> _vlessLinkConfigs(String body) {

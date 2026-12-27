@@ -1550,8 +1550,14 @@ class SetupAction extends _$SetupAction {
     final hasScript = scriptContent?.isNotEmpty == true;
     // Chains build on the profile's own proxies and groups, which a base
     // leaves out for the Core to merge back in.
+    final imported = ref
+        .read(profilesProvider)
+        .getProfile(profileId)
+        ?.importedServiceGroups;
+    final selectiveRules = imported != null && patchConfig.mode == Mode.rule;
     final profileBase =
-        wireGuardBody == null &&
+        !selectiveRules &&
+            wireGuardBody == null &&
             !isCustom &&
             !hasScript &&
             setupState.proxyChains.isEmpty
@@ -1568,6 +1574,9 @@ class SetupAction extends _$SetupAction {
         : wireGuardBody != null
         ? Map<String, dynamic>.from(loadYaml(wireGuardBody) as Map)
         : profileBase?.base.config ?? await _core.getConfig(profileId);
+    if (selectiveRules) {
+      rawConfig = applyImportedServiceGroups(rawConfig, imported.toSet());
+    }
     // The owner's period, applied to the engine's own groups — in a copy, so a subscription
     // update never loses it: the file on disk stays the provider's, and only the document that
     // goes to the core carries our number.

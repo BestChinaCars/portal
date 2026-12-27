@@ -17,7 +17,8 @@ import 'package:fl_clash/core/profile_rollback_working.dart';
 import 'package:fl_clash/core/profile_private_path.dart';
 import 'package:fl_clash/core/portal_feed.dart';
 import 'package:fl_clash/core/subscription_formats.dart';
-import 'package:fl_clash/core/subscription_health.dart' show wireGuardHealth;
+import 'package:fl_clash/core/subscription_health.dart'
+    show wireGuardHealth, xrayHealth, mihomoHealth;
 import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -29,6 +30,18 @@ import 'provider_headers.dart';
 
 part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
+
+String? _subscriptionBodyTitle(Uint8List bytes) {
+  final prefix = utf8.decode(bytes.take(8192).toList(), allowMalformed: true);
+  final match = RegExp(
+    r'^\s*#\s*profile-title\s*:\s*(.+?)\s*$',
+    multiLine: true,
+    caseSensitive: false,
+  ).firstMatch(prefix);
+  final value = match?.group(1)?.trim();
+  if (value == null || value.isEmpty) return null;
+  return ProviderHeaders({'profile-title': value}).title;
+}
 
 typedef ValidateConfig =
     Future<String> Function(String path, String ageSecretKey);
@@ -204,6 +217,13 @@ abstract class Profile with _$Profile {
     /// exact user-agent that produced it. A legacy pre-080 profile has none:
     /// its user-agent was never recorded and must not be invented.
     @Default([]) List<SubscriptionVariant> subscriptionVariants,
+
+    /// Null imports every service rule. A list is the user's explicit subset;
+    /// the provider document stays intact, and the subset applies at runtime.
+    List<String>? importedServiceGroups,
+
+    /// Explicit, node-only Xray → Mihomo conversion on every refresh.
+    @Default(false) bool convertXrayToNetwork,
   }) = _Profile;
 
   factory Profile.fromJson(Map<String, Object?> json) =>
@@ -277,7 +297,15 @@ extension ProfileExtension on Profile {
   String get realLabel =>
       headers.displayName.takeFirstValid([label, defaultLabel]);
 
-  String get defaultLabel => url.webUri?.host ?? id.toString();
+  String get defaultLabel {
+    final host = url.webUri?.host;
+    if (host == 'raw.githubusercontent.com') {
+      // A raw content host is not a provider name. Avoid exposing a token from
+      // the URL path when neither #profile-title nor HTTP title was supplied.
+      return id.toString();
+    }
+    return host ?? id.toString();
+  }
 
   String get exportFileName {
     final label = realLabel;
@@ -471,6 +499,11 @@ extension ProfileExtension on Profile {
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
     final providerHeaders = providerHeadersOf(response.headers.map);
+    // Some subscription generators put HTTP-style metadata in comment lines.
+    // Use only the title, never the download host, as the first label fallback.
+    final bodyTitle = _subscriptionBodyTitle(
+      await decompressDownload(response.data ?? Uint8List(0)),
+    );
     // The row can only show traffic and an expiry if the panel sends them; this line says
     // which of the two shapes arrived, since a missing header and a mis-parsed one look the
     // same from the screen. The values themselves are the account's credentials — the line
@@ -493,11 +526,29 @@ extension ProfileExtension on Profile {
     unawaited((panelProbeForTesting ?? _probePanelNames)(url, headers));
     final statusOk =
         (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
+    var mainBody = await decompressDownload(response.data ?? Uint8List(0));
+    final xrayOnly =
+        xrayHealth(utf8.decode(mainBody, allowMalformed: true)).usable &&
+        (_primaryXrayBody(variants) != null || legacyXray != null);
+    // An Xray-only answer is a valid Simple subscription, not a malformed
+    // Mihomo document. Preserve a previously usable Network body on refresh.
+    var retainedMihomo = false;
+    if (xrayOnly) {
+      final existing = await _getFile(false);
+      if (await existing.exists()) {
+        final previous = await existing.readAsBytes();
+        if (mihomoHealth(utf8.decode(previous, allowMalformed: true)).usable) {
+          mainBody = previous;
+          retainedMihomo = true;
+        }
+      }
+    }
     try {
       final saved =
           await copyWith(
             label: label.takeFirstValid([
               ProviderHeaders(providerHeaders).title,
+              bodyTitle,
               getFileNameForDisposition(disposition),
               defaultLabel,
             ]),
@@ -507,19 +558,20 @@ extension ProfileExtension on Profile {
                 ProviderHeaders(providerHeaders).updateInterval ??
                 autoUpdateDuration,
           ).saveFile(
-            await decompressDownload(response.data ?? Uint8List(0)),
-            validate: _guardEmptyBody(validate),
+            mainBody,
+            validate: xrayOnly && !retainedMihomo
+                ? (_, _) async => ''
+                : _guardEmptyBody(validate),
             isCurrent: isCurrent,
             xrayBody: legacy ? legacyXray : _primaryXrayBody(variants),
             variants: [for (final item in variants) (item.variant, item.body)],
-            requireNodes: true,
+            requireNodes: !xrayOnly || retainedMihomo,
           );
-      // The save is the engine feed's own verdict: the body parsed, the core accepted it and
-      // the file was published. A refusal below is the other half of the same judgement.
+      // A Simple-only success is not a successful Network fetch.
       portalFeeds.note(
         PortalFeed.engine,
-        ok: statusOk,
-        reason: statusOk ? '' : 'http ${response.statusCode}',
+        ok: statusOk && (!xrayOnly || retainedMihomo),
+        reason: xrayOnly && !retainedMihomo ? 'no Mihomo format' : '',
       );
       return saved;
     } on ProfileUpdateSupersededException {
@@ -634,8 +686,8 @@ extension ProfileExtension on Profile {
             xray:
                 newXray ??
                 (await sibling.exists() ? await sibling.readAsBytes() : null),
-            endpoints: (mainChanged || xrayChanged) &&
-                    await stagedEndpoints.exists()
+            endpoints:
+                (mainChanged || xrayChanged) && await stagedEndpoints.exists()
                 ? await stagedEndpoints.readAsBytes()
                 : await cache.exists()
                 ? await cache.readAsBytes()

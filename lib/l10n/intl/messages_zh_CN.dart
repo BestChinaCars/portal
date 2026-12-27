@@ -1691,6 +1691,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / 幻影：格式可用",
     ),
+    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
+      "仅转换服务器节点。订阅的 Xray 路由、回退和探测设置保留在简单模式中，无法迁移到 Mihomo。",
+    ),
     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
       "无法恢复上一个可用的订阅。",
     ),

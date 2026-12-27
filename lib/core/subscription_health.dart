@@ -155,15 +155,19 @@ FormatHealth wireGuardHealth(String? content) {
   if (!health.usable) return health;
   try {
     final proxies = (loadYaml(content!) as Map)['proxies'] as List;
-    if (proxies.every((node) =>
-        node is Map &&
-        node['type'] == 'wireguard' &&
-        _filled(node['private-key']) &&
-        _filled(node['public-key']) &&
-        (_filled(node['ip']) || _filled(node['ipv6'])))) {
+    if (proxies.every(
+      (node) =>
+          node is Map &&
+          node['type'] == 'wireguard' &&
+          _filled(node['private-key']) &&
+          _filled(node['public-key']) &&
+          (_filled(node['ip']) || _filled(node['ipv6'])),
+    )) {
       return health;
     }
-  } catch (_) { /* invalid shape */ }
+  } catch (_) {
+    /* invalid shape */
+  }
   return const FormatHealth(0, FormatProblem.unsupported);
 }
 
@@ -188,7 +192,10 @@ FormatHealth xrayHealth(String? content) {
     }
     if (configs.every((server) => server.config['inbounds'] == null)) {
       final links = parseShareLinks(content);
-      if (links.isNotEmpty && links.every((node) => node['type'] == 'vless')) {
+      if (links.isNotEmpty &&
+          links.every(
+            (node) => const {'vless', 'vmess', 'trojan'}.contains(node['type']),
+          )) {
         final ready = configs.every(
           (server) =>
               _realEndpoint(server.address, server.port, server.name) &&

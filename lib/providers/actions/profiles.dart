@@ -31,6 +31,7 @@ _subscriptionUrlKey(String value) {
 
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
+  final _importsInFlight = <Object>{};
   CoreController get _core => ref.read(coreHandlerProvider);
 
   @override
@@ -327,10 +328,7 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> selectDefaultNetworkProfileForTesting(
     Profile profile, {
     bool libraryWasEmpty = true,
-  }) => _selectDefaultNetworkProfile(
-    profile,
-    libraryWasEmpty: libraryWasEmpty,
-  );
+  }) => _selectDefaultNetworkProfile(profile, libraryWasEmpty: libraryWasEmpty);
 
   Future<List<Profile>> providerUsers(Profile profile) async {
     if (profile.type == ProfileType.custom) {
@@ -579,8 +577,9 @@ class ProfilesAction extends _$ProfilesAction {
     if (profile != null) {
       putProfile(profile);
       if (isWireGuard) {
-        final amnezia = parseWireGuardConf(utf8.decode(bytes))
-            .containsKey('amnezia-wg-option');
+        final amnezia = parseWireGuardConf(
+          utf8.decode(bytes),
+        ).containsKey('amnezia-wg-option');
         ref
             .read(portalProfileSlotsProvider.notifier)
             .selectSimple(
@@ -612,8 +611,9 @@ class ProfilesAction extends _$ProfilesAction {
     );
     if (profile != null) {
       putProfile(profile);
-      final amnezia = parseWireGuardConf(source)
-          .containsKey('amnezia-wg-option');
+      final amnezia = parseWireGuardConf(
+        source,
+      ).containsKey('amnezia-wg-option');
       ref
           .read(portalProfileSlotsProvider.notifier)
           .selectSimple(
@@ -776,48 +776,191 @@ class ProfilesAction extends _$ProfilesAction {
     String? label,
     String ageSecretKey = '',
     bool sendDeviceHeaders = true,
+    bool navigateToProfiles = true,
   }) async {
     // The library as it stood before this import: only the first import of an
     // empty library may claim the free Network slot.
     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
-    final profile = await globalState.loadingRun(tag: LoadingTag.profiles, () {
-      if (!link.isShareLink &&
-          ref
-              .read(profilesProvider)
-              .any(
-                (existing) =>
-                    existing.type == ProfileType.url &&
-                    _subscriptionUrlKey(existing.url) ==
-                        _subscriptionUrlKey(link),
-              )) {
+    final key = link.isShareLink ? null : _subscriptionUrlKey(link);
+    if (key != null && !_importsInFlight.add(key)) {
+      return globalState.loadingRun(tag: LoadingTag.profiles, () {
         throw _DuplicateSubscriptionException(
           currentAppLocalizations.existsTip(currentAppLocalizations.link),
         );
-      }
-      _showProfiles();
-      return link.isShareLink
-          ? _fromShareLinks(Profile.normal(label: label), [link])
-          : _withAgeSecretKey(
-              Profile.normal(
-                label: label,
-                url: link,
-                sendDeviceHeaders: sendDeviceHeaders,
-              ).copyWith(ageSecretKey: ageSecretKey),
-              download,
-            );
-    }, title: currentAppLocalizations.addProfile);
-    if (profile != null) {
-      putProfile(profile);
-      _selectDefaultSimpleVariant(profile);
-      if (!link.isShareLink) {
-        await _selectDefaultNetworkProfile(
-          profile,
-          libraryWasEmpty: libraryWasEmpty,
-        );
-      }
-      noticeDeviceHeaders(profile, manual: true);
+      }, title: currentAppLocalizations.addProfile);
     }
-    return profile;
+    try {
+      final profile = await globalState.loadingRun(
+        tag: LoadingTag.profiles,
+        () {
+          if (!link.isShareLink &&
+              ref
+                  .read(profilesProvider)
+                  .any(
+                    (existing) =>
+                        existing.type == ProfileType.url &&
+                        _subscriptionUrlKey(existing.url) ==
+                            _subscriptionUrlKey(link),
+                  )) {
+            throw _DuplicateSubscriptionException(
+              currentAppLocalizations.existsTip(currentAppLocalizations.link),
+            );
+          }
+          if (navigateToProfiles) _showProfiles();
+          return link.isShareLink
+              ? _fromShareLinks(Profile.normal(label: label), [link])
+              : _withAgeSecretKey(
+                  Profile.normal(
+                    label: label,
+                    url: link,
+                    sendDeviceHeaders: sendDeviceHeaders,
+                  ).copyWith(ageSecretKey: ageSecretKey),
+                  download,
+                );
+        },
+        title: currentAppLocalizations.addProfile,
+      );
+      if (profile != null) {
+        final choice = link.isShareLink ? null : await _importChoices(profile);
+        var selectedProfile = choice == null
+            ? profile
+            : profile.copyWith(importedServiceGroups: choice.services);
+        var networkChosen = choice?.network ?? false;
+        if (networkChosen &&
+            !mihomoHealth(await (await profile.file).readAsString()).usable) {
+          final converted = await globalState.loadingRun(
+            tag: LoadingTag.profiles,
+            () => _convertXrayToNetwork(selectedProfile),
+            title: currentAppLocalizations.import,
+          );
+          if (converted == null) {
+            networkChosen = false;
+          } else {
+            selectedProfile = converted;
+          }
+        }
+        putProfile(selectedProfile);
+        if (choice == null) {
+          _selectDefaultSimpleVariant(selectedProfile);
+          if (!link.isShareLink) {
+            await _selectDefaultNetworkProfile(
+              selectedProfile,
+              libraryWasEmpty: libraryWasEmpty,
+            );
+          }
+        } else {
+          if (networkChosen) {
+            ref
+                .read(portalProfileSlotsProvider.notifier)
+                .selectNetwork(selectedProfile.id);
+          }
+          if (choice.simple) {
+            final variant = selectedProfile.bestSimpleVariant();
+            if (variant != null) {
+              ref
+                  .read(portalProfileSlotsProvider.notifier)
+                  .selectSimple(
+                    selectedProfile.id,
+                    variant.format,
+                    variantId: variant.id,
+                  );
+            }
+          }
+        }
+        noticeDeviceHeaders(selectedProfile, manual: true);
+        return selectedProfile;
+      }
+      return null;
+    } finally {
+      if (key != null) _importsInFlight.remove(key);
+    }
+  }
+
+  /// Explicitly requested, node-only Xray → Mihomo conversion. The original
+  /// Xray sibling and its reserve policy remain byte-for-byte unchanged.
+  Future<Profile> _convertXrayToNetwork(Profile profile) async {
+    final source = await (await profile.file).readAsString();
+    if (!isClientConfig(source)) {
+      throw const FormatException('Not an Xray client document');
+    }
+    final decoded = await _core.decodeShareLinks([source]);
+    final proxies = [for (final item in decoded) ...item];
+    if (proxies.isEmpty) {
+      throw const FormatException(
+        'No Mihomo-compatible nodes in Xray document',
+      );
+    }
+    final yaml = await encodeYamlTask(shareLinksMihomoDocument(proxies));
+    if (!mihomoHealth(yaml).usable) {
+      throw const FormatException('Xray nodes cannot be converted to Network');
+    }
+    final original = await profile.readXrayFormat();
+    final saved = await profile
+        .copyWith(convertXrayToNetwork: true)
+        .saveFile(
+          Uint8List.fromList(utf8.encode(yaml)),
+          validate: (path, _) => _core.validateConfig(path),
+          xrayBody: original == null
+              ? null
+              : Uint8List.fromList(utf8.encode(original)),
+          variants: [
+            for (final variant in profile.subscriptionVariants) (variant, null),
+          ],
+          requireNodes: true,
+        );
+    portalFeeds.note(PortalFeed.engine, ok: true);
+    return saved;
+  }
+
+  /// The same choice is reached by the add form and the deep-link path.
+  /// Only actually saved, usable formats can claim a slot; undecidable formats
+  /// are left unassigned rather than advertising a tunnel that cannot start.
+  Future<SubscriptionImportChoice?> _importChoices(Profile profile) async {
+    final context = globalState.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return null;
+    String? source;
+    try {
+      source = await (await profile.file).readAsString();
+    } catch (_) {
+      return null;
+    }
+    final network = mihomoHealth(source).usable;
+    final simple = profile.bestSimpleVariant() != null;
+    var convertible = false;
+    if (!network && simple && isClientConfig(source)) {
+      try {
+        final decoded = await _core.decodeShareLinks([source]);
+        convertible = decoded.any(
+          (items) => items.any(
+            (node) =>
+                '${node['name'] ?? ''}'.isNotEmpty &&
+                '${node['server'] ?? ''}'.isNotEmpty,
+          ),
+        );
+      } catch (_) {
+        // A core that cannot translate these nodes must not offer Network.
+      }
+    }
+    List<String> services = const [];
+    if (network) {
+      try {
+        final yaml = loadYaml(source);
+        if (yaml is Map) {
+          services = subscriptionServiceGroups(Map<String, dynamic>.from(yaml));
+        }
+      } catch (_) {
+        /* the format preflight already explains invalid YAML */
+      }
+    }
+    if (!(network && simple) && services.isEmpty && !convertible) return null;
+    if (!context.mounted) return null;
+    return showSubscriptionImportDialog(
+      context,
+      networkAvailable: network || convertible,
+      simpleAvailable: simple,
+      convertibleToNetwork: convertible,
+      services: services,
+    );
   }
 
   /// A refusal the panel put in its headers: told on a manual download,
@@ -880,17 +1023,26 @@ class ProfilesAction extends _$ProfilesAction {
   /// Ids are taken up front so the list keeps the order of [links]; the share
   /// links among them make up one profile, in the place of the first.
   Future<void> addProfilesFromLinks(List<String> links) async {
+    final known = {
+      for (final profile in ref.read(profilesProvider))
+        if (profile.type == ProfileType.url) _subscriptionUrlKey(profile.url),
+    };
+    final uniqueLinks = [
+      for (final link in links)
+        if (link.isShareLink || known.add(_subscriptionUrlKey(link))) link,
+    ];
+    if (uniqueLinks.isEmpty) return;
     _showProfiles();
     // Read before any of the batch is put: only a batch imported into an empty
     // library may claim the free Network slot.
     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
     final shareLinks = [
-      for (final link in links)
+      for (final link in uniqueLinks)
         if (link.isShareLink) link,
     ];
     await globalState.batchRun(
       [
-        for (final link in links)
+        for (final link in uniqueLinks)
           if (!link.isShareLink)
             (profile: Profile.normal(url: link), shareLinks: const <String>[])
           else if (link == shareLinks.first)
@@ -919,7 +1071,17 @@ class ProfilesAction extends _$ProfilesAction {
   Future<Profile> download(Profile profile, {bool Function()? isCurrent}) {
     return profile.update(
       validate: (path, key) => _core.validateProfile(path, key),
-      fetch: _engineFetch,
+      fetch:
+          (
+            url, {
+            timeout = downloadTimeoutDuration,
+            headers = const <String, String>{},
+          }) => _engineFetch(
+            url,
+            timeout: timeout,
+            headers: headers,
+            convertXrayToNetwork: profile.convertXrayToNetwork,
+          ),
       // The probe sees what the panel sent; the engine gets what it can run.
       probeFetch: _probeFetch,
       isCurrent: isCurrent,
@@ -988,6 +1150,7 @@ class ProfilesAction extends _$ProfilesAction {
     String url, {
     Duration timeout = downloadTimeoutDuration,
     Map<String, String> headers = const {},
+    bool convertXrayToNetwork = false,
   }) async {
     // The core asks first: a panel decides what to serve per client, and the client it was
     // written for is the engine's. The app's own HTTP stack is the fallback for a build whose
@@ -1016,12 +1179,11 @@ class ProfilesAction extends _$ProfilesAction {
     }
     // Clash YAML is what the engine runs as it is; a list of links is converted once.
     //
-    // An Xray *client config* is not converted, on purpose: its servers are the second core's
-    // list, and turning them into the engine's rows is exactly how «в режиме mihomo сервера от
-    // иксря» happened. A panel that serves the engine only that document gets a clear answer
-    // from the mode check instead of a list borrowed from the other core.
+    // Xray client configs stay owned by Simple mode unless the user explicitly
+    // opted into node-only Mihomo conversion. That conversion never rewrites the
+    // original Xray sibling, its balancer, fallback, loopback or observer.
     if (detectFormat(text) == SubscriptionFormat.mihomo) return response;
-    if (isClientConfig(text)) {
+    if (isClientConfig(text) && !convertXrayToNetwork) {
       commonPrint.log(
         'subscription is an Xray client config: the engine cannot run it, left as it is',
       );
@@ -1031,7 +1193,7 @@ class ProfilesAction extends _$ProfilesAction {
       final decoded = await _core.decodeShareLinks([text]);
       final proxies = [for (final item in decoded) ...item];
       if (proxies.isEmpty) return response;
-      final yaml = await encodeYamlTask({'proxies': proxies});
+      final yaml = await encodeYamlTask(shareLinksMihomoDocument(proxies));
       commonPrint.log(
         'subscription read by the core: ${proxies.length} proxies for the engine',
       );

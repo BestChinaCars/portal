@@ -223,6 +223,32 @@ class $ProfilesTable extends Profiles
         $ProfilesTable.$convertersubscriptionVariants,
       );
   @override
+  late final GeneratedColumnWithTypeConverter<List<String>?, String>
+  importedServiceGroups =
+      GeneratedColumn<String>(
+        'imported_service_groups',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<List<String>?>(
+        $ProfilesTable.$converterimportedServiceGroupsn,
+      );
+  static const VerificationMeta _convertXrayToNetworkMeta =
+      const VerificationMeta('convertXrayToNetwork');
+  @override
+  late final GeneratedColumn<bool> convertXrayToNetwork = GeneratedColumn<bool>(
+    'convert_xray_to_network',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("convert_xray_to_network" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     type,
@@ -244,6 +270,8 @@ class $ProfilesTable extends Profiles
     providerHeaders,
     sendDeviceHeaders,
     subscriptionVariants,
+    importedServiceGroups,
+    convertXrayToNetwork,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -349,6 +377,15 @@ class $ProfilesTable extends Profiles
         sendDeviceHeaders.isAcceptableOrUnknown(
           data['send_device_headers']!,
           _sendDeviceHeadersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('convert_xray_to_network')) {
+      context.handle(
+        _convertXrayToNetworkMeta,
+        convertXrayToNetwork.isAcceptableOrUnknown(
+          data['convert_xray_to_network']!,
+          _convertXrayToNetworkMeta,
         ),
       );
     }
@@ -458,6 +495,17 @@ class $ProfilesTable extends Profiles
               data['${effectivePrefix}subscription_variants'],
             ),
           ),
+      importedServiceGroups: $ProfilesTable.$converterimportedServiceGroupsn
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}imported_service_groups'],
+            ),
+          ),
+      convertXrayToNetwork: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}convert_xray_to_network'],
+      )!,
     );
   }
 
@@ -486,6 +534,12 @@ class $ProfilesTable extends Profiles
   );
   static TypeConverter<List<SubscriptionVariant>?, String?>
   $convertersubscriptionVariants = const SubscriptionVariantsConverter();
+  static TypeConverter<List<String>, String> $converterimportedServiceGroups =
+      const StringListConverter();
+  static TypeConverter<List<String>?, String?>
+  $converterimportedServiceGroupsn = NullAwareTypeConverter.wrap(
+    $converterimportedServiceGroups,
+  );
 }
 
 class RawProfile extends DataClass implements Insertable<RawProfile> {
@@ -509,6 +563,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
   final Map<String, String>? providerHeaders;
   final bool sendDeviceHeaders;
   final List<SubscriptionVariant>? subscriptionVariants;
+  final List<String>? importedServiceGroups;
+  final bool convertXrayToNetwork;
   const RawProfile({
     required this.id,
     required this.type,
@@ -530,6 +586,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     this.providerHeaders,
     required this.sendDeviceHeaders,
     this.subscriptionVariants,
+    this.importedServiceGroups,
+    required this.convertXrayToNetwork,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -600,6 +658,14 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
         ),
       );
     }
+    if (!nullToAbsent || importedServiceGroups != null) {
+      map['imported_service_groups'] = Variable<String>(
+        $ProfilesTable.$converterimportedServiceGroupsn.toSql(
+          importedServiceGroups,
+        ),
+      );
+    }
+    map['convert_xray_to_network'] = Variable<bool>(convertXrayToNetwork);
     return map;
   }
 
@@ -645,6 +711,10 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
       subscriptionVariants: subscriptionVariants == null && nullToAbsent
           ? const Value.absent()
           : Value(subscriptionVariants),
+      importedServiceGroups: importedServiceGroups == null && nullToAbsent
+          ? const Value.absent()
+          : Value(importedServiceGroups),
+      convertXrayToNetwork: Value(convertXrayToNetwork),
     );
   }
 
@@ -688,6 +758,12 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
       subscriptionVariants: serializer.fromJson<List<SubscriptionVariant>?>(
         json['subscriptionVariants'],
       ),
+      importedServiceGroups: serializer.fromJson<List<String>?>(
+        json['importedServiceGroups'],
+      ),
+      convertXrayToNetwork: serializer.fromJson<bool>(
+        json['convertXrayToNetwork'],
+      ),
     );
   }
   @override
@@ -726,6 +802,10 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
       'subscriptionVariants': serializer.toJson<List<SubscriptionVariant>?>(
         subscriptionVariants,
       ),
+      'importedServiceGroups': serializer.toJson<List<String>?>(
+        importedServiceGroups,
+      ),
+      'convertXrayToNetwork': serializer.toJson<bool>(convertXrayToNetwork),
     };
   }
 
@@ -751,6 +831,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     bool? sendDeviceHeaders,
     Value<List<SubscriptionVariant>?> subscriptionVariants =
         const Value.absent(),
+    Value<List<String>?> importedServiceGroups = const Value.absent(),
+    bool? convertXrayToNetwork,
   }) => RawProfile(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -783,6 +865,10 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     subscriptionVariants: subscriptionVariants.present
         ? subscriptionVariants.value
         : this.subscriptionVariants,
+    importedServiceGroups: importedServiceGroups.present
+        ? importedServiceGroups.value
+        : this.importedServiceGroups,
+    convertXrayToNetwork: convertXrayToNetwork ?? this.convertXrayToNetwork,
   );
   RawProfile copyWithCompanion(ProfilesCompanion data) {
     return RawProfile(
@@ -830,6 +916,12 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
       subscriptionVariants: data.subscriptionVariants.present
           ? data.subscriptionVariants.value
           : this.subscriptionVariants,
+      importedServiceGroups: data.importedServiceGroups.present
+          ? data.importedServiceGroups.value
+          : this.importedServiceGroups,
+      convertXrayToNetwork: data.convertXrayToNetwork.present
+          ? data.convertXrayToNetwork.value
+          : this.convertXrayToNetwork,
     );
   }
 
@@ -855,13 +947,15 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
           ..write('overrides: $overrides, ')
           ..write('providerHeaders: $providerHeaders, ')
           ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
-          ..write('subscriptionVariants: $subscriptionVariants')
+          ..write('subscriptionVariants: $subscriptionVariants, ')
+          ..write('importedServiceGroups: $importedServiceGroups, ')
+          ..write('convertXrayToNetwork: $convertXrayToNetwork')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     type,
     label,
@@ -882,7 +976,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     providerHeaders,
     sendDeviceHeaders,
     subscriptionVariants,
-  );
+    importedServiceGroups,
+    convertXrayToNetwork,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -906,7 +1002,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
           other.overrides == this.overrides &&
           other.providerHeaders == this.providerHeaders &&
           other.sendDeviceHeaders == this.sendDeviceHeaders &&
-          other.subscriptionVariants == this.subscriptionVariants);
+          other.subscriptionVariants == this.subscriptionVariants &&
+          other.importedServiceGroups == this.importedServiceGroups &&
+          other.convertXrayToNetwork == this.convertXrayToNetwork);
 }
 
 class ProfilesCompanion extends UpdateCompanion<RawProfile> {
@@ -930,6 +1028,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
   final Value<Map<String, String>?> providerHeaders;
   final Value<bool> sendDeviceHeaders;
   final Value<List<SubscriptionVariant>?> subscriptionVariants;
+  final Value<List<String>?> importedServiceGroups;
+  final Value<bool> convertXrayToNetwork;
   const ProfilesCompanion({
     this.id = const Value.absent(),
     this.type = const Value.absent(),
@@ -951,6 +1051,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     this.providerHeaders = const Value.absent(),
     this.sendDeviceHeaders = const Value.absent(),
     this.subscriptionVariants = const Value.absent(),
+    this.importedServiceGroups = const Value.absent(),
+    this.convertXrayToNetwork = const Value.absent(),
   });
   ProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -973,6 +1075,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     this.providerHeaders = const Value.absent(),
     this.sendDeviceHeaders = const Value.absent(),
     this.subscriptionVariants = const Value.absent(),
+    this.importedServiceGroups = const Value.absent(),
+    this.convertXrayToNetwork = const Value.absent(),
   }) : type = Value(type),
        label = Value(label),
        url = Value(url),
@@ -1002,6 +1106,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     Expression<String>? providerHeaders,
     Expression<bool>? sendDeviceHeaders,
     Expression<String>? subscriptionVariants,
+    Expression<String>? importedServiceGroups,
+    Expression<bool>? convertXrayToNetwork,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1026,6 +1132,10 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
       if (sendDeviceHeaders != null) 'send_device_headers': sendDeviceHeaders,
       if (subscriptionVariants != null)
         'subscription_variants': subscriptionVariants,
+      if (importedServiceGroups != null)
+        'imported_service_groups': importedServiceGroups,
+      if (convertXrayToNetwork != null)
+        'convert_xray_to_network': convertXrayToNetwork,
     });
   }
 
@@ -1050,6 +1160,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     Value<Map<String, String>?>? providerHeaders,
     Value<bool>? sendDeviceHeaders,
     Value<List<SubscriptionVariant>?>? subscriptionVariants,
+    Value<List<String>?>? importedServiceGroups,
+    Value<bool>? convertXrayToNetwork,
   }) {
     return ProfilesCompanion(
       id: id ?? this.id,
@@ -1073,6 +1185,9 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
       providerHeaders: providerHeaders ?? this.providerHeaders,
       sendDeviceHeaders: sendDeviceHeaders ?? this.sendDeviceHeaders,
       subscriptionVariants: subscriptionVariants ?? this.subscriptionVariants,
+      importedServiceGroups:
+          importedServiceGroups ?? this.importedServiceGroups,
+      convertXrayToNetwork: convertXrayToNetwork ?? this.convertXrayToNetwork,
     );
   }
 
@@ -1159,6 +1274,18 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
         ),
       );
     }
+    if (importedServiceGroups.present) {
+      map['imported_service_groups'] = Variable<String>(
+        $ProfilesTable.$converterimportedServiceGroupsn.toSql(
+          importedServiceGroups.value,
+        ),
+      );
+    }
+    if (convertXrayToNetwork.present) {
+      map['convert_xray_to_network'] = Variable<bool>(
+        convertXrayToNetwork.value,
+      );
+    }
     return map;
   }
 
@@ -1184,7 +1311,9 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
           ..write('overrides: $overrides, ')
           ..write('providerHeaders: $providerHeaders, ')
           ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
-          ..write('subscriptionVariants: $subscriptionVariants')
+          ..write('subscriptionVariants: $subscriptionVariants, ')
+          ..write('importedServiceGroups: $importedServiceGroups, ')
+          ..write('convertXrayToNetwork: $convertXrayToNetwork')
           ..write(')'))
         .toString();
   }
@@ -4921,6 +5050,8 @@ typedef $$ProfilesTableCreateCompanionBuilder =
       Value<Map<String, String>?> providerHeaders,
       Value<bool> sendDeviceHeaders,
       Value<List<SubscriptionVariant>?> subscriptionVariants,
+      Value<List<String>?> importedServiceGroups,
+      Value<bool> convertXrayToNetwork,
     });
 typedef $$ProfilesTableUpdateCompanionBuilder =
     ProfilesCompanion Function({
@@ -4944,6 +5075,8 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
       Value<Map<String, String>?> providerHeaders,
       Value<bool> sendDeviceHeaders,
       Value<List<SubscriptionVariant>?> subscriptionVariants,
+      Value<List<String>?> importedServiceGroups,
+      Value<bool> convertXrayToNetwork,
     });
 
 final class $$ProfilesTableReferences
@@ -5151,6 +5284,17 @@ class $$ProfilesTableFilterComposer
   get subscriptionVariants => $composableBuilder(
     column: $table.subscriptionVariants,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<List<String>?, List<String>, String>
+  get importedServiceGroups => $composableBuilder(
+    column: $table.importedServiceGroups,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get convertXrayToNetwork => $composableBuilder(
+    column: $table.convertXrayToNetwork,
+    builder: (column) => ColumnFilters(column),
   );
 
   Expression<bool> rulesRefs(
@@ -5362,6 +5506,16 @@ class $$ProfilesTableOrderingComposer
     column: $table.subscriptionVariants,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get importedServiceGroups => $composableBuilder(
+    column: $table.importedServiceGroups,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get convertXrayToNetwork => $composableBuilder(
+    column: $table.convertXrayToNetwork,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfilesTableAnnotationComposer
@@ -5459,6 +5613,17 @@ class $$ProfilesTableAnnotationComposer
   GeneratedColumnWithTypeConverter<List<SubscriptionVariant>?, String>
   get subscriptionVariants => $composableBuilder(
     column: $table.subscriptionVariants,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<List<String>?, String>
+  get importedServiceGroups => $composableBuilder(
+    column: $table.importedServiceGroups,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get convertXrayToNetwork => $composableBuilder(
+    column: $table.convertXrayToNetwork,
     builder: (column) => column,
   );
 
@@ -5619,6 +5784,9 @@ class $$ProfilesTableTableManager
                 Value<bool> sendDeviceHeaders = const Value.absent(),
                 Value<List<SubscriptionVariant>?> subscriptionVariants =
                     const Value.absent(),
+                Value<List<String>?> importedServiceGroups =
+                    const Value.absent(),
+                Value<bool> convertXrayToNetwork = const Value.absent(),
               }) => ProfilesCompanion(
                 id: id,
                 type: type,
@@ -5640,6 +5808,8 @@ class $$ProfilesTableTableManager
                 providerHeaders: providerHeaders,
                 sendDeviceHeaders: sendDeviceHeaders,
                 subscriptionVariants: subscriptionVariants,
+                importedServiceGroups: importedServiceGroups,
+                convertXrayToNetwork: convertXrayToNetwork,
               ),
           createCompanionCallback:
               ({
@@ -5666,6 +5836,9 @@ class $$ProfilesTableTableManager
                 Value<bool> sendDeviceHeaders = const Value.absent(),
                 Value<List<SubscriptionVariant>?> subscriptionVariants =
                     const Value.absent(),
+                Value<List<String>?> importedServiceGroups =
+                    const Value.absent(),
+                Value<bool> convertXrayToNetwork = const Value.absent(),
               }) => ProfilesCompanion.insert(
                 id: id,
                 type: type,
@@ -5687,6 +5860,8 @@ class $$ProfilesTableTableManager
                 providerHeaders: providerHeaders,
                 sendDeviceHeaders: sendDeviceHeaders,
                 subscriptionVariants: subscriptionVariants,
+                importedServiceGroups: importedServiceGroups,
+                convertXrayToNetwork: convertXrayToNetwork,
               ),
           withReferenceMapper: (p0) => p0
               .map(

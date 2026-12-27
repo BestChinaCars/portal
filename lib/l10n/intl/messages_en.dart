@@ -2171,6 +2171,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / ghost: the format is served",
     ),
+    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
+      "Convert server nodes only. The subscription\'s Xray routing, fallback and probe settings stay in Simple mode; they cannot be transferred to Mihomo.",
+    ),
     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
       "The previous working subscription could not be restored.",
     ),

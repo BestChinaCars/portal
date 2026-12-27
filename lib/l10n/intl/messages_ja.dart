@@ -1879,6 +1879,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / ゴースト：形式あり",
     ),
+    "subscriptionNodeConversionWarning": MessageLookupByLibrary.simpleMessage(
+      "サーバーノードのみ変換します。Xray のルーティング、予備経路、監視設定はシンプルモードに残り、Mihomo へ移行できません。",
+    ),
     "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
       "以前の正常なサブスクリプションを復元できませんでした。",
     ),

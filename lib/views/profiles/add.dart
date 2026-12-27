@@ -26,9 +26,8 @@ class AddProfileMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Builder(
-      builder: (innerContext) => builder(
-        () => unawaited(_openSheet(innerContext, ref)),
-      ),
+      builder: (innerContext) =>
+          builder(() => unawaited(_openSheet(innerContext, ref))),
     );
   }
 }
@@ -132,8 +131,17 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
       setState(() => _error = appLocalizations.emptyTip(appLocalizations.link));
       return;
     }
-    final wireGuard = RegExp(r'^\s*\[Interface\]', multiLine: true, caseSensitive: false).hasMatch(value) &&
-        RegExp(r'^\s*\[Peer\]', multiLine: true, caseSensitive: false).hasMatch(value);
+    final wireGuard =
+        RegExp(
+          r'^\s*\[Interface\]',
+          multiLine: true,
+          caseSensitive: false,
+        ).hasMatch(value) &&
+        RegExp(
+          r'^\s*\[Peer\]',
+          multiLine: true,
+          caseSensitive: false,
+        ).hasMatch(value);
     if (!value.isUrl && !value.isShareLink && !wireGuard) {
       setState(() => _error = appLocalizations.invalidLinkTip);
       return;
@@ -154,9 +162,13 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
         }
         return;
       }
-      await ref.read(profilesActionProvider.notifier).addProfileFromWireGuardText(value);
+      await ref
+          .read(profilesActionProvider.notifier)
+          .addProfileFromWireGuardText(value);
     } else {
-      final profile = await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
+      final profile = await ref
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink(value, navigateToProfiles: false);
       if (profile == null) {
         if (mounted) setState(() => _busy = false);
         return;
@@ -201,7 +213,8 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
                   maxLines: 3,
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
-                    hintText: widget.hint ?? appLocalizations.insertSubscriptionLink,
+                    hintText:
+                        widget.hint ?? appLocalizations.insertSubscriptionLink,
                     errorText: _error,
                     border: const OutlineInputBorder(),
                     isDense: true,
@@ -243,22 +256,22 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
           const SizedBox(height: 8),
           if (widget.showTitle)
             TextButton(
-            onPressed: _busy
-                ? null
-                : () {
-                    final profileId = ref
-                        .read(profilesActionProvider.notifier)
-                        .addCustomProfile(appLocalizations.unnamed);
-                    Navigator.of(context).pop();
-                    unawaited(
-                      BaseNavigator.push(
-                        context,
-                        CustomProfileView(profileId: profileId, isNew: true),
-                      ),
-                    );
-                  },
-            child: Text(appLocalizations.customProfile),
-          ),
+              onPressed: _busy
+                  ? null
+                  : () {
+                      final profileId = ref
+                          .read(profilesActionProvider.notifier)
+                          .addCustomProfile(appLocalizations.unnamed);
+                      Navigator.of(context).pop();
+                      unawaited(
+                        BaseNavigator.push(
+                          context,
+                          CustomProfileView(profileId: profileId, isNew: true),
+                        ),
+                      );
+                    },
+              child: Text(appLocalizations.customProfile),
+            ),
         ],
       ),
     );

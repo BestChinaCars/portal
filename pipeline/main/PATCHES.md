@@ -451,3 +451,7 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 335 (pipeline-only)
 
 - Requirement: R-MAIN-081. PATCH 334 -> 335; Android versionCode 2026127335; VERSION 0.8.02.
+
+## Unregistered 0.8.03 subscription candidate (integration pending)
+
+- Requirement: R-MAIN-082. Mixed-link conversion for Mihomo/Xray, explicit node-only Xray-to-Mihomo opt-in, service-rule selection persisted per profile, GUI/deep-link import choice, raw-body title, duplicate URL guards, and Xray-only Simple import. Product commit is on the isolated worktree branch; the integration owner must assign a numbered patch and register its digest after merge. No release build or installed-device claim is attached to this entry.

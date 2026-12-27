@@ -2476,6 +2476,46 @@ void main() {
       },
     );
 
+    test('an imported service subset changes the applied rules, not the source', () async {
+      final profile = Profile.normal(label: 'p').copyWith(
+        importedServiceGroups: ['Video']);
+      final raw = <String, dynamic>{
+        'proxies': [{'name': 'Node', 'type': 'ss', 'server': 'node.example',
+          'port': 443, 'cipher': 'aes-128-gcm', 'password': 'synthetic'}],
+        'proxy-groups': [
+          {'name': 'Main', 'type': 'select', 'proxies': ['Node']},
+          {'name': 'Video', 'type': 'select', 'proxies': ['Main']},
+          {'name': 'Banking', 'type': 'select', 'proxies': ['Main']},
+        ],
+        'rule': ['DOMAIN,video.example,Video',
+          'DOMAIN,bank.example,Banking', 'MATCH,Main'],
+      };
+      final core = _MockCoreHandlerInterface();
+      when(() => core.getConfig(any())).thenAnswer((_) async => raw);
+      String? applied;
+      when(() => core.setupConfig(any())).thenAnswer((_) async {
+        applied = await File(await appPath.configFilePath).readAsString();
+        return '';
+      });
+      final scoped = ProviderContainer(overrides: [
+        profilesProvider.overrideWith(() => TestProfiles([profile])),
+        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+        setupStateProvider.overrideWith((_, profileId) =>
+          nullProfileSetupState.copyWith(profileId: profileId)),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        patchClashConfigProvider.overrideWithBuild((_, _) => _tunOff),
+        setupActionProvider.overrideWith(SetupAction.new),
+      ]);
+      addTearDown(scoped.dispose);
+      expect(await scoped.read(setupActionProvider.notifier)
+          .applyProfile(force: true), isTrue);
+      verifyNever(() => core.getProfileBase(any()));
+      verify(() => core.getConfig(any())).called(1);
+      expect(applied, contains('DOMAIN,video.example,Video'));
+      expect(applied, isNot(contains('DOMAIN,bank.example,Banking')));
+      expect(raw['rule'], hasLength(3));
+    });
+
     test(
       'safe mode writes a closed external controller into the profile',
       () async {

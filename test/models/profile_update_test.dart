@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,6 +89,77 @@ void main() {
   Future<String> saved(Profile profile) async =>
       (await profile.file).readAsString();
 
+  test('an import selection survives profile persistence', () {
+    final profile = Profile.normal(
+      url: _primary,
+    ).copyWith(importedServiceGroups: ['Video']);
+    expect(
+      Profile.fromJson({
+        ...profile.toJson(),
+        'overrides': <String, Object?>{},
+      }).importedServiceGroups,
+      ['Video'],
+    );
+  });
+
+  test(
+    'an Xray-only subscription imports for Simple without claiming Network',
+    () async {
+      const body =
+          '{"outbounds":[{"tag":"Node","protocol":"vless",'
+          '"settings":{"vnext":[{"address":"node.example","port":443,'
+          '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}]}';
+      final answer = Response<Uint8List>(
+        requestOptions: RequestOptions(path: _primary),
+        statusCode: 200,
+        data: Uint8List.fromList(utf8.encode(body)),
+      );
+      final fetch = _Fetcher({_primary: answer});
+      final imported = await profile()
+          .copyWith(label: '')
+          .update(
+            validate: (path, key) async => 'not a Mihomo config',
+            fetch: fetch.call,
+          );
+      expect(imported.subscriptionVariants, isNotEmpty);
+      expect(await saved(imported), body);
+      expect(mihomoHealth(await saved(imported)).usable, isFalse);
+      expect(xrayHealth(await imported.readXrayFormat()).usable, isTrue);
+    },
+  );
+
+  test('an Xray-only refresh keeps the last usable Network document', () async {
+    const xray =
+        '{"outbounds":[{"tag":"Node","protocol":"vless",'
+        '"settings":{"vnext":[{"address":"node.example","port":443,'
+        '"users":[{"id":"00000000-0000-4000-8000-000000000001"}]}]}}]}';
+    const yaml =
+        'proxies:\n  - name: Node\n    type: ss\n'
+        '    server: node.example\n    port: 443\n    cipher: aes-128-gcm\n'
+        '    password: synthetic\nrules:\n  - MATCH,Node\n';
+    final firstAnswer = Response<Uint8List>(
+      requestOptions: RequestOptions(path: _primary),
+      statusCode: 200,
+      data: Uint8List.fromList(utf8.encode(yaml)),
+    );
+    final first = await profile().update(
+      validate: valid,
+      fetch: _Fetcher({_primary: firstAnswer}).call,
+    );
+    final before = await saved(first);
+    final response = Response<Uint8List>(
+      requestOptions: RequestOptions(path: _primary),
+      statusCode: 200,
+      data: Uint8List.fromList(utf8.encode(xray)),
+    );
+    final next = await first.update(
+      validate: valid,
+      fetch: _Fetcher({_primary: response}).call,
+    );
+    expect(await saved(next), before);
+    expect(xrayHealth(await next.readXrayFormat()).usable, isTrue);
+  });
+
   test('a working host is the only one asked', () async {
     final fetch = _Fetcher({_primary: _answer('old')});
 
@@ -118,6 +190,32 @@ void main() {
           .copyWith(label: '')
           .update(validate: valid, fetch: fetch.call);
       expect(fresh.label, 'Мой VPN');
+    },
+  );
+
+  test('a raw GitHub URL never exposes its host as a subscription label', () {
+    final unnamed = Profile.normal(
+      url: 'https://raw.githubusercontent.com/example/repo/main/sub.yaml',
+    );
+    expect(unnamed.defaultLabel, isNot('raw.githubusercontent.com'));
+  });
+
+  test(
+    'body #profile-title names a raw subscription without a response header',
+    () async {
+      final fetch = _Fetcher({
+        _primary: Response<Uint8List>(
+          requestOptions: RequestOptions(path: _primary),
+          statusCode: 200,
+          data: Uint8List.fromList(
+            utf8.encode('#profile-title: Example Nodes\n${_nodeBody('old')}'),
+          ),
+        ),
+      });
+      final named = await profile()
+          .copyWith(label: '')
+          .update(validate: valid, fetch: fetch.call);
+      expect(named.label, 'Example Nodes');
     },
   );
 
