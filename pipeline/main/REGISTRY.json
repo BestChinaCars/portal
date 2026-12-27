@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "1da4ef7f0884f33a0363f29c0674922216d92b7b",
+ "product_tree": "8c7d2c1bedd09471a6957b33e719c8949007a68e",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -3221,6 +3221,21 @@
    ],
    "sha256": "ff56c7a8be367beab49bb3f02007ef25d2743f80af12159cd2f68fc3d235af29",
    "bytes": 22726
+  },
+  {
+   "id": "subscription-ticket-card-v4",
+   "file": "155-subscription-ticket-card-v4.patch",
+   "title": "Subscription ticket v4: 0.8.02 typography restored, centered header and format rows, real icons for all controls (gear column: info/pencil/trash/puzzle icon-only, tooltips)",
+   "requirement": "R-MAIN-115: owner 28 Dec 03:22/03:24 — center as before, keep 0.8.02 font sizes, real icons back.",
+   "paths": [
+    "lib/views/profiles/profiles.dart",
+    "lib/views/profiles/subscription_lights.dart",
+    "test/views/profiles/profiles_single_column_test.dart",
+    "test/views/profiles/selected_format_card_test.dart",
+    "test/views/profiles/subscription_owner_card_test.dart"
+   ],
+   "sha256": "10cdeb68a3c245d5554a10367788e09b571a91982059733fb942038fde258eac",
+   "bytes": 24048
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

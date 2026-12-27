@@ -614,3 +614,11 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 341 (pipeline-only)
 
 - Requirement: R-MAIN-114. PATCH 340 -> 341; VERSION 0.8.03; Android versionCode 2026127341.
+
+## 155-subscription-ticket-card-v4.patch
+
+- Requirement: R-MAIN-115: 0.8.02 typography, centered, real icons.
+
+## Release driver patch 342 (pipeline-only)
+
+- Requirement: R-MAIN-116. PATCH 341 -> 342; VERSION 0.8.03; Android versionCode 2026127342.
