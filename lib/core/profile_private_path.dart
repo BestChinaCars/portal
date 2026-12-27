@@ -64,13 +64,13 @@ Future<void> secureProfilePrivatePath(
 }
 
 // Use SIDs, not localized account names. The interactive owner keeps full
-// control. The Windows Helper runs Core as LocalSystem, which needs read-only
-// access to the selected profile and its siblings. No other user or group is
-// granted access. SYSTEM is already the machine's privileged service account;
-// this does not make credentials available to other standard users.
+// control. The Windows Helper runs Core as LocalSystem: it reads profile
+// credentials but must also write downloaded rule/proxy providers. Limit its
+// Modify grant to profiles/providers; other profile files stay read-only to
+// SYSTEM. No other user or group is granted access.
 const _windowsProtectFunction = r'''
 function Protect-PortalPrivatePath {
-  param([string]$Path, [bool]$Directory)
+  param([string]$Path, [bool]$Directory, [bool]$SystemWrite = $false)
   $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
   $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
   if ($Directory) {
@@ -86,8 +86,10 @@ function Protect-PortalPrivatePath {
   $propagation = [System.Security.AccessControl.PropagationFlags]::None
   $ownerRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
     $sid, 'FullControl', $flags, $propagation, 'Allow')
+  $systemRights = 'ReadAndExecute'
+  if ($SystemWrite) { $systemRights = 'Modify' }
   $systemRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
-    $system, 'ReadAndExecute', $flags, $propagation, 'Allow')
+    $system, $systemRights, $flags, $propagation, 'Allow')
   $acl.SetOwner($sid)
   $acl.AddAccessRule($ownerRule)
   $acl.AddAccessRule($systemRule)
@@ -102,17 +104,21 @@ function Protect-PortalPrivatePath {
   $rules = @($check.GetAccessRules($true, $true,
     [System.Security.Principal.SecurityIdentifier]))
   $full = [System.Security.AccessControl.FileSystemRights]::FullControl
-  $read = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
+  $expectedSystem = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
     [System.Security.AccessControl.FileSystemRights]::Synchronize
+  if ($SystemWrite) {
+    $expectedSystem = [System.Security.AccessControl.FileSystemRights]::Modify -bor
+      [System.Security.AccessControl.FileSystemRights]::Synchronize
+  }
   $ownerRules = @($rules | Where-Object {
     $_.IdentityReference.Value -eq $sid.Value -and
     $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
-    $_.FileSystemRights -eq $full
+    $_.FileSystemRights -eq $full -and $_.InheritanceFlags -eq $flags
   })
   $systemRules = @($rules | Where-Object {
     $_.IdentityReference.Value -eq $system.Value -and
     $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
-    $_.FileSystemRights -eq $read
+    $_.FileSystemRights -eq $expectedSystem -and $_.InheritanceFlags -eq $flags
   })
   if ($rules.Count -ne 2 -or $ownerRules.Count -ne 1 -or
       $systemRules.Count -ne 1) { exit 4 }
@@ -136,15 +142,28 @@ const _windowsTreeAclScript =
     r'''
 $ErrorActionPreference = 'Stop'
 $root = $env:PORTAL_PRIVATE_PATH
-Protect-PortalPrivatePath -Path $root -Directory $true
+if (([System.IO.DirectoryInfo]::new($root).Attributes -band
+    [System.IO.FileAttributes]::ReparsePoint) -ne 0) { exit 5 }
 $items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
 $reparse = @($items | Where-Object {
   ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
 })
 if ($reparse.Count -ne 0) { exit 5 }
+Protect-PortalPrivatePath -Path $root -Directory $true
+# Create the subtree before Core starts. Its inheritable SYSTEM Modify ACE
+# covers new provider IDs/rules and existing protected descendants are reset.
+$providerRoot = [System.IO.Path]::GetFullPath((Join-Path $root 'providers'))
+if (-not (Test-Path -LiteralPath $providerRoot)) {
+  [void][System.IO.Directory]::CreateDirectory($providerRoot)
+}
+$items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
 foreach ($item in $items) {
+  $underProviders = $item.FullName.Equals($providerRoot,
+    [System.StringComparison]::OrdinalIgnoreCase) -or
+    $item.FullName.StartsWith($providerRoot + [System.IO.Path]::DirectorySeparatorChar,
+      [System.StringComparison]::OrdinalIgnoreCase)
   Protect-PortalPrivatePath -Path $item.FullName `
-    -Directory ($item.PSIsContainer -eq $true)
+    -Directory ($item.PSIsContainer -eq $true) -SystemWrite $underProviders
 }
 Write-Output 'PRIVATE_TREE_OK'
 ''';
