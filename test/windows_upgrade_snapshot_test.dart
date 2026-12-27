@@ -53,11 +53,125 @@ void main() {
       },
     );
 
+    test('restore retires the Helper before moving the failed installation', () {
+      final restore = File('windows/packaging/exe/restore_snapshot.ps1').readAsStringSync();
+      final verified = restore.indexOf('Snapshot file hash mismatch');
+      final helperStop = restore.indexOf('sc.exe stop PortalHelperService');
+      final helperDelete = restore.indexOf('sc.exe delete PortalHelperService');
+      final move = restore.indexOf('Move-Item -LiteralPath \$source');
+      expect(restore, contains('Get-CimInstance -ClassName Win32_Service'));
+      expect(restore, contains('PortalHelperService belongs to another installation'));
+      expect(restore, contains('sc.exe create PortalHelperService binPath='));
+      expect(verified, greaterThanOrEqualTo(0));
+      expect(helperStop, greaterThan(verified));
+      expect(helperDelete, greaterThan(helperStop));
+      expect(move, greaterThan(helperDelete));
+    });
+
     group('PowerShell snapshot execution', () {
       late Directory root;
 
       setUp(() => root = scratchTempDir('upgrade_snapshot'));
       tearDown(() => trashDir(root));
+
+      test(
+        'removes an installed running Helper before moving the failed upgrade',
+        () async {
+          final source = Directory(p.join(root.path, 'Portal'))
+            ..createSync(recursive: true);
+          File(p.join(source.path, 'PortalHelperService.exe'))
+              .writeAsStringSync('failed-upgrade-helper');
+          final vault = Directory(p.join(root.path, 'vault'))
+            ..createSync(recursive: true);
+          Directory(p.join(vault.path, 'files')).createSync();
+          File(p.join(vault.path, 'uninstall.reg')).writeAsStringSync('saved');
+          File(p.join(vault.path, 'COMPLETE.txt')).writeAsStringSync(
+            'Source=${source.path}\nService=PreviousHelperService\n',
+          );
+          File(p.join(vault.path, 'manifest.json'))
+              .writeAsStringSync('{"files":[]}');
+
+          // A fake SCM holds the installation until the Helper has both
+          // stopped and been removed. The Move-Item shim performs the real
+          // rename, then interrupts the unrelated registry/ACL restore work.
+          final harness = File(p.join(root.path, 'restore-harness.ps1'));
+          harness.writeAsStringSync(r'''
+param([string]$RestoreScript, [string]$Vault)
+$script:helperPresent = $true
+$script:helperStatus = 'Running'
+$script:actions = @()
+function Get-Service {
+  [CmdletBinding()]
+  param([string]$Name)
+  if ($Name -eq 'PortalHelperService' -and $script:helperPresent) {
+    return [pscustomobject]@{ Status = $script:helperStatus }
+  }
+  return $null
+}
+function Get-CimInstance {
+  [CmdletBinding()]
+  param([string]$ClassName, [string]$Filter)
+  return [pscustomobject]@{
+    PathName = '"' + (Join-Path (Split-Path $Vault -Parent) 'Portal\PortalHelperService.exe') + '"'
+  }
+}
+function sc.exe {
+  param([string]$Action, [string]$Name)
+  if ($Name -ne 'PortalHelperService') { return }
+  $script:actions += $Action
+  if ($Action -eq 'stop') { $script:helperStatus = 'Stopped' }
+  if ($Action -eq 'delete' -and $script:helperStatus -eq 'Stopped') {
+    $script:helperPresent = $false
+  }
+}
+function Move-Item {
+  [CmdletBinding()]
+  param([string]$LiteralPath, [string]$Destination)
+  if ($script:helperPresent) {
+    throw [IO.IOException]::new('Helper still holds the install directory')
+  }
+  Microsoft.PowerShell.Management\Move-Item -LiteralPath $LiteralPath -Destination $Destination -ErrorAction Stop
+  throw 'TEST_MOVE_SUCCEEDED'
+}
+try {
+  . $RestoreScript -Vault $Vault
+  throw 'Restore unexpectedly bypassed Move-Item'
+} catch {
+  if ($_.Exception.Message -ne 'TEST_MOVE_SUCCEEDED') { throw }
+}
+if (($script:actions -join ',') -ne 'config,stop,delete') {
+  throw "Unexpected Helper actions: $($script:actions -join ',')"
+}
+if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+  throw 'Restore unexpectedly completed'
+}
+'helper-stopped-removed-before-move'
+''');
+          final result = await Process.run('powershell.exe', [
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-File',
+            harness.path,
+            '-RestoreScript',
+            File('windows/packaging/exe/restore_snapshot.ps1').absolute.path,
+            '-Vault',
+            vault.path,
+          ]);
+          expect(result.exitCode, 0,
+              reason: 'stdout: ${result.stdout}\nstderr: ${result.stderr}');
+          expect('${result.stdout}', contains('helper-stopped-removed-before-move'));
+          expect(source.existsSync(), isFalse);
+          expect(
+            source.parent.listSync().whereType<Directory>().where(
+              (dir) => p.basename(dir.path).startsWith('Portal.failed-upgrade-'),
+            ),
+            hasLength(1),
+          );
+        },
+        skip: !Platform.isWindows,
+      );
 
       test(
         'snapshots a same-AppId HKLM installation with spaces and trailing backslash in Source',
