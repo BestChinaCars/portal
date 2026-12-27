@@ -9601,10 +9601,10 @@ class AppLocalizations {
     );
   }
 
-  /// `The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.`
+  /// `The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.`
   String get tutorialBody2 {
     return Intl.message(
-      'The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.',
+      'The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.',
       name: 'tutorialBody2',
       desc: '',
       args: [],

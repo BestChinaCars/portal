@@ -2327,7 +2327,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+      "The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
       "Turn off filters you do not need. Try switching off the last filter in the list.",

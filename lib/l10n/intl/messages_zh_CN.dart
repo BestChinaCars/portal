@@ -1827,7 +1827,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+      "滑杆按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
       "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",

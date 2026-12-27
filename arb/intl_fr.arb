@@ -1083,7 +1083,7 @@
   "tutorialTitle1": "Réseau des portails",
   "tutorialBody1": "L’application Portal vous permet de profiter du MEILLEUR des DEUX mondes.\n\nMode simple (X-Ray) - prend en charge des méthodes plus modernes de contournement des blocages.\nRéseau de Portails (Mihomo/Prizrak) - permet de répartir le trafic en faisant passer différentes applications par des tunnels via différents pays. C’est ce qu’on appelle le \"split tunneling dynamique\".\n\nL’abonnement portal prend en charge les deux modes. D’autres abonnements peuvent n’en prendre en charge qu’un seul.",
   "tutorialTitle2": "La liste des filtres",
-  "tutorialBody2": "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+  "tutorialBody2": "Le bouton avec les curseurs ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
   "tutorialTitle3": "Touchez pour activer un filtre",
   "tutorialBody3": "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt, sur ordinateur comme sur téléphone. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Sur TV, elles se commandent avec la touche de sélection, sans appui long, si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
   "tutorialTitle4": "Aspect des tuiles",

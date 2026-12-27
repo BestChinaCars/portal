@@ -2487,7 +2487,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+      "El botón con deslizadores abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
       "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
