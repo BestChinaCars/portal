@@ -158,11 +158,11 @@ void main() {
       final container = await pumpProfiles(tester, profiles: [url, file]);
 
       expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
+      expect(find.textContaining('3KB / 4KB'), findsOneWidget);
       expect(
-        find.textContaining(currentAppLocalizations.trafficLine('3KB / 4KB')),
+        find.text(currentAppLocalizations.minutesAgoShort(5)),
         findsOneWidget,
       );
-      expect(find.text(currentAppLocalizations.minutesAgo(5)), findsOneWidget);
       expect(find.byKey(Key('profile-refresh-${url.id}')), findsOneWidget);
 
       container.read(updatingKeysProvider.notifier).start(url.updatingKey);
@@ -183,20 +183,22 @@ void main() {
     },
   );
 
-  testWidgets('a card without traffic names its source under the title and '
-      'has no subscription info button', (tester) async {
-    final l = currentAppLocalizations;
+  testWidgets('a ticket without traffic shows dashes while local cards name '
+      'their source', (tester) async {
+    final url = Profile.normal(label: 'url', url: 'https://example.com/sub');
     await pumpProfiles(
       tester,
       profiles: [
-        Profile.normal(label: 'url', url: 'https://example.com/sub'),
+        url,
         Profile.normal(label: 'file'),
         Profile.custom(label: 'mine'),
       ],
     );
 
+    final l = currentAppLocalizations;
+    expect(find.textContaining('— / —'), findsOneWidget);
+    expect(find.byKey(Key('profile-summary-${url.id}')), findsOneWidget);
     for (final (label, source) in [
-      ('url', l.profileTypeSubscription),
       ('file', l.profileTypeFile),
       ('mine', l.profileTypeCustom),
     ]) {
@@ -260,23 +262,29 @@ void main() {
     expect(find.text(l.subscriptionInfo), findsNothing);
   });
 
-  testWidgets('only the current profile offers its details', (tester) async {
-    final l = currentAppLocalizations;
-    final current = urlProfile('current');
-    final other = urlProfile('other');
+  testWidgets('both current and non-current tickets offer details', (
+    tester,
+  ) async {
+    final current = urlProfile('current').copyWith(id: 11);
+    final other = urlProfile('other').copyWith(id: 22);
     await pumpProfiles(
       tester,
       profiles: [current, other],
       currentProfileId: current.id,
     );
 
+    final details = currentAppLocalizations.profileDetails;
     await openProfileMenu(tester, 'current');
-    expect(find.text(l.profileDetails), findsOneWidget);
+    expect(find.text(details), findsOneWidget);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
     await openProfileMenu(tester, 'other');
-    expect(find.text(l.profileDetails), findsNothing);
+    expect(find.text(details), findsOneWidget);
+    await tester.tap(find.text(details));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('other'), findsWidgets);
   });
 
   testWidgets('a custom profile lists its final config and no extend', (

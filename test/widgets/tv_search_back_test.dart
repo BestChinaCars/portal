@@ -154,7 +154,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(closeCount, 0, reason: 'back must not fall through to app close');
-    expect(find.byType(TextField), findsNothing);
+    // Desktop search keeps its field mounted for the close animation, even
+    // after the nested route consumes Back. It must no longer accept input.
+    expect(find.byType(TextField).hitTestable(), findsNothing);
+    expect(
+      Navigator.canPop(tester.element(find.byType(CommonScaffold))),
+      isFalse,
+    );
     expect(query, isEmpty);
   });
 }

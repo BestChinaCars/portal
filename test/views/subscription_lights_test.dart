@@ -95,12 +95,39 @@ void main() {
     for (final checkbox in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
       expect(checkbox.onChanged, isNull);
     }
+    // Ticket v5 hides per-format actions until the gear opens; only the
+    // selectors remain visible on the closed card, and neither may toggle.
     for (final core in ['mihomo', 'xray']) {
-      for (final action in ['info', 'restore']) {
-        final button = find.byKey(Key('format-$action-$core'));
-        expect(tester.widget<IconButton>(button).onPressed, isNull);
-        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
-      }
+      expect(
+        tester.widget<InkWell>(find.byKey(Key('format-select-$core'))).onTap,
+        isNull,
+      );
+      expect(find.byKey(Key('format-info-$core')), findsNothing);
+      expect(find.byKey(Key('format-restore-$core')), findsNothing);
+    }
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          child: Scaffold(
+            body: SizedBox(
+              width: 148,
+              child: SubscriptionFormatsLights(
+                profile: profile,
+                ticketMode: true,
+                editing: true,
+                readHealth: (_) async => _dual(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    for (final core in ['mihomo', 'xray']) {
+      final restore = find.byKey(Key('format-restore-$core'));
+      expect(tester.widget<IconButton>(restore).onPressed, isNull);
+      expect(tester.getSize(restore).shortestSide, greaterThanOrEqualTo(48));
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });
