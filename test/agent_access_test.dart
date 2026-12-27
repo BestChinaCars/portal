@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:fl_clash/agent/access.dart';
 import 'package:fl_clash/models/models.dart';
@@ -10,6 +9,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,6 +40,195 @@ class _Gateway implements Process {
 }
 
 void main() {
+  testWidgets('pairing shows a short clickable endpoint without the SHA-256', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [AppLocalizations.delegate],
+            home: Scaffold(body: AgentAccess(start: () async => gateway)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('agent-enable')));
+      await tester.pump();
+      gateway.output.add(
+        Uint8List.fromList(
+          utf8.encode(
+            '${jsonEncode({
+              'event': 'card',
+              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
+            })}\n',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('https://127.0.0.1:19444'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.text('https://127.0.0.1:19444'))
+            .style
+            ?.decoration,
+        TextDecoration.underline,
+      );
+      expect(find.byTooltip('Copy link'), findsOneWidget);
+      expect(find.textContaining('sha256:'), findsNothing);
+      await tester.tap(find.byKey(const Key('agent-short-link')));
+      await tester.pump();
+      expect(copied, 'https://127.0.0.1:19444');
+    } finally {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('Share copies the endpoint and portalctl pairing card, never PIN', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [AppLocalizations.delegate],
+            home: Scaffold(body: AgentAccess(start: () async => gateway)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('agent-enable')));
+      await tester.pump();
+      gateway.output.add(
+        Uint8List.fromList(
+          utf8.encode(
+            '${jsonEncode({
+              'event': 'card',
+              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
+            })}\n',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('agent-share')));
+      await tester.pump();
+      expect(
+        copied,
+        'https://127.0.0.1:19444\nsha256:${'a' * 64} p_${'b' * 43}',
+      );
+      expect(copied, isNot(contains('12345678')));
+      expect(find.textContaining('sha256:'), findsNothing);
+    } finally {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('PIN is selectable and has an explicit copy action', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    final container = ProviderContainer();
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: true));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [AppLocalizations.delegate],
+            home: Scaffold(body: AgentAccess(start: () async => gateway)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('agent-enable')));
+      await tester.pump();
+      gateway.output.add(
+        Uint8List.fromList(
+          utf8.encode(
+            '${jsonEncode({
+              'event': 'card',
+              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
+            })}\n',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is SelectableText && widget.data == '12345678',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('agent-pin-copy')));
+      await tester.pump();
+      expect(copied, '12345678');
+    } finally {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
   for (final lateStart in [false, true]) {
     testWidgets(
       'disabling fences a ${lateStart ? 'starting' : 'running'} gateway',

@@ -443,6 +443,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
       "Solo mientras esta ventana esté abierta. Introduce el PIN en portalctl, nunca en el chat.",
     ),
+    "agentShare": MessageLookupByLibrary.simpleMessage("Compartir"),
     "agentStop": MessageLookupByLibrary.simpleMessage("Desconectar al agente"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
       "Acceso detenido. Comprueba portalctl y el puerto 19444.",
@@ -2377,8 +2378,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "No hay una suscripción anterior en funcionamiento para restaurar.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Revertir"),
-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Última copia:"),
-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("Sin copia disponible"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "No se pudo actualizar la suscripción. Se conservó la última configuración aceptada.",
@@ -2435,6 +2434,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Última copia:"),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+      "Sin copia disponible",
+    ),
     "tight": MessageLookupByLibrary.simpleMessage("Ajustado"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
     "time": MessageLookupByLibrary.simpleMessage("Hora"),

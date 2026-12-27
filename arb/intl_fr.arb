@@ -6,6 +6,7 @@
   "agentImpact": "Modifier les routes ou arrêter le VPN peut interrompre l’accès ou exposer le trafic. Autoriser une fois ?",
   "agentStopped": "Accès arrêté. Vérifiez portalctl et le port 19444.",
   "agentStop": "Couper l’accès de l’agent",
+  "agentShare": "Partager",
   "rule": "Règle",
   "rules": "Règles",
   "global": "Global",

@@ -125,6 +125,11 @@ class AppLocalizations {
     );
   }
 
+  /// `Share`
+  String get agentShare {
+    return Intl.message('Share', name: 'agentShare', desc: '', args: []);
+  }
+
   /// `Rule`
   String get rule {
     return Intl.message('Rule', name: 'rule', desc: '', args: []);
@@ -9876,10 +9881,6 @@ class AppLocalizations {
     );
   }
 
-  String get ticketLastBackup => Intl.message('Last backup:', name: 'ticketLastBackup');
-
-  String get ticketNoBackup => Intl.message('No backup available', name: 'ticketNoBackup');
-
   /// `Use subscription for:`
   String get subscriptionUsageModes {
     return Intl.message(
@@ -9925,6 +9926,26 @@ class AppLocalizations {
     return Intl.message(
       'Last connected',
       name: 'subscriptionLastConnected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Last backup:`
+  String get ticketLastBackup {
+    return Intl.message(
+      'Last backup:',
+      name: 'ticketLastBackup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No backup available`
+  String get ticketNoBackup {
+    return Intl.message(
+      'No backup available',
+      name: 'ticketNoBackup',
       desc: '',
       args: [],
     );

@@ -435,6 +435,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
       "Только пока открыто это окно. Введите PIN в portalctl, не в чате.",
     ),
+    "agentShare": MessageLookupByLibrary.simpleMessage("Поделиться"),
     "agentStop": MessageLookupByLibrary.simpleMessage("Отключить агента"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
       "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
@@ -2307,8 +2308,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Нет предыдущей рабочей подписки для восстановления.",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Откатить"),
-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Последний бэкап:"),
-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("Нет доступной копии"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось обновить подписку. Сохранена последняя принятая конфигурация.",
@@ -2369,6 +2368,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
+      "Последний бэкап:",
+    ),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+      "Нет доступной копии",
+    ),
     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
     "time": MessageLookupByLibrary.simpleMessage("Время"),

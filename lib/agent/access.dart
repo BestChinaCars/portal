@@ -6,6 +6,7 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 
@@ -240,11 +241,56 @@ class _AccessState extends ConsumerState<AgentAccess>
             const SizedBox(height: 12),
             if (_failed) Text(l.agentStopped, key: const Key('agent-error')),
             if (card != null) ...[
-              Text('${card['app']} · ${card['expiresAt']}'),
-              SelectableText("${card['fingerprint']} ${card['pairingId']}"),
-              Text(
-                "PIN  ${card['code']}",
-                style: Theme.of(context).textTheme.headlineSmall,
+              Text('${card['expiresAt']}'),
+              Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Tooltip(
+                    message: l.copyLink,
+                    child: InkWell(
+                      key: const Key('agent-short-link'),
+                      onTap: () => Clipboard.setData(
+                        ClipboardData(text: card['app'] as String),
+                      ),
+                      child: Text(
+                        card['app'] as String,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('agent-share'),
+                    onPressed: () => Clipboard.setData(
+                      ClipboardData(
+                        text:
+                            '${card['app']}\n${card['fingerprint']} ${card['pairingId']}',
+                      ),
+                    ),
+                    child: Text(l.agentShare),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('PIN'),
+                  SelectableText(
+                    card['code'] as String,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  TextButton(
+                    key: const Key('agent-pin-copy'),
+                    onPressed: () => Clipboard.setData(
+                      ClipboardData(text: card['code'] as String),
+                    ),
+                    child: Text(l.copy),
+                  ),
+                ],
               ),
             ],
             if (pending != null) ...[

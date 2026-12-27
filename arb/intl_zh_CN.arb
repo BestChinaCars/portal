@@ -6,6 +6,7 @@
   "agentImpact": "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
   "agentStopped": "智能体访问已停止。请检查 portalctl 和端口 19444。",
   "agentStop": "停止智能体访问",
+  "agentShare": "分享",
   "rule": "规则",
   "rules": "门户网络",
   "global": "简单门户",

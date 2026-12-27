@@ -371,6 +371,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
       "この画面を開いている間のみ有効です。PIN はチャットではなく portalctl に入力してください。",
     ),
+    "agentShare": MessageLookupByLibrary.simpleMessage("共有"),
     "agentStop": MessageLookupByLibrary.simpleMessage("エージェントのアクセスを停止"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
       "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
@@ -1921,8 +1922,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "復元できる以前の正常なサブスクリプションがありません。",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
-    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
-    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
     "subscriptionTicketNodes": m106,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",
@@ -1969,6 +1968,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
+    "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
     "time": MessageLookupByLibrary.simpleMessage("時刻"),
