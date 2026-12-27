@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/views/profiles/subscription_facts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -15,6 +16,29 @@ void main() {
   tearDown(() async {
     await database.close();
   });
+
+  test(
+    'subscription-userinfo expiry survives the SQLite profile round-trip',
+    () async {
+      final expiry = DateTime.now().add(const Duration(days: 30));
+      final seconds = expiry.millisecondsSinceEpoch ~/ 1000;
+      final imported = Profile(
+        id: 25,
+        type: ProfileType.url,
+        autoUpdateDuration: const Duration(hours: 12),
+        subscriptionInfo: SubscriptionInfo.formHString(
+          'upload=1; download=2; total=100; expire=$seconds',
+        ),
+      );
+      await database.profilesDao.putAll([imported.toCompanion()]);
+
+      final stored = await database.profilesDao.get(imported.id);
+      expect(stored?.subscriptionInfo?.expire, seconds);
+      expect(stored?.subscriptionInfo?.expireDate, isA<DateTime>());
+      expect(SubscriptionFacts.of(stored!).mark, '✅');
+      expect(SubscriptionFacts.of(stored).expiry, isNot('—'));
+    },
+  );
 
   test(
     'profiles DAO round-trips fields, ordering, filenames, and setAll',

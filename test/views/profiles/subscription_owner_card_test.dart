@@ -50,8 +50,9 @@ Future<ProviderContainer> _pumpCard(
         child: Scaffold(
           body: Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
               child: SingleChildScrollView(
                 child: ProfileItem(
                   profile: profile ?? _profile(),
@@ -71,33 +72,60 @@ Future<ProviderContainer> _pumpCard(
 }
 
 void main() {
+  testWidgets('subscription row renders a fetched expiry, not an hourglass', (
+    tester,
+  ) async {
+    final seconds =
+        DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/
+        1000;
+    final profile = _profile().copyWith(
+      subscriptionInfo: SubscriptionInfo.formHString(
+        'upload=1; download=2; total=100; expire=$seconds',
+      ),
+    );
+    await _pumpCard(tester, 411, profile: profile);
+
+    final date = profile.subscriptionInfo!.expireDate!;
+    final printed =
+        '${date.day.toString().padLeft(2, '0')}.'
+        '${date.month.toString().padLeft(2, '0')}.${date.year}';
+    expect(find.textContaining('Expires: $printed'), findsOneWidget);
+    expect(find.textContaining('✅'), findsOneWidget);
+    expect(find.textContaining('⏳'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final width in [320.0, 1200.0]) {
-    testWidgets('two variant Restore controls stay beside their own info at $width',
-        (tester) async {
-      final profile = _profile().copyWith(subscriptionVariants: const [
-        SubscriptionVariant(
-          id: 'xray-0',
-          format: SimplePortalFormat.xray,
-          userAgent: 'Client A',
-          serverCount: 2,
-        ),
-        SubscriptionVariant(
-          id: 'xray-1',
-          format: SimplePortalFormat.xray,
-          userAgent: 'Client B',
-          serverCount: 3,
-        ),
-      ]);
-      await _pumpCard(tester, width, profile: profile);
-      for (final id in ['xray-0', 'xray-1']) {
-        final info = tester.getRect(find.byKey(Key('format-info-$id')));
-        final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
-        expect(restore.left, greaterThan(info.left));
-        expect((restore.center.dy - info.center.dy).abs(), lessThan(1));
-      }
-      expect(find.byKey(const Key('profile-restore-42')), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'two variant Restore controls stay beside their own info at $width',
+      (tester) async {
+        final profile = _profile().copyWith(
+          subscriptionVariants: const [
+            SubscriptionVariant(
+              id: 'xray-0',
+              format: SimplePortalFormat.xray,
+              userAgent: 'Client A',
+              serverCount: 2,
+            ),
+            SubscriptionVariant(
+              id: 'xray-1',
+              format: SimplePortalFormat.xray,
+              userAgent: 'Client B',
+              serverCount: 3,
+            ),
+          ],
+        );
+        await _pumpCard(tester, width, profile: profile);
+        for (final id in ['xray-0', 'xray-1']) {
+          final info = tester.getRect(find.byKey(Key('format-info-$id')));
+          final restore = tester.getRect(find.byKey(Key('format-restore-$id')));
+          expect(restore.left, greaterThan(info.left));
+          expect((restore.center.dy - info.center.dy).abs(), lessThan(1));
+        }
+        expect(find.byKey(const Key('profile-restore-42')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
   testWidgets('full-width card puts facts beside two mode checkboxes', (
     tester,
