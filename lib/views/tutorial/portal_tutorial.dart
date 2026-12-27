@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/outbound.dart';
@@ -13,7 +14,6 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
         portalBypassProvider,
         portalPendingProvider;
 import 'package:fl_clash/views/access.dart';
-import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/providers/portal_window_visual.dart';
 
@@ -164,7 +164,7 @@ class TutorialStep {
 /// from the list, so the numbering stays honest.
 /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
 /// is compared against it when the app starts.
-const tutorialVersion = 67;
+const tutorialVersion = 68;
 
 /// The page that teaches exceptions on the real Access screen. It sits just
 /// before the Android-only Quick Settings page, so a desktop walks it last and
@@ -521,6 +521,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _index = _steps.isEmpty
         ? 0
         : widget.fromStep.clamp(0, _steps.length - 1);
+    tutorialMayOpenPortals = _steps.isNotEmpty && _steps[_index].number == 5;
     // A screen left open by a previous run must not count against this one: start from the
     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
@@ -717,6 +718,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onScreenPointer);
     _spotlightTapStarts.clear();
     tourScrollLocked.value = false;
+    tutorialMayOpenPortals = false;
     _removeFilterHint();
     TutorialBus.last.removeListener(_onAction);
     tutorialTilePicked.removeListener(_onTilePicked);
@@ -1357,6 +1359,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       return;
     }
     setState(() => _index += 1);
+    tutorialMayOpenPortals = _steps[_index].number == 5;
     _syncTileLesson();
     _prepareStage5();
     _waitFor(_steps[_index]);
@@ -1462,6 +1465,27 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     if (box == null) return null;
     final origin = box.localToGlobal(Offset.zero);
     final full = origin & box.size;
+    if (effective == TutorialTarget.autoPingColumn) {
+      // A server Column extends beyond the scroll viewport and underneath
+      // the pinned filter strip. Frame only the visible rows, never its
+      // offscreen children or the Portals action in the header.
+      final viewport = RenderAbstractViewport.maybeOf(box) as RenderBox?;
+      if (viewport == null || !viewport.hasSize) return null;
+      final visible = viewport.localToGlobal(Offset.zero) & viewport.size;
+      var top = visible.top;
+      final strip = _tutorialRenderBox(tutorialKeys[TutorialTarget.chipStrip]);
+      if (strip != null) {
+        final header = strip.localToGlobal(Offset.zero) & strip.size;
+        if (header.top >= visible.top && header.top < visible.bottom &&
+            header.bottom <= visible.bottom) {
+          top = header.bottom;
+        }
+      }
+      final clipped = full.intersect(Rect.fromLTRB(
+        visible.left, top, visible.right, visible.bottom,
+      ));
+      return clipped.isEmpty ? null : clipped;
+    }
     // A Material switch answers in a 48 dp box and draws a 34×14 track inside it: the frame
     // goes on what the owner can see, not on the invisible margin that takes the touch. The
     // segmented control is drawn edge to edge and is framed whole; the pages below still
@@ -2185,6 +2209,10 @@ final tutorialRequest = ValueNotifier<int?>(null);
 /// it eats every tap while showing nothing.
 bool tourIsShowing = false;
 
+/// Only the Portals-list lesson may navigate away from the tour dashboard.
+/// The mask is visual; desktop shortcuts can invoke a control without hitting it.
+bool tutorialMayOpenPortals = false;
+
 OverlayEntry? _tourEntry;
 
 /// Shows the tour in the window's own overlay.
@@ -2216,31 +2244,23 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
         .updateCurrentGroupName(GroupName.GLOBAL.name);
   }
   final overlay = Overlay.of(context, rootOverlay: true);
-  final pause = PortalOverlayPause.instance.acquire();
   late final OverlayEntry entry;
   entry = OverlayEntry(
     // Filter/server routes are opaque. Keep the tour and its close listeners alive
     // underneath them instead of recreating it at fromStep when the route pops.
     maintainState: true,
-    builder: (_) => PortalOverlayPauseBoundary(
-      token: pause,
-      child: PortalTutorial(
-        fromStep: fromStep,
-        onDone: () {
-          pause.release();
-          if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
-          if (identical(_tourEntry, entry)) _tourEntry = null;
-          tourIsShowing = false;
-          tourSimulatesSimple.value = false;
-        },
-      ),
+    // Do not pause decorative visuals: a portal started on page 6 must ignite
+    // and stay lit while the owner practises ping on page 7.
+    builder: (_) => PortalTutorial(
+      fromStep: fromStep,
+      onDone: () {
+        if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
+        if (identical(_tourEntry, entry)) _tourEntry = null;
+        tourIsShowing = false;
+        tourSimulatesSimple.value = false;
+      },
     ),
   );
   _tourEntry = entry;
-  try {
-    overlay.insert(entry);
-  } catch (_) {
-    pause.release();
-    rethrow;
-  }
+  overlay.insert(entry);
 }

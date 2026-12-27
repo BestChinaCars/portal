@@ -1783,6 +1783,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
           key: tutorialKeys[TutorialTarget.modeLabel],
           tooltip: context.appLocalizations.proxies,
           onPressed: () {
+            if (tourIsShowing && !tutorialMayOpenPortals) return;
             HapticFeedback.selectionClick();
             TutorialBus.fire(TutorialEvent.labelTapped);
             // The tour hides while this screen is up and closes it afterwards,
@@ -2071,6 +2072,7 @@ class _PortalFilterButton extends ConsumerWidget {
           );
         },
         onLongPress: () {
+          if (tourIsShowing && !tutorialMayOpenPortals) return;
           HapticFeedback.mediumImpact();
           tutorialScreenPushed(
             closeRootDestination(context, ref, PageLabel.proxies),
