@@ -402,6 +402,21 @@ void main() {
       expect(_pageLabel('7 из 8'), findsOneWidget);
       TutorialBus.fire(TutorialEvent.pingAllStarted);
       await tester.pump();
+      // Even if a desktop shortcut activates the Portals action while the
+      // ping lesson is up, this lesson must stay on the dashboard.
+      final portalsAction = tester.widget<IconButton>(
+        find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+      );
+      portalsAction.onPressed!();
+      await tester.pump();
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+      final filtersAction = tester.widget<InkWell>(find.ancestor(
+        of: find.byKey(tutorialKeys[TutorialTarget.filters]!),
+        matching: find.byType(InkWell),
+      ).first);
+      filtersAction.onLongPress!();
+      await tester.pump();
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
       TutorialBus.fire(TutorialEvent.pingRowHeld);
       await tester.pump();
       TutorialBus.fire(TutorialEvent.pingRowHeld);
