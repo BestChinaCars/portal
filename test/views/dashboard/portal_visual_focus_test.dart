@@ -3,7 +3,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/dashboard/widgets/auto_fastest_button.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart' show MaterialApp, MaterialPageRoute, Scaffold;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
@@ -12,10 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:window/window.dart' show desktopWindow;
 
 /// The shared visual gate: the dashboard may animate only while the app is
-/// foreground/resumed, the window visual provider reports a visible AND
-/// focused native window, the dashboard is the active page and no covering
-/// route hides it, tickers are enabled and the reduced-motion preference is
-/// off. `AppLifecycleState.inactive` is NOT eligible any more.
+/// foreground (Android requires `resumed`; desktop allows visible `inactive`),
+/// the native window is visible, the dashboard is active and uncovered,
+/// tickers are enabled and reduced motion is off.
 ///
 /// The scope consumes [portalWindowVisualProvider] — WindowManager owns the
 /// native plugin — so these tests drive window state through the provider
@@ -256,7 +255,8 @@ void main() {
     }
   });
 
-  testWidgets('inactive is not eligible; only resumed is', (tester) async {
+  testWidgets('Android inactive/hidden/paused are ineligible; only resumed is', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = _newContainer();
     try {
@@ -290,28 +290,93 @@ void main() {
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride = null;
     }
   });
 
-  testWidgets('desktop window blur stops the gate and focus restores it', (
+  for (final platform in const [
+    TargetPlatform.macOS,
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+  ]) {
+    testWidgets('$platform: window blur keeps a visible dashboard animating', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final container = _newContainer();
+      final probe = _Probe(container);
+      try {
+        await _pump(tester, probe.build());
+        expect(_status(tester), 'active');
+
+        _blur(container);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        expect(_status(tester), 'active');
+        expect(probe.listenable!.value, isTrue);
+        expect(probe.dataListenable!.value, isTrue);
+        expect(probe.tickerEnabled, isTrue);
+        expect(probe.visualState, PortalVisualState.active);
+
+        _hide(container);
+        expect(probe.listenable!.value, isFalse);
+        expect(probe.dataListenable!.value, isFalse);
+        _show(container);
+        expect(probe.listenable!.value, isTrue);
+
+        _focus(container);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(_status(tester), 'active');
+      } finally {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('desktop inactive with a visible blurred window keeps ticker callbacks', (
     tester,
   ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final container = _newContainer();
     try {
-      await _pump(tester, _Probe(container).build());
-      expect(_status(tester), 'active');
-
+      await _pump(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: PortalVisualFocusScope(child: _Repeater()),
+          ),
+        ),
+      );
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
       _blur(container);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      _hide(container);
       await tester.pump();
-      expect(_status(tester), 'inactive');
-
-      _focus(container);
+      expect(tester.binding.transientCallbackCount, 0);
+      _show(container); // still inactive and unfocused, but visible again
       await tester.pump();
-      expect(_status(tester), 'active');
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      expect(tester.binding.transientCallbackCount, 0);
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride = null;
     }
   });
 
@@ -450,7 +515,7 @@ void main() {
     }
   });
 
-  testWidgets('a window already blurred at mount stays ineligible until focus', (
+  testWidgets('a window already blurred at mount stays active', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -460,7 +525,7 @@ void main() {
     try {
       await _pump(tester, _Probe(container).build());
       await tester.pump();
-      expect(_status(tester), 'inactive');
+      expect(_status(tester), 'active');
 
       _focus(container);
       await tester.pump();
@@ -517,7 +582,7 @@ void main() {
 
       _blur(container);
       await tester.pump();
-      expect(probe.listenable!.value, isFalse);
+      expect(probe.listenable!.value, isTrue);
 
       _focus(container);
       await tester.pump();
@@ -531,7 +596,7 @@ void main() {
       await tester.pump();
       expect(probe.listenable!.value, isTrue);
 
-      expect(notifications, [false, true, false, true]);
+      expect(notifications, [false, true]);
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -610,12 +675,12 @@ void main() {
       expect(probe.tickerEnabled, isTrue);
       expect(probe.visualState, PortalVisualState.active);
 
-      // Visible but unfocused: static dim/blur, tickers off.
+      // Visible but unfocused: tickers and paint state remain active.
       _blur(container);
       await tester.pump();
-      expect(_status(tester), 'inactive');
-      expect(probe.tickerEnabled, isFalse);
-      expect(probe.visualState, PortalVisualState.dimmed);
+      expect(_status(tester), 'active');
+      expect(probe.tickerEnabled, isTrue);
+      expect(probe.visualState, PortalVisualState.active);
 
       _focus(container);
       await tester.pump();
@@ -670,7 +735,7 @@ void main() {
 
       _blur(container);
       await tester.pump();
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
 
       _focus(container);
       await tester.pump();
@@ -740,7 +805,7 @@ void main() {
 
       _blur(container);
       await tester.pump();
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
 
       _focus(container);
       await tester.pump();
@@ -893,13 +958,13 @@ void main() {
       expect(probe.dataVisible, isTrue);
       expect(probe.dataListenable!.value, isTrue);
 
-      // Hidden/blurred/backgrounded/covered screens close the data gate too.
+      // Blur remains live; hidden/backgrounded/covered screens close data.
       await _pump(tester, probe.build());
       expect(probe.dataVisible, isTrue);
       _blur(container);
       await tester.pump();
-      expect(probe.dataVisible, isFalse);
-      expect(probe.dataListenable!.value, isFalse);
+      expect(probe.dataVisible, isTrue);
+      expect(probe.dataListenable!.value, isTrue);
 
       _focus(container);
       await tester.pump();

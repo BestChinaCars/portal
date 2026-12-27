@@ -126,20 +126,20 @@ void main() {
       );
       expect(tester.binding.transientCallbackCount, greaterThan(0));
 
-      // Desktop blur: visible unfocused, still static.
+      // Desktop blur: visible unfocused, still animating.
       container.read(portalWindowVisualProvider.notifier).setFocused(false);
       await tester.pump();
       expect(
         TickerMode.valuesOf(tester.element(find.byType(DashboardEditor))).enabled,
-        isFalse,
+        isTrue,
       );
       expect(
         PortalVisualFocusScope.visualStateOf(
           tester.element(find.byType(DashboardEditor)),
         ),
-        PortalVisualState.dimmed,
+        PortalVisualState.active,
       );
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
 
       container.read(portalWindowVisualProvider.notifier).setFocused(true);
       await tester.pump();

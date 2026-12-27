@@ -13,11 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The shared gate has three closed shapes besides stopping every ticker:
 ///
 ///  * [active] — every decorative clock runs at full speed.
-///  * [dimmed] — the window is visible but unfocused (desktop blur): the
-///    picture freezes and is drawn once through a static blur/dim.
-///  * [held] — the app is inactive/hidden/paused on Android, or has not
-///    reported `resumed` yet. The last painted frame is held untouched:
-///    no repaint, no visual-layer rebuild, no blur swap and no ticker.
+///  * [dimmed] — a visible foreground dashboard whose local motion gate is
+///    closed (covered route, overlay, inactive page or reduced motion).
+///  * [held] — the app is inactive on Android, hidden/paused on any platform,
+///    or has not reported a foreground lifecycle yet. The last painted frame
+///    is held untouched: no repaint, blur swap or ticker.
 ///  * [hidden] — the native window is hidden/minimized: the whole dashboard
 ///    subtree keeps its state and layout but paints nothing at all, and no
 ///    hidden blur layer is created.
@@ -32,7 +32,7 @@ enum PortalVisualState { active, dimmed, held, hidden }
 /// rehydrates from the latest provider value in [onPortalVisualResumed].
 /// The gate here is the data-eligibility gate ([PortalVisualFocusScope.dataListenableOf]):
 /// a visible reduced-motion screen still receives data updates; only hiding,
-/// backgrounding, blur, a covered route or an overlay pauses them.
+/// backgrounding, a covered route or an overlay pauses them.
 mixin PortalVisualGateAware<T extends StatefulWidget> on State<T> {
   ValueListenable<bool>? _portalGate;
   bool _portalGateOpen = true;
@@ -177,12 +177,13 @@ class _PortalOverlayPauseBoundaryState
 /// The **animation** gate ([isActiveOf] / [activeListenableOf]) is open only
 /// when ALL of the following hold:
 ///
-///  * the app is foreground: `AppLifecycleState.resumed`, strictly — the old
-///    permissive `inactive` no longer counts;
-///  * the native window is visible and focused: [WindowManager] publishes
-///    focus/blur and visibility events into [portalWindowVisualProvider],
-///    which starts active until the native window first reports and drops a
-///    stale initial read behind any newer window event;
+///  * the app is foreground: Android (including TV) requires `resumed`;
+///    macOS/Windows/Linux also allow `inactive` while the window is visible
+///    (desktop blur alone must not stop motion);
+///  * the native window is visible: [WindowManager] publishes hide/show and
+///    minimize/restore events into [portalWindowVisualProvider], which starts
+///    visible until the native window first reports and drops a stale initial
+///    read behind any newer window event;
 ///  * the dashboard is the active page ([PageActivityScope]) and no covering
 ///    route (dialog, sheet) hides it on any enclosing navigator, and no
 ///    covering root overlay (tour, simple intro, exclusion editor) holds a
@@ -271,10 +272,10 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
 
   /// Visual **data** eligibility for dashboard lanes (hub rate, connect/flow
   /// state, server rows). This deliberately excludes animation-disabling
-  /// conditions: a visible, focused dashboard with reduced motion still
-  /// receives data updates while its animation clocks stay stopped. It
-  /// requires the app resumed, the native window visible and focused, the
-  /// dashboard page active, no covering route and no overlay pause.
+  /// conditions: a visible dashboard with reduced motion still receives data
+  /// updates while its animation clocks stay stopped. It requires the app
+  /// foreground, the native window visible (focus is not required on
+  /// desktop), the dashboard page active, no covering route or overlay pause.
   ///
   /// Registers an inherited dependency on the scope and on the page/route
   /// conditions, so a builder using it rebuilds when data eligibility flips;
@@ -367,7 +368,20 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
       ValueNotifier<PortalVisualState>(PortalVisualState.held);
 
   AppLifecycleState? _lifecycleState;
-  bool _appResumed = false;
+  bool _appForeground = false;
+
+  // Desktop Flutter can report `inactive` when another visible window gains
+  // focus. Only a hidden/paused/detached lifecycle or native window hide /
+  // minimize makes that desktop dashboard ineligible. Android (including TV)
+  // still requires `resumed`, so screen-off/background behavior is unchanged.
+  bool _foregroundFor(AppLifecycleState? state) =>
+      state == AppLifecycleState.resumed ||
+      (state == AppLifecycleState.inactive &&
+          switch (defaultTargetPlatform) {
+            TargetPlatform.macOS || TargetPlatform.windows ||
+            TargetPlatform.linux => true,
+            _ => false,
+          });
 
   /// Dashboard-local conditions at the scope's own position, re-read with
   /// dependency registration on every [didChangeDependencies].
@@ -382,7 +396,7 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
   void initState() {
     super.initState();
     _lifecycleState = WidgetsBinding.instance.lifecycleState;
-    _appResumed = _lifecycleState == AppLifecycleState.resumed;
+    _appForeground = _foregroundFor(_lifecycleState);
     WidgetsBinding.instance.addObserver(this);
     PortalOverlayPause.instance.listenable.addListener(_onOverlayPauseChanged);
     _reconcile();
@@ -433,28 +447,21 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lifecycleState = state;
-    _appResumed = state == AppLifecycleState.resumed;
+    _appForeground = _foregroundFor(state);
     _reconcile();
   }
 
-  /// What the closed gate looks like: visible-but-unfocused is a static
-  /// blur; a minimized window paints nothing; a lifecycle that is not
-  /// `resumed` while the window state is unchanged holds the last frame.
+  /// A minimized/hidden window paints nothing; a backgrounded app or
+  /// Android inactive/screen-off holds its last frame. Desktop blur alone
+  /// does not change the paint state while the window remains visible.
   PortalVisualState _wantedVisualState(bool gateOpen) {
     if (!_visual.visible) return PortalVisualState.hidden;
-    final lifecycle = _lifecycleState;
-    if (lifecycle == AppLifecycleState.hidden ||
-        lifecycle == AppLifecycleState.paused ||
-        lifecycle == AppLifecycleState.detached) {
-      return PortalVisualState.held;
-    }
-    if (!_visual.focused) return PortalVisualState.dimmed;
     if (gateOpen) return PortalVisualState.active;
-    // A not-yet-reported or inactive lifecycle on a window that still
-    // claims focus is Android inactive/screen-off: hold the last frame.
-    if (!_appResumed) return PortalVisualState.held;
-    // Resumed, visible and focused, yet the local gate closed (covered
-    // route or overlay, inactive page, reduced motion): static blur.
+    // No lifecycle report, or Android inactive/screen-off: hold the last frame.
+    // This also covers hidden/paused/detached on every platform.
+    if (!_appForeground) return PortalVisualState.held;
+    // Foreground and visible, yet the local gate closed (covered route or
+    // overlay, inactive page, reduced motion): static blur.
     return PortalVisualState.dimmed;
   }
 
@@ -462,9 +469,8 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
     // A sibling overlay can release its pause lease during unmount, after
     // this scope's element is deactivated. Use the cached window snapshot
     // instead of an ancestor lookup so that notification stays safe.
-    final base = _appResumed &&
+    final base = _appForeground &&
         _visual.visible &&
-        _visual.focused &&
         !_routeCovered &&
         !PortalOverlayPause.instance.isPaused;
     final wanted = base && _localConditions;

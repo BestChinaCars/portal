@@ -395,15 +395,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
       },
       child: core,
     );
-    // A visible but unfocused window must not leave the sky sharply frozen:
-    // while the gate is closed in the dimmed state the whole gateway is
-    // rendered once through a static blur, so the portal reads as out of
-    // focus instead of paused. One cheap raster: the clock is already
-    // stopped, so ImageFiltered keeps a single still image and is dropped
-    // again the moment focus returns. Held and hidden never blur: an
-    // inactive app holds its last frame, a minimized window paints nothing.
-    // A tunnel suspended by an excluded Wi-Fi network keeps its portal
-    // running behind a blur, with the Wi-Fi off glyph on top (as before).
+    // A covered route, overlay or reduced-motion preference can dim the
+    // visible gateway: paint one static blur only while that motion gate is
+    // closed. Losing desktop focus alone does not dim or stop the gateway.
+    // Held and hidden never blur: a backgrounded app holds its last frame,
+    // a minimized window paints nothing. A tunnel suspended by an excluded
+    // Wi-Fi network still blurs, with the Wi-Fi off glyph on top.
     final blurred =
         widget.suspended ||
         (_visualState == PortalVisualState.dimmed &&

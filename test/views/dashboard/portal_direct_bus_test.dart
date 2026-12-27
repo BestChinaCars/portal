@@ -218,10 +218,10 @@ void main() {
             await tester.pump(const Duration(milliseconds: 100));
             expect(busPainter().phase.value, greaterThan(livePhase));
 
-            // Window blur closes the gate. The scene freezes on its cache.
+            // Window hide closes the gate. The scene freezes on its cache.
             container
                 .read(portalWindowVisualProvider.notifier)
-                .setFocused(false);
+                .setVisible(false);
             await tester.pump();
             await tester.pump();
             expect(tester.binding.transientCallbackCount, 0);
@@ -274,7 +274,7 @@ void main() {
             portalDirectBusProbe.reset();
             container
                 .read(portalWindowVisualProvider.notifier)
-                .setFocused(true);
+                .setVisible(true);
             await tester.pump();
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 100));
