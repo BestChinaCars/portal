@@ -630,3 +630,17 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 343 (pipeline-only)
 
 - Requirement: R-MAIN-118. PATCH 342 -> 343; VERSION 0.8.03; Android versionCode 2026127343.
+
+## 157-dashboard-343-codex.patch
+
+- Requirement: R-MAIN-119: owner 28 Dec 03:52 — apply Codex Dashboard-343 patch.
+- Title: Codex Dashboard-343: pinned toolbar rework (mode selector row with filter button, split layout on narrow), sliders/rules icon, tutorialBody2 wording
+
+## 158-subscriptions-343-codex.patch
+
+- Requirement: R-MAIN-120: owner 28 Dec 03:52 — apply Codex Subscriptions-343 patch.
+- Title: Codex Subscriptions-343: profiles/portal controls adjustments for the 343 dashboard
+
+## Release driver patch 344 (pipeline-only)
+
+- Requirement: R-MAIN-121. PATCH 343 -> 344; VERSION 0.8.03; Android versionCode 2026127344.

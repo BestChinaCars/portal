@@ -1,0 +1,126 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b45a3dec..49cc8d93 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -5426,7 +5426,7 @@ class PortalPlanCard extends ConsumerWidget {
+       color: theme.colorScheme.surfaceContainerHigh,
+       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+       child: Padding(
+-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
++        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+         child: Column(
+           crossAxisAlignment: CrossAxisAlignment.start,
+           children: [
+@@ -5448,9 +5448,6 @@ class PortalPlanCard extends ConsumerWidget {
+                                 : context.appLocalizations.expiresUntil(
+                                     facts.expiry,
+                                   );
+-                            // Three lines, always three: name with its mark, then the traffic,
+-                            // then the expiry — a dash says "the panel sent nothing" instead of
+-                            // letting the line collapse.
+                             return Column(
+                               crossAxisAlignment: CrossAxisAlignment.start,
+                               mainAxisSize: MainAxisSize.min,
+@@ -5464,17 +5461,12 @@ class PortalPlanCard extends ConsumerWidget {
+                                     fontWeight: FontWeight.w600,
+                                   ),
+                                 ),
+-                                Text(
+-                                  facts.traffic,
+-                                  maxLines: 1,
+-                                  overflow: TextOverflow.ellipsis,
+-                                  style: meta,
+-                                ),
+-                                Text(
+-                                  expiry,
+-                                  maxLines: 1,
+-                                  overflow: TextOverflow.ellipsis,
+-                                  style: meta,
++                                Wrap(
++                                  spacing: 12,
++                                  children: [
++                                    Text(facts.traffic, style: meta),
++                                    Text(expiry, style: meta),
++                                  ],
+                                 ),
+                               ],
+                             );
+@@ -5510,9 +5502,9 @@ class PortalPlanCard extends ConsumerWidget {
+               ],
+             ),
+             if (announcement != null && announcement.isNotEmpty) ...[
+-              const SizedBox(height: 8),
++              const SizedBox(height: 5),
+               Divider(height: 1, color: theme.colorScheme.outlineVariant),
+-              const SizedBox(height: 8),
++              const SizedBox(height: 5),
+               Text(
+                 announcement,
+                 maxLines: 3,
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 532125af..596c422f 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -1048,6 +1048,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+     );
+   }
+ 
++  // The whole QR panel toggles visibility. Only its caption needs space.
++  static const _qrCaption = 24.0;
++
+   Widget _ticket(BuildContext context, bool isUpdating, bool refreshFailed) {
+     return LayoutBuilder(
+       key: Key(profile.id.toString()),
+@@ -1068,7 +1071,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+               context.appLocalizations.subscriptionUsageModes,
+               style: AppTextStyle.footnote.of(context),
+             ),
+-            const SizedBox(height: 8),
++            const SizedBox(height: 4),
+             SubscriptionFormatsLights(
+               profile: profile,
+               readHealth: readHealth,
+@@ -1084,13 +1087,13 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+           children: [
+             _ticketHeader(context, isUpdating, refreshFailed, width, menuWidth),
+             Padding(
+-              padding: const EdgeInsets.all(10),
++              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+               child: stacked
+                   ? Column(
+                       mainAxisSize: MainAxisSize.min,
+                       children: [
+-                        SizedBox(width: side, height: side + 48, child: qr),
+-                        const SizedBox(height: 8),
++                        SizedBox(width: side, height: side + _qrCaption, child: qr),
++                        const SizedBox(height: 4),
+                         formats,
+                       ],
+                     )
+@@ -1098,7 +1101,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                       alignment: Alignment.centerLeft,
+                       children: [
+                         ConstrainedBox(
+-                          constraints: BoxConstraints(minHeight: side + 48),
++                          constraints: BoxConstraints(minHeight: side + _qrCaption),
+                           child: Padding(
+                             padding: EdgeInsets.only(left: side + 8),
+                             child: Center(child: formats),
+@@ -1136,7 +1139,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+     final colors = context.colorScheme;
+     final eye = SizedBox.square(
+       key: const Key('profile-qr-toggle'),
+-      dimension: 48,
++      dimension: _qrVisible ? _qrCaption : 48,
+       child: DecoratedBox(
+         decoration: BoxDecoration(
+           shape: BoxShape.circle,
+@@ -1145,7 +1148,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+         child: Center(
+           child: GlyphIcon(
+             _qrVisible ? AppGlyphs.eyeOff : AppGlyphs.eye,
+-            size: 26,
++            size: _qrVisible ? 18 : 26,
+             color: isUpdating
+                 ? Theme.of(context).disabledColor
+                 : _qrVisible

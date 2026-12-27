@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "9fb642f2696e963e0dc92af72857686ae03e1f89",
+ "product_tree": "ccf8f121c3f0d660a507ee4380343fb583a7f9c2",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -3272,6 +3272,47 @@
    ],
    "sha256": "4fd34ac86f2c453ba8b1f819149f66b36e89027115df4fc995d47d670b9763f7",
    "bytes": 97460
+  },
+  {
+   "id": "dashboard-343-codex",
+   "file": "157-dashboard-343-codex.patch",
+   "title": "Codex Dashboard-343: pinned toolbar rework (mode selector row with filter button, split layout on narrow), sliders/rules icon, tutorialBody2 wording",
+   "requirement": "R-MAIN-119: owner 28 Dec 03:52 — apply Codex Dashboard-343 patch.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_mode_control_test.dart"
+   ],
+   "sha256": "e07a77b7bfb51a2180da500dbeb1b5ec8dca8e296d7c0988f57da77dc7b616f6",
+   "bytes": 56469
+  },
+  {
+   "id": "subscriptions-343-codex",
+   "file": "158-subscriptions-343-codex.patch",
+   "title": "Codex Subscriptions-343: profiles/portal controls adjustments for the 343 dashboard",
+   "requirement": "R-MAIN-120: owner 28 Dec 03:52 — apply Codex Subscriptions-343 patch.",
+   "paths": [
+    "lib/views/dashboard/portal_controls.dart",
+    "lib/views/profiles/profiles.dart"
+   ],
+   "sha256": "8622ba04f50c5c56578db1509f5eee4b04132b0ce26c20d25dccb3f6c0fee529",
+   "bytes": 6093
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

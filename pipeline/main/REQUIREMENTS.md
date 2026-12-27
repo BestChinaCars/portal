@@ -665,3 +665,15 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-118: Advance the release driver to patch 343
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127343.
+
+## R-MAIN-119: owner 28 Dec 03:52 — apply Codex Dashboard-343 patch.
+
+- Status: patch 157; dashboard-343-codex.
+
+## R-MAIN-120: owner 28 Dec 03:52 — apply Codex Subscriptions-343 patch.
+
+- Status: patch 158; subscriptions-343-codex.
+
+## R-MAIN-121: Advance the release driver to patch 344
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127344.

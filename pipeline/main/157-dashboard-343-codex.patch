@@ -1,0 +1,1061 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index cc99deaa..b9fbe8fc 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1141,7 +1141,7 @@
+   "tutorialTitle1": "Portal network",
+   "tutorialBody1": "The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called \"dynamic split tunnelling\".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.",
+   "tutorialTitle2": "The filter list",
+-  "tutorialBody2": "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
++  "tutorialBody2": "The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+   "tutorialTitle3": "Tap to enable a filter",
+   "tutorialBody3": "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
+   "tutorialTitle4": "Tile view",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 6fd31e2c..b86e08ba 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1083,7 +1083,7 @@
+   "tutorialTitle1": "Red de portales",
+   "tutorialBody1": "La aplicación Portal te permite aprovechar lo MEJOR de DOS mundos.\n\nModo simple (X-Ray) - admite métodos más modernos para eludir bloqueos.\nRed de Portales (Mihomo/Prizrak) - permite dividir el tráfico, enviando distintas aplicaciones por túneles a través de distintos países. Esto se llama \"tunelización dividida dinámica\".\n\nLa suscripción portal admite ambos modos. Otras suscripciones pueden admitir solo uno.",
+   "tutorialTitle2": "La lista de filtros",
+-  "tutorialBody2": "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
++  "tutorialBody2": "El botón con deslizadores abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+   "tutorialTitle3": "Toca para activar un filtro",
+   "tutorialBody3": "Estas fichas se activan con un toque y se desactivan manteniendo el dedo, en el ordenador igual que en el teléfono. Toca una para activar el filtro; mantén pulsado para desactivarlo. En TV se cambian con la tecla de selección, sin mantener pulsado, si también quieres instalar la aplicación en tu tele.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
+   "tutorialTitle4": "Aspecto de los mosaicos",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 5fe80b60..f54a1684 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1083,7 +1083,7 @@
+   "tutorialTitle1": "Réseau des portails",
+   "tutorialBody1": "L’application Portal vous permet de profiter du MEILLEUR des DEUX mondes.\n\nMode simple (X-Ray) - prend en charge des méthodes plus modernes de contournement des blocages.\nRéseau de Portails (Mihomo/Prizrak) - permet de répartir le trafic en faisant passer différentes applications par des tunnels via différents pays. C’est ce qu’on appelle le \"split tunneling dynamique\".\n\nL’abonnement portal prend en charge les deux modes. D’autres abonnements peuvent n’en prendre en charge qu’un seul.",
+   "tutorialTitle2": "La liste des filtres",
+-  "tutorialBody2": "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
++  "tutorialBody2": "Le bouton avec les curseurs ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+   "tutorialTitle3": "Touchez pour activer un filtre",
+   "tutorialBody3": "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt, sur ordinateur comme sur téléphone. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Sur TV, elles se commandent avec la touche de sélection, sans appui long, si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
+   "tutorialTitle4": "Aspect des tuiles",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index e356fd17..927544bc 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1083,7 +1083,7 @@
+   "tutorialTitle1": "ポータルネットワーク",
+   "tutorialBody1": "Portal アプリでは、【2つ】の世界の【最良】の部分を活用できます。\n\nシンプルモード (X-Ray) - より新しいブロック回避手法に対応しています。\nポータルネットワーク (Mihomo/Prizrak) - アプリごとに異なる国を経由するトンネルを使い、通信を分割できます。これは「動的スプリットトンネリング」と呼ばれます。\n\nportal サブスクリプションは両方のモードに対応しています。他のサブスクリプションは片方のみに対応している場合があります。",
+   "tutorialTitle2": "フィルター一覧",
+-  "tutorialBody2": "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
++  "tutorialBody2": "スライダーのボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+   "tutorialTitle3": "タップしてフィルターをオンにする",
+   "tutorialBody3": "このタイルはタップでフィルターをオンにし、長押しでオフにできます。パソコンでもスマートフォンと同じ操作です。タイルをタップしてオンにし、長押ししてオフにしてください。TVでは長押しせず、選択キーで切り替えられます。テレビにもこのアプリを入れる場合に便利です。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
+   "tutorialTitle4": "タイルの表示",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 9478a58b..c38681e3 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1083,7 +1083,7 @@
+   "tutorialTitle1": "포털 네트워크",
+   "tutorialBody1": "Portal 앱에서는 【두】 세계의 【최고】 장점을 누릴 수 있습니다.\n\n간단 모드 (X-Ray) - 더 최신의 차단 우회 방식을 지원합니다.\n포털 네트워크 (Mihomo/Prizrak) - 앱마다 서로 다른 국가를 거치는 터널을 통해 트래픽을 분리할 수 있습니다. 이를 \"동적 분할 터널링\"이라고 합니다.\n\nportal 구독은 두 모드를 모두 지원합니다. 다른 구독은 한 가지 모드만 지원할 수 있습니다.",
+   "tutorialTitle2": "필터 목록",
+-  "tutorialBody2": "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
++  "tutorialBody2": "슬라이더 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+   "tutorialTitle3": "탭하여 필터 켜기",
+   "tutorialBody3": "이 타일은 탭으로 필터를 켜고 길게 눌러 끕니다. 컴퓨터에서도 스마트폰과 같은 방식입니다. 타일을 탭하여 켜고 길게 눌러 끄세요. TV에서는 길게 누르지 않고 선택 키로 전환할 수 있습니다. TV에도 앱을 설치할 때 유용합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
+   "tutorialTitle4": "타일 보기",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 159a94a6..81d640e2 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1169,7 +1169,7 @@
+   "tutorialTitle1": "Сеть порталов",
+   "tutorialBody1": "Приложение Portal даёт возможность взять ЛУЧШЕЕ от ДВУХ миров.\n\nПростой режим (X-Ray) - поддерживает более современные методы обхода блокировок.\nСеть Порталов (Mihomo/Prizrak) - даёт возможность разделять трафик, туннелируя разные приложения через разные страны. Это называется \"динамическое сплит-туннелирование\".\n\nПодписка portal поддерживает оба режима. Другие подписки могут поддерживать только один.",
+   "tutorialTitle2": "Список фильтров",
+-  "tutorialBody2": "Кнопка слева открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
++  "tutorialBody2": "Кнопка с ползунками открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
+   "tutorialTitle3": "Нажмите, чтобы включить фильтр",
+   "tutorialBody3": "Эти плитки включаются касанием и выключаются удержанием — на компьютере так же, как на телефоне. Нажмите на плитку, чтобы включить фильтр. Удерживайте её, чтобы выключить. На TV они переключаются клавишей выбора, без удержания, — если вы захотите установить это приложение и на свой телек.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
+   "tutorialTitle4": "Вид плиток",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 178586df..f25c55ac 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1147,7 +1147,7 @@
+   "tutorialTitle1": "门户网络",
+   "tutorialBody1": "Portal 应用让您兼得【两个】世界的【最佳】之处。\n\n简单模式 (X-Ray) - 支持更先进的封锁绕过方法。\n门户网络 (Mihomo/Prizrak) - 可拆分流量，让不同应用通过不同国家的隧道。这称为“动态分流隧道”。\n\nportal 订阅支持这两种模式。其他订阅可能只支持其中一种。",
+   "tutorialTitle2": "筛选器列表",
+-  "tutorialBody2": "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
++  "tutorialBody2": "滑杆按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+   "tutorialTitle3": "点击开启筛选器",
+   "tutorialBody3": "这些磁贴可以通过点击开启筛选器、长按关闭筛选器，在电脑上和手机上操作相同。点击即可开启，长按则关闭。在 TV 上用选择键切换，无需长按——如果您也想在电视上安装本应用。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
+   "tutorialTitle4": "磁贴样式",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index cd2df9ce..9eddda42 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2327,7 +2327,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
++      "The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "Turn off filters you do not need. Try switching off the last filter in the list.",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index e94d89cc..8257c5dc 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2487,7 +2487,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
++      "El botón con deslizadores abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index f27a9300..ec918e38 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2491,7 +2491,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
++      "Le bouton avec les curseurs ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 4e1bc091..206cdfeb 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -2019,7 +2019,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
++      "スライダーのボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index b9227cf7..77b18ba6 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1986,7 +1986,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
++      "슬라이더 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 0974c67a..efaacacc 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2421,7 +2421,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "Кнопка слева открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
++      "Кнопка с ползунками открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "Отключите ненужные фильтры. Попробуйте выключить последний фильтр в списке.",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index c3033955..d8790628 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1827,7 +1827,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+     ),
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+-      "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
++      "滑杆按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+       "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index dfc84731..3cacab98 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9601,10 +9601,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.`
++  /// `The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.`
+   String get tutorialBody2 {
+     return Intl.message(
+-      'The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.',
++      'The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.',
+       name: 'tutorialBody2',
+       desc: '',
+       args: [],
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index ed2f7403..90d86a10 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -193,10 +193,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   void _onHeroScroll() {
+     if (!mounted || !heroScroll.hasClients) return;
+     final box = _heroAreaKey.currentContext?.findRenderObject();
+-    final show = box is RenderBox &&
+-        box.hasSize &&
+-        heroScroll.offset >=
+-            box.size.height - MediaQuery.paddingOf(context).top - 180;
++    final gate = tutorialKeys[TutorialTarget.start]?.currentContext?.findRenderObject();
++    if (box is! RenderBox || !box.hasSize ||
++        gate is! RenderBox || !gate.hasSize || !gate.attached) {
++      return;
++    }
++    final bottom = gate.localToGlobal(Offset(0, gate.size.height), ancestor: box).dy;
++    final show = heroScroll.offset >= bottom;
+     if (_showScrollToggle != show) setState(() => _showScrollToggle = show);
+   }
+ 
+@@ -512,7 +515,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+         gateway(gateWidth),
+         const SizedBox(height: 12),
+         PortalPlanCard(key: portalPlanCardKey),
+-        const SizedBox(height: _gap),
++        SizedBox(height: withMode || system.isTV ? _gap : 4),
+         if (withMode)
+           if (system.isTV)
+             Focus(
+@@ -690,83 +693,102 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+               ),
+             );
+           }
+-          // The hero, mode selector and filter strip scroll together on narrow screens.
+-          return CustomScrollView(
+-            controller: heroScroll,
+-            physics: physics,
+-            slivers: [
+-              SliverToBoxAdapter(
+-                child: Padding(
+-                  key: _heroAreaKey,
+-                  padding: EdgeInsets.only(top: padding.top),
+-                  child: Column(
+-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+-                    children: [
+-                      header,
+-                      Padding(
+-                        padding: const EdgeInsets.symmetric(
+-                          horizontal: _heroSide,
+-                        ),
+-                        child: Column(
+-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+-                          children: [const SizedBox(height: 8), panel],
+-                        ),
+-                      ),
+-                    ],
+-                  ),
+-                ),
++          final inset = system.isTV ? 0.0 : MediaQuery.paddingOf(context).top;
++          final pinFilters = mode == Mode.rule && !system.isTV &&
++              (networkOn
++                  ? subscriptionGroups.isNotEmpty
++                  : ref.watch(groupsProvider).isNotEmpty ||
++                      (ref.watch(profilePortalGroupsProvider).value?.isNotEmpty ?? false));
++          Widget toolbar(Widget child) => PinnedHeaderSliver(
++            child: ColoredBox(
++              color: widget.space ? PortalPalette.page : Theme.of(context).scaffoldBackgroundColor,
++              child: Padding(
++                padding: const EdgeInsets.symmetric(horizontal: _heroSide, vertical: 6),
++                child: child,
+               ),
+-              SliverToBoxAdapter(
+-                child: Padding(
+-                  padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
+-                  child: Column(
+-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+-                    children: [
+-                      if (system.isTV)
+-                        Focus(
+-                          canRequestFocus: false,
+-                          skipTraversal: true,
+-                          onKeyEvent: (_, event) {
+-                            if (event is! KeyDownEvent ||
+-                                event.logicalKey != LogicalKeyboardKey.arrowUp) {
+-                              return KeyEventResult.ignored;
+-                            }
+-                            _gatewayFocusNode.requestFocus();
+-                            return KeyEventResult.handled;
+-                          },
+-                          child: const PortalModeSwitch(),
+-                        )
+-                      else
+-                        const PortalModeSwitch(),
+-                      if (mode == Mode.rule) ...[
+-                        const SizedBox(height: 4),
+-                        if (system.isTV)
+-                          ConstrainedBox(
+-                            constraints: const BoxConstraints(maxHeight: 96),
+-                            child: const SingleChildScrollView(
+-                              child: PortalFilterStrip(),
+-                            ),
+-                          )
+-                        else
+-                          const PortalFilterStrip(),
++            ),
++          );
++
++          return Padding(
++            padding: EdgeInsets.only(top: inset),
++            child: CustomScrollView(
++              controller: heroScroll,
++              physics: physics,
++              slivers: [
++                SliverToBoxAdapter(
++                  child: Padding(
++                    key: _heroAreaKey,
++                    padding: EdgeInsets.only(top: padding.top - inset),
++                    child: Column(
++                      crossAxisAlignment: CrossAxisAlignment.stretch,
++                      children: [
++                        header,
++                        Padding(
++                          padding: const EdgeInsets.symmetric(
++                            horizontal: _heroSide,
++                          ),
++                          child: Column(
++                            crossAxisAlignment: CrossAxisAlignment.stretch,
++                            children: [const SizedBox(height: 8), panel],
++                          ),
++                        ),
+                       ],
+-                    ],
++                    ),
+                   ),
+                 ),
+-              ),
+-              SliverToBoxAdapter(
+-                child: Padding(
+-                  padding: EdgeInsets.fromLTRB(
+-                    _heroSide,
+-                    4,
+-                    _heroSide,
+-                    // Keep the final server reachable above the floating control.
+-                    _gap + padding.bottom + _scrollToggleHeight,
++                if (!system.isTV && !pinFilters)
++                  toolbar(const PortalModeSwitch())
++                else
++                  SliverToBoxAdapter(
++                    child: Padding(
++                      padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
++                      child: Column(
++                        crossAxisAlignment: CrossAxisAlignment.stretch,
++                        children: [
++                          if (system.isTV)
++                            Focus(
++                              canRequestFocus: false,
++                              skipTraversal: true,
++                              onKeyEvent: (_, event) {
++                                if (event is! KeyDownEvent ||
++                                    event.logicalKey != LogicalKeyboardKey.arrowUp) {
++                                  return KeyEventResult.ignored;
++                                }
++                                _gatewayFocusNode.requestFocus();
++                                return KeyEventResult.handled;
++                              },
++                              child: const PortalModeSwitch(),
++                            )
++                          else
++                            const PortalModeSwitch(),
++                          if (system.isTV && mode == Mode.rule) ...[
++                            const SizedBox(height: 4),
++                            ConstrainedBox(
++                                constraints: const BoxConstraints(maxHeight: 96),
++                                child: const SingleChildScrollView(
++                                  child: PortalFilterStrip(),
++                                ),
++                              ),
++                          ],
++                        ],
++                      ),
++                    ),
++                  ),
++                if (pinFilters) toolbar(const PortalFilterStrip()),
++                SliverToBoxAdapter(
++                  child: Padding(
++                    padding: EdgeInsets.fromLTRB(
++                      _heroSide,
++                      4,
++                      _heroSide,
++                      // Keep the final server reachable above the floating control.
++                      _gap + padding.bottom + _scrollToggleHeight,
++                    ),
++                    child: servers,
+                   ),
+-                  child: servers,
+                 ),
+-              ),
+-            ],
++              ],
++            ),
+           );
+         },
+       ),
+@@ -959,204 +981,80 @@ class _MiniPortal extends StatelessWidget {
+ 
+   final PortalPowerPhase phase;
+   final String? clock;
+-  static final glyph = PortalGlyph(const Rect.fromLTWH(5, 3, 38, 42));
+-
+   @override
+   Widget build(BuildContext context) {
+-    final starting = phase == PortalPowerPhase.starting;
+-    final stopping = phase == PortalPowerPhase.stopping;
+-    final charge = switch (phase) {
+-      PortalPowerPhase.connected => 1.0,
+-      PortalPowerPhase.starting => .88,
+-      PortalPowerPhase.stopping => .32,
+-      _ => 0.0,
++    final colors = Theme.of(context).colorScheme;
++    final accent = switch (phase) {
++      PortalPowerPhase.failed => colors.error,
++      PortalPowerPhase.connected => colors.primary,
++      PortalPowerPhase.starting || PortalPowerPhase.stopping => colors.tertiary,
++      _ => colors.onSurfaceVariant,
+     };
+-    Widget frame(double value) =>
+-        CustomPaint(painter: _MiniPortalPainter(phase, value));
+-    final animate =
+-        (starting || stopping) && PortalVisualFocusScope.isActiveOf(context);
++    final transition = (phase == PortalPowerPhase.starting ||
++        phase == PortalPowerPhase.stopping) && PortalVisualFocusScope.isActiveOf(context);
+     return SizedBox.square(
+       dimension: _scrollToggleHeight,
+-      child: Stack(
+-        alignment: Alignment.center,
+-        children: [
+-          if (LiquidGlassScope.of(context))
+-            Positioned.fromRect(
+-              rect: glyph.opening,
+-              child: LiquidGlass(
+-                style: LiquidGlassStyle.regular(Theme.of(context).colorScheme),
+-                borderRadius: AppRadius.xs,
++      child: DecoratedBox(
++        key: const ValueKey('portal-power-disc'),
++        decoration: BoxDecoration(
++          shape: BoxShape.circle,
++          color: colors.surfaceContainerHigh,
++          border: Border.all(color: accent.withValues(alpha: .65), width: 1.5),
++          boxShadow: [
++            const BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3)),
++            if (clock != null)
++              BoxShadow(color: accent.withValues(alpha: .32), blurRadius: 12),
++          ],
++        ),
++        child: Stack(
++          alignment: Alignment.center,
++          children: [
++            if (LiquidGlassScope.of(context))
++              Positioned.fill(
++                child: LiquidGlass(style: LiquidGlassStyle.regular(colors)),
+               ),
+-            ),
+-          Positioned.fill(
+-            child: animate
+-                ? TweenAnimationBuilder<double>(
+-                    key: ValueKey(phase),
+-                    tween: Tween(begin: starting ? 0.0 : 1.0, end: charge),
+-                    duration: const Duration(milliseconds: 1100),
+-                    curve: Curves.easeInOut,
+-                    builder: (_, value, _) => frame(value),
+-                  )
+-                : frame(charge),
+-          ),
+-          if (clock case final time?)
+-            Positioned(
+-              left: 3,
+-              right: 3,
+-              top: 21,
+-              height: 18,
+-              child: FittedBox(
+-                fit: BoxFit.scaleDown,
+-                child: Text(
+-                  time,
+-                  style: AppTextStyle.footnote
+-                      .of(context, emphasized: true)
+-                      .copyWith(
+-                        color: Colors.white,
+-                        fontFeatures: const [FontFeature.tabularFigures()],
+-                        shadows: const [
+-                          Shadow(color: Colors.black, blurRadius: 2),
+-                        ],
+-                      ),
++            if (transition)
++              Positioned.fill(
++                child: TweenAnimationBuilder<double>(
++                  key: ValueKey(phase),
++                  tween: Tween(begin: phase == PortalPowerPhase.starting ? 0 : 1,
++                      end: phase == PortalPowerPhase.starting ? .92 : .08),
++                  duration: const Duration(milliseconds: 1100),
++                  builder: (_, value, _) => CircularProgressIndicator(
++                    value: value, strokeWidth: 2, color: accent,
++                  ),
+                 ),
+               ),
+-            )
+-          else
+-            Positioned.fromRect(
+-              rect: glyph.opening,
+-              child: Center(
+-                child: GlyphIcon(
++            Column(
++              mainAxisSize: MainAxisSize.min,
++              children: [
++                GlyphIcon(
+                   switch (phase) {
+                     PortalPowerPhase.failed => AppGlyphs.warning,
+                     PortalPowerPhase.suspended => AppGlyphs.wifiOff,
+                     _ => AppGlyphs.power,
+                   },
+-                  size: 21,
+-                  color: starting || phase == PortalPowerPhase.suspended
+-                      ? Colors.white
+-                      : const Color(0xFFFF687A),
++                  size: clock == null ? 24 : 18,
++                  color: accent,
+                 ),
+-              ),
++                if (clock case final time?)
++                  SizedBox(
++                    width: 34,
++                    height: 12,
++                    child: FittedBox(
++                      child: Text(time, style: AppTextStyle.footnote
++                          .of(context, emphasized: true)
++                          .copyWith(color: colors.onSurface,
++                              fontFeatures: const [FontFeature.tabularFigures()])),
++                    ),
++                  ),
++              ],
+             ),
+-        ],
+-      ),
+-    );
+-  }
+-}
+-
+-class _MiniPortalPainter extends CustomPainter {
+-  const _MiniPortalPainter(this.phase, this.charge);
+-  final PortalPowerPhase phase;
+-  final double charge;
+-
+-  @override
+-  void paint(Canvas canvas, Size size) {
+-    final glyph = _MiniPortal.glyph;
+-    final frame = glyph.frame;
+-    final door = glyph.opening;
+-    final light = switch (phase) {
+-      PortalPowerPhase.connected ||
+-      PortalPowerPhase.starting => const Color(0xFF66DDFF),
+-      PortalPowerPhase.suspended => const Color(0xFFABB1C5),
+-      _ => const Color(0xFFFF344E),
+-    };
+-    final edge = Paint()
+-      ..style = PaintingStyle.stroke
+-      ..strokeJoin = StrokeJoin.round;
+-    canvas.drawPath(
+-      frame,
+-      edge
+-        ..color = const Color(0xC0070B20)
+-        ..strokeWidth = 3,
+-    );
+-    if (charge > 0) {
+-      // A tiny stepped halo follows the frame without a backdrop blur.
+-      canvas.drawPath(
+-        frame,
+-        edge
+-          ..color = light.withValues(alpha: .18 * charge)
+-          ..strokeWidth = 6,
+-      );
+-      canvas.drawPath(
+-        frame,
+-        edge
+-          ..color = light.withValues(alpha: .5 * charge)
+-          ..strokeWidth = 3,
+-      );
+-    }
+-    // The light climbs the uprights and joins across the lintel. Stop at a
+-    // partially lit frame until the owner actually confirms the connection.
+-    final front = charge * 1.4 - .2;
+-    canvas.drawPath(
+-      frame,
+-      Paint()
+-        ..shader = LinearGradient(
+-          begin: Alignment.bottomCenter,
+-          end: Alignment.topCenter,
+-          colors: [Colors.white, light, const Color(0xFF202941)],
+-          stops: [
+-            (front - .18).clamp(0, 1),
+-            front.clamp(0, 1),
+-            (front + .18).clamp(0, 1),
+           ],
+-        ).createShader(glyph.bounds),
+-    );
+-    canvas.drawPath(
+-      frame,
+-      edge
+-        ..color = Color.lerp(const Color(0xFF808DAA), Colors.white, charge)!
+-        ..strokeWidth = 1,
+-    );
+-    canvas.drawRect(
+-      door,
+-      Paint()
+-        ..shader = RadialGradient(
+-          radius: .85,
+-          colors: [const Color(0xE3030614), light.withValues(alpha: .72)],
+-          stops: const [.24, 1],
+-        ).createShader(door),
+-    );
+-    final rim = Path()
+-      ..moveTo(door.left, door.bottom)
+-      ..lineTo(door.left, door.top)
+-      ..lineTo(door.right, door.top)
+-      ..lineTo(door.right, door.bottom);
+-    canvas.drawPath(
+-      rim,
+-      edge
+-        ..color = light.withValues(alpha: .25)
+-        ..strokeWidth = 4,
+-    );
+-    canvas.drawPath(
+-      rim,
+-      edge
+-        ..color = light
+-        ..strokeWidth = 1.25,
++        ),
++      ),
+     );
+-    if (phase == PortalPowerPhase.connected) {
+-      // A soft recess keeps light digits readable over the white uprights.
+-      const shade = Rect.fromLTWH(2, 19, 44, 23);
+-      canvas.drawRect(
+-        shade,
+-        Paint()
+-          ..shader = const LinearGradient(
+-            begin: Alignment.topCenter,
+-            end: Alignment.bottomCenter,
+-            colors: [
+-              Colors.transparent,
+-              Color(0xFF091128),
+-              Color(0xFF091128),
+-              Colors.transparent,
+-            ],
+-            stops: [0, .25, .75, 1],
+-          ).createShader(shade),
+-      );
+-    }
+   }
+-
+-  @override
+-  bool shouldRepaint(_MiniPortalPainter oldDelegate) =>
+-      oldDelegate.phase != phase || oldDelegate.charge != charge;
+ }
+ 
+ class _EmptyHero extends StatelessWidget {
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index fd481d54..b45a3dec 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1955,49 +1955,57 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+             // One measurement for the whole bar: the selector follows its own
+             // labels, the globe follows the selector because it opens the mode's
+             // own page, and sorting and the bolt keep the right edge.
++            final split = network && !system.isTV && constraints.maxWidth < 336;
+             final selector = _measureModeSelector(
+               context,
+               labels: labels,
+               rowWidth: constraints.hasBoundedWidth
+                   ? constraints.maxWidth
+                   : double.infinity,
+-              // The globe is counted in every mode so the label type does not
+-              // change size when the mode that shows it is entered.
+-              actions: 3 + (system.isTV ? 1 : 0),
++              actions: split ? 0 : (network || system.isTV ? 4 : 3),
+             );
+-            return Row(
+-              children: [
+-                // The mode is a choice between two named states, not a power switch: the
+-                // access panel's segmented control says which one is on and lets the owner
+-                // move straight to the other, while the reason a side is unavailable stays
+-                // on the control that would have taken it.
+-                SizedBox(
+-                  width: selector.width,
+-                  child: Tooltip(
+-                    message: bothUnavailable
+-                        ? shownReason
+-                        : (simple ? engineReason : xrayReason),
+-                    child: ValueListenableBuilder<Mode?>(
+-                      valueListenable: portalModeSwitchTarget,
+-                      builder: (context, pending, _) => SegmentedControl<bool>(
+-                        key: tutorialKeys[TutorialTarget.modeSwitch],
+-                        labelFontSize: selector.labelSize,
+-                        segments: [(false, labels[0]), (true, labels[1])],
+-                        value: mode == Mode.rule,
+-                        pendingValue: pending == null
+-                            ? null
+-                            : pending == Mode.rule,
+-                        onChanged: switchRules,
+-                      ),
+-                    ),
++            final control = SizedBox(
++              width: selector.width,
++              child: Tooltip(
++                message: bothUnavailable
++                    ? shownReason
++                    : (simple ? engineReason : xrayReason),
++                child: ValueListenableBuilder<Mode?>(
++                  valueListenable: portalModeSwitchTarget,
++                  builder: (context, pending, _) => SegmentedControl<bool>(
++                    key: tutorialKeys[TutorialTarget.modeSwitch],
++                    labelFontSize: selector.labelSize,
++                    segments: [(false, labels[0]), (true, labels[1])],
++                    value: mode == Mode.rule,
++                    pendingValue: pending == null
++                        ? null
++                        : pending == Mode.rule,
++                    onChanged: switchRules,
+                   ),
+                 ),
+-                ...modeActions,
+-                const Spacer(),
+-                const _PortalSortButton(),
+-                ...delayActions,
+-              ],
++              ),
+             );
++            final actions = <Widget>[
++              ...modeActions,
++              if (network && !system.isTV) const _PortalFilterButton(),
++              if (!split) const Spacer(),
++              const _PortalSortButton(),
++              ...delayActions,
++            ];
++            if (split) {
++              return Column(
++                crossAxisAlignment: CrossAxisAlignment.stretch,
++                children: [
++                  control,
++                  Row(
++                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
++                    // The initial gap separates inline actions from the selector.
++                    children: actions.skip(1).toList(),
++                  ),
++                ],
++              );
++            }
++            return Row(children: [control, ...actions]);
+           },
+         ),
+         // One line, not a tooltip: a phone has to say why a control does not move without
+@@ -2033,7 +2041,7 @@ class _PortalSortButton extends ConsumerWidget {
+         ref.read(portalSortProvider.notifier).cycle();
+       },
+       icon: GlyphIcon(switch (sort) {
+-        PortalSort.subscription => AppGlyphs.sliders,
++        PortalSort.subscription => AppGlyphs.rules,
+         PortalSort.ping => AppGlyphs.sort,
+         PortalSort.alphabet => AppGlyphs.textShort,
+       }, size: 18),
+@@ -2046,9 +2054,11 @@ class _PortalFilterButton extends ConsumerWidget {
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+-    return Material(
+-      type: MaterialType.transparency,
++    return Tooltip(
++      message: context.appLocalizations.tutorialTitle2,
++      triggerMode: TooltipTriggerMode.manual,
+       child: InkWell(
++        customBorder: const CircleBorder(),
+         onTap: () {
+           HapticFeedback.selectionClick();
+           TutorialBus.fire(TutorialEvent.filtersOpened);
+@@ -2074,10 +2084,10 @@ class _PortalFilterButton extends ConsumerWidget {
+             ).whenComplete(tutorialScreenPopped),
+           );
+         },
+-        child: Padding(
++        child: SizedBox.square(
+           key: tutorialKeys[TutorialTarget.filters],
+-          padding: const EdgeInsets.only(right: 6),
+-          child: const GlyphIcon(AppGlyphs.sliders, size: 20),
++          dimension: kMinInteractiveDimension,
++          child: const Center(child: GlyphIcon(AppGlyphs.sliders, size: 20)),
+         ),
+       ),
+     );
+@@ -4412,10 +4422,10 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+             : CrossAxisAlignment.center,
+         children: [
+         // A remote must be able to reach the filter editor from a tile.
+-        const _PortalFilterButton(),
++        if (system.isTV) const _PortalFilterButton(),
+         if (!system.isTV)
+           SizedBox(
+-            width: 18,
++            width: 14,
+             child: _canBack
+                 ? GlyphIcon(AppGlyphs.chevronBack, size: 14, color: hint)
+                 : null,
+@@ -4717,7 +4727,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+           ),
+         if (!system.isTV)
+           SizedBox(
+-            width: 18,
++            width: 14,
+             child: _canForward
+                 ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
+                 : null,
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 23b98370..52f55393 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -23,7 +23,6 @@ import 'package:fl_clash/ui/portal_palette.dart';
+ import 'package:fl_clash/ui/liquid_glass.dart';
+ import 'package:fl_clash/ui/loading.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+ import 'package:flutter/services.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/profiles/add.dart';
+@@ -1796,44 +1795,54 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
+-  testWidgets('narrow network mode and filter scroll away with the page', (
+-    tester,
+-  ) async {
+-    setUp_(
+-      profiles: [_profile()],
+-      running: true,
+-      groups: [
+-        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+-      ],
+-    );
+-    container
+-        .read(patchClashConfigProvider.notifier)
+-        .update((s) => s.copyWith(mode: Mode.rule));
+-    await pump(tester, child: spaceDashboard);
+-    final selector = find.byType(PortalModeSwitch);
+-    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+-    expect(selector, findsOneWidget);
+-    expect(strip, findsOneWidget);
+-    expect(find.byType(PinnedHeaderSliver), findsNothing);
+-    final selectorBefore = tester.getTopLeft(selector).dy;
+-    final stripBefore = tester.getTopLeft(strip).dy;
+-    expect(stripBefore, greaterThan(selectorBefore));
+-    heroScroll.jumpTo(150);
+-    await tester.pump();
+-    expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore - 150, 1));
+-    expect(tester.getTopLeft(strip).dy, closeTo(stripBefore - 150, 1));
+-    heroScroll.jumpTo(650);
+-    await tester.pump();
+-    expect(selector, findsNothing);
+-    expect(strip, findsNothing);
+-    expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsOneWidget);
+-    heroScroll.jumpTo(0);
+-    await tester.pump();
+-    expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore, 1));
+-    expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsNothing);
+-    await tester.pumpWidget(const SizedBox.shrink());
+-    await tester.pump(const Duration(milliseconds: 500));
+-  });
++  for (final space in [false, true]) {
++    testWidgets('narrow network pins only filters (space=$space)', (
++      tester,
++    ) async {
++      setUp_(
++        profiles: [_profile()],
++        running: true,
++        groups: [
++          _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++        ],
++      );
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((s) => s.copyWith(mode: Mode.rule));
++      await pump(tester, child: Builder(
++        builder: (context) => MediaQuery(
++          data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: 32)),
++          child: PortalVisualFocusScope(child: Scaffold(body: HeroDashboard(space: space))),
++        ),
++      ));
++      await tester.pump(const Duration(milliseconds: 400));
++      final selector = find.byType(PortalModeSwitch);
++      final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++      expect(selector, findsOneWidget);
++      expect(strip, findsOneWidget);
++      expect(find.byType(PinnedHeaderSliver), findsOneWidget);
++      final selectorBefore = tester.getTopLeft(selector).dy;
++      final stripBefore = tester.getTopLeft(strip).dy;
++      expect(stripBefore, greaterThan(selectorBefore));
++      heroScroll.jumpTo(150);
++      await tester.pump();
++      expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore - 150, 1));
++      expect(tester.getTopLeft(strip).dy, closeTo(stripBefore - 150, 1));
++      heroScroll.jumpTo(650);
++      await tester.pump();
++      expect(selector, findsNothing);
++      expect(strip, findsOneWidget);
++      expect(tester.getTopLeft(strip).dy, inInclusiveRange(32, 48));
++      expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsOneWidget);
++      heroScroll.jumpTo(0);
++      await tester.pump();
++      expect(tester.getTopLeft(selector).dy, closeTo(selectorBefore, 1));
++      expect(find.byKey(const ValueKey('portal-scroll-toggle')), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 500));
++    });
++
++  }
+ 
+   testWidgets('wide filter entrance stays in its own row below the mode selector', (tester) async {
+     setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
+@@ -1942,7 +1951,7 @@ void main() {
+     await tester.dragFrom(const Offset(225, 700), const Offset(0, -650));
+     await tester.pump(const Duration(milliseconds: 350));
+     expect(heroScroll.offset, greaterThan(0));
+-    expect(tester.getTopLeft(find.byType(PortalModeSwitch)).dy, lessThan(before));
++    expect(tester.getTopLeft(find.byType(PortalFilterStrip)).dy, lessThan(before));
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 500));
+@@ -2389,59 +2398,20 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 500));
+   });
+ 
+-  testWidgets('scroll toggle charges from the feet to a glowing white lintel', (
+-    tester,
+-  ) async {
+-    const tilt = MethodChannel('io.portal.xfc/space_tilt');
+-    final messenger = tester.binding.defaultBinaryMessenger;
+-    messenger.setMockMethodCallHandler(tilt, (_) async => null);
+-    addTearDown(() => messenger.setMockMethodCallHandler(tilt, null));
+-    final previous = portalRuntime.status.value;
+-    addTearDown(() => portalRuntime.status.value = previous);
++  testWidgets('scroll power button stays round in both states', (tester) async {
+     final fab = await pumpScrollToggle(tester);
+-    final symbol = find.byKey(const ValueKey('portal-scroll-symbol'));
+-    // Sample the frame, doorway and the *outside* of the frame, not the
+-    // foreground glyph (font-dependent) or an unrelated dashboard glow.
+-    Future<({int foot, int top, int red, int halo})> sample() async {
+-      final boundary = tester.renderObject<RenderRepaintBoundary>(symbol);
+-      return (await tester.runAsync(() async {
+-        final image = await boundary.toImage(pixelRatio: 2);
+-        try {
+-          final data = (await image.toByteData())!;
+-          int channel(int x, int y, int c) =>
+-              data.getUint8(4 * (2 * y * image.width + 2 * x) + c);
+-          return (
+-            foot: channel(8, 40, 0),
+-            top: channel(24, 7, 0),
+-            red: channel(24, 11, 0) - channel(24, 11, 2),
+-            halo: channel(3, 7, 2),
+-          );
+-        } finally {
+-          image.dispose();
+-        }
+-      }))!;
++    await tester.pump(const Duration(milliseconds: 300));
++    for (final running in [true, false]) {
++      final disc = tester.widget<DecoratedBox>(
++        find.byKey(const ValueKey('portal-power-disc')),
++      );
++      expect((disc.decoration as BoxDecoration).shape, BoxShape.circle);
++      expect(find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.power)), findsOneWidget);
++      if (running) {
++        await tester.tap(fab);
++        await tester.pump();
++      }
+     }
+-
+-    // A fully transparent first reveal frame does not paint its subtree.
+-    await tester.pump(const Duration(milliseconds: 250));
+-    final on = await sample();
+-    expect(on.top, greaterThan(230));
+-    await tester.tap(fab);
+-    await tester.pump();
+-    final off = await sample();
+-    expect(off.top, lessThan(70));
+-    expect(off.red, greaterThan(100));
+-    portalRuntime.status.value = const PortalRuntimeStatus(
+-      generation: 2,
+-      phase: 'Starting',
+-    );
+-    await tester.pump();
+-    await tester.pump(const Duration(milliseconds: 550));
+-    final charging = await sample();
+-    expect(charging.foot, greaterThan(charging.top + 100));
+-    await tester.pump(const Duration(milliseconds: 650));
+-    expect((await sample()).top, greaterThan(charging.top));
+-    expect(on.halo, greaterThan(off.halo + 20));
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 500));
+   });
+@@ -2468,7 +2438,7 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 500));
+   });
+ 
+-  testWidgets('narrow simple selector scrolls away without a filter strip', (tester) async {
++  testWidgets('narrow simple selector stays pinned without a filter strip', (tester) async {
+     setUp_(profiles: [_profile()], xrayServers: [
+       for (var i = 0; i < 45; i++)
+         XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+@@ -2488,7 +2458,8 @@ void main() {
+     expect(tester.getTopLeft(selector).dy, closeTo(before - 150, 1));
+     heroScroll.jumpTo(650);
+     await tester.pump();
+-    expect(selector, findsNothing);
++    expect(selector, findsOneWidget);
++    expect(tester.getTopLeft(selector).dy, inInclusiveRange(0, 24));
+     expect(find.byType(PortalFilterStrip), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 500));
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 2ddec483..3db22722 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -797,7 +797,14 @@ void main() {
+               find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
+             );
+             expect(toggle.left, greaterThanOrEqualTo(_phoneInset.left));
+-            expect(toggle.right, lessThanOrEqualTo(globe.left));
++            if (size == _narrow) {
++              expect(toggle.bottom, lessThanOrEqualTo(globe.top));
++            } else {
++              expect(toggle.right, lessThanOrEqualTo(globe.left));
++            }
++            final filters = tester.getRect(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++            expect(filters.left, greaterThanOrEqualTo(globe.right));
++            expect(filters.right, lessThanOrEqualTo(bolt.left));
+             expect(globe.right, lessThanOrEqualTo(bolt.left));
+             expect(bolt.right, closeTo(size.width - _phoneInset.right, 2));
+             expect(find.byType(Switch), findsNothing);
+@@ -1455,14 +1462,14 @@ void main() {
+ 
+       const labels = ['Простой\nрежим', 'Сеть\nпорталов'];
+ 
+-      // The row offers a hard ceiling after the globe, sorting and the bolt;
++      // The row offers a hard ceiling after the globe, editor, sorting and the bolt;
+       // the labels plus rounded-cap clearance should fit inside that ceiling.
+       const gap = 4.0;
+       final available =
+           _motorola.width -
+           _phoneInset.left -
+           _phoneInset.right -
+-          3 * kMinInteractiveDimension -
++          4 * kMinInteractiveDimension -
+           gap;
+       final selector = tester.getRect(find.byType(SegmentedControl<bool>));
+       expect(
