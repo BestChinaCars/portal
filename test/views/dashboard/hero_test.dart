@@ -2936,7 +2936,7 @@ void main() {
     }
   });
 
-  testWidgets('an open tutorial overlay pauses portal frames and the circuit timer immediately', (tester) async {
+  testWidgets('an open tutorial keeps connected portal frames and circuit timer running', (tester) async {
     setUp_(running: true);
     TutorialBus.last.value = null;
     tourIsShowing = false;
@@ -3009,21 +3009,23 @@ void main() {
           );
           await tester.pump();
           expect(find.byType(PortalTutorial), findsOneWidget);
-          // The tour is a root OverlayEntry, not a route: it must still close
-          // the shared gate for both consumers immediately.
-          expect(tester.binding.transientCallbackCount, 0);
+          // The tour is a root OverlayEntry, not a route. A connected
+          // portal must remain lit and keep its existing circuit clock.
+          expect(PortalOverlayPause.instance.isPaused, isFalse);
+          expect(tester.binding.transientCallbackCount, greaterThan(0));
           await tester.pump(const Duration(seconds: 3));
-          expect(periodicFired1s, firedBeforeTour);
+          expect(periodicFired1s, greaterThan(firedBeforeTour));
           expect(periodicCreated1s, 1);
+          final firedDuringTour = periodicFired1s;
 
           await tester.tap(find.byKey(tutorialCloseKey));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           expect(find.byType(PortalTutorial), findsNothing);
           expect(tester.binding.transientCallbackCount, greaterThan(0));
-          expect(periodicCreated1s, 2);
+          expect(periodicCreated1s, 1);
           await tester.pump(const Duration(seconds: 2));
-          expect(periodicFired1s, greaterThan(firedBeforeTour));
+          expect(periodicFired1s, greaterThan(firedDuringTour));
         },
         zoneSpecification: ZoneSpecification(
           createPeriodicTimer: (zone, parent, zoneSpecification, duration, callback) {
@@ -3044,7 +3046,7 @@ void main() {
     }
   });
 
-  testWidgets('disposing an open tutorial overlay releases its pause lease', (tester) async {
+  testWidgets('disposing an open connected tutorial leaves no pause lease', (tester) async {
     setUp_(running: true);
     TutorialBus.last.value = null;
     tourIsShowing = false;
@@ -3071,11 +3073,11 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(PortalTutorial), findsOneWidget);
-      expect(PortalOverlayPause.instance.isPaused, isTrue);
-      expect(PortalOverlayPause.instance.activeCount, 1);
+      expect(PortalOverlayPause.instance.isPaused, isFalse);
+      expect(PortalOverlayPause.instance.activeCount, 0);
 
-      // Tearing the app down without tapping close must still release the
-      // lease, so the next mounted dashboard is not stuck paused.
+      // Tearing down the open tour must not leave a stale visual pause for
+      // the next dashboard; the tutorial never pauses a connected portal.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
       expect(PortalOverlayPause.instance.isPaused, isFalse);

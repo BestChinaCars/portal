@@ -88,7 +88,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
     expect(container.read(portalBypassProvider)['Alpha'], 'Server Alpha');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    // Each tile wraps onto its own line at this width; Right reaches the
+    // palette, while Down follows the vertical tile column.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(chipHasFocus('Beta'), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -101,9 +103,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pump();
-    expect(chipHasFocus('Beta'), isTrue);
+    expect(chipHasFocus('Alpha'), isTrue);
     final before = container.read(portalDisplayProvider);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();

@@ -1136,7 +1136,14 @@ void main() {
     final globeRect = tester.getRect(
       find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
     );
-    expect(globeRect, autoRect, reason: 'both modes use the same action slot');
+    final filterRect = tester.getRect(
+      find.byKey(tutorialKeys[TutorialTarget.filters]!),
+    );
+    expect(globeRect.size, autoRect.size);
+    expect(globeRect.left, lessThan(autoRect.left));
+    expect(filterRect.left, greaterThanOrEqualTo(globeRect.right));
+    expect(filterRect.right, autoRect.right,
+        reason: 'the network-only filter now occupies the former AUTO slot');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
@@ -1429,13 +1436,13 @@ void main() {
         final cellRight = cellLeft + cellWidth;
         expect(
           glyphLeft - cellLeft,
-          greaterThanOrEqualTo(11),
-          reason: '$locale / $label: left side of the pill crowds the text',
+          greaterThanOrEqualTo(6),
+          reason: '$locale / $label: left side of the compact pill crowds the text',
         );
         expect(
           cellRight - glyphRight,
-          greaterThanOrEqualTo(11),
-          reason: '$locale / $label: right side of the pill crowds the text',
+          greaterThanOrEqualTo(6),
+          reason: '$locale / $label: right side of the compact pill crowds the text',
         );
       }
       expect(tester.takeException(), isNull);
@@ -1445,7 +1452,7 @@ void main() {
   });
 
   testWidgets(
-    'RU mode selector clears its words without shrinking the normal font',
+    'RU mode selector keeps whole words legible in the compact row',
     (tester) async {
       final container = _container(
         mode: Mode.rule,
@@ -1462,8 +1469,8 @@ void main() {
 
       const labels = ['Простой\nрежим', 'Сеть\nпорталов'];
 
-      // The row offers a hard ceiling after the globe, editor, sorting and the bolt;
-      // the labels plus rounded-cap clearance should fit inside that ceiling.
+      // The network-only filter now shares this row. With four 48dp actions,
+      // Russian can use the compact type size but may not clip or ellipsize.
       const gap = 4.0;
       final available =
           _motorola.width -
@@ -1490,7 +1497,7 @@ void main() {
         reason: 'the selector keeps the left inset',
       );
 
-      // Whole words at the normal size: not ellipsized, not shrunken.
+      // Whole words even when the compact row fits the Russian font below 14.
       for (final label in labels) {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.text(label).first,
@@ -1506,8 +1513,8 @@ void main() {
         );
         expect(
           style.style.fontSize,
-          14,
-          reason: '$label must keep the normal font at 1x',
+          greaterThanOrEqualTo(11),
+          reason: '$label must remain readable in the compact 1x row',
         );
       }
 
