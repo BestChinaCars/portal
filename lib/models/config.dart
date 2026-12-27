@@ -444,8 +444,18 @@ abstract class AppSettingProps with _$AppSettingProps {
     String? appliedHeadersUpdate,
   }) = _AppSettingProps;
 
-  factory AppSettingProps.fromJson(Map<String, Object?> json) =>
-      _applyAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
+  factory AppSettingProps.fromJson(
+    Map<String, Object?> json, {
+    bool? isWindows,
+  }) {
+    final parsed = _$AppSettingPropsFromJson(json);
+    return _applyAutoPingPolicy(
+      json,
+      json.containsKey('minimizeOnExit')
+          ? parsed
+          : parsed.copyWith(minimizeOnExit: isWindows ?? system.isWindows),
+    );
+  }
 
   factory AppSettingProps.safeFromJson(Map<String, Object?>? json) {
     if (json == null) {
@@ -460,9 +470,11 @@ const autoPingPolicyVersion = 1;
 /// The settings a fresh install starts with on this platform.
 ///
 /// The compile-time defaults are the stationary TV/desktop 120 s; an Android
-/// phone starts at 600 s in both cores.
+/// phone starts at 600 s in both cores. Only Windows hides to the tray on close
+/// by default; a saved minimizeOnExit value always takes precedence.
 AppSettingProps defaultPlatformAppSettingProps({
   List<DashboardWidget>? dashboardWidgets,
+  bool? isWindows,
 }) {
   final seconds = autoPingDefaultSeconds(
     mobile: system.isMobile,
@@ -472,6 +484,7 @@ AppSettingProps defaultPlatformAppSettingProps({
     dashboardWidgets: dashboardWidgets ?? defaultDashboardWidgets,
     portalPingRulesInterval: seconds,
     portalPingXrayInterval: seconds,
+    minimizeOnExit: isWindows ?? system.isWindows,
   );
 }
 

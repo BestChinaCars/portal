@@ -117,6 +117,55 @@ void main() {
   });
 
   group('AppSettingProps JSON round-trip', () {
+    test('Windows starts with minimize on close enabled', () {
+      expect(
+        defaultPlatformAppSettingProps(isWindows: true).minimizeOnExit,
+        isTrue,
+      );
+      expect(
+        AppSettingProps.fromJson({}, isWindows: true).minimizeOnExit,
+        isTrue,
+      );
+      expect(
+        Config.realFromJson(null).appSettingProps.minimizeOnExit,
+        Platform.isWindows,
+      );
+    });
+
+    test('non-Windows platforms still default to closing', () {
+      expect(
+        defaultPlatformAppSettingProps(isWindows: false).minimizeOnExit,
+        isFalse,
+      );
+      expect(
+        AppSettingProps.fromJson({}, isWindows: false).minimizeOnExit,
+        isFalse,
+      );
+    });
+
+    test('saved minimize on close choice wins on every platform', () {
+      for (final windows in [true, false]) {
+        for (final saved in [true, false]) {
+          final json = {'minimizeOnExit': saved};
+          expect(
+            AppSettingProps.fromJson(json, isWindows: windows).minimizeOnExit,
+            saved,
+            reason: 'windows=$windows saved=$saved',
+          );
+          expect(
+            AppSettingProps.fromJson(json).toJson()['minimizeOnExit'],
+            saved,
+          );
+        }
+      }
+      expect(
+        Config.realFromJson({
+          'appSettingProps': {'minimizeOnExit': false},
+        }).appSettingProps.minimizeOnExit,
+        isFalse,
+      );
+    });
+
     test('default values survive round-trip', () {
       const props = AppSettingProps();
       final restored = roundTrip(
