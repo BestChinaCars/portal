@@ -115,7 +115,7 @@ void main() {
     );
     expect(checkbox.onChanged, isNotNull);
 
-    await tester.tap(find.byKey(const Key('format-info-xray')));
+    await tester.longPress(find.byKey(const Key('format-select-xray')));
     await tester.pumpAndSettle();
     expect(find.text('Servers in the saved file: 1'), findsOneWidget);
     expect(

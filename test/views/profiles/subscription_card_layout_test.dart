@@ -64,13 +64,17 @@ Future<ProviderContainer> _pumpCard(
 
 void main() {
   testWidgets(
-    'format options are full-width tap targets under the heading',
+    'format options fill the right column under the centered heading',
     (tester) async {
-      await _pumpCard(tester, profile: _subscription(1), readHealth: (_) async => _dual());
+      await _pumpCard(
+        tester,
+        profile: _subscription(1),
+        readHealth: (_) async => _dual(),
+      );
 
-      // The title, the trailing timestamp and both options are all on screen.
+      // Metadata is centered under the name, not a trailing time label.
       expect(find.text('Subscription 1'), findsOneWidget);
-      expect(find.byKey(const ValueKey('lastUpdate')), findsOneWidget);
+      expect(find.byKey(const Key('profile-summary-1')), findsOneWidget);
       expect(find.byKey(const Key('format-select-mihomo')), findsOneWidget);
       expect(find.byKey(const Key('format-select-xray')), findsOneWidget);
 
@@ -79,71 +83,74 @@ void main() {
         final row = tester.getSize(find.byKey(Key(key)));
         // A usable tap target, not the old 20 dp strip.
         expect(row.height, greaterThanOrEqualTo(48), reason: '$key height');
-        // Full width: the selectable row spans the card, not a cramped trailing.
+        final qr = tester.getRect(find.byKey(const Key('profile-qr-1')));
         expect(
-          row.width,
-          greaterThanOrEqualTo(card.width * 0.6),
-          reason: '$key width',
+          tester.getRect(find.byKey(Key(key))).left,
+          greaterThanOrEqualTo(qr.right),
         );
+        expect(row.width, greaterThanOrEqualTo(card.right - qr.right - 20));
         final rect = tester.getRect(find.byKey(Key(key)));
         expect(rect.right, lessThanOrEqualTo(card.right), reason: '$key right');
-        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: '$key bottom');
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(card.bottom),
+          reason: '$key bottom',
+        );
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
-  testWidgets(
-    'both mode checkboxes have independent checked semantics',
-    (tester) async {
-      final handle = tester.ensureSemantics();
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.binding.setSurfaceSize(const Size(411, 900));
-      container.read(portalProfileSlotsProvider.notifier).restore((
-        networkProfileId: 1,
-        simpleProfileId: 1,
-        simpleProfileFormat: SimplePortalFormat.xray,
-        simpleProfileVariantId: null,
-      ));
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: TestApp(
-            locale: const Locale('en'),
-            child: Scaffold(
-              body: ProfileItem(
-                profile: _subscription(1),
-                groupValue: null,
-                onChanged: (_) {},
-                readHealth: (_) async => _dual(),
-              ),
+  testWidgets('both mode checkboxes have independent checked semantics', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(411, 900));
+    container.read(portalProfileSlotsProvider.notifier).restore((
+      networkProfileId: 1,
+      simpleProfileId: 1,
+      simpleProfileFormat: SimplePortalFormat.xray,
+      simpleProfileVariantId: null,
+    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          locale: const Locale('en'),
+          child: Scaffold(
+            body: ProfileItem(
+              profile: _subscription(1),
+              groupValue: null,
+              onChanged: (_) {},
+              readHealth: (_) async => _dual(),
             ),
           ),
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    await tester.pump();
 
-      final network = tester
-          .getSemantics(find.byKey(const Key('format-option-mihomo')))
-          .getSemanticsData();
-      final simple = tester
-          .getSemantics(find.byKey(const Key('format-option-xray')))
-          .getSemanticsData();
+    final network = tester
+        .getSemantics(find.byKey(const Key('format-option-mihomo')))
+        .getSemanticsData();
+    final simple = tester
+        .getSemantics(find.byKey(const Key('format-option-xray')))
+        .getSemanticsData();
 
-      // Network is independent; Xray shares the Simple-mode slot with WireGuard.
-      expect(network.flagsCollection.isSelected, Tristate.isTrue);
-      expect(network.flagsCollection.isChecked, CheckedState.isTrue);
-      expect(network.flagsCollection.isInMutuallyExclusiveGroup, isFalse);
-      expect(simple.flagsCollection.isSelected, Tristate.isTrue);
-      expect(simple.flagsCollection.isChecked, CheckedState.isTrue);
-      expect(simple.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
-      handle.dispose();
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+    // Network is independent; Xray shares the Simple-mode slot with WireGuard.
+    expect(network.flagsCollection.isSelected, Tristate.isTrue);
+    expect(network.flagsCollection.isChecked, CheckedState.isTrue);
+    expect(network.flagsCollection.isInMutuallyExclusiveGroup, isFalse);
+    expect(simple.flagsCollection.isSelected, Tristate.isTrue);
+    expect(simple.flagsCollection.isChecked, CheckedState.isTrue);
+    expect(simple.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+    handle.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('the card grows to fit its format rows', (tester) async {
     final dualHeight = await _measureCard(
@@ -154,10 +161,19 @@ void main() {
       tester,
       readHealth: (_) async => _none(),
     );
-    expect(dualHeight, greaterThan(bareHeight));
+    // A short list fits next to the QR. More variants extend both columns.
+    expect(dualHeight, bareHeight);
+    final manyHeight = await _measureCard(
+      tester,
+      readHealth: (_) async => _dual(),
+      variants: 5,
+    );
+    expect(manyHeight, greaterThan(dualHeight));
   });
 
-  testWidgets('both options stay inside the card at every width', (tester) async {
+  testWidgets('both options stay inside the card at every width', (
+    tester,
+  ) async {
     for (final width in const [320.0, 411.0, 1400.0]) {
       await _pumpCard(
         tester,
@@ -166,16 +182,23 @@ void main() {
         width: width,
       );
       final card = tester.getRect(find.byType(CommonCard));
-      for (final key in const [
-        'format-select-mihomo',
-        'format-select-xray',
-        'format-info-mihomo',
-        'format-info-xray',
-      ]) {
+      for (final key in const ['format-select-mihomo', 'format-select-xray']) {
         final rect = tester.getRect(find.byKey(Key(key)));
-        expect(rect.left, greaterThanOrEqualTo(card.left), reason: '$key@$width');
-        expect(rect.right, lessThanOrEqualTo(card.right), reason: '$key@$width');
-        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: '$key@$width');
+        expect(
+          rect.left,
+          greaterThanOrEqualTo(card.left),
+          reason: '$key@$width',
+        );
+        expect(
+          rect.right,
+          lessThanOrEqualTo(card.right),
+          reason: '$key@$width',
+        );
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(card.bottom),
+          reason: '$key@$width',
+        );
       }
       expect(tester.takeException(), isNull, reason: 'width=$width');
     }
@@ -192,7 +215,9 @@ void main() {
     addTearDown(container.dispose);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(411, 600));
-    final profiles = [for (var index = 0; index < 30; index++) _subscription(index)];
+    final profiles = [
+      for (var index = 0; index < 30; index++) _subscription(index),
+    ];
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -235,6 +260,7 @@ void main() {
 Future<double> _measureCard(
   WidgetTester tester, {
   required SubscriptionHealthReader readHealth,
+  int variants = 0,
 }) async {
   await tester.binding.setSurfaceSize(const Size(411, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -247,9 +273,20 @@ Future<double> _measureCard(
         locale: const Locale('en'),
         child: Scaffold(
           body: ProfileItem(
-            profile: _subscription(1),
+            profile: _subscription(1).copyWith(
+              subscriptionVariants: [
+                for (var i = 0; i < variants; i++)
+                  SubscriptionVariant(
+                    id: 'xray-$i',
+                    format: SimplePortalFormat.xray,
+                    userAgent: 'Example/$i',
+                    serverCount: 1,
+                  ),
+              ],
+            ),
             groupValue: null,
             onChanged: (_) {},
+            readVariantBody: (_, _) async => null,
             readHealth: readHealth,
           ),
         ),
@@ -257,7 +294,16 @@ Future<double> _measureCard(
     ),
   );
   await tester.pump();
-  final height = tester.getSize(find.byType(CommonCard)).height;
+  final card = tester.getRect(find.byType(CommonCard));
+  final height = card.height;
+  if (variants > 0) {
+    final last = tester.getRect(find.byKey(const Key('format-select-mihomo')));
+    final stub = tester.getRect(find.byKey(const Key('profile-qr-1')));
+    expect(last.bottom, lessThanOrEqualTo(stub.bottom));
+    expect(stub.bottom, lessThanOrEqualTo(card.bottom));
+    expect(find.byType(Checkbox), findsNWidgets(variants + 1));
+    expect(find.text('Simple mode'), findsOneWidget);
+  }
   await tester.pumpWidget(const SizedBox.shrink());
   return height;
 }

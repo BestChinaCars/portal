@@ -93,6 +93,7 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
     this.readHealth = readSubscriptionHealth,
     this.readVariantBody = readProfileVariantBody,
     this.ticketMode = false,
+    this.ticketLayout,
     this.editMode = false,
     this.readConnectedAt = readTicketConnection,
   });
@@ -100,6 +101,9 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
   final SubscriptionHealthReader readHealth;
   final VariantBodyReader readVariantBody;
   final bool ticketMode;
+
+  /// The card supplies the QR stub and leaves a lane for the open gear menu.
+  final Widget Function(bool editing, Widget formats)? ticketLayout;
   final bool editMode;
   final TicketConnectionReader readConnectedAt;
 
@@ -359,11 +363,17 @@ class _SubscriptionFormatsLightsState
   /// client name that produced this answer, then the persisted server count.
   /// The agent string is sanitized and length-limited; it is the panel's own
   /// value, never rendered raw or unbounded.
-  String _variantClientLabel(SubscriptionVariant variant) {
+  String? _variantClientLabel(SubscriptionVariant variant) {
     final ua = variant.userAgent
         .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
         .trim();
     final uaText = ua.length > 32 ? '${ua.substring(0, 32)}…' : ua;
+    if (widget.ticketMode) {
+      // A ticket already shows the count verified from this variant's file.
+      return uaText.isEmpty
+          ? null
+          : uaText.replaceFirst(RegExp(r'/(?=\d)'), ' ');
+    }
     final count = context.appLocalizations.subscriptionFormatCount(
       variant.serverCount,
     );
@@ -388,6 +398,7 @@ class _SubscriptionFormatsLightsState
   }
 
   Widget _ticketOption({
+    required bool editing,
     required String keySuffix,
     required String modeLabel,
     required String coreLabel,
@@ -407,21 +418,22 @@ class _SubscriptionFormatsLightsState
       kind,
     );
     final canToggle = !busy && (formatReady(health, verdict) || selected);
-    final onTap = !widget.editMode && canToggle
-        ? () => onToggle(!selected)
-        : null;
-    final labelStyle = AppTextStyle.footnote.of(context, emphasized: selected);
+    final onTap = canToggle ? () => onToggle(!selected) : null;
     final secondary = AppTextStyle.caption1
         .of(context)
         .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    final leading = widget.editMode
+    final leading = editing
         ? FutureBuilder<ConfigRestoreTarget?>(
-            future: _ticketRestoreFutures.putIfAbsent(
-              '$restoreKey/$restoreMember',
-              () => _restoreTarget(restoreKey, restoreMember),
-            ),
+            future: !widget.editMode
+                ? null
+                : _ticketRestoreFutures.putIfAbsent(
+                    '$restoreKey/$restoreMember',
+                    () => _restoreTarget(restoreKey, restoreMember),
+                  ),
             builder: (context, result) => IconButton(
               key: Key('format-restore-$keySuffix'),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 4),
               tooltip: result.data == null
                   ? l10n.subscriptionRestoreUnavailable
                   : l10n.restore,
@@ -448,88 +460,111 @@ class _SubscriptionFormatsLightsState
                 ? _failedModeColor
                 : _selectedModeColor,
           );
+    final control = SizedBox.square(dimension: 48, child: leading);
+    if (editing) {
+      return LayoutBuilder(
+        key: Key('format-option-$keySuffix'),
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 126;
+          final timestamp = FutureBuilder<DateTime?>(
+            future: _lastConnected(restoreKey, restoreMember),
+            builder: (context, snapshot) {
+              final date = snapshot.data?.toLocal();
+              final time = date == null
+                  ? '—'
+                  : DateFormat('dd.MM.yyyy HH:mm').format(date);
+              return Text(
+                '${l10n.subscriptionLastConnected}:\n$time',
+                style: compact
+                    ? AppTextStyle.caption2
+                          .of(context)
+                          .copyWith(color: secondary.color)
+                    : secondary,
+              );
+            },
+          );
+          final description = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (variantLabel != null &&
+                  widget.profile.subscriptionVariants.length > 1)
+                Text(
+                  variantLabel,
+                  style: secondary.copyWith(fontWeight: FontWeight.w600),
+                ),
+              timestamp,
+            ],
+          );
+          // A 48 dp button with a small leading glyph. Let the non-interactive
+          // text use the empty part of its padding on narrow tickets.
+          final inset = compact ? 26.0 : 36.0;
+          return Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: EdgeInsets.only(left: inset),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: description,
+                  ),
+                ),
+              ),
+              control,
+            ],
+          );
+        },
+      );
+    }
+    final protocol = kind == FormatKind.xray ? l10n.ticketXray : coreLabel;
+    final count = _ticketFormatDescription(health, coreLabel);
+    final label = kind == FormatKind.mihomo || health.serverCount == 0
+        ? count
+        : '$count $protocol';
     return Semantics(
       key: Key('format-option-$keySuffix'),
       container: true,
-      button: !widget.editMode,
-      enabled: widget.editMode ? null : canToggle,
+      button: true,
+      enabled: canToggle,
       selected: selected,
-      checked: widget.editMode ? null : selected,
+      checked: selected,
       inMutuallyExclusiveGroup: kind != FormatKind.mihomo,
       label: modeLabel,
       value: coreLabel,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: InkWell(
-          key: Key('format-select-$keySuffix'),
-          onTap: onTap,
-          borderRadius: AppRadius.md,
-          child: Row(
-            children: [
-              SizedBox.square(dimension: 48, child: leading),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Measure both wrapping labels, but paint and expose only
-                    // the active one. Toggling edit never shifts other rows.
-                    IndexedStack(
-                      index: widget.editMode ? 1 : 0,
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '$modeLabel / $coreLabel / ${_ticketFormatDescription(health, coreLabel)}',
-                                softWrap: true,
-                                style: labelStyle,
-                              ),
-                            ),
-                            IconButton(
-                              key: Key('format-info-$keySuffix'),
-                              tooltip: l10n.details(coreLabel),
-                              constraints: const BoxConstraints.tightFor(
-                                width: 48,
-                                height: 48,
-                              ),
-                              icon: const GlyphIcon(AppGlyphs.info, size: 16),
-                              onPressed: () => unawaited(
-                                _showDetails(coreLabel, health, kind),
-                              ),
-                            ),
-                          ],
+      child: InkWell(
+        key: Key('format-select-$keySuffix'),
+        onTap: onTap,
+        onLongPress: busy
+            ? null
+            : () => unawaited(_showDetails(coreLabel, health, kind)),
+        borderRadius: AppRadius.md,
+        child: Row(
+          children: [
+            control,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: selected)
+                        .copyWith(
+                          color: verdict == LaunchVerdict.failed
+                              ? _failedModeColor
+                              : null,
                         ),
-                        FutureBuilder<DateTime?>(
-                          future: _lastConnected(restoreKey, restoreMember),
-                          builder: (context, snapshot) {
-                            final date = snapshot.data?.toLocal();
-                            final locale = Localizations.localeOf(
-                              context,
-                            ).toString();
-                            final time = date == null
-                                ? '—'
-                                : DateFormat.yMMMMd(
-                                    locale,
-                                  ).add_Hm().format(date);
-                            return Text(
-                              '$modeLabel / ${l10n.subscriptionLastConnected} / $time',
-                              softWrap: true,
-                              style: secondary,
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                    if (variantLabel != null)
-                      Text(variantLabel, softWrap: true, style: secondary),
-                  ],
-                ),
+                  ),
+                  if (variantLabel != null)
+                    Text(variantLabel, style: secondary),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -539,6 +574,7 @@ class _SubscriptionFormatsLightsState
   /// A discovered subscription carries one row per Simple variant, so two
   /// Xray answers from the same panel are two distinct choices.
   Widget _formatOption({
+    required bool editing,
     required String keySuffix,
     required FormatKind kind,
     required String modeLabel,
@@ -552,6 +588,7 @@ class _SubscriptionFormatsLightsState
   }) {
     if (widget.ticketMode) {
       return _ticketOption(
+        editing: editing,
         keySuffix: keySuffix,
         modeLabel: modeLabel,
         coreLabel: coreLabel,
@@ -747,7 +784,8 @@ class _SubscriptionFormatsLightsState
         !hasLegacyXray &&
         simpleVariants.isEmpty &&
         !hasLegacyWireGuard) {
-      return const SizedBox.shrink();
+      const empty = SizedBox.shrink();
+      return widget.ticketLayout?.call(widget.editMode, empty) ?? empty;
     }
 
     void toggleSimple({
@@ -763,31 +801,32 @@ class _SubscriptionFormatsLightsState
       }
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (hasMihomo)
-          _formatOption(
-            keySuffix: FormatKind.mihomo.name,
-            restoreKey: 'network:mihomo',
-            restoreMember: 'main',
-            kind: FormatKind.mihomo,
-            modeLabel: l10n.formatModeNetwork,
-            coreLabel: 'Mihomo',
-            health: _mihomo,
-            selected: slots.networkProfileId == widget.profile.id,
-            onToggle: (checked) {
-              final notifier = ref.read(portalProfileSlotsProvider.notifier);
-              if (checked) {
-                notifier.selectNetwork(widget.profile.id);
-              } else {
-                notifier.clearNetwork(widget.profile.id);
-              }
-            },
-          ),
+    Widget rows(bool editing) {
+      final network = !hasMihomo
+          ? null
+          : _formatOption(
+              editing: editing,
+              keySuffix: FormatKind.mihomo.name,
+              restoreKey: 'network:mihomo',
+              restoreMember: 'main',
+              kind: FormatKind.mihomo,
+              modeLabel: l10n.formatModeNetwork,
+              coreLabel: 'Mihomo',
+              health: _mihomo,
+              selected: slots.networkProfileId == widget.profile.id,
+              onToggle: (checked) {
+                final notifier = ref.read(portalProfileSlotsProvider.notifier);
+                if (checked) {
+                  notifier.selectNetwork(widget.profile.id);
+                } else {
+                  notifier.clearNetwork(widget.profile.id);
+                }
+              },
+            );
+      final simple = <Widget>[
         if (hasLegacyXray)
           _formatOption(
+            editing: editing,
             keySuffix: FormatKind.xray.name,
             restoreKey: 'simple:xray:legacy',
             restoreMember: 'xray',
@@ -804,6 +843,7 @@ class _SubscriptionFormatsLightsState
           ),
         for (final variant in simpleVariants)
           _formatOption(
+            editing: editing,
             keySuffix: variant.id,
             restoreKey: 'simple:${variant.format.name}:${variant.id}',
             restoreMember: variant.id == ProfileExtension.primaryXrayVariantId
@@ -834,6 +874,7 @@ class _SubscriptionFormatsLightsState
           ),
         if (hasLegacyWireGuard)
           _formatOption(
+            editing: editing,
             keySuffix: FormatKind.wireguard.name,
             restoreKey: 'simple:${_amnezia ? 'amneziawg' : 'wireguard'}:legacy',
             restoreMember: 'main',
@@ -852,7 +893,52 @@ class _SubscriptionFormatsLightsState
               checked: checked,
             ),
           ),
-      ],
+      ];
+      Widget heading(String text) => LayoutBuilder(
+        builder: (context, constraints) {
+          final indent = editing ? 36.0 : 48.0;
+          final small = constraints.maxWidth < 126;
+          final style = small ? AppTextStyle.caption2 : AppTextStyle.caption1;
+          return Padding(
+            padding: EdgeInsets.only(
+              left: constraints.maxWidth >= indent + 92 ? indent : 0,
+            ),
+            child: Text(
+              text,
+              style: style
+                  .of(context, emphasized: true)
+                  .copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+          );
+        },
+      );
+      final formats = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.ticketMode) ?network,
+          if (widget.ticketMode && simple.isNotEmpty)
+            heading(l10n.ticketSimple),
+          ...simple,
+          if (widget.ticketMode && network != null) ...[
+            if (simple.isNotEmpty) const SizedBox(height: 8),
+            heading(l10n.ticketNetwork),
+            network,
+          ],
+        ],
+      );
+      return widget.ticketLayout?.call(editing, formats) ?? formats;
+    }
+
+    if (!widget.ticketMode || widget.ticketLayout == null) {
+      return rows(widget.editMode);
+    }
+    // Both sets of labels must wrap at their real available widths. Only the
+    // selected set is painted, focusable and exposed to accessibility.
+    return IndexedStack(
+      index: widget.editMode ? 1 : 0,
+      alignment: Alignment.center,
+      children: [rows(false), rows(true)],
     );
   }
 }

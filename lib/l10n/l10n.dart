@@ -9826,6 +9826,51 @@ class AppLocalizations {
     );
   }
 
+  /// `Simple mode`
+  String get ticketSimple {
+    return Intl.message(
+      'Simple mode',
+      name: 'ticketSimple',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Portal network (Mihomo)`
+  String get ticketNetwork {
+    return Intl.message(
+      'Portal network (Mihomo)',
+      name: 'ticketNetwork',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Information`
+  String get ticketInformation {
+    return Intl.message(
+      'Information',
+      name: 'ticketInformation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Extend`
+  String get ticketExtend {
+    return Intl.message('Extend', name: 'ticketExtend', desc: '', args: []);
+  }
+
+  /// `GB`
+  String get ticketGB {
+    return Intl.message('GB', name: 'ticketGB', desc: '', args: []);
+  }
+
+  /// `x-ray`
+  String get ticketXray {
+    return Intl.message('x-ray', name: 'ticketXray', desc: '', args: []);
+  }
+
   /// `Last connected`
   String get subscriptionLastConnected {
     return Intl.message(
