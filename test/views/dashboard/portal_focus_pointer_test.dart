@@ -167,12 +167,16 @@ void main() {
                 _group(name, ['Node $index'], now: 'Node $index'),
             ],
     );
-    container.read(appSettingProvider.notifier).update(
-      (s) => s.copyWith(
-        portalPingRulesEnabled: false,
-        portalPingXrayEnabled: false,
-      ),
-    );
+    container
+        .read(appSettingProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            portalPingRulesEnabled: false,
+            portalPingXrayEnabled: false,
+            // Focus tests model a returning user; first-run tour has its own tests.
+            tutorialSeen: true,
+          ),
+        );
     container.read(runTimeProvider.notifier).value = 1;
     container
         .read(patchClashConfigProvider.notifier)
@@ -185,11 +189,10 @@ void main() {
         now.subtract(const Duration(seconds: 1)),
       );
       sink.onRequest(
-        _connection(
-          'b',
-          ['Node B', 'Beta'],
-          metadata: const Metadata(host: 'panel-host.example'),
-        ),
+        _connection('b', [
+          'Node B',
+          'Beta',
+        ], metadata: const Metadata(host: 'panel-host.example')),
         now.subtract(const Duration(seconds: 1)),
       );
       sink.onTraffic({
@@ -394,13 +397,12 @@ void main() {
         final stripRect = tester.getRect(
           find.byKey(tutorialKeys[TutorialTarget.chipStrip]!),
         );
-        final titleRect = tester.getRect(find.text('portal-connect'));
         final blanks = <Offset>[
           if (kind == PointerDeviceKind.touch)
             Offset(heroRect.center.dx, heroRect.bottom + 100),
           Offset(circuitRect.center.dx, circuitRect.bottom - 10),
           Offset(stripRect.right - 8, stripRect.center.dy),
-          Offset(titleRect.right + 10, titleRect.center.dy),
+          Offset(heroRect.center.dx, heroRect.top + 32),
         ];
         for (final point in blanks) {
           container.read(portalFilterFocusProvider.notifier).select('Beta');
@@ -465,9 +467,9 @@ void main() {
         expect(selectedChip('Beta'), isTrue);
         expect(container.read(portalGroupProvider), 'Beta');
         expect(centerIcon(), findsNothing);
-        final title = tester.getRect(find.text('portal-connect'));
+        final header = tester.getRect(find.byType(HeroDashboard));
         await tester.tapAt(
-          Offset(title.right + 10, title.center.dy),
+          Offset(header.center.dx, header.top + 32),
           kind: kind,
         );
         await tester.pump();
@@ -591,8 +593,11 @@ void main() {
 
         await tester.tapAt(tester.getCenter(chip('Beta')), kind: kind);
         await tester.pump(const Duration(milliseconds: 400));
-        expect(container.read(portalFilterFocusProvider), isNull,
-            reason: '$size $kind: a repeated tap clears visual focus');
+        expect(
+          container.read(portalFilterFocusProvider),
+          isNull,
+          reason: '$size $kind: a repeated tap clears visual focus',
+        );
         expect(container.read(portalGroupProvider), 'Beta');
         expect(container.read(portalPendingProvider)['Beta'], 'Node B');
         expect(
@@ -621,10 +626,7 @@ void main() {
         expect(container.read(portalGroupProvider), 'Auto');
 
         Future<void> openPanel() async {
-          await tester.longPressAt(
-            tester.getCenter(card('Beta')),
-            kind: kind,
-          );
+          await tester.longPressAt(tester.getCenter(card('Beta')), kind: kind);
           await tester.pump();
           await tester.pump();
         }
@@ -661,9 +663,9 @@ void main() {
           ),
           findsNWidgets(2),
         );
-        final title = tester.getRect(find.text('portal-connect'));
+        final header = tester.getRect(find.byType(HeroDashboard));
         await tester.tapAt(
-          Offset(title.right + 10, title.center.dy),
+          Offset(header.center.dx, header.top + 32),
           kind: kind,
         );
         await tester.pump();
@@ -685,10 +687,7 @@ void main() {
           ),
           findsNWidgets(2),
         );
-        await tester.longPressAt(
-          tester.getCenter(card('Beta')),
-          kind: kind,
-        );
+        await tester.longPressAt(tester.getCenter(card('Beta')), kind: kind);
         await tester.pump();
         await tester.pump();
         expect(
@@ -725,9 +724,7 @@ void main() {
       expect(find.text('2.0 KB/s'), findsOneWidget);
       Color borderOf(String name) {
         final container = tester.widget<Container>(
-          find
-              .ancestor(of: card(name), matching: find.byType(Container))
-              .first,
+          find.ancestor(of: card(name), matching: find.byType(Container)).first,
         );
         final decoration = container.decoration! as ShapeDecoration;
         return (decoration.shape as RoundedSuperellipseBorder).side.color;
@@ -749,7 +746,8 @@ void main() {
       expect(
         selected.a,
         closeTo(1.0, 0.01),
-        reason: 'the selected filter keeps its full contour under reduced motion',
+        reason:
+            'the selected filter keeps its full contour under reduced motion',
       );
       expect(
         tester.binding.transientCallbackCount,
@@ -775,7 +773,8 @@ void main() {
       expect(
         tester.binding.transientCallbackCount,
         0,
-        reason: 'the particle ticker stays off across time under reduced motion',
+        reason:
+            'the particle ticker stays off across time under reduced motion',
       );
 
       // Hidden screen: background traffic must not wake the circuit; restore

@@ -150,6 +150,7 @@ void main() {
               (s) => s.copyWith(
                 portalPingRulesEnabled: false,
                 portalPingXrayEnabled: false,
+                tutorialSeen: true,
               ),
             );
         container.read(runTimeProvider.notifier).value = 1;
@@ -278,11 +279,9 @@ void main() {
 
         // 3. Tap outside blank space: only visual focus clears; routing
         // facts and the selected group stay put; no mark returns.
-        final title = tester.getRect(find.text('portal-connect'));
-        await tester.tapAt(
-          Offset(title.right + 10, title.center.dy),
-          kind: kind,
-        );
+        final header = tester.getRect(find.byType(HeroDashboard));
+        final blankHeader = Offset(header.center.dx, header.top + 32);
+        await tester.tapAt(blankHeader, kind: kind);
         await tester.pump(const Duration(milliseconds: 400));
         expect(
           container.read(portalFilterFocusProvider),
@@ -322,10 +321,7 @@ void main() {
 
         // 5. Tap outside the pinned panel on blank space: the panel closes,
         // the blank clears visual focus, and the group selection survives.
-        await tester.tapAt(
-          Offset(title.right + 10, title.center.dy),
-          kind: kind,
-        );
+        await tester.tapAt(blankHeader, kind: kind);
         await tester.pump(const Duration(milliseconds: 400));
         expect(
           panelCopies('Beta'),

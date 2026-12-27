@@ -112,6 +112,8 @@ class PortalOverlayPause {
   static final PortalOverlayPause instance = PortalOverlayPause._();
 
   final Set<PortalOverlayPauseToken> _tokens = <PortalOverlayPauseToken>{};
+  // Process-scoped with [instance]: overlays across routes and rebuilds share
+  // this notifier until process exit, so no widget owns or disposes it.
   final ValueNotifier<bool> _paused = ValueNotifier<bool>(false);
 
   ValueListenable<bool> get listenable => _paused;
@@ -227,7 +229,8 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
   ///
   /// Returns false when no [PortalVisualFocusScope] encloses the context.
   static bool isActiveOf(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
     if (scope == null) {
       // No scope above: nobody approved this subtree for animation.
       return false;
@@ -283,7 +286,8 @@ class PortalVisualFocusScope extends ConsumerStatefulWidget {
   /// freeze data. Returns false when no [PortalVisualFocusScope] encloses
   /// the context.
   static bool dataVisibleOf(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<_PortalFocusScope>();
     if (scope == null) return false;
     return scope.dataListenable.value && _locallyDataVisible(context);
   }
@@ -378,7 +382,8 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
       state == AppLifecycleState.resumed ||
       (state == AppLifecycleState.inactive &&
           switch (defaultTargetPlatform) {
-            TargetPlatform.macOS || TargetPlatform.windows ||
+            TargetPlatform.macOS ||
+            TargetPlatform.windows ||
             TargetPlatform.linux => true,
             _ => false,
           });
@@ -469,7 +474,8 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
     // A sibling overlay can release its pause lease during unmount, after
     // this scope's element is deactivated. Use the cached window snapshot
     // instead of an ancestor lookup so that notification stays safe.
-    final base = _appForeground &&
+    final base =
+        _appForeground &&
         _visual.visible &&
         !_routeCovered &&
         !PortalOverlayPause.instance.isPaused;
@@ -577,7 +583,9 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
 
   @override
   void dispose() {
-    PortalOverlayPause.instance.listenable.removeListener(_onOverlayPauseChanged);
+    PortalOverlayPause.instance.listenable.removeListener(
+      _onOverlayPauseChanged,
+    );
     WidgetsBinding.instance.removeObserver(this);
     _tickerModeValues = null;
     _active.dispose();

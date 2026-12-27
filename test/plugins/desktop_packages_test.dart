@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/plugins/desktop_packages.dart';
 import 'package:flutter/services.dart';
@@ -349,16 +351,16 @@ function Get-Process {
 
   group('Linux listing', () {
     test('discovers a live portable executable from proc entries', () {
-      final fixture = Directory.systemTemp.createTempSync('desktop-proc-');
-      addTearDown(() => fixture.deleteSync(recursive: true));
+      final fixture = scratchTempDir('desktop-proc-');
+      addTearDown(() => trashDir(fixture));
       final executable = File('${fixture.path}/Portable App');
       executable.createSync();
       final process = Directory('${fixture.path}/123');
       process.createSync();
-      Link('${process.path}/exe').createSync(executable.path);
+      Link('${process.path}/exe').createSync(executable.absolute.path);
       final noise = Directory('${fixture.path}/not-a-pid');
       noise.createSync();
-      Link('${noise.path}/exe').createSync(executable.path);
+      Link('${noise.path}/exe').createSync(executable.absolute.path);
       final apps = DesktopPackages.listLinuxRunningApps(procRoot: fixture.path);
       expect(apps.map((p) => p.packageName), ['Portable App']);
     });

@@ -383,17 +383,19 @@ void main() {
       ]);
     });
 
-    test('keeps a FlClashX 0.4 config without the hero flag on the standard '
-        'page', () async {
-      final data = await migrateLegacyConfig(
-        configMap: legacyConfig(profiles: const []),
-        sourcePath: source.path,
-        targetPath: target.path,
-      );
+    test(
+      'uses the Space default for FlClashX 0.4 without a hero flag',
+      () async {
+        final data = await migrateLegacyConfig(
+          configMap: legacyConfig(profiles: const []),
+          sourcePath: source.path,
+          targetPath: target.path,
+        );
 
-      final config = Config.realFromJson(data.configMap);
-      expect(config.themeProps.style, ThemeStyle.original);
-    });
+        final config = Config.realFromJson(data.configMap);
+        expect(config.themeProps.style, ThemeStyle.space);
+      },
+    );
 
     test(
       'turns the FlClashX 0.4 override switches into owned settings',

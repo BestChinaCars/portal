@@ -102,9 +102,7 @@ void main() {
           setupActionProvider.overrideWith(_RecordingSetupAction.new),
           suspendProvider.overrideWithValue(false),
           portalFilterClockProvider.overrideWithValue(() => now),
-          viewSizeProvider.overrideWithBuild(
-            (_, _) => const Size(450, 900),
-          ),
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
           portalAvailabilityProvider.overrideWith(
             (ref) => (
               engine: (
@@ -125,12 +123,15 @@ void main() {
       container.read(groupsProvider.notifier).value = indexGroupMembers([
         _group('Panel Filter', ['Node A'], now: 'Node A'),
       ]);
-      container.read(appSettingProvider.notifier).update(
-        (s) => s.copyWith(
-          portalPingRulesEnabled: false,
-          portalPingXrayEnabled: false,
-        ),
-      );
+      container
+          .read(appSettingProvider.notifier)
+          .update(
+            (s) => s.copyWith(
+              portalPingRulesEnabled: false,
+              portalPingXrayEnabled: false,
+              tutorialSeen: true,
+            ),
+          );
       container.read(runTimeProvider.notifier).value = 1;
       container
           .read(patchClashConfigProvider.notifier)
@@ -166,11 +167,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      final card = find.ancestor(
-        of: find.text('Direct'),
-        matching: find.byType(Container),
-      ).first;
-      expect(find.descendant(of: card, matching: find.text('Direct')), findsOneWidget);
+      final card = find
+          .ancestor(of: find.text('Direct'), matching: find.byType(Container))
+          .first;
+      expect(
+        find.descendant(of: card, matching: find.text('Direct')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: card, matching: find.text('6.0 KB/s')),
         findsOneWidget,

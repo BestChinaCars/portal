@@ -111,7 +111,30 @@ void main() {
               .read(themeSettingProvider.notifier)
               .update((props) => props.copyWith(style: ThemeStyle.space));
           await tester.pumpAndSettle();
-          expect(rows(), classic);
+          final space = rows();
+          if (screen is ThemeView) {
+            // Space inserts its approved parallax switch beneath the style
+            // choices; later labels shift down, and the last row can scroll
+            // outside this fixed-height capture.
+            expect(space.take(4).toList(), classic.take(4).toList());
+            expect(space[4].$1, 'Space · interactive parallax');
+            expect(space[5].$1, 'Android tilt or mouse movement');
+            expect(space.last, classic.last); // fixed app bar title
+            final remaining = space.skip(6).take(space.length - 7).toList();
+            expect(
+              remaining.map((row) => row.$1),
+              classic.skip(4).take(remaining.length).map((row) => row.$1),
+            );
+            for (var index = 0; index < remaining.length; index++) {
+              expect(remaining[index].$2.dx, classic[index + 4].$2.dx);
+              expect(
+                remaining[index].$2.dy - classic[index + 4].$2.dy,
+                closeTo(78, .1),
+              );
+            }
+          } else {
+            expect(space, classic);
+          }
           final item = find.text(label).first;
           final theme = Theme.of(tester.element(item));
           final scheme = theme.colorScheme;

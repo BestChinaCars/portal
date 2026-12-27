@@ -89,6 +89,17 @@ Group _group(String name) => Group(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // SpaceTilt is a native event stream; the screenshot host has no platform
+  // implementation, so acknowledge subscriptions without inventing motion.
+  const tiltChannel = MethodChannel('io.portal.xfc/space_tilt');
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(tiltChannel, (call) async => null);
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(tiltChannel, null);
+  });
   setUpAll(() async {
     // Use real glyphs in the review images. Ahem renders text as blocks.
     final font = Platform.environment['PORTAL_PROOF_FONT'];
@@ -306,6 +317,7 @@ void main() {
             portalPingRulesEnabled: false,
             portalPingXrayEnabled: false,
             portalSimpleIntroSeen: true,
+            tutorialSeen: true,
           ),
         );
     if (mode == Mode.global) {
@@ -561,8 +573,8 @@ void main() {
         expect(
           classic,
           containsAllInOrder([
-            'Aurora',
             '00:12:34',
+            startsWith('Aurora'),
             '12GB / 100GB',
             'Simple\nmode',
             'Portal\nnetwork',
@@ -578,7 +590,11 @@ void main() {
             'VLESS',
           ]),
         );
-        expect(await snapshot(ThemeStyle.space), classic);
+        final space = await snapshot(ThemeStyle.space);
+        // Space may add live scenery readouts, but the shared controls retain
+        // their Classic order, labels and geometry.
+        expect(space, containsAllInOrder(classic));
+        expect(space, contains('1 · 1 KB/s'));
       },
     );
   }

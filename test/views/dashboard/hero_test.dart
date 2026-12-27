@@ -17,6 +17,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/focus.dart';
+import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
@@ -315,7 +316,7 @@ void main() {
   );
 
   testWidgets(
-    'Space shows the subscription header, Classic actions, flag and selected П',
+    'Space omits the profile title but keeps header actions, flag and selected П',
     (tester) async {
       setUp_(
         profiles: [
@@ -334,25 +335,15 @@ void main() {
           .update((s) => s.copyWith(mode: Mode.rule));
       await pump(tester, child: spaceDashboard, size: const Size(432, 910.5));
       await tester.pump(const Duration(milliseconds: 600));
-      final header = find.text('Trial').first;
-      final title = tester.getRect(header);
-      // The app around Space uses a light theme in this fixture.
-      expect(
-        tester.widget<Text>(header).style!.color,
-        Theme.of(tester.element(header)).colorScheme.onSurface,
-      );
-      expect(
-        tester.getCenter(find.byGlyph(AppGlyphs.appsList)).dx,
-        lessThan(title.left),
-      );
-      expect(
-        tester.getCenter(_connectionsButton()).dx,
-        greaterThan(title.right),
-      );
+      expect(find.text('Trial'), findsNothing);
+      final apps = tester.getRect(find.byGlyph(AppGlyphs.appsList));
+      final connections = tester.getRect(_connectionsButton());
+      expect(apps.center.dx, lessThan(connections.center.dx));
       final portal = tester.getRect(find.byType(PortalGatewayCore));
       expect(portal.center.dx, closeTo(216, 1));
       expect(portal.size, const Size.square(168));
-      expect(portal.top, greaterThan(title.bottom));
+      expect(portal.top, greaterThan(apps.bottom));
+      expect(portal.top, greaterThan(connections.bottom));
       final plan = tester.getRect(find.byType(PortalPlanCard));
       expect(plan.top, greaterThan(portal.bottom));
       final selector = tester.getRect(
@@ -1183,9 +1174,10 @@ void main() {
     container.read(portalFilterFocusProvider.notifier).select('Auto');
     await tester.pump();
     expect(container.read(portalFilterFocusProvider), 'Auto');
-    // Blank space far from the strip: just right of the header title.
-    final title = tester.getRect(find.text('portal-connect'));
-    await tester.tapAt(Offset(title.right + 10, title.center.dy));
+    // Blank header space between the remaining actions; no profile title is shown.
+    final apps = tester.getRect(find.byGlyph(AppGlyphs.appsList));
+    final connections = tester.getRect(_connectionsButton());
+    await tester.tapAt(Offset((apps.right + connections.left) / 2, apps.center.dy));
     await tester.pump();
     // Visual focus cleared; the group selection never moved.
     expect(container.read(portalFilterFocusProvider), isNull);
@@ -1943,9 +1935,16 @@ void main() {
     );
     await pump(tester);
 
-    // The service name sits in the header and the plan card; the app's own name
-    // yields to it. The support door is on the plan card, the "Update" door is gone.
-    expect(find.text('Proxeyed', findRichText: true), findsWidgets);
+    // The title line is gone; the plan retains the service name and support
+    // door, while the old Update door stays absent.
+    expect(find.text('Proxeyed', findRichText: true), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(PortalPlanCard),
+        matching: find.textContaining('Proxeyed'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text(appName), findsNothing);
     expect(find.byTooltip('Support'), findsOneWidget);
     expect(find.byTooltip('Update'), findsNothing);
@@ -1955,17 +1954,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the app name stands in and the support button stays away', (
+  testWidgets('a bare subscription keeps the plan and omits the header title', (
     tester,
   ) async {
     setUp_(profiles: [_profile()]);
     await pump(tester);
 
-    // A bare subscription has no service name, so the header falls back to the
-    // portal's own label, and without a support-url there is no support door.
+    // Without a service name the plan shows its profile label; the header
+    // remains title-free and no support door is offered without a URL.
     expect(find.text(appName), findsNothing);
     expect(find.byTooltip('Support'), findsNothing);
-    expect(find.text('portal-connect', findRichText: true), findsOneWidget);
+    expect(find.text('portal-connect', findRichText: true), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(PortalPlanCard),
+        matching: find.textContaining('P1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Open portal'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
@@ -2047,7 +2053,7 @@ void main() {
       expect(tester.widget<PortalGatewayCore>(gateway).spaceHeight, 168);
       expect(
         Theme.of(tester.element(gateway)).colorScheme.surface,
-        const Color(0xff160337),
+        PortalPalette.dashboard.surface,
       );
 
       select(ThemeStyle.enhanced);

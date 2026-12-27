@@ -25,6 +25,9 @@ const _allowed = {
   'lib/plugins/app.dart#floatingKeyboard',
   // PortalRuntime is a process-wide singleton; its status remains live until exit.
   'lib/plugins/portal_runtime.dart#status',
+  // PortalOverlayPause is a process-wide singleton; all overlays and visual
+  // scopes share this notifier until process exit, never a widget lifecycle.
+  'lib/views/dashboard/portal_visual_focus.dart#_paused',
 };
 
 final _declaration = RegExp(
