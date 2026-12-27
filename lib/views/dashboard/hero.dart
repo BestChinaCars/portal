@@ -513,9 +513,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         gateway(gateWidth),
-        const SizedBox(height: 12),
+        const SizedBox(height: _gap),
         PortalPlanCard(key: portalPlanCardKey),
-        SizedBox(height: withMode || system.isTV ? _gap : 4),
+        SizedBox(height: withMode || system.isTV ? _gap : _gap / 2),
         if (withMode)
           if (system.isTV)
             Focus(
@@ -699,15 +699,46 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                   ? subscriptionGroups.isNotEmpty
                   : ref.watch(groupsProvider).isNotEmpty ||
                       (ref.watch(profilePortalGroupsProvider).value?.isNotEmpty ?? false));
-          Widget toolbar(Widget child) => PinnedHeaderSliver(
-            child: ColoredBox(
-              color: widget.space ? PortalPalette.page : Theme.of(context).scaffoldBackgroundColor,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _heroSide, vertical: 6),
-                child: child,
-              ),
-            ),
-          );
+          Widget toolbar(Widget child, {bool strip = false}) {
+            final bar = Padding(
+              padding: EdgeInsets.symmetric(horizontal: strip ? 0 : _heroSide, vertical: _gap / 2),
+              child: child,
+            );
+            return SliverLayoutBuilder(builder: (context, geometry) {
+              // While scrolling in flow the actual wall is already behind us.
+              // At the pin point occlude servers with the same slice of wall.
+              final pinned = geometry.scrollOffset > 0;
+              return PinnedHeaderSliver(
+                child: Stack(children: [
+                  if (pinned)
+                    Positioned.fill(
+                      child: widget.space
+                          ? ClipRect(
+                              child: OverflowBox(
+                                alignment: Alignment.topCenter,
+                                minHeight: constraints.maxHeight,
+                                maxHeight: constraints.maxHeight,
+                                child: Transform.translate(
+                                  offset: Offset(0, -inset),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: _spaceWallGradient(
+                                        Color(PortalPalette.wall.haze),
+                                        Color(PortalPalette.wall.sky),
+                                      ),
+                                    ),
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+                    ),
+                  SizedBox(width: double.infinity, child: bar),
+                ]),
+              );
+            });
+          }
 
           return Padding(
             padding: EdgeInsets.only(top: inset),
@@ -741,7 +772,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                 else
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(_heroSide, 6, _heroSide, 6),
+                      padding: const EdgeInsets.fromLTRB(_heroSide, _gap / 2, _heroSide, _gap / 2),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -774,12 +805,12 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                       ),
                     ),
                   ),
-                if (pinFilters) toolbar(const PortalFilterStrip()),
+                if (pinFilters) toolbar(const PortalFilterStrip(), strip: true),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       _heroSide,
-                      4,
+                      _gap / 2,
                       _heroSide,
                       // Keep the final server reachable above the floating control.
                       _gap + padding.bottom + _scrollToggleHeight,
@@ -985,6 +1016,7 @@ class _MiniPortal extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final accent = switch (phase) {
+      PortalPowerPhase.off => const Color(0xFFFF7889),
       PortalPowerPhase.failed => colors.error,
       PortalPowerPhase.connected => colors.primary,
       PortalPowerPhase.starting || PortalPowerPhase.stopping => colors.tertiary,
@@ -998,7 +1030,9 @@ class _MiniPortal extends StatelessWidget {
         key: const ValueKey('portal-power-disc'),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colors.surfaceContainerHigh,
+          color: phase == PortalPowerPhase.off
+              ? const Color(0xFF171329)
+              : colors.surfaceContainerHigh,
           border: Border.all(color: accent.withValues(alpha: .65), width: 1.5),
           boxShadow: [
             const BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3)),
@@ -1009,7 +1043,7 @@ class _MiniPortal extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            if (LiquidGlassScope.of(context))
+            if (LiquidGlassScope.of(context) && phase != PortalPowerPhase.off)
               Positioned.fill(
                 child: LiquidGlass(style: LiquidGlassStyle.regular(colors)),
               ),
