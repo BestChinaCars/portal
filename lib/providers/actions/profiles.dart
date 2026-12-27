@@ -848,93 +848,24 @@ class ProfilesAction extends _$ProfilesAction {
         title: currentAppLocalizations.addProfile,
       );
       if (profile != null) {
-        final choice = link.isShareLink ? null : await _importChoices(profile);
-        var selectedProfile = profile;
-        var networkChosen = choice?.network ?? false;
-        if (networkChosen &&
-            !mihomoHealth(await (await profile.file).readAsString()).usable) {
-          final converted = await globalState.loadingRun(
-            tag: LoadingTag.profiles,
-            () => _convertXrayToNetwork(selectedProfile),
-            title: currentAppLocalizations.import,
+        // Per-client User-Agents can return independent Mihomo and Simple
+        // documents for the same subscription. Each usable format fills its
+        // own free slot; service groups stay at the panel's full defaults.
+        putProfile(profile);
+        _selectDefaultSimpleVariant(profile);
+        if (!link.isShareLink) {
+          await _selectDefaultNetworkProfile(
+            profile,
+            libraryWasEmpty: libraryWasEmpty,
           );
-          if (converted == null) {
-            networkChosen = false;
-          } else {
-            selectedProfile = converted;
-          }
         }
-        putProfile(selectedProfile);
-        if (choice == null) {
-          _selectDefaultSimpleVariant(selectedProfile);
-          if (!link.isShareLink) {
-            await _selectDefaultNetworkProfile(
-              selectedProfile,
-              libraryWasEmpty: libraryWasEmpty,
-            );
-          }
-        } else {
-          if (networkChosen) {
-            ref
-                .read(portalProfileSlotsProvider.notifier)
-                .selectNetwork(selectedProfile.id);
-          }
-          if (choice.simple) {
-            final variant = selectedProfile.bestSimpleVariant();
-            if (variant != null) {
-              ref
-                  .read(portalProfileSlotsProvider.notifier)
-                  .selectSimple(
-                    selectedProfile.id,
-                    variant.format,
-                    variantId: variant.id,
-                  );
-            }
-          }
-        }
-        noticeDeviceHeaders(selectedProfile, manual: true);
-        return selectedProfile;
+        noticeDeviceHeaders(profile, manual: true);
+        return profile;
       }
       return null;
     } finally {
       if (key != null) _importsInFlight.remove(key);
     }
-  }
-
-  /// Explicitly requested, node-only Xray → Mihomo conversion. The original
-  /// Xray sibling and its reserve policy remain byte-for-byte unchanged.
-  Future<Profile> _convertXrayToNetwork(Profile profile) async {
-    final source = await (await profile.file).readAsString();
-    if (!isClientConfig(source)) {
-      throw const FormatException('Not an Xray client document');
-    }
-    final decoded = await _core.decodeShareLinks([source]);
-    final proxies = [for (final item in decoded) ...item];
-    if (proxies.isEmpty) {
-      throw const FormatException(
-        'No Mihomo-compatible nodes in Xray document',
-      );
-    }
-    final yaml = await encodeYamlTask(shareLinksMihomoDocument(proxies));
-    if (!mihomoHealth(yaml).usable) {
-      throw const FormatException('Xray nodes cannot be converted to Network');
-    }
-    final original = await profile.readXrayFormat();
-    final saved = await profile
-        .copyWith(convertXrayToNetwork: true)
-        .saveFile(
-          Uint8List.fromList(utf8.encode(yaml)),
-          validate: (path, _) => _core.validateConfig(path),
-          xrayBody: original == null
-              ? null
-              : Uint8List.fromList(utf8.encode(original)),
-          variants: [
-            for (final variant in profile.subscriptionVariants) (variant, null),
-          ],
-          requireNodes: true,
-        );
-    portalFeeds.note(PortalFeed.engine, ok: true);
-    return saved;
   }
 
   Future<bool> _isPlainXrayLinkList(Profile profile, String source) async {
@@ -946,39 +877,6 @@ class ProfilesAction extends _$ProfilesAction {
     } catch (_) {
       return false;
     }
-  }
-
-  /// The same choice is reached by the add form and the deep-link path.
-  /// Only actually saved, usable formats can claim a slot; undecidable formats
-  /// are left unassigned rather than advertising a tunnel that cannot start.
-  Future<SubscriptionImportChoice?> _importChoices(Profile profile) async {
-    final context = globalState.navigatorKey.currentContext;
-    if (context == null || !context.mounted) return null;
-    String? source;
-    try {
-      source = await (await profile.file).readAsString();
-    } catch (_) {
-      return null;
-    }
-    final network = mihomoHealth(source).usable;
-    final simple = profile.bestSimpleVariant() != null;
-    final convertedLinkList =
-        network && simple && await _isPlainXrayLinkList(profile, source);
-    if (!shouldAskSubscriptionImportChoice(
-      networkAvailable: network && !convertedLinkList,
-      simpleAvailable: simple,
-      ownerProvider: isOwnerSubscription(profile.headers),
-    )) {
-      return null;
-    }
-    // Both runnable formats exist: offer both slots without changing the
-    // panel's routing policy or requesting service-rule approval.
-    if (!context.mounted) return null;
-    return showSubscriptionImportDialog(
-      context,
-      networkAvailable: network,
-      simpleAvailable: simple,
-    );
   }
 
   /// A refusal the panel put in its headers: told on a manual download,
