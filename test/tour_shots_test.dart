@@ -19,6 +19,11 @@
 // The scale is forced through MediaQuery, the same channel the system uses when
 // the owner raises the font size.
 
+import 'dart:io';
+
+import 'helpers/app_paths.dart';
+import 'helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
@@ -59,7 +64,10 @@ class _ShotPage extends StatelessWidget {
                 'portal-connect',
                 key: tutorialKeys[TutorialTarget.modeLabel],
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -152,16 +160,8 @@ ProviderContainer _newContainer() => ProviderContainer(
   overrides: [
     portalAvailabilityProvider.overrideWith(
       (ref) => (
-        engine: (
-          available: true,
-          strikes: const FeedStrikes(),
-          reason: '',
-        ),
-        xray: (
-          available: true,
-          strikes: const FeedStrikes(),
-          reason: '',
-        ),
+        engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+        xray: (available: true, strikes: const FeedStrikes(), reason: ''),
       ),
     ),
   ],
@@ -211,7 +211,11 @@ Future<void> _pumpStep(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late Directory scratch;
   setUpAll(() async {
+    // The stage-7 spotlight reads app paths; widget hosts have no path_provider.
+    scratch = scratchTempDir('portal-tour-shots-');
+    await useAppPaths(scratch);
     // The test host's default font is Ahem, which draws every Cyrillic glyph
     // as an identical block — goldens would be unreadable. Load the app's own
     // bundled font (assets/fonts/JetBrainsMono-Regular.ttf, a Cyrillic-capable
@@ -220,16 +224,23 @@ void main() {
       ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf'));
     await loader.load();
   });
+  tearDownAll(() async => trashDir(scratch));
 
   // The tour as this desktop host walks it: every step that is not Android-only.
   // Read from the owner-approved `tutorialSteps` manifest, not a hardcoded count.
   final steps = tutorialSteps.where((step) => !step.androidOnly).toList();
 
   test('tour manifest: 8 desktop steps, in owner-approved order', () {
-    expect(
-      steps.map((s) => s.number).toList(),
-      const [1, 3, 4, 2, 5, 6, 7, 10],
-    );
+    expect(steps.map((s) => s.number).toList(), const [
+      1,
+      3,
+      4,
+      2,
+      5,
+      6,
+      7,
+      10,
+    ]);
   });
 
   for (final scale in [1.0, 2.0, 3.0]) {
@@ -265,19 +276,22 @@ void main() {
         expect(
           find.text(step.title(l10n)),
           findsOneWidget,
-          reason: 'page $page: the card must show the title of step ${step.number}',
+          reason:
+              'page $page: the card must show the title of step ${step.number}',
         );
         expect(
           find.text('$page из ${steps.length}'),
           findsOneWidget,
-          reason: 'page $page: the step counter must read $page of ${steps.length}',
+          reason:
+              'page $page: the step counter must read $page of ${steps.length}',
         );
         for (final other in steps) {
           if (identical(other, step)) continue;
           expect(
             find.text(other.title(l10n)),
             findsNothing,
-            reason: 'page $page: the card must not show the title of step ${other.number}',
+            reason:
+                'page $page: the card must not show the title of step ${other.number}',
           );
         }
 
