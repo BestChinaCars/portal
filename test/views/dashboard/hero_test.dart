@@ -1819,6 +1819,92 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('pinned network strip ends directly above the first server row', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard);
+    await tester.pump(const Duration(milliseconds: 600));
+    final selector = find.byType(PortalModeSwitch);
+    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getTopLeft(selector).dy, lessThan(20));
+    final stripBottom = tester.getBottomLeft(
+      find.byKey(tutorialKeys[TutorialTarget.chipStrip]!),
+    ).dy;
+    final rowTop = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy;
+    expect(rowTop - stripBottom, inInclusiveRange(0, 12));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('pinned simple selector ends directly above the first server row', (tester) async {
+    setUp_(profiles: [_profile()], xrayServers: [
+      for (var i = 0; i < 45; i++)
+        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+    ]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    container.read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(portalSimpleIntroSeen: true));
+    await pump(tester, child: spaceDashboard);
+    await tester.pump(const Duration(milliseconds: 600));
+    final selector = find.byType(PortalModeSwitch);
+    heroScroll.jumpTo(tester.getTopLeft(selector).dy - 6);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getTopLeft(selector).dy, lessThan(20));
+    expect(find.byType(PortalFilterStrip), findsNothing);
+    final gap = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy -
+        tester.getBottomLeft(selector).dy;
+    expect(gap, inInclusiveRange(0, 12));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('wide network strip sits tight above the first server row', (tester) async {
+    setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
+    await tester.pump(const Duration(milliseconds: 600));
+    final gap = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy -
+        tester.getBottomLeft(find.byKey(tutorialKeys[TutorialTarget.chipStrip]!)).dy;
+    expect(gap, inInclusiveRange(0, 12));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('wide simple selector sits tight above the first server row', (tester) async {
+    setUp_(profiles: [_profile()], size: const Size(1280, 800), xrayServers: [
+      for (var i = 0; i < 45; i++)
+        XrayServerConfig(name: 'Node $i', protocol: 'socks', port: 1080 + i, config: const {}),
+    ]);
+    container.read(portalProfileSlotsProvider.notifier)
+        .selectSimple(1, SimplePortalFormat.xray);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.global));
+    container.read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(portalSimpleIntroSeen: true));
+    await pump(tester, child: spaceDashboard, size: const Size(1280, 800));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(PortalFilterStrip), findsNothing);
+    final gap = tester.getTopLeft(find.widgetWithText(ListTile, 'Node 0')).dy -
+        tester.getBottomLeft(find.byType(PortalModeSwitch)).dy;
+    expect(gap, inInclusiveRange(0, 12));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
   testWidgets('scrolled mode switch replaces pinned filter strip without duplicate keys', (tester) async {
     setUp_(profiles: [_profile()], running: true, groups: [
       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
