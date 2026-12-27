@@ -44,6 +44,10 @@ final class TutorialBus {
 final tutorialScreenOpened = ValueNotifier<int>(0);
 final tutorialScreenClosed = ValueNotifier<int>(0);
 
+/// The Portals lesson permits list gestures and Back, not unrelated toolbar
+/// actions that can change the mode or cover the lesson with another route.
+final tutorialPortalsLessonActive = ValueNotifier<bool>(false);
+
 /// How the tour leaves the screen the current page opened.
 ///
 /// The tour cannot close it itself: on a desktop every page of the shell owns a Navigator, so

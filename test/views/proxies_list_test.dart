@@ -469,7 +469,7 @@ void proxyDescriptionTests() {
 }
 
 void proxiesBarTests() {
-  testWidgets('the bar switches the mode and tests every node once', (
+  testWidgets('the bar tests every node without changing portal mode', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(500, 1000);
@@ -528,13 +528,7 @@ void proxiesBarTests() {
         .update((state) => state.copyWith(type: ProxiesType.list));
     await tester.pump();
 
-    expect(find.byTooltip('Outbound mode: Rule'), findsOneWidget);
-    await tester.tap(find.byTooltip('Outbound mode: Rule'));
-    await tester.pump();
-    expect(container.read(patchClashConfigProvider).mode, Mode.global);
-    expect(find.byTooltip('Outbound mode: Simple portal'), findsOneWidget);
-    await tester.tap(find.byTooltip('Outbound mode: Simple portal'));
-    await tester.pump();
+    expect(find.byTooltip('Outbound mode: Rule'), findsNothing);
     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
 
     await tester.tap(find.byTooltip('Test every delay'));

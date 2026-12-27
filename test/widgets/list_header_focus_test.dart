@@ -114,6 +114,23 @@ void main() {
     return buttons.indexWhere((candidate) => identical(candidate, button));
   }
 
+  testWidgets('portals list does not offer a second outbound mode switch', (
+    tester,
+  ) async {
+    await pumpListLayout(tester);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip &&
+            (widget.message?.startsWith('Outbound mode:') ?? false),
+      ),
+      findsNothing,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('arrow right from the ListHeader card enters the actions', (
     tester,
   ) async {
