@@ -74,7 +74,7 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
     this.readHealth = readSubscriptionHealth,
     this.readVariantBody = readProfileVariantBody,
     this.ticketMode = false,
-    this.editing = false,
+    this.restoreMode = false,
   });
   final Profile profile;
   final SubscriptionHealthReader readHealth;
@@ -82,7 +82,7 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
 
   /// Allow the release selector and its actions to wrap beside the QR.
   final bool ticketMode;
-  final bool editing;
+  final bool restoreMode;
 
   @override
   ConsumerState<SubscriptionFormatsLights> createState() =>
@@ -344,6 +344,7 @@ class _SubscriptionFormatsLightsState
           ? uaText.split(RegExp(r'\s+')).first
           : uaText;
       final label = client.isEmpty ? variant.format.name : client;
+      if (widget.restoreMode) return label;
       return '$label, ${context.appLocalizations.subscriptionTicketNodes(variant.serverCount)}';
     }
     final count = context.appLocalizations.subscriptionFormatCount(
@@ -386,19 +387,20 @@ class _SubscriptionFormatsLightsState
         ? (variantLabel ??
               '$coreLabel, ${context.appLocalizations.subscriptionTicketNodes(health.serverCount)}')
         : coreLabel;
-    if (widget.ticketMode && widget.editing) {
-      return _BackupRow(
-        key: ValueKey((
-          widget.profile.id,
-          widget.profile.lastUpdateDate,
-          restoreKey,
-          busy,
+    if (widget.ticketMode && widget.restoreMode) {
+      final backup = ref.watch(
+        _ticketBackupProvider((
+          id: widget.profile.id,
+          updated: widget.profile.lastUpdateDate,
+          config: restoreKey,
+          member: restoreMember,
         )),
+      );
+      return _BackupRow(
         mode: modeLabel,
+        client: variantLabel ?? coreLabel,
         suffix: keySuffix,
-        config: restoreKey,
-        member: restoreMember,
-        id: widget.profile.id,
+        backup: backup,
         restore: busy
             ? null
             : (target) => unawaited(
@@ -604,7 +606,8 @@ class _SubscriptionFormatsLightsState
               variant.format == SimplePortalFormat.amneziawg,
         ) &&
         _present(_wireGuard, FormatKind.wireguard);
-    if (!hasMihomo &&
+    if (!widget.restoreMode &&
+        !hasMihomo &&
         !hasLegacyXray &&
         simpleVariants.isEmpty &&
         !hasLegacyWireGuard) {
@@ -624,131 +627,152 @@ class _SubscriptionFormatsLightsState
       }
     }
 
+    final rows = [
+      if (hasMihomo)
+        _formatOption(
+          keySuffix: FormatKind.mihomo.name,
+          restoreKey: 'network:mihomo',
+          restoreMember: 'main',
+          kind: FormatKind.mihomo,
+          modeLabel: l10n.formatModeNetwork,
+          coreLabel: 'Mihomo',
+          health: _mihomo,
+          selected: slots.networkProfileId == widget.profile.id,
+          onToggle: (checked) {
+            final notifier = ref.read(portalProfileSlotsProvider.notifier);
+            if (checked) {
+              notifier.selectNetwork(widget.profile.id);
+            } else {
+              notifier.clearNetwork(widget.profile.id);
+            }
+          },
+        ),
+      if (hasLegacyXray)
+        _formatOption(
+          keySuffix: FormatKind.xray.name,
+          restoreKey: 'simple:xray:legacy',
+          restoreMember: 'xray',
+          kind: FormatKind.xray,
+          modeLabel: l10n.formatModeSimple,
+          coreLabel: 'Xray',
+          health: _xray,
+          selected:
+              slots.simpleProfileId == widget.profile.id &&
+              slots.simpleProfileFormat == SimplePortalFormat.xray &&
+              slots.simpleProfileVariantId == null,
+          onToggle: (checked) =>
+              toggleSimple(format: SimplePortalFormat.xray, checked: checked),
+        ),
+      for (final variant in simpleVariants)
+        _formatOption(
+          keySuffix: variant.id,
+          restoreKey: 'simple:${variant.format.name}:${variant.id}',
+          restoreMember: variant.id == ProfileExtension.primaryXrayVariantId
+              ? 'xray'
+              : 'simple.${variant.id}.txt',
+          kind: variant.format == SimplePortalFormat.xray
+              ? FormatKind.xray
+              : FormatKind.wireguard,
+          modeLabel: l10n.formatModeSimple,
+          coreLabel: switch (variant.format) {
+            SimplePortalFormat.xray => 'Xray',
+            SimplePortalFormat.wireguard => 'WireGuard',
+            SimplePortalFormat.amneziawg => 'AmneziaWG',
+          },
+          health:
+              _variantHealths[variant.id] ??
+              const FormatHealth(0, FormatProblem.missing),
+          variantLabel: _variantClientLabel(variant),
+          selected:
+              slots.simpleProfileId == widget.profile.id &&
+              slots.simpleProfileFormat == variant.format &&
+              slots.simpleProfileVariantId == variant.id,
+          onToggle: (checked) => toggleSimple(
+            format: variant.format,
+            variantId: variant.id,
+            checked: checked,
+          ),
+        ),
+      if (hasLegacyWireGuard)
+        _formatOption(
+          keySuffix: FormatKind.wireguard.name,
+          restoreKey: 'simple:${_amnezia ? 'amneziawg' : 'wireguard'}:legacy',
+          restoreMember: 'main',
+          kind: FormatKind.wireguard,
+          modeLabel: l10n.formatModeSimple,
+          coreLabel: _amnezia ? 'AmneziaWG' : 'WireGuard',
+          health: _wireGuard,
+          selected:
+              slots.simpleProfileId == widget.profile.id &&
+              (slots.simpleProfileFormat == SimplePortalFormat.wireguard ||
+                  slots.simpleProfileFormat == SimplePortalFormat.amneziawg),
+          onToggle: (checked) => toggleSimple(
+            format: _amnezia
+                ? SimplePortalFormat.amneziawg
+                : SimplePortalFormat.wireguard,
+            checked: checked,
+          ),
+        ),
+    ];
+    // Use the very same targets as the arrows. Do not claim that a backup is
+    // missing while a row is still reading its history or another can restore.
+    if (widget.ticketMode &&
+        widget.restoreMode &&
+        _loaded &&
+        rows.every((row) => row is _BackupRow && row.missing)) {
+      rows.add(
+        Text(
+          l10n.ticketBackupHint,
+          style: AppTextStyle.footnote
+              .of(context)
+              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (hasMihomo)
-          _formatOption(
-            keySuffix: FormatKind.mihomo.name,
-            restoreKey: 'network:mihomo',
-            restoreMember: 'main',
-            kind: FormatKind.mihomo,
-            modeLabel: l10n.formatModeNetwork,
-            coreLabel: 'Mihomo',
-            health: _mihomo,
-            selected: slots.networkProfileId == widget.profile.id,
-            onToggle: (checked) {
-              final notifier = ref.read(portalProfileSlotsProvider.notifier);
-              if (checked) {
-                notifier.selectNetwork(widget.profile.id);
-              } else {
-                notifier.clearNetwork(widget.profile.id);
-              }
-            },
-          ),
-        if (hasLegacyXray)
-          _formatOption(
-            keySuffix: FormatKind.xray.name,
-            restoreKey: 'simple:xray:legacy',
-            restoreMember: 'xray',
-            kind: FormatKind.xray,
-            modeLabel: l10n.formatModeSimple,
-            coreLabel: 'Xray',
-            health: _xray,
-            selected:
-                slots.simpleProfileId == widget.profile.id &&
-                slots.simpleProfileFormat == SimplePortalFormat.xray &&
-                slots.simpleProfileVariantId == null,
-            onToggle: (checked) =>
-                toggleSimple(format: SimplePortalFormat.xray, checked: checked),
-          ),
-        for (final variant in simpleVariants)
-          _formatOption(
-            keySuffix: variant.id,
-            restoreKey: 'simple:${variant.format.name}:${variant.id}',
-            restoreMember: variant.id == ProfileExtension.primaryXrayVariantId
-                ? 'xray'
-                : 'simple.${variant.id}.txt',
-            kind: variant.format == SimplePortalFormat.xray
-                ? FormatKind.xray
-                : FormatKind.wireguard,
-            modeLabel: l10n.formatModeSimple,
-            coreLabel: switch (variant.format) {
-              SimplePortalFormat.xray => 'Xray',
-              SimplePortalFormat.wireguard => 'WireGuard',
-              SimplePortalFormat.amneziawg => 'AmneziaWG',
-            },
-            health:
-                _variantHealths[variant.id] ??
-                const FormatHealth(0, FormatProblem.missing),
-            variantLabel: _variantClientLabel(variant),
-            selected:
-                slots.simpleProfileId == widget.profile.id &&
-                slots.simpleProfileFormat == variant.format &&
-                slots.simpleProfileVariantId == variant.id,
-            onToggle: (checked) => toggleSimple(
-              format: variant.format,
-              variantId: variant.id,
-              checked: checked,
-            ),
-          ),
-        if (hasLegacyWireGuard)
-          _formatOption(
-            keySuffix: FormatKind.wireguard.name,
-            restoreKey: 'simple:${_amnezia ? 'amneziawg' : 'wireguard'}:legacy',
-            restoreMember: 'main',
-            kind: FormatKind.wireguard,
-            modeLabel: l10n.formatModeSimple,
-            coreLabel: _amnezia ? 'AmneziaWG' : 'WireGuard',
-            health: _wireGuard,
-            selected:
-                slots.simpleProfileId == widget.profile.id &&
-                (slots.simpleProfileFormat == SimplePortalFormat.wireguard ||
-                    slots.simpleProfileFormat == SimplePortalFormat.amneziawg),
-            onToggle: (checked) => toggleSimple(
-              format: _amnezia
-                  ? SimplePortalFormat.amneziawg
-                  : SimplePortalFormat.wireguard,
-              checked: checked,
-            ),
-          ),
-      ],
+      children: rows,
     );
   }
 }
 
-class _BackupRow extends StatefulWidget {
+typedef _TicketBackup = ({ConfigRestoreTarget target, DateTime? written});
+
+// Read once per visible restore row, including after a file-only rollback.
+final _ticketBackupProvider = FutureProvider.autoDispose
+    .family<
+      _TicketBackup?,
+      ({int id, DateTime? updated, String config, String member})
+    >((ref, row) async {
+      ref.watch(
+        profileDocumentChangesProvider.select((changes) => changes[row.id]),
+      );
+      final path = await appPath.getProfilePath(row.id.toString());
+      DateTime? written;
+      final target = await readConfigRestoreTarget(
+        path,
+        row.config,
+        row.member,
+        onSnapshotWritten: (date) => written = date.toLocal(),
+      );
+      return target == null ? null : (target: target, written: written);
+    }, retry: (_, _) => null);
+
+class _BackupRow extends StatelessWidget {
   const _BackupRow({
-    super.key,
     required this.mode,
+    required this.client,
     required this.suffix,
-    required this.config,
-    required this.member,
-    required this.id,
+    required this.backup,
     required this.restore,
   });
-  final String mode, suffix, config, member;
-  final int id;
+  final String mode, client, suffix;
+  final AsyncValue<_TicketBackup?> backup;
   final ValueChanged<ConfigRestoreTarget>? restore;
 
-  @override
-  State<_BackupRow> createState() => _BackupRowState();
-}
-
-class _BackupRowState extends State<_BackupRow> {
-  DateTime? written;
-  late final Future<ConfigRestoreTarget?> target = _load();
-
-  Future<ConfigRestoreTarget?> _load() async {
-    final path = await appPath.getProfilePath(widget.id.toString());
-    return readConfigRestoreTarget(
-      path,
-      widget.config,
-      widget.member,
-      onSnapshotWritten: (date) => written = date.toLocal(),
-    );
-  }
+  bool get missing =>
+      !backup.isLoading && !backup.hasError && backup.value == null;
 
   String stamp(DateTime date) {
     String two(int n) => n.toString().padLeft(2, '0');
@@ -756,59 +780,57 @@ class _BackupRowState extends State<_BackupRow> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<ConfigRestoreTarget?>(
-    future: target,
-    builder: (context, result) {
-      final strings = context.appLocalizations;
-      final value = result.data;
-      final date = written;
-      final detail = result.connectionState != ConnectionState.done
-          ? '…'
-          : value == null
-          ? strings.ticketNoBackup
-          : '${strings.ticketLastBackup}\n${date == null ? '—' : stamp(date)}';
-      return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Row(
-          children: [
-            IconButton(
-              key: Key('format-restore-${widget.suffix}'),
-              tooltip: value == null
-                  ? strings.subscriptionRestoreUnavailable
-                  : strings.restore,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              icon: GlyphIcon(
-                AppGlyphs.undo,
-                size: 19,
-                color: value == null || widget.restore == null
-                    ? Theme.of(context).disabledColor
-                    : Theme.of(context).colorScheme.primary,
-              ),
-              onPressed: value == null || widget.restore == null
-                  ? null
-                  : () => widget.restore!(value),
+  Widget build(BuildContext context) {
+    final strings = context.appLocalizations;
+    final value = backup.isLoading || backup.hasError
+        ? null
+        : backup.value?.target;
+    final date = backup.value?.written;
+    final detail = backup.isLoading
+        ? '…'
+        : backup.hasError
+        ? strings.subscriptionRestoreUnavailable
+        : value == null
+        ? strings.ticketNoBackup
+        : '${strings.ticketLastBackup}\n${date == null ? '—' : stamp(date)}';
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Row(
+        children: [
+          IconButton(
+            key: Key('format-restore-$suffix'),
+            tooltip: value == null
+                ? strings.subscriptionRestoreUnavailable
+                : strings.restore,
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            icon: GlyphIcon(
+              AppGlyphs.undo,
+              size: 19,
+              color: value == null || restore == null
+                  ? Theme.of(context).disabledColor
+                  : Theme.of(context).colorScheme.primary,
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.mode,
-                      style: AppTextStyle.caption1.of(
-                        context,
-                        emphasized: true,
-                      ),
-                    ),
-                    Text(detail, style: AppTextStyle.caption2.of(context)),
-                  ],
-                ),
+            onPressed: value == null || restore == null
+                ? null
+                : () => restore!(value),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$mode · $client',
+                    style: AppTextStyle.caption1.of(context, emphasized: true),
+                  ),
+                  Text(detail, style: AppTextStyle.caption2.of(context)),
+                ],
               ),
             ),
-          ],
-        ),
-      );
-    },
-  );
+          ),
+        ],
+      ),
+    );
+  }
 }

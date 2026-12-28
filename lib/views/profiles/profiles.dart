@@ -500,12 +500,22 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
   void onChanged(int? id) => widget.onChanged(id);
 
   bool _qrVisible = false;
-  bool _menuOpen = false;
-  void _closeMenu() => setState(() => _menuOpen = false);
+  bool _restoreMode = false;
+  bool _labelsExpanded = false;
 
-  void _toggleMenu() => setState(() {
+  void _dismissTicket() {
+    if (!_restoreMode && !_labelsExpanded && !_qrVisible) return;
+    setState(() {
+      _restoreMode = false;
+      _labelsExpanded = false;
+      _qrVisible = false;
+    });
+  }
+
+  void _toggleRestore() => setState(() {
     _qrVisible = false;
-    _menuOpen = !_menuOpen;
+    _labelsExpanded = false;
+    _restoreMode = !_restoreMode;
   });
 
   @override
@@ -514,7 +524,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     if (oldWidget.profile.id != profile.id ||
         oldWidget.profile.url != profile.url) {
       _qrVisible = false;
-      _menuOpen = false;
+      _restoreMode = false;
+      _labelsExpanded = false;
     }
   }
 
@@ -779,56 +790,103 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
+  static const _railWidth = 52.0;
+  static const _buttonSize = 48.0;
+
   Widget _ticketActions(BuildContext context, bool busy) {
     final l10n = context.appLocalizations;
+    final colors = context.colorScheme;
     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
-      final icon = GlyphIcon(
-        glyph,
-        size: 19,
-        color: name == 'delete' ? context.colorScheme.error : null,
-      );
-      void invoke() {
-        _closeMenu();
-        run();
-      }
-
-      final key = Key('profile-$name-${profile.id}');
-      return IconButton(
-        key: key,
+      final restore = name == 'restore';
+      final selected = restore && _restoreMode;
+      final icon = busy && name == 'refresh'
+          ? const CommonCircleLoading(key: ValueKey('updating'), size: 20)
+          : GlyphIcon(
+              glyph,
+              size: 19,
+              fill: selected ? 1 : 0,
+              color: name == 'delete' && !busy ? colors.error : null,
+            );
+      final button = IconButton(
+        key: Key('profile-$name-${profile.id}'),
         tooltip: label,
-        icon: icon,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        onPressed: busy ? null : invoke,
+        isSelected: restore ? selected : null,
+        visualDensity: VisualDensity.standard,
+        style: selected
+            ? IconButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+              )
+            : null,
+        // TooltipVisibility suppresses the native popup and its semantics.
+        icon: Semantics(label: label, child: icon),
+        constraints: const BoxConstraints.tightFor(
+          width: _buttonSize,
+          height: _buttonSize,
+        ),
+        onPressed: busy
+            ? null
+            : () {
+                if (!restore) _dismissTicket();
+                run();
+              },
+      );
+      return Expanded(
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: _TicketAction(button: button, expanded: _labelsExpanded),
+        ),
       );
     }
 
-    return ColoredBox(
-      color: context.colorScheme.primary.withValues(alpha: .07),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          action('edit', AppGlyphs.edit, l10n.edit, () => _handleEdit(context)),
-          action(
-            'details',
-            AppGlyphs.info,
-            l10n.profileDetails,
-            () => _showTicketDetails(context),
+    return Stack(
+      children: [
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: _railWidth,
+          child: ColoredBox(
+            key: Key('profile-rail-${profile.id}'),
+            color: colors.primary.withValues(alpha: .07),
           ),
-          action(
-            'extend',
-            AppGlyphs.puzzle,
-            l10n.extend,
-            () => _handlePushGenProfilePage(context, profile.id),
-          ),
-          action(
-            'delete',
-            AppGlyphs.delete,
-            l10n.delete,
-            () => _handleDeleteProfile(context, ref),
-          ),
-        ],
-      ),
+        ),
+        Column(
+          children: [
+            action(
+              'details',
+              AppGlyphs.info,
+              l10n.profileDetails,
+              () => _showTicketDetails(context),
+            ),
+            action(
+              'edit',
+              AppGlyphs.edit,
+              l10n.edit,
+              () => _handleEdit(context),
+            ),
+            action(
+              'delete',
+              AppGlyphs.delete,
+              l10n.delete,
+              () => _handleDeleteProfile(context, ref),
+            ),
+            action(
+              'extend',
+              AppGlyphs.puzzle,
+              l10n.extend,
+              () => _handlePushGenProfilePage(context, profile.id),
+            ),
+            action('restore', AppGlyphs.undo, l10n.restore, _toggleRestore),
+            action(
+              'refresh',
+              AppGlyphs.sync,
+              l10n.sync,
+              () => updateProfile(ref),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -843,7 +901,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
         final side = (width * .385).clamp(128.0, 184.0);
         final compact =
             width < 368 || MediaQuery.textScalerOf(context).scale(14) > 16;
-        final rail = compact ? 52.0 : 148.0;
+        final dismissible = _restoreMode || _labelsExpanded;
         final details = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -866,47 +924,21 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                       color: context.colorScheme.error,
                     ),
                   ),
-                IconButton(
-                  key: Key('profile-settings-${profile.id}'),
-                  tooltip: _menuOpen ? l10n.close : l10n.settings,
-                  onPressed: busy ? null : _toggleMenu,
-                  icon: GlyphIcon(
-                    _menuOpen ? AppGlyphs.close : AppGlyphs.settings,
-                    size: 18,
-                  ),
-                ),
               ],
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
-                    key: Key('profile-summary-${profile.id}'),
-                    style: meta,
-                  ),
-                ),
-                IconButton(
-                  key: Key('profile-refresh-${profile.id}'),
-                  tooltip: l10n.sync,
-                  onPressed: busy ? null : () => updateProfile(ref),
-                  icon: busy
-                      ? const CommonCircleLoading(
-                          key: ValueKey('updating'),
-                          size: 20,
-                        )
-                      : const GlyphIcon(AppGlyphs.sync, size: 18),
-                ),
-              ],
+            Text(
+              '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
+              key: Key('profile-summary-${profile.id}'),
+              style: meta,
             ),
             SubscriptionFormatsLights(
               profile: profile,
               readHealth: readHealth,
               readVariantBody: widget.readVariantBody,
               ticketMode: true,
-              editing: _menuOpen,
+              restoreMode: _restoreMode,
             ),
-            if (!busy && profile.lastUpdateDate != null)
+            if (!_restoreMode && !busy && profile.lastUpdateDate != null)
               Align(
                 alignment: Alignment.centerLeft,
                 child: _buildTrailing(context, isUpdating: false),
@@ -914,59 +946,65 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           ],
         );
         return TapRegion(
-          onTapOutside: _menuOpen ? (_) => _closeMenu() : null,
-          child: ClipRSuperellipse(
-            borderRadius: AppRadius.xl,
-            child: TweenAnimationBuilder<double>(
-              duration: context.motionDuration(
-                const Duration(milliseconds: 260),
-              ),
-              curve: Curves.easeInOutCubic,
-              tween: Tween(end: _menuOpen ? 1 : 0),
-              child: details,
-              builder: (context, t, child) {
-                final left = side * (1 - t);
-                return Stack(
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: math.max(side + 24, 192),
+          onTapOutside: dismissible ? (_) => _dismissTicket() : null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: dismissible ? _dismissTicket : null,
+            onLongPress: compact
+                ? () {
+                    Feedback.forLongPress(context);
+                    setState(() {
+                      _qrVisible = false;
+                      _labelsExpanded = true;
+                    });
+                  }
+                : null,
+            child: ClipRSuperellipse(
+              borderRadius: AppRadius.xl,
+              child: Stack(
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 6 * _buttonSize,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        (_restoreMode ? 0 : side) + 8,
+                        8,
+                        _railWidth + 4,
+                        8,
                       ),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          left + 8,
-                          2,
-                          rail * t + 4,
-                          6,
-                        ),
-                        child: child,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        heightFactor: 1,
+                        child: details,
                       ),
                     ),
-                    if (t < 1)
-                      Positioned(
-                        left: left - side,
-                        top: 0,
-                        bottom: 0,
-                        width: side,
-                        child: IgnorePointer(
-                          ignoring: _menuOpen,
-                          child: _qrStub(context, side, busy),
+                  ),
+                  if (!_restoreMode)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: side,
+                      child: _qrStub(context, side, busy),
+                    ),
+                  // Dim the ticket and intercept taps on the covered selectors.
+                  if (_labelsExpanded)
+                    Positioned.fill(
+                      right: _railWidth,
+                      child: ColoredBox(
+                        color: context.colorScheme.surface.withValues(
+                          alpha: .85,
                         ),
                       ),
-                    if (t > 0)
-                      Positioned(
-                        right: (t - 1) * rail,
-                        width: rail,
-                        top: 0,
-                        bottom: 0,
-                        child: IgnorePointer(
-                          ignoring: !_menuOpen,
-                          child: _ticketActions(context, busy),
-                        ),
-                      ),
-                  ],
-                );
-              },
+                    ),
+                  Positioned.fill(
+                    key: const ValueKey('actions'),
+                    child: _ticketActions(context, busy),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -1092,6 +1130,88 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Only the icon occupies the rail. The caption slides over the card without
+/// measuring the ticket again or displacing the QR and selectors.
+class _TicketAction extends StatefulWidget {
+  const _TicketAction({required this.button, required this.expanded});
+
+  final IconButton button;
+  final bool expanded;
+
+  @override
+  State<_TicketAction> createState() => _TicketActionState();
+}
+
+class _TicketActionState extends State<_TicketAction> {
+  bool _hovered = false;
+
+  Widget _caption(BuildContext context) {
+    final colors = context.colorScheme;
+    return Material(
+      shape: AppShape.md,
+      color: colors.secondaryContainer,
+      child: InkWell(
+        mouseCursor: clickableCursor,
+        canRequestFocus: false,
+        customBorder: AppShape.md,
+        onTap: widget.button.onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(
+            widget.button.tooltip!,
+            style: AppTextStyle.footnote
+                .of(context, emphasized: true)
+                .copyWith(color: colors.onSecondaryContainer),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: ExcludeSemantics(
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: context.motionDuration(
+                    const Duration(milliseconds: 180),
+                  ),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, animation) => SlideTransition(
+                    position: Tween(
+                      begin: const Offset(1, 0),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                  child: _hovered || widget.expanded
+                      ? _caption(context)
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          // The sliding label replaces the standard hover popup.
+          SizedBox(
+            width: _ProfileItemState._railWidth,
+            child: Center(
+              heightFactor: 1,
+              child: TooltipVisibility(visible: false, child: widget.button),
+            ),
+          ),
+        ],
       ),
     );
   }

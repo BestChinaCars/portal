@@ -9961,6 +9961,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Connect once with the selected configuration so the system can create a backup.`
+  String get ticketBackupHint {
+    return Intl.message(
+      'Connect once with the selected configuration so the system can create a backup.',
+      name: 'ticketBackupHint',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `{count} nodes`
   String subscriptionTicketNodes(int count) {
     return Intl.message(

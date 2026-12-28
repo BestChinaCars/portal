@@ -1938,6 +1938,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+      "시스템에서 백업을 만들 수 있도록 선택한 구성으로 한 번 연결하세요.",
+    ),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
     "tight": MessageLookupByLibrary.simpleMessage("좁게"),

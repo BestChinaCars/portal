@@ -1253,6 +1253,7 @@
   "subscriptionLastConnected": "上次连接时间",
   "ticketLastBackup": "上次备份：",
   "ticketNoBackup": "暂无可用备份",
+  "ticketBackupHint": "使用所选配置连接一次，以便系统创建备份。",
   "subscriptionTicketNodes": "{count} 个节点",
   "@subscriptionTicketNodes": {
     "placeholders": {

@@ -149,14 +149,15 @@ void main() {
     expect(find.text('Простой режим'), findsOneWidget);
     expect(find.textContaining('Xray, '), findsOneWidget);
     expect(find.textContaining('Mihomo, '), findsOneWidget);
-    await tester.tap(find.byKey(const Key('profile-settings-3')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-settings-3')), findsNothing);
     var bottom = tester.getRect(find.byType(CommonCard)).top;
     for (final (key, glyph, label) in [
-      ('edit', AppGlyphs.edit, 'Редактировать'),
       ('details', AppGlyphs.info, 'Подробнее'),
-      ('extend', AppGlyphs.puzzle, 'Расширение'),
+      ('edit', AppGlyphs.edit, 'Редактировать'),
       ('delete', AppGlyphs.delete, 'Удалить'),
+      ('extend', AppGlyphs.puzzle, 'Расширение'),
+      ('restore', AppGlyphs.undo, 'Восстановить'),
+      ('refresh', AppGlyphs.sync, 'Обновить'),
     ]) {
       final button = find.byKey(Key('profile-$key-3'));
       expect(

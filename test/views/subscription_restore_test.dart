@@ -178,7 +178,7 @@ void main() {
       });
       await tester.pump();
       expect(find.textContaining('Xray, '), findsOneWidget);
-      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+      await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
       await tester.runAsync(() async {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
@@ -196,6 +196,7 @@ void main() {
       }
       expect(tester.widget<IconButton>(ticketRestore).onPressed, isNotNull);
       expect(find.textContaining('Last backup:'), findsOneWidget);
+      expect(find.textContaining('Connect once'), findsNothing);
       await tester.tap(ticketRestore);
       await tester.pumpAndSettle();
       expect(
