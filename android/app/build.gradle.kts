@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Base64
 import java.io.File
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -127,6 +128,8 @@ android {
             // symbol table is what turns a core panic into a stack that names a function
             // instead of an address.
             keepDebugSymbols += "**/libxray.so"
+            // A PIE executable, already stripped by Go, not a JNI shared library.
+            keepDebugSymbols += "**/libportal_agent.so"
         }
     }
 
@@ -199,6 +202,73 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Build the same portalctl gateway as desktop. Android only permits exec
+// from nativeLibraryDir; the lib*.so name and legacy extraction are required.
+abstract class BuildPortalAgent @Inject constructor(
+    private val exec: ExecOperations,
+    private val files: FileSystemOperations,
+) : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val module: DirectoryProperty
+    @get:Internal abstract val ndk: DirectoryProperty
+    @get:Input abstract val ndkVersion: Property<String>
+    @get:Input abstract val api: Property<Int>
+    @get:Input abstract val platforms: ListProperty<String>
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        val host = when {
+            System.getProperty("os.name").startsWith("Windows") -> "windows-x86_64"
+            System.getProperty("os.name").startsWith("Mac") -> "darwin-x86_64"
+            else -> "linux-x86_64"
+        }
+        val clang = ndk.get().file("toolchains/llvm/prebuilt/$host/bin/clang").asFile
+        val outputs = platforms.get().map { platform ->
+            val (abi, arch, triple) = when (platform) {
+                "android-arm" -> Triple("armeabi-v7a", "arm", "armv7a-linux-androideabi")
+                "android-arm64" -> Triple("arm64-v8a", "arm64", "aarch64-linux-android")
+                "android-x64" -> Triple("x86_64", "amd64", "x86_64-linux-android")
+                else -> throw GradleException("No Portal agent for $platform")
+            }
+            val dir = temporaryDir.resolve(platform)
+            val binary = dir.resolve("$abi/libportal_agent.so")
+            binary.parentFile.mkdirs()
+            exec.exec {
+                workingDir(module.get().asFile)
+                environment("GOOS", "android")
+                environment("GOARCH", arch)
+                environment("CGO_ENABLED", "1")
+                environment("CC", "\"${clang.absolutePath}\" --target=$triple${api.get()}")
+                commandLine(
+                    "go", "build", "-mod=readonly", "-trimpath", "-buildmode=pie",
+                    "-ldflags=-s -w -extldflags=-Wl,-z,max-page-size=16384",
+                    "-o", binary.absolutePath, ".",
+                )
+            }
+            dir
+        }
+        // Do not retain obsolete slices after switching Flutter targets.
+        files.sync {
+            from(outputs)
+            into(outputDirectory)
+        }
+    }
+}
+
+val agentPlatforms = (rootProject.findProperty("target-platform") as String?)
+    ?.split(",")?.map { it.trim() } ?: listOf("android-arm", "android-arm64", "android-x64")
+androidComponents.onVariants { variant ->
+    val agent = tasks.register<BuildPortalAgent>("build${variant.name.replaceFirstChar { it.uppercase() }}PortalAgent") {
+        module.set(rootProject.layout.projectDirectory.dir("../tool/portal_agent"))
+        ndk.set(androidComponents.sdkComponents.ndkDirectory)
+        ndkVersion.set(libs.versions.ndkVersion)
+        api.set(libs.versions.minSdk.map { it.toInt() })
+        platforms.set(agentPlatforms)
+    }
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(agent, BuildPortalAgent::outputDirectory)
 }
 
 // The Dart request envelope needs the product Xray handler. An older JNI library

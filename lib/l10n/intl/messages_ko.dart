@@ -368,6 +368,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentActive": MessageLookupByLibrary.simpleMessage(
       "설정이 켜져 있으면 최소화해도 활성 상태 유지",
     ),
+    "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
+      "신뢰할 수 있는 컴퓨터에서 adb forward tcp:19444 tcp:19444 실행 후 portalctl pair를 실행하세요. PIN은 portalctl에만 입력하고 이 휴대전화에서 승인하세요.",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "클라이언트 지문을 확인하고 필요한 권한만 허용하세요. 이 설정이 켜져 있고 Portal이 실행되는 동안 접근이 유지됩니다.",
     ),

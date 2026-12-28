@@ -422,7 +422,7 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(false) bool hidden,
     @Default(false) bool developerMode,
 
-    /// Permit interactive desktop agent pairing. Never persist a grant, PIN,
+    /// Permit interactive agent pairing. Never persist a grant, PIN,
     /// session or listener; each pairing needs fresh on-device consent.
     @Default(false) bool agentAccessEnabled,
     @Default(RestoreStrategy.compatible) RestoreStrategy restoreStrategy,

@@ -205,6 +205,16 @@ class AppLocalizations {
     );
   }
 
+  /// `On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.`
+  String get agentAndroidPairHint {
+    return Intl.message(
+      'On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.',
+      name: 'agentAndroidPairHint',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.`
   String get agentPairHint {
     return Intl.message(

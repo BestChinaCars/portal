@@ -57,6 +57,10 @@ class App {
     return methodChannel.invokeMethod<bool>('moveTaskToBack');
   }
 
+  Future<String?> getNativeLibraryDir() => methodChannel
+      .invokeMethod<String>('getNativeLibraryDir')
+      .timeout(_platformProbeTimeout);
+
   Future<String?> getAndroidId() async {
     return methodChannel.invokeMethod<String>('getAndroidId');
   }

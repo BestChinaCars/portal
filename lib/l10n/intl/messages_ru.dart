@@ -429,6 +429,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentActive": MessageLookupByLibrary.simpleMessage(
       "Работает, пока включён, даже в свёрнутом приложении",
     ),
+    "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
+      "На доверенном компьютере выполните adb forward tcp:19444 tcp:19444, затем portalctl pair. Введите PIN только в portalctl. Подтвердите доступ на телефоне.",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Сверьте отпечаток клиента. Разрешите только нужные действия. Доступ работает, пока включена настройка и запущен Портал.",
     ),

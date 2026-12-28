@@ -15,6 +15,7 @@
   "agentAccess": "Agent access",
   "agentActive": "Active while enabled, even when minimized",
   "agentEnable": "Pair on this device",
+  "agentAndroidPairHint": "On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.",
   "agentPairHint": "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
   "agentConsent": "Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.",
   "agentImpact": "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",

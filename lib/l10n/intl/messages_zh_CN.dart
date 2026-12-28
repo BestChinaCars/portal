@@ -355,6 +355,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
     "agentActive": MessageLookupByLibrary.simpleMessage("设置开启期间持续有效，最小化后也不停止"),
+    "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
+      "在可信的电脑上依次运行 adb forward tcp:19444 tcp:19444 和 portalctl pair。请仅在 portalctl 中输入 PIN，并在这部手机上批准访问。",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "核对客户端指纹。仅授予所需权限。只要此设置保持开启且 Portal 正在运行，访问权限就持续有效。",
     ),

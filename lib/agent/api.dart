@@ -41,11 +41,13 @@ class AgentView {
     this.filters = const [],
     this.profiles = const [],
     this.version = '',
+    this.foreground = true,
     this.traffic,
     this.readTotals,
   });
   final Json state, engines;
   final String version;
+  final bool foreground;
   final Set<String> available;
   final Map<String, Json> catalogs;
   final List<Json> filters, profiles;
@@ -365,7 +367,7 @@ class AgentApi {
           'deviceId': req['deviceId'],
           'platform': Platform.operatingSystem,
           'transport': 'loopback',
-          'foreground': true,
+          'foreground': v.foreground,
           'scopes': scopes,
           'engines': v.engines,
           'features': _features(v, scopes),

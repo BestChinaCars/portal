@@ -439,6 +439,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentActive": MessageLookupByLibrary.simpleMessage(
       "Actif tant que ce réglage est activé, même en arrière-plan",
     ),
+    "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
+      "Sur un ordinateur de confiance, exécutez adb forward tcp:19444 tcp:19444 puis portalctl pair. Saisissez le PIN uniquement dans portalctl. Confirmez sur ce téléphone.",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Vérifiez l’empreinte du client. Accordez uniquement les droits nécessaires. L’accès reste valide tant que ce réglage est activé et que Portal fonctionne.",
     ),

@@ -384,6 +384,22 @@ class PortalRuntime {
     }
   }
 
+  /// Observe the coordinator without publishing to the UI (which may adopt a
+  /// session) or substituting cached state for a missing control-plane reply.
+  Future<PortalRuntimeStatus?> readStatus() async {
+    try {
+      final result = await _channel.invokeMapMethod<Object?, Object?>('status');
+      if (result?['phase'] is! String || result?['generation'] is! int) {
+        return null;
+      }
+      return PortalRuntimeStatus.fromMap(result!);
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<PortalRuntimeStatus> refresh() async {
     try {
       final result = await _channel.invokeMethod<Map<Object?, Object?>>(

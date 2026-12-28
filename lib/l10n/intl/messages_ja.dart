@@ -365,6 +365,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
     "agentActive": MessageLookupByLibrary.simpleMessage("設定がオンの間は最小化しても有効"),
+    "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
+      "信頼できるパソコンで adb forward tcp:19444 tcp:19444 を実行し、次に portalctl pair を実行します。PIN は portalctl にのみ入力し、このスマートフォンで承認してください。",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "クライアントの指紋を確認し、必要な権限だけを許可してください。アクセスは設定がオンで Portal が起動している間、有効です。",
     ),

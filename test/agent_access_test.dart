@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:fl_clash/agent/access.dart';
 import 'package:fl_clash/agent/gateway.dart';
+import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -18,6 +20,8 @@ import 'helpers/test_app.dart';
 import 'helpers/test_profiles.dart';
 
 class _Gateway implements Process {
+  _Gateway({this.result = 0});
+  final int result;
   final output = StreamController<Uint8List>();
   bool killed = false;
   @override
@@ -37,10 +41,182 @@ class _Gateway implements Process {
   @override
   int get pid => throw UnimplementedError();
   @override
-  Future<int> get exitCode => throw UnimplementedError();
+  Future<int> get exitCode async => result;
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'Android launcher accepts only the installed native library directory',
+    () async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
+      const channel = MethodChannel('$packageName/app');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? directory;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'getNativeLibraryDir');
+        return directory;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      expect(system.supportsAgentAccess, isTrue);
+      await expectLater(agentGatewayExecutable(), throwsStateError);
+      directory = 'relative';
+      await expectLater(agentGatewayExecutable(), throwsStateError);
+      directory = '/data/app/fixture/lib/arm64';
+      expect(await agentGatewayExecutable(), '$directory/libportal_agent.so');
+      system.setTVForTesting(true);
+      addTearDown(() => system.setTVForTesting(false));
+      expect(system.supportsAgentAccess, isFalse);
+    },
+  );
+
+  testWidgets('Android phone settings start, share and stop a pairing card', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    addTearDown(() => system.setAndroidForTesting(null));
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+    );
+    globalState.container = container;
+    container
+        .read(viewSizeProvider.notifier)
+        .update((_) => const Size(360, 760));
+    final process = _Gateway();
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: AgentAccessHost(
+              start: () async => process,
+              child: const ToolsView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final check = find.byKey(const Key('agent-access-checkbox'));
+      await tester.scrollUntilVisible(
+        check,
+        360,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(check).value, isFalse);
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      expect(process.output.hasListener, isTrue);
+      final fingerprint = 'sha256:${'a' * 64}';
+      final pairingId = 'p_${'b' * 43}';
+      const address = 'https://127.0.0.1:19444';
+      process.output.add(
+        utf8.encode(
+          '${jsonEncode({
+            'event': 'card',
+            'card': {'app': address, 'expiresAt': 'fixture expiry', 'fingerprint': fingerprint, 'pairingId': pairingId, 'code': '01234567'},
+          })}\n',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('adb forward tcp:19444 tcp:19444'),
+        findsOneWidget,
+      );
+      expect(find.text(address), findsOneWidget);
+      expect(find.textContaining(fingerprint), findsOneWidget);
+      expect(find.textContaining(pairingId), findsOneWidget);
+      expect(find.text('fixture expiry'), findsOneWidget);
+      expect(find.text('01234567'), findsOneWidget);
+      final share = find.byKey(const Key('agent-share'));
+      await tester.ensureVisible(share);
+      await tester.pumpAndSettle();
+      await tester.tap(share);
+      await tester.pump();
+      expect(copied, '$address\n$fingerprint $pairingId\nPIN 01234567');
+      final stop = find.byKey(const Key('agent-dialog-checkbox'));
+      await tester.ensureVisible(stop);
+      await tester.pumpAndSettle();
+      await tester.tap(stop);
+      await tester.pumpAndSettle();
+      expect(process.killed, isTrue);
+      expect(tester.widget<Checkbox>(check).value, isFalse);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  testWidgets('a port conflict fails once rather than rotating forever', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    final gateway = container.read(agentGatewayProvider);
+    var starts = 0;
+    final process = _Gateway(result: 1);
+    gateway.startProcess = () async {
+      if (++starts > 1) throw StateError('unexpected retry');
+      return process;
+    };
+    try {
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(agentAccessEnabled: true));
+      await tester.pump();
+      await process.output.close();
+      await tester.pump();
+      expect(starts, 1);
+      expect(gateway.failed, isTrue);
+      expect(gateway.running, isFalse);
+    } finally {
+      container.dispose();
+    }
+  });
+
+  testWidgets('a late native launch cannot take over a new opt-in', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    final gateway = container.read(agentGatewayProvider);
+    final waiting = Completer<Process>();
+    final stale = _Gateway();
+    final fresh = _Gateway();
+    void toggle(bool enabled) => container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(agentAccessEnabled: enabled));
+    try {
+      gateway.startProcess = () => waiting.future;
+      toggle(true);
+      toggle(false);
+      waiting.complete(stale);
+      gateway.startProcess = () async => fresh;
+      toggle(true);
+      await tester.pump();
+      expect(stale.killed, isTrue);
+      expect(fresh.output.hasListener, isTrue);
+      expect(fresh.killed, isFalse);
+      expect(gateway.failed, isFalse);
+    } finally {
+      container.dispose();
+    }
+  });
+
   testWidgets('unpaired PIN expiry rotates the gateway while enabled', (
     tester,
   ) async {
