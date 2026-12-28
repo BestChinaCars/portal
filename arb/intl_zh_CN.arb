@@ -1154,7 +1154,7 @@
   "aboutContributors": "贡献者",
   "aboutBuiltOn": "基于",
   "insertSubscriptionLink": "粘贴您的订阅链接",
-  "getSubscriptionHere": "在此获取订阅",
+  "getSubscriptionHere": "还没有订阅？点此获取",
   "portalSwitchFailed": "无法切换门户：{reason}",
   "portalStartFailed": "无法打开门户：{reason}",
   "engineFormatUnusable": "无法下载订阅：{reason}",

@@ -1221,7 +1221,7 @@
     }
   },
   "subscriptionNodeConversionWarning": "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
-  "getSubscriptionHere": "Consigue una suscripción aquí",
+  "getSubscriptionHere": "¿No tienes suscripción? Consigue una aquí",
   "inPortal": "Dentro del portal",
   "insertSubscriptionLink": "Pega el enlace de tu suscripción",
   "networkSubscriptionNeeded": "El túnel dividido necesita una suscripción compatible con la Red de portales. Puedes obtener una con nosotros.",

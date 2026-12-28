@@ -450,12 +450,19 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       16 + context.bottomInset,
     );
     if (profile == null) {
-      return SingleChildScrollView(
-        padding: padding,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: heroMaxWidth),
-            child: const _EmptyHero(),
+      return LayoutBuilder(
+        builder: (context, viewport) => SingleChildScrollView(
+          padding: padding,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: heroMaxWidth,
+                minHeight: viewport.hasBoundedHeight
+                    ? viewport.deflate(padding).maxHeight
+                    : 0,
+              ),
+              child: const _EmptyHero(),
+            ),
           ),
         ),
       );
@@ -1099,24 +1106,56 @@ class _EmptyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
-      mainAxisSize: MainAxisSize.min,
+    // Keep the receiver and links together at the foot of tall screens. The
+    // entire page scrolls as one when the keyboard or text scale needs room.
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(child: SubscriptionBrandMark()),
-        SizedBox(height: 24),
-        AddProfileForm(),
-        SizedBox(height: 24),
-        _GetSubscriptionLink(),
-        SizedBox(height: 24),
-        ReceiveSubscriptionPanel(),
-        SizedBox(height: 24),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
+                final space = PortalSpaceScope.of(context);
+                return Center(
+                  child: PortalGatewayCore(
+                    isStart: false,
+                    suspended: false,
+                    runTime: null,
+                    size: side,
+                    wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
+                    spaceHeight: space ? side : null,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 18),
+            Text(
+              appName,
+              textAlign: TextAlign.center,
+              style: AppTextStyle.title2.of(context, emphasized: true),
+            ),
+            const SizedBox(height: 16),
+            const AddProfileForm(),
+            const SizedBox(height: 16),
+          ],
+        ),
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ReceiveSubscriptionPanel(),
+            SizedBox(height: 8),
+            _GetSubscriptionLink(),
+          ],
+        ),
       ],
     );
   }
 }
 
-/// The quiet way to get a subscription, under the form.
+/// The quiet way to get a subscription, below the receiver.
 ///
 /// It is deliberately small and low-contrast: the screen's job is to take the link a person
 /// already has, and only to mention where one comes from.

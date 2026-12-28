@@ -859,7 +859,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "geoUpdated": m34,
     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo低メモリモード"),
     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
-      "ここでサブスクリプションを入手",
+      "サブスクリプションをお持ちでない方はこちら",
     ),
     "global": MessageLookupByLibrary.simpleMessage("グローバル"),
     "go": MessageLookupByLibrary.simpleMessage("開く"),

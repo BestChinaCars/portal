@@ -1073,7 +1073,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Mode Geo à faible mémoire",
     ),
     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
-      "Obtenez un abonnement ici",
+      "Pas d’abonnement ? Abonnez-vous ici",
     ),
     "global": MessageLookupByLibrary.simpleMessage("Global"),
     "go": MessageLookupByLibrary.simpleMessage("Aller"),

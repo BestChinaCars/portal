@@ -241,14 +241,8 @@ void main() {
     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
     expect(tester.getSize(qr).width, 280);
     expect(scan, findsNothing);
-    expect(
-      tester.getRect(qr).top,
-      greaterThan(
-        tester
-            .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
-            .bottom,
-      ),
-    );
+    expect(find.text(appName), findsNothing);
+    expect(qr.hitTestable(), findsOneWidget);
     // Even a direct scanner request must not open the camera on TV.
     expect(
       await container.read(subscriptionScannerProvider)(tester.element(qr)),
@@ -319,6 +313,10 @@ void main() {
     testWidgets('$page shows receive QR only on the main subscriptions list', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final transport = FakeTransport();
       final container = ProviderContainer(
         overrides: [
@@ -379,16 +377,14 @@ void main() {
       final qr = find.byKey(const ValueKey('receive-subscription-qr'));
       final scan = find.byKey(const ValueKey('scan-subscription-qr'));
       if (page == 'empty' || page == 'list') {
-        final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
         expect(qr, findsOneWidget);
         expect(scan, findsOneWidget);
-        expect(brand, findsOneWidget);
-        expect(tester.getRect(brand).bottom, lessThan(tester.getRect(qr).top));
+        expect(find.text(appName), findsNothing);
+        expect(find.byType(AddProfileForm), findsNothing);
         if (page == 'list') {
-          expect(
-            tester.getRect(find.text('Saved')).bottom,
-            lessThan(tester.getRect(qr).top),
-          );
+          final ticket = tester.getRect(find.byType(ProfileItem));
+          expect(ticket.top, greaterThan(tester.getRect(scan).bottom));
+          expect(ticket.bottom, closeTo(tester.view.physicalSize.height - 16, 1));
         }
         expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
         expect(

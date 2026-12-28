@@ -81,7 +81,14 @@ Future<void> scanSubscription(
 }
 
 class ReceiveSubscriptionPanel extends ConsumerStatefulWidget {
-  const ReceiveSubscriptionPanel({super.key, this.onImported, this.onScan});
+  const ReceiveSubscriptionPanel({
+    super.key,
+    this.onImported,
+    this.onScan,
+    this.qrSize = 200,
+  });
+
+  final double qrSize;
   final VoidCallback? onImported;
   final Future<void> Function()? onScan;
 
@@ -255,7 +262,7 @@ class _ReceiveSubscriptionPanelState
                           child: QrCodeView(
                             key: const ValueKey('receive-subscription-qr'),
                             data: session.invitation.payload,
-                            size: system.isTV ? 280 : 200,
+                            size: system.isTV ? 280 : widget.qrSize,
                           ),
                         ),
                       ),
@@ -311,60 +318,37 @@ class _ReceiveSubscriptionPanelState
   }
 }
 
-/// The same brand mark used on About, without the About screen's tap actions.
-class SubscriptionBrandMark extends StatelessWidget {
-  const SubscriptionBrandMark({super.key});
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      ClipRSuperellipse(
-        borderRadius: AppRadius.all(22),
-        child: Image.asset(
-          'assets/images/icon.png',
-          key: const ValueKey('subscriptions-brand-mark'),
-          width: 92,
-          height: 92,
-          fit: BoxFit.cover,
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        appName,
-        textAlign: TextAlign.center,
-        style: AppTextStyle.title2.of(context, emphasized: true),
-      ),
-    ],
-  );
-}
-
-/// Keep the brand above the list and the receiving card below it. On short
-/// viewports the bottom card scrolls inside its own bounded region.
+/// The list has its own scroll controller for revealing the selected ticket.
+/// Keep the receiver clear of the floating toolbar, and let it scroll
+/// independently on short screens or with enlarged text.
 class SubscriptionShareLayout extends StatelessWidget {
   const SubscriptionShareLayout({super.key, required this.child});
+
   final Widget child;
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, size) => Column(
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Center(child: SubscriptionBrandMark()),
-        ),
-        Expanded(child: child),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: size.maxHeight * (size.maxHeight < 700 ? 0.35 : 0.45),
-          ),
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + context.bottomInset),
-              child: const ReceiveSubscriptionPanel(),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: context.contentTopPadding),
+    child: LayoutBuilder(
+      builder: (context, size) {
+        final maxPanelHeight = size.maxHeight * .65;
+        return Column(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxPanelHeight),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: ReceiveSubscriptionPanel(
+                  // Leave room for the scan action and the Wi-Fi note on
+                  // shorter phones without shrinking the TV code.
+                  qrSize: (maxPanelHeight - 224).clamp(144.0, 200.0),
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+            Expanded(child: child),
+          ],
+        );
+      },
     ),
   );
 }

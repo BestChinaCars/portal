@@ -9666,10 +9666,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Get a subscription here`
+  /// `No subscription? Get one here`
   String get getSubscriptionHere {
     return Intl.message(
-      'Get a subscription here',
+      'No subscription? Get one here',
       name: 'getSubscriptionHere',
       desc: '',
       args: [],
