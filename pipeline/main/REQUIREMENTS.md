@@ -767,3 +767,32 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-140: Advance the release driver to patch 347
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127347.
+
+## R-MAIN-141: Roll back the Portals filter power icon from GlyphIcon(AppGlyphs.power) to Material Icon(Icons.power_settings_new) with one deferred lint baseline entry: TonalButtonTheme merges IconThemeData(fill: 1) and the open power ring filled into an apple-like blob
+
+- Source: owner 28 Dec 14:24 — the power icon on the Portals screen turned into an apple; roll back to what worked at 06:00, do not redesign the glyph.
+- Status: patch 175; merge 4ed89daf.
+
+## R-MAIN-142: Dashboard rows: disable the delayed row entrance that left every row after the first at opacity 0 on the first frame; primed saved rows paint immediately while format availability and filter reads are pending
+
+- Source: owner 28 Dec 14:24 — on Windows the first launch still shows no server list on the dashboard.
+- Status: patch 176; merge 2038354b.
+
+## R-MAIN-143: Disclaimer says the client is made by the Portal Connect team for its own subscription and also accepts other subscriptions (7 locales); the empty start portal wall reaches the viewport edges via wallInset; the subscription link opens https://web.portal-connect.io with a separate Telegram bot icon
+
+- Source: owner 28 Dec 14:23 — the disclaimer is wrong; the add-subscription screen portal has no wall hoses; the buy link should open web.portal-connect.io with a separate Telegram icon.
+- Status: patch 177; merge 804e3f2e.
+
+## R-MAIN-144: Subscription card: the gear is removed and the six actions sit always visible in a column (details, edit, delete, extend, restore, refresh); desktop hover slides the label out to the left, device long-press shows all six labels; restore toggles a restore mode (checkmarks become restore arrows, backup info, backup hint replaces the update time) that exits on un-press or a tap outside
+
+- Source: owner 28 Dec 14:36 — no gear: the six buttons in a column on the same background; hover labels on desktop, long-press names on mobile; restore mode.
+- Status: patch 178; merge c0a4f29f.
+
+## R-MAIN-145: Agent access: pairing card/PIN lifetime 120 s to 180 s; Share copies URL, sha256/pairingId line and PIN in one click; docs and tests updated
+
+- Source: owner 28 Dec 14:50 — 120 seconds is too short; all pairing data in one click instead of many.
+- Status: patch 179; merge 8d1065e1.
+
+## R-MAIN-146: Advance the release driver to patch 348
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127348.

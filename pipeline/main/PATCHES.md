@@ -735,3 +735,32 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 347 (pipeline-only)
 
 - Requirement: R-MAIN-140. PATCH 346 -> 347; VERSION 0.8.03; Android versionCode 2026127347.
+
+## 175-power-icon-rollback.patch
+
+- Requirement: R-MAIN-141 — owner 28 Dec 14:24 — the power icon on the Portals screen turned into an apple; roll back to what worked at 06:00, do not redesign the glyph.
+- Title: Roll back the Portals filter power icon from GlyphIcon(AppGlyphs.power) to Material Icon(Icons.power_settings_new) with one deferred lint baseline entry: TonalButtonTheme merges IconThemeData(fill: 1) and the open power ring filled into an apple-like blob.
+
+## 176-windows-start-empty-rows.patch
+
+- Requirement: R-MAIN-142 — owner 28 Dec 14:24 — on Windows the first launch still shows no server list on the dashboard.
+- Title: Dashboard rows: disable the delayed row entrance that left every row after the first at opacity 0 on the first frame; primed saved rows paint immediately while format availability and filter reads are pending.
+
+## 177-disclaimer-and-add-screen.patch
+
+- Requirement: R-MAIN-143 — owner 28 Dec 14:23 — the disclaimer is wrong; the add-subscription screen portal has no wall hoses; the buy link should open web.portal-connect.io with a separate Telegram icon.
+- Title: Disclaimer says the client is made by the Portal Connect team for its own subscription and also accepts other subscriptions (7 locales); the empty start portal wall reaches the viewport edges via wallInset; the subscription link opens https://web.portal-connect.io with a separate Telegram bot icon.
+
+## 178-profiles-card-action-column.patch
+
+- Requirement: R-MAIN-144 — owner 28 Dec 14:36 — no gear: the six buttons in a column on the same background; hover labels on desktop, long-press names on mobile; restore mode.
+- Title: Subscription card: the gear is removed and the six actions sit always visible in a column (details, edit, delete, extend, restore, refresh); desktop hover slides the label out to the left, device long-press shows all six labels; restore toggles a restore mode (checkmarks become restore arrows, backup info, backup hint replaces the update time) that exits on un-press or a tap outside.
+
+## 179-agent-pairing-ux.patch
+
+- Requirement: R-MAIN-145 — owner 28 Dec 14:50 — 120 seconds is too short; all pairing data in one click instead of many.
+- Title: Agent access: pairing card/PIN lifetime 120 s to 180 s; Share copies URL, sha256/pairingId line and PIN in one click; docs and tests updated.
+
+## Release driver patch 348 (pipeline-only)
+
+- Requirement: R-MAIN-146. PATCH 347 -> 348; VERSION 0.8.03; Android versionCode 2026127348.

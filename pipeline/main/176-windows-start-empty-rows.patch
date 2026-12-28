@@ -1,0 +1,164 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index a2ffd567..482fb525 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2456,11 +2456,10 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+   }
+ }
+ 
+-/// Whether the rows arrive one after another.
+-///
+-/// Always true. The wave is the list saying "this is a new list", and it has nothing to do with
+-/// whether anything measures the rows — switching it off with the sweep was a mistake.
+-const serverEnterEnabled = true;
++/// Saved rows are ready before the first frame; delaying every row after the first
++/// hides an already populated list while the page is starting (and can leave
++/// animations muted until the visual gate opens). Paint all rows immediately.
++const serverEnterEnabled = false;
+ 
+ /// The filter strip's arrival: it slides down from above as it appears, the same beat the rows
+ /// below come in on. The strip is the network mode's own control — its entrance is what shows
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index c650fefe..152faa16 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -8,6 +8,8 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -58,6 +60,130 @@ rules: [MATCH,VPN - Main]
+     }
+   });
+ 
++  testWidgets(
++    'cold dashboard paints primed Network rows before availability and filters answer',
++    (tester) async {
++      final root = scratchTempDir('portal-dashboard-first-frame-');
++      final profile = _profile(1);
++      await tester.runAsync(() async {
++        await useAppPaths(root);
++        await (await profile.file).writeAsString('''
++proxy-groups:
++  - {name: VPN - Main, type: select, proxies: [First frame server, Second frame server]}
++proxies:
++  - {name: First frame server, type: vless, server: saved.invalid, port: 443}
++  - {name: Second frame server, type: vless, server: second.invalid, port: 443}
++rules: [MATCH,VPN - Main]
++''');
++      });
++      final pendingRows = Completer<List<PortalRow>>();
++      final pendingGroups = Completer<List<Group>>();
++      final pendingHealth = Completer<FormatHealth>();
++      final container = ProviderContainer(
++        overrides: [
++          initProvider.overrideWithBuild((_, _) => true),
++          profilesProvider.overrideWith(() => TestProfiles([profile])),
++          profilePortalRowsProvider.overrideWith((ref) => pendingRows.future),
++          profilePortalGroupsProvider.overrideWith(
++            (ref) => pendingGroups.future,
++          ),
++          selectedModeHealthProvider(Mode.rule).overrideWith(
++            (ref) => pendingHealth.future,
++          ),
++          xrayServersProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(500, 550)),
++        ],
++      );
++      try {
++        globalState.container = container;
++        container.listen(currentProfileIdProvider, (_, _) {});
++        container.read(currentProfileIdProvider.notifier).value = profile.id;
++        container.read(portalProfileSlotsProvider.notifier).restore((
++          networkProfileId: profile.id,
++          simpleProfileId: null,
++          simpleProfileFormat: null,
++          simpleProfileVariantId: null,
++        ));
++        container
++            .read(patchClashConfigProvider.notifier)
++            .update((state) => state.copyWith(mode: Mode.rule));
++        container
++            .read(appSettingProvider.notifier)
++            .update(
++              (settings) => settings.copyWith(
++                portalPingRulesEnabled: false,
++                portalPingXrayEnabled: false,
++                tutorialSeen: true,
++              ),
++            );
++        await tester.runAsync(() => primePortalSavedRows(container, profile));
++        expect(container.read(portalSavedRowsProvider)['1:null']?.length, 2);
++        expect(container.read(availableModesProvider), contains(Mode.rule));
++        expect(
++          container.read(portalAvailabilityProvider).engine.reason,
++          'portal-format-pending',
++        );
++        tester.view.physicalSize = const Size(500, 550);
++        tester.view.devicePixelRatio = 1;
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: const TestApp(
++              locale: Locale('en'),
++              child: PortalVisualFocusScope(
++                child: Scaffold(body: HeroDashboard()),
++              ),
++            ),
++          ),
++        );
++        expect(find.byType(PortalModeSwitch), findsOneWidget);
++        expect(find.byType(PortalServerList), findsOneWidget);
++        final row = find.widgetWithText(ListTile, 'First frame server');
++        expect(row, findsOneWidget);
++        expect(tester.getRect(row).bottom, lessThan(550));
++        final secondRow = find.byKey(
++          const ValueKey('engine:Second frame server'),
++        );
++        expect(secondRow, findsOneWidget);
++        expect(
++          tester
++              .getRect(find.widgetWithText(ListTile, 'Second frame server'))
++              .top,
++          lessThan(550),
++        );
++        expect(
++          tester
++              .widget<AnimatedOpacity>(
++                find
++                    .descendant(
++                      of: secondRow,
++                      matching: find.byType(AnimatedOpacity),
++                    )
++                    .first,
++              )
++              .opacity,
++          1,
++          reason:
++              'Saved rows must paint on the first frame, not wait for entrance timers.',
++        );
++      } finally {
++        await tester.pump(const Duration(milliseconds: 400));
++        pendingRows.complete(const []);
++        pendingGroups.complete(const []);
++        pendingHealth.complete(const FormatHealth(1, null));
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++        tester.view.resetPhysicalSize();
++        tester.view.resetDevicePixelRatio();
++        await tester.pump();
++        await tester.runAsync(() => trashDir(root));
++      }
++    },
++  );
++
+   testWidgets('cold start keeps saved Network rows while refresh is pending', (
+     tester,
+   ) async {

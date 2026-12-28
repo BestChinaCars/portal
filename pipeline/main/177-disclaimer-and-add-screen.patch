@@ -1,0 +1,475 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index fc496bec..a6538a8c 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -386,9 +386,9 @@
+   "actionDelayTest": "Test all delays",
+   "actionUpdateProfiles": "Update profiles",
+   "disclaimer": "Disclaimer",
+-  "disclaimerDesc": "Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.",
++  "disclaimerDesc": "Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.",
+   "disclaimerSoftwareTitle": "What it is and what it is not",
+-  "disclaimerSoftwareContent": "The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.",
++  "disclaimerSoftwareContent": "The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.",
+   "disclaimerResponsibilityTitle": "Responsibility",
+   "disclaimerResponsibilityContent": "Whether using the app is legal in your country is for you to judge, and you are responsible for what you do with it.\n\nThe app is provided “as is”, without any warranty. The developers are not liable for damage from using or being unable to use it, nor for third-party subscriptions, configurations and links.",
+   "disclaimerPrivacyTitle": "Your data",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index a6b71858..00701a09 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -371,9 +371,9 @@
+   "actionDelayTest": "Probar la latencia de todos",
+   "actionUpdateProfiles": "Actualizar perfiles",
+   "disclaimer": "Aviso legal",
+-  "disclaimerDesc": "Portal es un cliente gratuito y de código abierto basado en el núcleo Mihomo. Aquí tienes en breve qué hace, qué no hace y qué datos recoge. Al pulsar «Acepto» aceptas estas condiciones.",
++  "disclaimerDesc": "Portal es un cliente gratuito y de código abierto basado en el núcleo Prizrak, creado por el equipo de Portal Connect para su propia red de portales. Funciona principalmente con la suscripción de Portal Connect, pero también acepta otras suscripciones. A continuación se explica brevemente qué hace y qué datos recopila. Al pulsar «Acepto», aceptas estas condiciones.",
+   "disclaimerSoftwareTitle": "Qué es y qué no es",
+-  "disclaimerSoftwareContent": "La aplicación solo gestiona configuraciones y enruta el tráfico según reglas en tu dispositivo.\n\nNo vendemos nada ni ofrecemos servidores proxy, nodos, suscripciones ni acceso a la red. Todos los servidores y suscripciones provienen de proveedores externos; su legalidad, seguridad y calidad son asunto entre tú y ese proveedor. La aplicación no está vinculada a esos proveedores ni responde por ellos.",
++  "disclaimerSoftwareContent": "La aplicación solo gestiona configuraciones y enruta el tráfico según reglas en tu dispositivo.\n\nPortal Connect vende una suscripción y proporciona los servidores de su propia red; su calidad y disponibilidad son responsabilidad de Portal Connect. Otras suscripciones, configuraciones y enlaces provienen de sus respectivos proveedores: su legalidad, seguridad y calidad son asunto entre tú y ellos, y la aplicación no se hace responsable de ellos.",
+   "disclaimerResponsibilityTitle": "Responsabilidad",
+   "disclaimerResponsibilityContent": "Tú decides si usar la aplicación es legal en tu país y eres responsable de lo que hagas con ella.\n\nLa aplicación se ofrece «tal cual», sin garantía alguna. Los desarrolladores no responden por daños derivados de su uso o de la imposibilidad de usarla, ni por suscripciones, configuraciones y enlaces de terceros.",
+   "disclaimerPrivacyTitle": "Tus datos",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index e9983fec..30e2b0a5 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -371,9 +371,9 @@
+   "actionDelayTest": "Tester tous les délais",
+   "actionUpdateProfiles": "Mettre à jour les profils",
+   "disclaimer": "Avertissement",
+-  "disclaimerDesc": "Portal est un client gratuit et open source basé sur le cœur Mihomo. Voici en bref ce qu’il fait, ce qu’il ne fait pas et quelles données il collecte. En appuyant sur « J’accepte », vous acceptez ces conditions.",
++  "disclaimerDesc": "Portal est un client gratuit et open source basé sur le cœur Prizrak, créé par l’équipe Portal Connect pour son propre réseau de portails. Il fonctionne avant tout avec l’abonnement Portal Connect, mais accepte aussi d’autres abonnements. Voici en bref ce qu’il fait et quelles données il collecte. En appuyant sur « J’accepte », vous acceptez ces conditions.",
+   "disclaimerSoftwareTitle": "Ce que c’est, et ce que ce n’est pas",
+-  "disclaimerSoftwareContent": "L’application ne fait que gérer des configurations et router le trafic selon des règles sur votre appareil.\n\nNous ne vendons rien et ne fournissons ni serveurs proxy, ni nœuds, ni abonnements, ni accès au réseau. Chaque serveur et abonnement provient d’un fournisseur tiers ; leur légalité, leur sécurité et leur qualité se règlent entre vous et ce fournisseur. L’application n’est pas liée à ces fournisseurs et n’en répond pas.",
++  "disclaimerSoftwareContent": "L’application se limite à gérer les configurations et à acheminer le trafic selon des règles sur votre appareil.\n\nPortal Connect vend un abonnement et fournit les serveurs de son propre réseau : leur qualité et leur disponibilité relèvent de sa responsabilité. Les autres abonnements, configurations et liens proviennent de leurs propres fournisseurs : leur légalité, leur sécurité et leur qualité sont une affaire entre vous et eux, et l’application n’en est pas responsable.",
+   "disclaimerResponsibilityTitle": "Responsabilité",
+   "disclaimerResponsibilityContent": "C’est à vous de juger si l’utilisation de l’application est légale dans votre pays, et vous êtes responsable de ce que vous en faites.\n\nL’application est fournie « telle quelle », sans aucune garantie. Les développeurs ne sont pas responsables des dommages liés à son utilisation ou à l’impossibilité de l’utiliser, ni des abonnements, configurations et liens tiers.",
+   "disclaimerPrivacyTitle": "Vos données",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 5e749196..8e7183e5 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -371,9 +371,9 @@
+   "actionDelayTest": "すべての遅延をテスト",
+   "actionUpdateProfiles": "プロファイルを更新",
+   "disclaimer": "免責事項",
+-  "disclaimerDesc": "Portal は Mihomo コアを基にした無料のオープンソースクライアントです。何をするか、何をしないか、どのデータを収集するかを簡潔に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
++  "disclaimerDesc": "Portal は Prizrak コアを使用した無料のオープンソースクライアントで、Portal Connect チームが自社のポータルネットワーク向けに開発しました。Portal Connect のサブスクリプションを第一に想定していますが、他のサブスクリプションにも対応しています。以下では、アプリの機能と収集するデータを簡単に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
+   "disclaimerSoftwareTitle": "できること、含まれないもの",
+-  "disclaimerSoftwareContent": "本アプリはお使いの端末上で設定を管理し、ルールに従ってトラフィックを転送するだけです。\n\n私たちは何も販売せず、プロキシサーバー、ノード、サブスクリプション、ネットワーク接続も提供しません。サーバーとサブスクリプションはすべて第三者の提供者から入手するものであり、その合法性、安全性、品質は利用者と提供者の間の問題です。本アプリはそうした提供者と関係がなく、責任も負いません。",
++  "disclaimerSoftwareContent": "本アプリは端末上で設定を管理し、ルールに従ってトラフィックを転送するだけです。\n\nPortal Connect はサブスクリプションを販売し、自社ネットワークのサーバーを提供しています。その品質と可用性には Portal Connect が責任を負います。その他のサブスクリプション、設定、リンクはそれぞれの提供者から届きます。その合法性、安全性、品質は利用者と提供者の間の問題であり、本アプリはそれらについて責任を負いません。",
+   "disclaimerResponsibilityTitle": "責任",
+   "disclaimerResponsibilityContent": "お住まいの国で本アプリの利用が合法かどうかはご自身で判断し、その利用についてはご自身が責任を負います。\n\n本アプリは「現状のまま」提供され、いかなる保証もありません。開発者は、利用または利用不能による損害、ならびに第三者のサブスクリプション、設定、リンクについて責任を負いません。",
+   "disclaimerPrivacyTitle": "データ",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index b47ea9be..2b8e12b2 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -371,9 +371,9 @@
+   "actionDelayTest": "모든 지연 테스트",
+   "actionUpdateProfiles": "프로필 업데이트",
+   "disclaimer": "면책 조항",
+-  "disclaimerDesc": "Portal는 Mihomo 코어 기반의 무료 오픈소스 클라이언트입니다. 무엇을 하고, 무엇을 하지 않으며, 어떤 데이터를 수집하는지 간단히 안내합니다. “동의합니다”를 누르면 이 조건에 동의하는 것입니다.",
++  "disclaimerDesc": "Portal은 Prizrak 코어를 사용하는 무료 오픈소스 클라이언트로, Portal Connect 팀이 자체 포털 네트워크를 위해 만들었습니다. Portal Connect 구독을 우선 지원하지만 다른 구독도 사용할 수 있습니다. 아래에서 앱의 기능과 수집하는 데이터를 간략히 설명합니다. ‘동의합니다’를 누르면 이 조건에 동의하게 됩니다.",
+   "disclaimerSoftwareTitle": "무엇이고 무엇이 아닌가",
+-  "disclaimerSoftwareContent": "이 앱은 기기에서 설정을 관리하고 규칙에 따라 트래픽을 전달하는 일만 합니다.\n\n우리는 아무것도 판매하지 않으며 프록시 서버, 노드, 구독, 네트워크 접속을 제공하지 않습니다. 모든 서버와 구독은 제3자 제공자에게서 받는 것이며, 그 합법성, 안전성, 품질은 사용자와 해당 제공자 사이의 문제입니다. 이 앱은 그러한 제공자와 관련이 없으며 책임지지 않습니다.",
++  "disclaimerSoftwareContent": "이 앱은 기기에서 설정을 관리하고 규칙에 따라 트래픽을 전달하는 일만 합니다.\n\nPortal Connect는 구독을 판매하고 자체 네트워크의 서버를 제공합니다. 해당 서버의 품질과 가용성은 Portal Connect가 책임집니다. 다른 구독, 설정, 링크는 각각의 제공자가 제공하며, 그 합법성, 안전성, 품질은 사용자와 해당 제공자 사이의 문제입니다. 앱은 이에 대해 책임지지 않습니다.",
+   "disclaimerResponsibilityTitle": "책임",
+   "disclaimerResponsibilityContent": "거주 국가에서 이 앱의 사용이 합법인지는 사용자가 직접 판단하며, 앱으로 하는 행위에 대한 책임도 사용자에게 있습니다.\n\n이 앱은 어떠한 보증도 없이 “있는 그대로” 제공됩니다. 개발자는 앱의 사용 또는 사용 불가로 인한 손해, 제3자의 구독, 설정, 링크에 대해 책임지지 않습니다.",
+   "disclaimerPrivacyTitle": "데이터",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 614807e8..22a70503 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -386,9 +386,9 @@
+   "actionDelayTest": "Проверить все задержки",
+   "actionUpdateProfiles": "Обновить профили",
+   "disclaimer": "Отказ от ответственности",
+-  "disclaimerDesc": "Portal — бесплатный клиент с открытым исходным кодом, собранный на базе Portal с ядром Prizrak. Ниже коротко о том, что он делает, чего не делает и какие данные собирает. Нажимая «Согласен», вы принимаете эти условия.",
++  "disclaimerDesc": "Portal — бесплатный клиент с открытым исходным кодом на ядре Prizrak, сделанный командой Portal Connect для своей сети порталов. Он работает с подпиской Portal Connect в первую очередь, но принимает и другие подписки. Ниже коротко о том, что он делает и какие данные собирает. Нажимая «Согласен», вы принимаете эти условия.",
+   "disclaimerSoftwareTitle": "Что это и чего здесь нет",
+-  "disclaimerSoftwareContent": "Программа только управляет конфигурациями и направляет трафик по правилам на вашем устройстве.\n\nМы ничего не продаём и не предоставляем прокси-серверы, узлы, подписки или доступ к сети. Все серверы и подписки вы получаете у сторонних поставщиков, с ними же решаете вопросы их законности, безопасности и качества. Программа не связана с такими поставщиками и не отвечает за них.",
++  "disclaimerSoftwareContent": "Программа только управляет конфигурациями и направляет трафик по правилам на вашем устройстве.\n\nPortal Connect продаёт подписку и предоставляет серверы своей сети — их качество и доступность на нём. Остальные подписки, конфигурации и ссылки приходят от своих поставщиков: их законность, безопасность и качество остаются между вами и ними, клиент за них не отвечает.",
+   "disclaimerResponsibilityTitle": "Ответственность",
+   "disclaimerResponsibilityContent": "Законность использования программы в вашей стране вы оцениваете сами и сами отвечаете за свои действия с ней.\n\nПрограмма предоставляется «как есть», без каких-либо гарантий. Разработчики не несут ответственности за ущерб от её использования или невозможности использования, а также за сторонние подписки, конфигурации и ссылки.",
+   "disclaimerPrivacyTitle": "Данные",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 5aa0f2c3..963a99d2 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -398,9 +398,9 @@
+   "actionDelayTest": "测试全部延迟",
+   "actionUpdateProfiles": "更新全部配置",
+   "disclaimer": "免责声明",
+-  "disclaimerDesc": "Portal 是基于 Portal、搭载 Prizrak 内核的免费开源客户端。下面简要说明它做什么、不做什么以及收集哪些数据。点击“我同意”即表示接受这些条款。",
++  "disclaimerDesc": "Portal 是由 Portal Connect 团队为自有门户网络开发、基于 Prizrak 内核的免费开源客户端。它优先支持 Portal Connect 订阅，也接受其他订阅。以下简要说明它的功能以及收集哪些数据。点击“我同意”即表示接受这些条款。",
+   "disclaimerSoftwareTitle": "它是什么，不是什么",
+-  "disclaimerSoftwareContent": "本程序只在您的设备上管理配置并按规则转发流量。\n\n我们不出售任何东西，也不提供代理服务器、节点、订阅或网络接入。所有服务器和订阅均来自第三方提供者，其合法性、安全性和质量由您与提供者自行解决。本程序与此类提供者无关，也不为其负责。",
++  "disclaimerSoftwareContent": "本应用只在您的设备上管理配置并按规则转发流量。\n\nPortal Connect 销售订阅并提供自有网络的服务器，其质量和可用性由 Portal Connect 负责。其他订阅、配置和链接由各自的提供者提供：其合法性、安全性和质量由您与相应提供者共同处理，本应用不对此负责。",
+   "disclaimerResponsibilityTitle": "责任",
+   "disclaimerResponsibilityContent": "在您所在国家或地区使用本程序是否合法由您自行判断，您对自己的使用行为负责。\n\n本程序按“现状”提供，不作任何保证。开发者不对因使用或无法使用本程序造成的损失负责，也不对第三方订阅、配置和链接负责。",
+   "disclaimerPrivacyTitle": "数据",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 8d68a522..02d3daf9 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -796,7 +796,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "disclaimer": MessageLookupByLibrary.simpleMessage("Disclaimer"),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.",
++      "Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "The source code is open under the GPL-3.0 license. The Prizrak core and other third-party components carry their own licenses. The authors are not responsible for modified builds or builds distributed by third parties.",
+@@ -813,7 +813,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Responsibility",
+     ),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.",
++      "The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "What it is and what it is not",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 56a0a643..c82b47d2 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -840,7 +840,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "disclaimer": MessageLookupByLibrary.simpleMessage("Aviso legal"),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal es un cliente gratuito y de código abierto basado en el núcleo Mihomo. Aquí tienes en breve qué hace, qué no hace y qué datos recoge. Al pulsar «Acepto» aceptas estas condiciones.",
++      "Portal es un cliente gratuito y de código abierto basado en el núcleo Prizrak, creado por el equipo de Portal Connect para su propia red de portales. Funciona principalmente con la suscripción de Portal Connect, pero también acepta otras suscripciones. A continuación se explica brevemente qué hace y qué datos recopila. Al pulsar «Acepto», aceptas estas condiciones.",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "El código fuente es abierto bajo la licencia GPL-3.0. El núcleo Mihomo y otros componentes de terceros tienen sus propias licencias. Los autores no responden por compilaciones modificadas o distribuidas por terceros.",
+@@ -857,7 +857,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Responsabilidad",
+     ),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "La aplicación solo gestiona configuraciones y enruta el tráfico según reglas en tu dispositivo.\n\nNo vendemos nada ni ofrecemos servidores proxy, nodos, suscripciones ni acceso a la red. Todos los servidores y suscripciones provienen de proveedores externos; su legalidad, seguridad y calidad son asunto entre tú y ese proveedor. La aplicación no está vinculada a esos proveedores ni responde por ellos.",
++      "La aplicación solo gestiona configuraciones y enruta el tráfico según reglas en tu dispositivo.\n\nPortal Connect vende una suscripción y proporciona los servidores de su propia red; su calidad y disponibilidad son responsabilidad de Portal Connect. Otras suscripciones, configuraciones y enlaces provienen de sus respectivos proveedores: su legalidad, seguridad y calidad son asunto entre tú y ellos, y la aplicación no se hace responsable de ellos.",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "Qué es y qué no es",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 70c39cf6..9e50699d 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -846,7 +846,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "disclaimer": MessageLookupByLibrary.simpleMessage("Avertissement"),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal est un client gratuit et open source basé sur le cœur Mihomo. Voici en bref ce qu’il fait, ce qu’il ne fait pas et quelles données il collecte. En appuyant sur « J’accepte », vous acceptez ces conditions.",
++      "Portal est un client gratuit et open source basé sur le cœur Prizrak, créé par l’équipe Portal Connect pour son propre réseau de portails. Il fonctionne avant tout avec l’abonnement Portal Connect, mais accepte aussi d’autres abonnements. Voici en bref ce qu’il fait et quelles données il collecte. En appuyant sur « J’accepte », vous acceptez ces conditions.",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "Le code source est ouvert sous licence GPL-3.0. Le cœur Mihomo et les autres composants tiers ont leurs propres licences. Les auteurs ne répondent pas des versions modifiées ou distribuées par des tiers.",
+@@ -865,7 +865,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Responsabilité",
+     ),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "L’application ne fait que gérer des configurations et router le trafic selon des règles sur votre appareil.\n\nNous ne vendons rien et ne fournissons ni serveurs proxy, ni nœuds, ni abonnements, ni accès au réseau. Chaque serveur et abonnement provient d’un fournisseur tiers ; leur légalité, leur sécurité et leur qualité se règlent entre vous et ce fournisseur. L’application n’est pas liée à ces fournisseurs et n’en répond pas.",
++      "L’application se limite à gérer les configurations et à acheminer le trafic selon des règles sur votre appareil.\n\nPortal Connect vend un abonnement et fournit les serveurs de son propre réseau : leur qualité et leur disponibilité relèvent de sa responsabilité. Les autres abonnements, configurations et liens proviennent de leurs propres fournisseurs : leur légalité, leur sécurité et leur qualité sont une affaire entre vous et eux, et l’application n’en est pas responsable.",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "Ce que c’est, et ce que ce n’est pas",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 07c50413..7a0719a4 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -684,7 +684,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "discardChanges": MessageLookupByLibrary.simpleMessage("変更を破棄しますか？"),
+     "disclaimer": MessageLookupByLibrary.simpleMessage("免責事項"),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal は Mihomo コアを基にした無料のオープンソースクライアントです。何をするか、何をしないか、どのデータを収集するかを簡潔に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
++      "Portal は Prizrak コアを使用した無料のオープンソースクライアントで、Portal Connect チームが自社のポータルネットワーク向けに開発しました。Portal Connect のサブスクリプションを第一に想定していますが、他のサブスクリプションにも対応しています。以下では、アプリの機能と収集するデータを簡単に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "ソースコードは GPL-3.0 ライセンスで公開されています。Mihomo コアとその他のサードパーティ製コンポーネントには、それぞれのライセンスが適用されます。改変されたビルドや第三者が配布するビルドについて、作者は責任を負いません。",
+@@ -699,7 +699,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "disclaimerResponsibilityTitle": MessageLookupByLibrary.simpleMessage("責任"),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "本アプリはお使いの端末上で設定を管理し、ルールに従ってトラフィックを転送するだけです。\n\n私たちは何も販売せず、プロキシサーバー、ノード、サブスクリプション、ネットワーク接続も提供しません。サーバーとサブスクリプションはすべて第三者の提供者から入手するものであり、その合法性、安全性、品質は利用者と提供者の間の問題です。本アプリはそうした提供者と関係がなく、責任も負いません。",
++      "本アプリは端末上で設定を管理し、ルールに従ってトラフィックを転送するだけです。\n\nPortal Connect はサブスクリプションを販売し、自社ネットワークのサーバーを提供しています。その品質と可用性には Portal Connect が責任を負います。その他のサブスクリプション、設定、リンクはそれぞれの提供者から届きます。その合法性、安全性、品質は利用者と提供者の間の問題であり、本アプリはそれらについて責任を負いません。",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "できること、含まれないもの",
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index c2759cbc..227deb8b 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -675,7 +675,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "discardChanges": MessageLookupByLibrary.simpleMessage("변경 사항을 취소하시겠습니까?"),
+     "disclaimer": MessageLookupByLibrary.simpleMessage("면책 조항"),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal는 Mihomo 코어 기반의 무료 오픈소스 클라이언트입니다. 무엇을 하고, 무엇을 하지 않으며, 어떤 데이터를 수집하는지 간단히 안내합니다. “동의합니다”를 누르면 이 조건에 동의하는 것입니다.",
++      "Portal은 Prizrak 코어를 사용하는 무료 오픈소스 클라이언트로, Portal Connect 팀이 자체 포털 네트워크를 위해 만들었습니다. Portal Connect 구독을 우선 지원하지만 다른 구독도 사용할 수 있습니다. 아래에서 앱의 기능과 수집하는 데이터를 간략히 설명합니다. ‘동의합니다’를 누르면 이 조건에 동의하게 됩니다.",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "소스 코드는 GPL-3.0 라이선스로 공개되어 있습니다. Mihomo 코어와 기타 제3자 구성 요소는 각자의 라이선스를 따릅니다. 수정되었거나 제3자가 배포한 빌드에 대해 작성자는 책임지지 않습니다.",
+@@ -690,7 +690,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "disclaimerResponsibilityTitle": MessageLookupByLibrary.simpleMessage("책임"),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "이 앱은 기기에서 설정을 관리하고 규칙에 따라 트래픽을 전달하는 일만 합니다.\n\n우리는 아무것도 판매하지 않으며 프록시 서버, 노드, 구독, 네트워크 접속을 제공하지 않습니다. 모든 서버와 구독은 제3자 제공자에게서 받는 것이며, 그 합법성, 안전성, 품질은 사용자와 해당 제공자 사이의 문제입니다. 이 앱은 그러한 제공자와 관련이 없으며 책임지지 않습니다.",
++      "이 앱은 기기에서 설정을 관리하고 규칙에 따라 트래픽을 전달하는 일만 합니다.\n\nPortal Connect는 구독을 판매하고 자체 네트워크의 서버를 제공합니다. 해당 서버의 품질과 가용성은 Portal Connect가 책임집니다. 다른 구독, 설정, 링크는 각각의 제공자가 제공하며, 그 합법성, 안전성, 품질은 사용자와 해당 제공자 사이의 문제입니다. 앱은 이에 대해 책임지지 않습니다.",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "무엇이고 무엇이 아닌가",
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 1edc71ae..1c1fb5c7 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -824,7 +824,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Отказ от ответственности",
+     ),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal — бесплатный клиент с открытым исходным кодом, собранный на базе Portal с ядром Prizrak. Ниже коротко о том, что он делает, чего не делает и какие данные собирает. Нажимая «Согласен», вы принимаете эти условия.",
++      "Portal — бесплатный клиент с открытым исходным кодом на ядре Prizrak, сделанный командой Portal Connect для своей сети порталов. Он работает с подпиской Portal Connect в первую очередь, но принимает и другие подписки. Ниже коротко о том, что он делает и какие данные собирает. Нажимая «Согласен», вы принимаете эти условия.",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "Исходный код открыт и распространяется по лицензии GPL-3.0. Ядро Mihomo и другие сторонние компоненты имеют собственные лицензии. За изменённые или распространяемые третьими лицами сборки авторы не отвечают.",
+@@ -841,7 +841,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Ответственность",
+     ),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "Программа только управляет конфигурациями и направляет трафик по правилам на вашем устройстве.\n\nМы ничего не продаём и не предоставляем прокси-серверы, узлы, подписки или доступ к сети. Все серверы и подписки вы получаете у сторонних поставщиков, с ними же решаете вопросы их законности, безопасности и качества. Программа не связана с такими поставщиками и не отвечает за них.",
++      "Программа только управляет конфигурациями и направляет трафик по правилам на вашем устройстве.\n\nPortal Connect продаёт подписку и предоставляет серверы своей сети — их качество и доступность на нём. Остальные подписки, конфигурации и ссылки приходят от своих поставщиков: их законность, безопасность и качество остаются между вами и ними, клиент за них не отвечает.",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "Что это и чего здесь нет",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index f8d734d7..cc5215a0 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -624,7 +624,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "discardChanges": MessageLookupByLibrary.simpleMessage("是否放弃更改？"),
+     "disclaimer": MessageLookupByLibrary.simpleMessage("免责声明"),
+     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
+-      "Portal 是基于 Portal、搭载 Prizrak 内核的免费开源客户端。下面简要说明它做什么、不做什么以及收集哪些数据。点击“我同意”即表示接受这些条款。",
++      "Portal 是由 Portal Connect 团队为自有门户网络开发、基于 Prizrak 内核的免费开源客户端。它优先支持 Portal Connect 订阅，也接受其他订阅。以下简要说明它的功能以及收集哪些数据。点击“我同意”即表示接受这些条款。",
+     ),
+     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
+       "源代码以 GPL-3.0 许可证开放。Prizrak 内核及其他第三方组件使用各自的许可证。作者不对经修改或由第三方分发的版本负责。",
+@@ -639,7 +639,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "disclaimerResponsibilityTitle": MessageLookupByLibrary.simpleMessage("责任"),
+     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
+-      "本程序只在您的设备上管理配置并按规则转发流量。\n\n我们不出售任何东西，也不提供代理服务器、节点、订阅或网络接入。所有服务器和订阅均来自第三方提供者，其合法性、安全性和质量由您与提供者自行解决。本程序与此类提供者无关，也不为其负责。",
++      "本应用只在您的设备上管理配置并按规则转发流量。\n\nPortal Connect 销售订阅并提供自有网络的服务器，其质量和可用性由 Portal Connect 负责。其他订阅、配置和链接由各自的提供者提供：其合法性、安全性和质量由您与相应提供者共同处理，本应用不对此负责。",
+     ),
+     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
+       "它是什么，不是什么",
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 23bf6394..a6b2646d 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -3096,10 +3096,10 @@ class AppLocalizations {
+     return Intl.message('Disclaimer', name: 'disclaimer', desc: '', args: []);
+   }
+ 
+-  /// `Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.`
++  /// `Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.`
+   String get disclaimerDesc {
+     return Intl.message(
+-      'Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.',
++      'Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.',
+       name: 'disclaimerDesc',
+       desc: '',
+       args: [],
+@@ -3116,10 +3116,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.`
++  /// `The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.`
+   String get disclaimerSoftwareContent {
+     return Intl.message(
+-      'The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.',
++      'The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.',
+       name: 'disclaimerSoftwareContent',
+       desc: '',
+       args: [],
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 5f3c79ed..bf158a45 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -1112,6 +1112,7 @@ class _EmptyHero extends StatelessWidget {
+                 suspended: false,
+                 runTime: null,
+                 size: side,
++                wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
+                 spaceHeight: space ? side : null,
+               ),
+             );
+@@ -1141,30 +1142,47 @@ class _EmptyHero extends StatelessWidget {
+ class _GetSubscriptionLink extends StatelessWidget {
+   const _GetSubscriptionLink();
+ 
++  static const _siteUrl = 'https://web.portal-connect.io';
+   static const _botUrl = 'https://t.me/portalconnect_bot';
+ 
+   @override
+   Widget build(BuildContext context) {
+     final theme = Theme.of(context);
+     return Center(
+-      child: TextButton(
+-        onPressed: () => unawaited(
+-          launchUrl(Uri.parse(_botUrl), mode: LaunchMode.externalApplication),
+-        ),
+-        style: TextButton.styleFrom(
+-          foregroundColor: theme.colorScheme.onSurfaceVariant,
+-          minimumSize: Size.zero,
+-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+-        ),
+-        child: Text(
+-          context.appLocalizations.getSubscriptionHere,
+-          style: AppTextStyle.footnote.of(context).copyWith(
++      child: Row(
++        mainAxisSize: MainAxisSize.min,
++        children: [
++          Flexible(
++            child: TextButton(
++              onPressed: () => unawaited(
++                launchUrl(Uri.parse(_siteUrl), mode: LaunchMode.externalApplication),
++              ),
++              style: TextButton.styleFrom(
++                foregroundColor: theme.colorScheme.onSurfaceVariant,
++                minimumSize: Size.zero,
++                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
++                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
++              ),
++              child: Text(
++                context.appLocalizations.getSubscriptionHere,
++                textAlign: TextAlign.center,
++                style: AppTextStyle.footnote.of(context).copyWith(
++                  color: theme.colorScheme.onSurfaceVariant,
++                  decoration: TextDecoration.underline,
++                  decorationColor: theme.colorScheme.onSurfaceVariant,
++                ),
++              ),
++            ),
++          ),
++          IconButton(
++            tooltip: context.appLocalizations.aboutSubscribe,
++            onPressed: () => unawaited(
++              launchUrl(Uri.parse(_botUrl), mode: LaunchMode.externalApplication),
++            ),
++            icon: const GlyphIcon(AppGlyphs.send),
+             color: theme.colorScheme.onSurfaceVariant,
+-            decoration: TextDecoration.underline,
+-            decorationColor: theme.colorScheme.onSurfaceVariant,
+           ),
+-        ),
++        ],
+       ),
+     );
+   }
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index db5a7f56..6d000753 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -27,6 +27,7 @@ class PortalGatewayCore extends StatefulWidget {
+     required this.suspended,
+     required this.runTime,
+     this.size = 168,
++    this.wallInset = 0,
+     this.spaceHeight,
+     this.center,
+     this.connections = 0,
+@@ -42,6 +43,9 @@ class PortalGatewayCore extends StatefulWidget {
+   final int? runTime;
+   final double size;
+ 
++  /// Extra wall width on each side of the Space gateway.
++  final double wallInset;
++
+   /// A rectangular gateway in Space. Classic always uses the square disc.
+   final double? spaceHeight;
+ 
+@@ -362,6 +366,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
+       if (power != null) return readout;
+       return PortalStage(
+         gateSize: dimensions,
++        wallInset: widget.wallInset,
+         powered: widget.isStart,
+         suspended: widget.suspended,
+         child: readout,
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 83ff8473..76902561 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -32,6 +32,7 @@ import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
++import 'package:fl_clash/views/dashboard/portal_stage.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+@@ -276,6 +277,60 @@ void main() {
+     child: Scaffold(body: HeroDashboard(space: true)),
+   );
+ 
++  testWidgets('empty portal wall reaches the viewport edges', (tester) async {
++    setUp_();
++    await pump(tester, child: spaceDashboard, size: const Size(800, 900));
++    final gate = find.byType(PortalGatewayCore);
++    final stage = tester.widget<PortalStage>(find.descendant(
++      of: gate,
++      matching: find.byType(PortalStage),
++    ));
++    expect(stage.wallInset, greaterThan(0));
++    final wall = find.descendant(
++      of: find.byType(PortalStage),
++      matching: find.byWidgetPredicate(
++        (widget) => widget is CustomPaint && widget.painter is PortalWallPainter,
++      ),
++    );
++    expect(wall, findsOneWidget);
++    expect(tester.getSize(wall).width, greaterThan(stage.gateSize.width));
++    expect(tester.getRect(wall).left, closeTo(0, 1));
++    expect(tester.getRect(wall).right, closeTo(800, 1));
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('empty screen offers separate web and Telegram links', (tester) async {
++    setUp_();
++    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
++    final opened = <String>[];
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      launcher,
++      (call) async {
++        expect(call.method, 'launch');
++        final args = call.arguments as Map<dynamic, dynamic>;
++        expect(args['useWebView'], isFalse);
++        opened.add(args['url'] as String);
++        return true;
++      },
++    );
++    addTearDown(() => tester.binding.defaultBinaryMessenger
++        .setMockMethodCallHandler(launcher, null));
++    await pump(tester, child: spaceDashboard, size: const Size(320, 640));
++    expect(tester.takeException(), isNull);
++    await tester.tap(find.text('Get a subscription here'));
++    await tester.pump();
++    expect(opened, ['https://web.portal-connect.io']);
++    await tester.tap(find.byTooltip('💳 Subscribe'));
++    await tester.pump();
++    expect(opened, [
++      'https://web.portal-connect.io',
++      'https://t.me/portalconnect_bot',
++    ]);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
+   testWidgets(
+     'Space uses the same add-profile screen before adding a subscription',
+     (tester) async {
