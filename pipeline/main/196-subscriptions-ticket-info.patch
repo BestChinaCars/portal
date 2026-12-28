@@ -1,0 +1,3520 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index c9dddd87..73a8ad4a 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "Email",
++  "ticketDevices": "Devices",
++  "ticketDeviceLimit": "Device limit",
++  "ticketLastReset": "Last traffic reset",
++  "ticketCreated": "Created",
++  "ticketLifetimeTraffic": "Lifetime traffic",
++  "ticketProvider": "Provider",
++  "ticketPlan": "Plan",
++  "pairingCountdown": "New code in",
+   "pairingReceive": "Receive a subscription",
+   "pairingReceiveHint": "Scan with the smartphone that has the subscription",
+-  "pairingReceiveNote": "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
++  "pairingReceiveNote": "Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.",
+   "pairingScan": "Scan QR code",
+   "pairingScanHint": "Scan a subscription or a device pairing QR code.",
+-  "pairingExpired": "Code expired. Create a new code.",
++  "pairingExpired": "Code expired. Waiting for a new code…",
+   "pairingRenew": "New QR code",
+-  "pairingFailed": "Transfer failed. Check Wi-Fi and create a new code.",
++  "pairingFailed": "Transfer failed. Check Wi-Fi and scan the new code.",
+   "pairingReceived": "Subscription added",
+   "pairingSent": "Subscription sent",
+   "pairingSendTitle": "Send a subscription",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 8df9e6dd..d334c19b 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "Correo electrónico",
++  "ticketDevices": "Dispositivos",
++  "ticketDeviceLimit": "Límite de dispositivos",
++  "ticketLastReset": "Último reinicio de tráfico",
++  "ticketCreated": "Creada",
++  "ticketLifetimeTraffic": "Tráfico acumulado",
++  "ticketProvider": "Proveedor",
++  "ticketPlan": "Plan",
++  "pairingCountdown": "Nuevo código en",
+   "pairingReceive": "Recibir una suscripción",
+   "pairingReceiveHint": "Escanea con el móvil que tiene la suscripción",
+-  "pairingReceiveNote": "Usa la misma red Wi-Fi de confianza. El código caduca en 5 minutos.",
++  "pairingReceiveNote": "Usa la misma red Wi-Fi de confianza. El código cambia automáticamente cada 5 minutos.",
+   "pairingScan": "Escanear código QR",
+   "pairingScanHint": "Escanea un QR de suscripción o de vinculación de dispositivo.",
+-  "pairingExpired": "El código ha caducado. Crea uno nuevo.",
++  "pairingExpired": "El código caducó. Esperando un código nuevo…",
+   "pairingRenew": "Nuevo código QR",
+-  "pairingFailed": "Error de transferencia. Comprueba el Wi-Fi y crea un código nuevo.",
++  "pairingFailed": "Error de transferencia. Comprueba la red Wi-Fi y escanea el código nuevo.",
+   "pairingReceived": "Suscripción añadida",
+   "pairingSent": "Suscripción enviada",
+   "pairingSendTitle": "Enviar una suscripción",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 24b907e5..031e6004 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "E-mail",
++  "ticketDevices": "Appareils",
++  "ticketDeviceLimit": "Nombre maximal d’appareils",
++  "ticketLastReset": "Dernière remise à zéro du trafic",
++  "ticketCreated": "Création",
++  "ticketLifetimeTraffic": "Trafic cumulé",
++  "ticketProvider": "Fournisseur",
++  "ticketPlan": "Forfait",
++  "pairingCountdown": "Nouveau code dans",
+   "pairingReceive": "Recevoir un abonnement",
+   "pairingReceiveHint": "Scannez avec le smartphone qui possède l’abonnement",
+-  "pairingReceiveNote": "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
++  "pairingReceiveNote": "Utilisez le même réseau Wi-Fi de confiance. Le code se renouvelle automatiquement toutes les 5 minutes.",
+   "pairingScan": "Scanner un QR code",
+   "pairingScanHint": "Scannez le QR code d’un abonnement ou d’appairage d’un appareil.",
+-  "pairingExpired": "Code expiré. Créez un nouveau code.",
++  "pairingExpired": "Code expiré. En attente d’un nouveau code…",
+   "pairingRenew": "Nouveau QR code",
+-  "pairingFailed": "Échec du transfert. Vérifiez le Wi-Fi et créez un nouveau code.",
++  "pairingFailed": "Échec du transfert. Vérifiez le Wi-Fi et scannez le nouveau code.",
+   "pairingReceived": "Abonnement ajouté",
+   "pairingSent": "Abonnement envoyé",
+   "pairingSendTitle": "Envoyer un abonnement",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 6b03b2f8..66c44e40 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "メールアドレス",
++  "ticketDevices": "デバイス",
++  "ticketDeviceLimit": "デバイス上限",
++  "ticketLastReset": "前回の通信量リセット",
++  "ticketCreated": "作成日",
++  "ticketLifetimeTraffic": "累計通信量",
++  "ticketProvider": "プロバイダー",
++  "ticketPlan": "プラン",
++  "pairingCountdown": "コード更新まで",
+   "pairingReceive": "サブスクリプションを受信",
+   "pairingReceiveHint": "サブスクリプションがあるスマートフォンでスキャンしてください",
+-  "pairingReceiveNote": "同じ信頼できるWi-Fiを使用してください。このコードは5分で期限切れになります。",
++  "pairingReceiveNote": "同じ信頼できる Wi-Fi に接続してください。コードは5分ごとに自動更新されます。",
+   "pairingScan": "QRコードをスキャン",
+   "pairingScanHint": "サブスクリプションまたは端末ペアリングのQRコードをスキャンしてください。",
+-  "pairingExpired": "コードの期限が切れました。新しいコードを作成してください。",
++  "pairingExpired": "コードの期限が切れました。新しいコードを待っています…",
+   "pairingRenew": "新しいQRコード",
+-  "pairingFailed": "転送に失敗しました。Wi-Fiを確認し、新しいコードを作成してください。",
++  "pairingFailed": "転送に失敗しました。Wi-Fi を確認し、新しいコードをスキャンしてください。",
+   "pairingReceived": "サブスクリプションを追加しました",
+   "pairingSent": "サブスクリプションを送信しました",
+   "pairingSendTitle": "サブスクリプションを送信",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index a3bd5b11..341ee159 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "이메일",
++  "ticketDevices": "기기",
++  "ticketDeviceLimit": "기기 수 제한",
++  "ticketLastReset": "마지막 트래픽 초기화",
++  "ticketCreated": "생성일",
++  "ticketLifetimeTraffic": "누적 트래픽",
++  "ticketProvider": "제공업체",
++  "ticketPlan": "요금제",
++  "pairingCountdown": "새 코드까지",
+   "pairingReceive": "구독 받기",
+   "pairingReceiveHint": "구독이 있는 스마트폰으로 스캔하세요",
+-  "pairingReceiveNote": "동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 이 코드는 5분 후 만료됩니다.",
++  "pairingReceiveNote": "동일한 신뢰할 수 있는 Wi-Fi에 연결하세요. 코드는 5분마다 자동으로 갱신됩니다.",
+   "pairingScan": "QR 코드 스캔",
+   "pairingScanHint": "구독 또는 기기 페어링 QR 코드를 스캔하세요.",
+-  "pairingExpired": "코드가 만료되었습니다. 새 코드를 만드세요.",
++  "pairingExpired": "코드가 만료되었습니다. 새 코드를 기다리는 중…",
+   "pairingRenew": "새 QR 코드",
+-  "pairingFailed": "전송에 실패했습니다. Wi-Fi를 확인하고 새 코드를 만드세요.",
++  "pairingFailed": "전송에 실패했습니다. Wi-Fi를 확인하고 새 코드를 스캔하세요.",
+   "pairingReceived": "구독이 추가되었습니다",
+   "pairingSent": "구독이 전송되었습니다",
+   "pairingSendTitle": "구독 보내기",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index ab1589e4..a35a47e5 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "Электронная почта",
++  "ticketDevices": "Устройства",
++  "ticketDeviceLimit": "Лимит устройств",
++  "ticketLastReset": "Последний сброс трафика",
++  "ticketCreated": "Дата создания",
++  "ticketLifetimeTraffic": "Трафик за всё время",
++  "ticketProvider": "Провайдер",
++  "ticketPlan": "Тариф",
++  "pairingCountdown": "Новый код через",
+   "pairingReceive": "Получить подписку",
+   "pairingReceiveHint": "Отсканируйте смартфоном, на котором есть подписка",
+-  "pairingReceiveNote": "Оба устройства должны быть в одной доверенной сети Wi-Fi. Код действует 5 минут.",
++  "pairingReceiveNote": "Подключитесь к одной доверенной сети Wi-Fi. Код обновляется автоматически каждые 5 минут.",
+   "pairingScan": "Сканировать QR-код",
+   "pairingScanHint": "Сканируйте QR-код подписки или код спаривания устройства.",
+-  "pairingExpired": "Код истёк. Создайте новый.",
++  "pairingExpired": "Срок действия кода истёк. Ждём новый код…",
+   "pairingRenew": "Новый QR-код",
+-  "pairingFailed": "Не удалось передать подписку. Проверьте Wi-Fi и создайте новый код.",
++  "pairingFailed": "Не удалось передать подписку. Проверьте Wi-Fi и отсканируйте новый код.",
+   "pairingReceived": "Подписка добавлена",
+   "pairingSent": "Подписка отправлена",
+   "pairingSendTitle": "Отправить подписку",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index dbdf2a87..6a02eab4 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1,12 +1,21 @@
+ {
++  "ticketEmail": "电子邮箱",
++  "ticketDevices": "设备",
++  "ticketDeviceLimit": "设备上限",
++  "ticketLastReset": "上次流量重置",
++  "ticketCreated": "创建时间",
++  "ticketLifetimeTraffic": "累计流量",
++  "ticketProvider": "服务商",
++  "ticketPlan": "套餐",
++  "pairingCountdown": "距离更新还有",
+   "pairingReceive": "接收订阅",
+   "pairingReceiveHint": "请用已有订阅的智能手机扫描",
+-  "pairingReceiveNote": "请连接同一个可信 Wi-Fi。此二维码将在 5 分钟后过期。",
++  "pairingReceiveNote": "请连接到同一个可信的 Wi-Fi 网络。二维码每 5 分钟自动更新一次。",
+   "pairingScan": "扫描二维码",
+   "pairingScanHint": "扫描订阅二维码或设备配对二维码。",
+-  "pairingExpired": "二维码已过期，请生成新码。",
++  "pairingExpired": "二维码已过期，正在等待新码…",
+   "pairingRenew": "生成新二维码",
+-  "pairingFailed": "传输失败。请检查 Wi-Fi 并生成新码。",
++  "pairingFailed": "传输失败。请检查 Wi-Fi 并扫描新的二维码。",
+   "pairingReceived": "订阅已添加",
+   "pairingSent": "订阅已发送",
+   "pairingSendTitle": "发送订阅",
+diff --git a/lib/common/request.dart b/lib/common/request.dart
+index 1c90dcfb..712c83ed 100644
+--- a/lib/common/request.dart
++++ b/lib/common/request.dart
+@@ -53,6 +53,7 @@ class Request {
+     Duration timeout = downloadTimeoutDuration,
+     Map<String, String> headers = const {},
+     String? userAgent,
++    bool followRedirects = true,
+   }) {
+     final target = downloadTarget(url);
+     final cancelToken = CancelToken();
+@@ -62,6 +63,7 @@ class Request {
+           target.uri,
+           options: Options(
+             responseType: responseType,
++            followRedirects: followRedirects,
+             headers: {...headers, ...target.headers, ...?userAgentHeader(userAgent)},
+             // Nothing asks for a range, so a 206 is a cut-off copy.
+             validateStatus: (status) =>
+@@ -120,6 +122,23 @@ class Request {
+     }
+   }
+ 
++  /// Optional account metadata must not forward device headers to another
++  /// origin, log the credential-bearing path, or delay a working download.
++  Future<String?> subscriptionInfo(
++    String url,
++    Map<String, String> headers,
++  ) async {
++    final response = await _download<String>(
++      url,
++      ResponseType.plain,
++      headers: headers,
++      userAgent: headers['User-Agent'],
++      timeout: const Duration(seconds: 3),
++      followRedirects: false,
++    );
++    return response.data;
++  }
++
+   Future<Response<String>> getTextResponseForUrl(
+     String url, {
+     Map<String, String> headers = const {},
+diff --git a/lib/core/panel_api.dart b/lib/core/panel_api.dart
+index 0b3a5656..e6baa754 100644
+--- a/lib/core/panel_api.dart
++++ b/lib/core/panel_api.dart
+@@ -1,11 +1,6 @@
+ import 'dart:convert';
+ 
+-/// The panel's own API, asked the way its client apps ask it.
+-///
+-/// A subscription body carries nodes, not names: the readable name, the flag and the
+-/// description live in a JSON document the panel serves to clients that identify themselves
+-/// (Incy/Happ). The field names below were read out of the Incy APK's serializers:
+-/// `success`, `servers`, `serverName`, `serverFlag`, `description`, `address`, `port`.
++/// Optional, subscriber-scoped information from the public panel endpoint.
+ class PanelApi {
+   const PanelApi({required this.subscriptionUrl, required this.get});
+ 
+@@ -16,20 +11,36 @@ class PanelApi {
+   /// A GET that returns the body as text, or null when the request failed.
+   final Future<String?> Function(String url, Map<String, String> headers) get;
+ 
+-  /// The endpoint the panel's clients call, on the same host as the subscription.
+-  Uri get endpoint => Uri.parse(
+-    subscriptionUrl,
+-  ).replace(path: '/api/subscription/resolve', query: '');
++  // The host-wide resolver contains no subscription identifier. Use the
++  // subscriber-facing Remnawave /sub/{id}/info route (also reverse-proxied
++  // as /{id}/info), never an admin endpoint or a provider-supplied link.
++  Uri? get endpoint {
++    final uri = Uri.tryParse(subscriptionUrl);
++    if (uri == null ||
++        !uri.isScheme('https') ||
++        uri.host.isEmpty ||
++        uri.userInfo.isNotEmpty ||
++        uri.hasQuery) {
++      return null;
++    }
++    final parts = uri.pathSegments.where((part) => part.isNotEmpty).toList();
++    if (parts.isEmpty || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(parts.last)) {
++      return null;
++    }
++    if (parts.length > 1 &&
++        !{'sub', 'subscription'}.contains(parts[parts.length - 2])) {
++      return null;
++    }
++    return uri.removeFragment().replace(pathSegments: [...parts, 'info']);
++  }
+ 
+-  /// Asks for the named server list.
+-  ///
+-  /// The client is identified by the user agent, exactly as a subscription download is;
+-  /// that is what makes the panel answer with the named JSON rather than an error.
+   Future<PanelSubscription?> fetch({
+     String userAgent = 'Incy/3.9.9',
+     Map<String, String> headers = const {},
+   }) async {
+-    final body = await get(endpoint.toString(), {
++    final uri = endpoint;
++    if (uri == null) return null;
++    final body = await get(uri.toString(), {
+       ...headers,
+       'User-Agent': userAgent,
+       'Accept': 'application/json',
+@@ -37,53 +48,133 @@ class PanelApi {
+     if (body == null || body.trim().isEmpty) return null;
+     try {
+       final decoded = jsonDecode(body);
+-      if (decoded is! Map) return null;
+-      return PanelSubscription.fromJson(Map<String, dynamic>.from(decoded));
+-    } catch (_) {
++      if (decoded is! Map<String, dynamic>) return null;
++      // A reverse proxy may return generic site metadata on unknown routes.
++      // Do not mistake its status or webmaster email for a subscriber.
++      final data = decoded['response'] ?? decoded['data'] ?? decoded;
++      if (data is! Map<String, dynamic> ||
++          data['user'] is! Map<String, dynamic>) {
++        return null;
++      }
++      final panel = PanelSubscription.fromJson(decoded);
++      return panel.isEmpty ? null : panel;
++    } on FormatException {
+       return null;
+     }
+   }
+ }
+ 
+-/// What the panel says about one subscription: its servers and its traffic.
++/// Only account facts are retained. Never copy raw JSON, short UUIDs, server
++/// credentials, subscription URLs, device IDs or administrative fields.
+ class PanelSubscription {
+   const PanelSubscription({
+     required this.servers,
+     this.trafficLimit,
+     this.trafficUsed,
++    this.upload,
++    this.download,
+     this.expiresAt,
++    this.details = const {},
+   });
+ 
+   final List<PanelServer> servers;
+   final int? trafficLimit;
+   final int? trafficUsed;
++  final int? upload;
++  final int? download;
+   final DateTime? expiresAt;
++  final Map<String, String> details;
+ 
+   static PanelSubscription fromJson(Map<String, dynamic> json) {
+-    final list = _firstList(json, ['servers', 'SERVERS', 'nodes', 'data']);
++    final envelope = json['response'] ?? json['data'];
++    final data = envelope is Map<String, dynamic> ? envelope : json;
++    if (data['isFound'] == false || json['success'] == false) {
++      return const PanelSubscription(servers: []);
++    }
++    final user = data['user'];
++    final account = user is Map<String, dynamic> ? user : data;
++    final traffic = account['userTraffic'];
++    final list = _firstList(data, ['servers', 'SERVERS', 'nodes', 'data']);
++    final details = <String, String>{};
++    void field(String key, List<String> names) {
++      final value = _firstString(account, names);
++      if (value != null && value.length <= 256 && !value.contains('://')) {
++        details[key] = value;
++      }
++    }
++
++    void count(String key, List<String> names) {
++      final value = _firstInt(account, names) ?? _firstInt(data, names);
++      if (value != null && value >= 0) details[key] = '$value';
++    }
++
++    field('subscription-username', ['username', 'userName']);
++    field('subscription-name', ['subscriptionName', 'planName']);
++    field('profile-email', ['email']);
++    field('subscription-status', ['userStatus', 'status']);
++    field('subscription-reset', ['trafficLimitStrategy', 'resetStrategy']);
++    count('subscription-devices', [
++      'devicesCount',
++      'hwidDeviceCount',
++      'devicesUsed',
++    ]);
++    count('subscription-device-limit', ['hwidDeviceLimit', 'deviceLimit']);
++    count('subscription-lifetime-used', [
++      'lifetimeTrafficUsedBytes',
++      'lifetimeUsedTrafficBytes',
++    ]);
++    for (final (key, names) in [
++      ('subscription-reset-at', ['nextTrafficResetAt', 'resetAt']),
++      ('subscription-last-reset', ['lastTrafficResetAt']),
++      ('subscription-created', ['createdAt']),
++    ]) {
++      final date = _firstDate(account, names);
++      if (date != null) details[key] = date.toUtc().toIso8601String();
++    }
+     return PanelSubscription(
+       servers: [
+         for (final item in list)
+-          if (item is Map)
+-            PanelServer.fromJson(Map<String, dynamic>.from(item)),
++          if (item is Map<String, dynamic>) PanelServer.fromJson(item),
+       ],
+-      trafficLimit: _firstInt(json, [
++      upload: _firstInt(account, ['upload', 'uploadBytes']),
++      download: _firstInt(account, ['download', 'downloadBytes']),
++      trafficLimit: _firstInt(account, [
++        'trafficLimitBytes',
+         'trafficLimit',
+         'total',
+         'limit',
+         'TRAFFIC_LIMIT',
+       ]),
+-      trafficUsed: _firstInt(json, ['trafficUsed', 'used', 'TRAFFIC_USED']),
+-      expiresAt: _firstDate(json, [
++      trafficUsed:
++          _firstInt(account, [
++            'trafficUsedBytes',
++            'usedTrafficBytes',
++            'trafficUsed',
++            'used',
++            'TRAFFIC_USED',
++          ]) ??
++          (traffic is Map<String, dynamic>
++              ? _firstInt(traffic, ['usedTrafficBytes'])
++              : null),
++      expiresAt: _firstDate(account, [
+         'expiresAt',
++        'expireAt',
+         'expires',
+         'expire',
+         'Expires',
+       ]),
++      details: details,
+     );
+   }
+ 
+-  bool get isEmpty => servers.isEmpty;
++  bool get isEmpty =>
++      servers.isEmpty &&
++      details.isEmpty &&
++      expiresAt == null &&
++      trafficLimit == null &&
++      trafficUsed == null &&
++      upload == null &&
++      download == null;
+ }
+ 
+ /// One server as the panel names it.
+@@ -149,8 +240,10 @@ int? _firstInt(Map<String, dynamic> json, List<String> keys) {
+ DateTime? _firstDate(Map<String, dynamic> json, List<String> keys) {
+   for (final key in keys) {
+     final value = json[key];
+-    if (value is int) {
+-      final millis = value > 100000000000 ? value : value * 1000;
++    final stamp = int.tryParse('$value');
++    if (stamp != null) {
++      if (stamp <= 0 || stamp > 8640000000000000) continue;
++      final millis = stamp > 100000000000 ? stamp : stamp * 1000;
+       return DateTime.fromMillisecondsSinceEpoch(millis);
+     }
+     if (value is String) {
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 57827679..0b8e87d7 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1543,11 +1543,12 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Override destination connects to the sniffed domain instead of the original address.",
+     ),
+     "overrideEntries": MessageLookupByLibrary.simpleMessage("Override entries"),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage("New code in"),
+     "pairingExpired": MessageLookupByLibrary.simpleMessage(
+-      "Code expired. Create a new code.",
++      "Code expired. Waiting for a new code…",
+     ),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "Transfer failed. Check Wi-Fi and create a new code.",
++      "Transfer failed. Check Wi-Fi and scan the new code.",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage(
+       "Receive a subscription",
+@@ -1556,7 +1557,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Scan with the smartphone that has the subscription",
+     ),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
++      "Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Subscription added",
+@@ -2385,10 +2386,22 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "Connect once with the selected configuration so the system can create a backup.",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("Created"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage("Device limit"),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("Devices"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("Email"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Last backup:"),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
++      "Last traffic reset",
++    ),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
++      "Lifetime traffic",
++    ),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "No backup available",
+     ),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("Plan"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("Provider"),
+     "tight": MessageLookupByLibrary.simpleMessage("Tight"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Time"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 309d1a18..c4ec7fe0 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1655,11 +1655,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "overrideEntries": MessageLookupByLibrary.simpleMessage(
+       "Entradas de sobrescritura",
+     ),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage("Nuevo código en"),
+     "pairingExpired": MessageLookupByLibrary.simpleMessage(
+-      "El código ha caducado. Crea uno nuevo.",
++      "El código caducó. Esperando un código nuevo…",
+     ),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "Error de transferencia. Comprueba el Wi-Fi y crea un código nuevo.",
++      "Error de transferencia. Comprueba la red Wi-Fi y escanea el código nuevo.",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage(
+       "Recibir una suscripción",
+@@ -1668,7 +1669,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Escanea con el móvil que tiene la suscripción",
+     ),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "Usa la misma red Wi-Fi de confianza. El código caduca en 5 minutos.",
++      "Usa la misma red Wi-Fi de confianza. El código cambia automáticamente cada 5 minutos.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Suscripción añadida",
+@@ -2549,10 +2550,24 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "Conéctate una vez con la configuración seleccionada para que el sistema cree una copia de seguridad.",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("Creada"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage(
++      "Límite de dispositivos",
++    ),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("Dispositivos"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("Correo electrónico"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Última copia:"),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
++      "Último reinicio de tráfico",
++    ),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
++      "Tráfico acumulado",
++    ),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "Sin copia disponible",
+     ),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("Plan"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("Proveedor"),
+     "tight": MessageLookupByLibrary.simpleMessage("Ajustado"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Hora"),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 5b260b9f..7e1c3b0d 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1655,11 +1655,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "overrideEntries": MessageLookupByLibrary.simpleMessage(
+       "Entrées de remplacement",
+     ),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage(
++      "Nouveau code dans",
++    ),
+     "pairingExpired": MessageLookupByLibrary.simpleMessage(
+-      "Code expiré. Créez un nouveau code.",
++      "Code expiré. En attente d’un nouveau code…",
+     ),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "Échec du transfert. Vérifiez le Wi-Fi et créez un nouveau code.",
++      "Échec du transfert. Vérifiez le Wi-Fi et scannez le nouveau code.",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage(
+       "Recevoir un abonnement",
+@@ -1668,7 +1671,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Scannez avec le smartphone qui possède l’abonnement",
+     ),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
++      "Utilisez le même réseau Wi-Fi de confiance. Le code se renouvelle automatiquement toutes les 5 minutes.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Abonnement ajouté",
+@@ -2555,12 +2558,26 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "Connectez-vous une fois avec la configuration choisie pour que le système crée une sauvegarde.",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("Création"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage(
++      "Nombre maximal d’appareils",
++    ),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("Appareils"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("E-mail"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
+       "Dernière sauvegarde :",
+     ),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
++      "Dernière remise à zéro du trafic",
++    ),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
++      "Trafic cumulé",
++    ),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "Aucune sauvegarde disponible",
+     ),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("Forfait"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("Fournisseur"),
+     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
+     "time": MessageLookupByLibrary.simpleMessage("Heure"),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index f2e5e19b..7a0f65a9 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1321,18 +1321,19 @@ class MessageLookup extends MessageLookupByLibrary {
+       "宛先を上書きすると、元のアドレスではなく検出したドメインに接続します。",
+     ),
+     "overrideEntries": MessageLookupByLibrary.simpleMessage("上書き項目"),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage("コード更新まで"),
+     "pairingExpired": MessageLookupByLibrary.simpleMessage(
+-      "コードの期限が切れました。新しいコードを作成してください。",
++      "コードの期限が切れました。新しいコードを待っています…",
+     ),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "転送に失敗しました。Wi-Fiを確認し、新しいコードを作成してください。",
++      "転送に失敗しました。Wi-Fi を確認し、新しいコードをスキャンしてください。",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("サブスクリプションを受信"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+       "サブスクリプションがあるスマートフォンでスキャンしてください",
+     ),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "同じ信頼できるWi-Fiを使用してください。このコードは5分で期限切れになります。",
++      "同じ信頼できる Wi-Fi に接続してください。コードは5分ごとに自動更新されます。",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage("サブスクリプションを追加しました"),
+     "pairingRenew": MessageLookupByLibrary.simpleMessage("新しいQRコード"),
+@@ -2053,8 +2054,16 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "システムがバックアップを作成できるように、選択した設定で一度接続してください。",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("作成日"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage("デバイス上限"),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("デバイス"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("メールアドレス"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage("前回の通信量リセット"),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累計通信量"),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("プラン"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("プロバイダー"),
+     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
+     "time": MessageLookupByLibrary.simpleMessage("時刻"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index ddbefe63..144d84f5 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1300,18 +1300,19 @@ class MessageLookup extends MessageLookupByLibrary {
+       "대상 덮어쓰기는 원래 주소 대신 스니핑한 도메인으로 연결합니다.",
+     ),
+     "overrideEntries": MessageLookupByLibrary.simpleMessage("덮어쓰기 항목"),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage("새 코드까지"),
+     "pairingExpired": MessageLookupByLibrary.simpleMessage(
+-      "코드가 만료되었습니다. 새 코드를 만드세요.",
++      "코드가 만료되었습니다. 새 코드를 기다리는 중…",
+     ),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "전송에 실패했습니다. Wi-Fi를 확인하고 새 코드를 만드세요.",
++      "전송에 실패했습니다. Wi-Fi를 확인하고 새 코드를 스캔하세요.",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("구독 받기"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+       "구독이 있는 스마트폰으로 스캔하세요",
+     ),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 이 코드는 5분 후 만료됩니다.",
++      "동일한 신뢰할 수 있는 Wi-Fi에 연결하세요. 코드는 5분마다 자동으로 갱신됩니다.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage("구독이 추가되었습니다"),
+     "pairingRenew": MessageLookupByLibrary.simpleMessage("새 QR 코드"),
+@@ -2022,8 +2023,16 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "시스템에서 백업을 만들 수 있도록 선택한 구성으로 한 번 연결하세요.",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("생성일"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage("기기 수 제한"),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("기기"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("이메일"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("마지막 백업:"),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage("마지막 트래픽 초기화"),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("누적 트래픽"),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("요금제"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("제공업체"),
+     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
+     "time": MessageLookupByLibrary.simpleMessage("시간"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 36bbfb0b..07bacfb8 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1613,18 +1613,19 @@ class MessageLookup extends MessageLookupByLibrary {
+     "overrideEntries": MessageLookupByLibrary.simpleMessage(
+       "Переопределяемые параметры",
+     ),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage("Новый код через"),
+     "pairingExpired": MessageLookupByLibrary.simpleMessage(
+-      "Код истёк. Создайте новый.",
++      "Срок действия кода истёк. Ждём новый код…",
+     ),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "Не удалось передать подписку. Проверьте Wi-Fi и создайте новый код.",
++      "Не удалось передать подписку. Проверьте Wi-Fi и отсканируйте новый код.",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("Получить подписку"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+       "Отсканируйте смартфоном, на котором есть подписка",
+     ),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "Оба устройства должны быть в одной доверенной сети Wi-Fi. Код действует 5 минут.",
++      "Подключитесь к одной доверенной сети Wi-Fi. Код обновляется автоматически каждые 5 минут.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Подписка добавлена",
+@@ -2485,12 +2486,26 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "Подключитесь один раз с выбранным конфигом, чтобы система сделала бэкап",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("Дата создания"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage(
++      "Лимит устройств",
++    ),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("Устройства"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("Электронная почта"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
+       "Последний бэкап:",
+     ),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
++      "Последний сброс трафика",
++    ),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
++      "Трафик за всё время",
++    ),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "Нет доступной копии",
+     ),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("Тариф"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("Провайдер"),
+     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
+     "time": MessageLookupByLibrary.simpleMessage("Время"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 60dce456..0633d206 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1201,14 +1201,15 @@ class MessageLookup extends MessageLookupByLibrary {
+       "覆盖目标地址使用嗅探到的域名替换原目标地址发起连接。",
+     ),
+     "overrideEntries": MessageLookupByLibrary.simpleMessage("覆写项"),
+-    "pairingExpired": MessageLookupByLibrary.simpleMessage("二维码已过期，请生成新码。"),
++    "pairingCountdown": MessageLookupByLibrary.simpleMessage("距离更新还有"),
++    "pairingExpired": MessageLookupByLibrary.simpleMessage("二维码已过期，正在等待新码…"),
+     "pairingFailed": MessageLookupByLibrary.simpleMessage(
+-      "传输失败。请检查 Wi-Fi 并生成新码。",
++      "传输失败。请检查 Wi-Fi 并扫描新的二维码。",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("接收订阅"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage("请用已有订阅的智能手机扫描"),
+     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+-      "请连接同一个可信 Wi-Fi。此二维码将在 5 分钟后过期。",
++      "请连接到同一个可信的 Wi-Fi 网络。二维码每 5 分钟自动更新一次。",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage("订阅已添加"),
+     "pairingRenew": MessageLookupByLibrary.simpleMessage("生成新二维码"),
+@@ -1855,8 +1856,16 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+       "使用所选配置连接一次，以便系统创建备份。",
+     ),
++    "ticketCreated": MessageLookupByLibrary.simpleMessage("创建时间"),
++    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage("设备上限"),
++    "ticketDevices": MessageLookupByLibrary.simpleMessage("设备"),
++    "ticketEmail": MessageLookupByLibrary.simpleMessage("电子邮箱"),
+     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
++    "ticketLastReset": MessageLookupByLibrary.simpleMessage("上次流量重置"),
++    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累计流量"),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
++    "ticketPlan": MessageLookupByLibrary.simpleMessage("套餐"),
++    "ticketProvider": MessageLookupByLibrary.simpleMessage("服务商"),
+     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
+     "time": MessageLookupByLibrary.simpleMessage("时间"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 538d6a45..a12dd41f 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -55,6 +55,71 @@ class AppLocalizations {
+     return Localizations.of<AppLocalizations>(context, AppLocalizations);
+   }
+ 
++  /// `Email`
++  String get ticketEmail {
++    return Intl.message('Email', name: 'ticketEmail', desc: '', args: []);
++  }
++
++  /// `Devices`
++  String get ticketDevices {
++    return Intl.message('Devices', name: 'ticketDevices', desc: '', args: []);
++  }
++
++  /// `Device limit`
++  String get ticketDeviceLimit {
++    return Intl.message(
++      'Device limit',
++      name: 'ticketDeviceLimit',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Last traffic reset`
++  String get ticketLastReset {
++    return Intl.message(
++      'Last traffic reset',
++      name: 'ticketLastReset',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Created`
++  String get ticketCreated {
++    return Intl.message('Created', name: 'ticketCreated', desc: '', args: []);
++  }
++
++  /// `Lifetime traffic`
++  String get ticketLifetimeTraffic {
++    return Intl.message(
++      'Lifetime traffic',
++      name: 'ticketLifetimeTraffic',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Provider`
++  String get ticketProvider {
++    return Intl.message('Provider', name: 'ticketProvider', desc: '', args: []);
++  }
++
++  /// `Plan`
++  String get ticketPlan {
++    return Intl.message('Plan', name: 'ticketPlan', desc: '', args: []);
++  }
++
++  /// `New code in`
++  String get pairingCountdown {
++    return Intl.message(
++      'New code in',
++      name: 'pairingCountdown',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Receive a subscription`
+   String get pairingReceive {
+     return Intl.message(
+@@ -75,10 +140,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Use the same trusted Wi-Fi. This code expires in 5 minutes.`
++  /// `Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.`
+   String get pairingReceiveNote {
+     return Intl.message(
+-      'Use the same trusted Wi-Fi. This code expires in 5 minutes.',
++      'Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.',
+       name: 'pairingReceiveNote',
+       desc: '',
+       args: [],
+@@ -105,10 +170,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Code expired. Create a new code.`
++  /// `Code expired. Waiting for a new code…`
+   String get pairingExpired {
+     return Intl.message(
+-      'Code expired. Create a new code.',
++      'Code expired. Waiting for a new code…',
+       name: 'pairingExpired',
+       desc: '',
+       args: [],
+@@ -125,10 +190,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Transfer failed. Check Wi-Fi and create a new code.`
++  /// `Transfer failed. Check Wi-Fi and scan the new code.`
+   String get pairingFailed {
+     return Intl.message(
+-      'Transfer failed. Check Wi-Fi and create a new code.',
++      'Transfer failed. Check Wi-Fi and scan the new code.',
+       name: 'pairingFailed',
+       desc: '',
+       args: [],
+diff --git a/lib/manager/core_manager.dart b/lib/manager/core_manager.dart
+index 9f5a6a8b..6bf49bc6 100644
+--- a/lib/manager/core_manager.dart
++++ b/lib/manager/core_manager.dart
+@@ -41,7 +41,10 @@ class _CoreContainerState extends ConsumerState<CoreManager>
+     // A rejected profile stays selected on purpose: silently reverting to
+     // the previous one hides the error and looks like the switch was lost.
+     ref.listenManual(currentProfileIdProvider, (prev, next) {
+-      if (prev == next) return;
++      if (prev == next ||
++          ref.read(currentProfileIdProvider.notifier).applyingSelection) {
++        return;
++      }
+       runAfterFrame(() {
+         unawaited(ref.read(setupActionProvider.notifier).fullSetup());
+       });
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index a450161a..439577ed 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -32,16 +32,113 @@ import 'provider_headers.dart';
+ part 'generated/profile.freezed.dart';
+ part 'generated/profile.g.dart';
+ 
+-String? _subscriptionBodyTitle(Uint8List bytes) {
+-  final prefix = utf8.decode(bytes.take(8192).toList(), allowMalformed: true);
+-  final match = RegExp(
+-    r'^\s*#\s*profile-title\s*:\s*(.+?)\s*$',
+-    multiLine: true,
+-    caseSensitive: false,
+-  ).firstMatch(prefix);
+-  final value = match?.group(1)?.trim();
+-  if (value == null || value.isEmpty) return null;
+-  return ProviderHeaders({'profile-title': value}).title;
++/// Only missing account fields may be filled by another usable format of the
++/// same subscription. Never inherit provider controls, cookies or node data.
++class _SubscriptionMetadata {
++  _SubscriptionMetadata(Headers headers, Uint8List body)
++    : provider = providerHeadersOf(headers.map) {
++    read(headers, body);
++  }
++
++  final Map<String, String> provider;
++  final _numbers = <String, int>{};
++
++  void _userInfo(String? value) {
++    final fields = SubscriptionInfo._fields(value);
++    if (fields.containsKey('upload') && fields.containsKey('download')) {
++      provider['subscription-directional-usage'] = 'true';
++    }
++    for (final entry in fields.entries) {
++      _numbers.putIfAbsent(entry.key, () => entry.value);
++    }
++    for (final field in value?.split(';') ?? const <String>[]) {
++      final pair = field.split('=');
++      if (pair.length != 2) continue;
++      final key = switch (pair.first.trim().toLowerCase()) {
++        'email' => 'profile-email',
++        'username' => 'subscription-username',
++        'name' => 'subscription-name',
++        'devices' => 'subscription-devices',
++        'device-limit' => 'subscription-device-limit',
++        'reset' => 'subscription-reset-at',
++        _ => null,
++      };
++      if (key != null && pair.last.trim().isNotEmpty) {
++        provider.putIfAbsent(key, () => pair.last.trim());
++      }
++    }
++  }
++
++  void read(Headers headers, Uint8List body) {
++    _userInfo(headers['subscription-userinfo']?.join(';'));
++    for (final name in _ticketHeaderNames) {
++      final value = headers[name]?.firstOrNull?.trim();
++      if (value != null && value.isNotEmpty) {
++        provider.putIfAbsent(name, () => value);
++      }
++    }
++    final prefix = utf8.decode(body.take(8192).toList(), allowMalformed: true);
++    for (final match in RegExp(
++      r'^[ \t]*#[ \t]*([\w-]+)[ \t]*:[ \t]*([^\r\n]+)',
++      multiLine: true,
++    ).allMatches(prefix)) {
++      final key = match[1]!.toLowerCase();
++      final value = match[2]!.trim();
++      if (key == 'subscription-userinfo') {
++        _userInfo(value);
++      } else if (_ticketHeaderNames.contains(key)) {
++        provider.putIfAbsent(key, () => value);
++      }
++    }
++    // Never walk arbitrary Xray outbounds: their email identifies a node,
++    // not the person who owns the subscription.
++    if (prefix.trimLeft().startsWith('{') &&
++        body.length <= 1024 * 1024 &&
++        (prefix.contains('"subscriptionInfo"') ||
++            prefix.contains('"subscription"'))) {
++      try {
++        final json = jsonDecode(utf8.decode(body));
++        if (json is Map<String, dynamic>) {
++          final account = json['subscriptionInfo'] ?? json['subscription'];
++          if (account is Map<String, dynamic>) {
++            panel(PanelSubscription.fromJson(account));
++          }
++        }
++      } on FormatException {
++        // Metadata is optional; the normal config validator owns acceptance.
++      }
++    }
++  }
++
++  void panel(PanelSubscription? panel) {
++    if (panel == null) return;
++    for (final entry in panel.details.entries) {
++      provider.putIfAbsent(entry.key, () => entry.value);
++    }
++    if (panel.expiresAt case final date?) {
++      _numbers.putIfAbsent('expire', () => date.millisecondsSinceEpoch ~/ 1000);
++    }
++    if (panel.trafficLimit case final limit? when limit >= 0) {
++      _numbers.putIfAbsent('total', () => limit);
++    }
++    if (panel.upload case final upload? when upload >= 0) {
++      _numbers.putIfAbsent('upload', () => upload);
++    }
++    if (panel.download case final download? when download >= 0) {
++      _numbers.putIfAbsent('download', () => download);
++    }
++    if (_numbers.containsKey('upload') && _numbers.containsKey('download')) {
++      provider['subscription-directional-usage'] = 'true';
++    }
++    if (panel.trafficUsed case final used? when used >= 0) {
++      if (!_numbers.containsKey('download') &&
++          !_numbers.containsKey('upload')) {
++        _numbers['download'] = used;
++      }
++    }
++  }
++
++  SubscriptionInfo get info => SubscriptionInfo.fromJson(_numbers);
+ }
+ 
+ typedef ValidateConfig =
+@@ -50,8 +147,13 @@ typedef ValidateConfig =
+ /// Past DateTime's last moment, 8.64e15 ms, an expiry would throw where shown.
+ const _maxExpireSeconds = 8640000000000;
+ 
+-int _validExpire(num seconds) =>
+-    seconds > 0 && seconds <= _maxExpireSeconds ? seconds.toInt() : 0;
++int _validExpire(num value) {
++  if (value <= 0 || value > _maxExpireSeconds) return 0;
++  // Some panels use contemporary 13-digit Unix milliseconds instead of
++  // seconds. Normalize at both boundaries, including existing SQLite rows.
++  if (value >= 1000000000000 && value < _maxExpireSeconds) return value ~/ 1000;
++  return value.toInt();
++}
+ 
+ @freezed
+ abstract class SubscriptionInfo with _$SubscriptionInfo {
+@@ -65,23 +167,30 @@ abstract class SubscriptionInfo with _$SubscriptionInfo {
+   factory SubscriptionInfo.fromJson(Map<String, Object?> json) =>
+       _$SubscriptionInfoFromJson(json);
+ 
+-  factory SubscriptionInfo.formHString(String? info) {
+-    if (info == null) return const SubscriptionInfo();
+-    final Map<String, int> map = {};
++  factory SubscriptionInfo.formHString(String? info) =>
++      SubscriptionInfo.fromJson(_fields(info));
++
++  static Map<String, int> _fields(String? info) {
++    final map = <String, int>{};
++    if (info == null) return map;
+     for (final field in info.split(';')) {
+       final separator = field.indexOf('=');
+       if (separator == -1) continue;
++      final key = field.substring(0, separator).trim().toLowerCase();
++      if (!const {'upload', 'download', 'total', 'expire'}.contains(key)) {
++        continue;
++      }
+       final value = _parseCount(field.substring(separator + 1).trim());
+-      if (value != null) {
+-        map[field.substring(0, separator).trim().toLowerCase()] = value;
++      if (value == null) continue;
++      if (key == 'expire') {
++        if (value == 0 || value == -1 || _validExpire(value) > 0) {
++          map[key] = value;
++        }
++      } else if (value >= 0) {
++        map[key] = value;
+       }
+     }
+-    return SubscriptionInfo(
+-      upload: map['upload'] ?? 0,
+-      download: map['download'] ?? 0,
+-      total: map['total'] ?? 0,
+-      expire: _validExpire(map['expire'] ?? 0),
+-    );
++    return map;
+   }
+ 
+   static int? _parseCount(String value) {
+@@ -371,8 +480,12 @@ extension ProfileExtension on Profile {
+     /// to see the body the panel sent, not the body the engine was handed.
+     SubscriptionFetch? probeFetch,
+     DeviceHeaders? deviceHeaders,
++    bool? fetchPanelInfo,
+     bool Function()? isCurrent,
+   }) async {
++    // An injected transport must not silently open a second, live HTTP path.
++    final usePanel =
++        panelProbeForTesting != null || (fetchPanelInfo ?? fetch == null);
+     fetch ??= request.getFileResponseForUrl;
+     final sent = sendDeviceHeaders
+         ? await (deviceHeaders ?? deviceIdentity.headers)()
+@@ -388,6 +501,7 @@ extension ProfileExtension on Profile {
+         downloadTimeoutDuration,
+         isCurrent,
+         probeFetch ?? fetch,
++        usePanel,
+       );
+     } on ProfileUpdateSupersededException {
+       rethrow;
+@@ -408,6 +522,7 @@ extension ProfileExtension on Profile {
+           downloadTimeoutDuration,
+           isCurrent,
+           probeFetch ?? fetch,
++          usePanel,
+         );
+       } on ProfileUpdateSupersededException {
+         rethrow;
+@@ -437,6 +552,7 @@ extension ProfileExtension on Profile {
+           fallbackTimeoutDuration,
+           isCurrent,
+           probeFetch ?? fetch,
++          usePanel,
+         );
+         commonPrint.log(
+           'subscription served by ${fallback.host}'
+@@ -465,6 +581,7 @@ extension ProfileExtension on Profile {
+     Duration timeout,
+     bool Function()? isCurrent,
+     SubscriptionFetch probeFetch,
++    bool usePanel,
+   ) async {
+     final Response<Uint8List> response;
+     try {
+@@ -490,44 +607,35 @@ extension ProfileExtension on Profile {
+     // A profile imported before variant metadata existed keeps its original
+     // update path. The saved body reveals its format, not the exact client UA
+     // that produced it; neither invent an agent nor disable its Xray refresh.
++    var mainBody = await decompressDownload(response.data ?? Uint8List(0));
++    final metadata = _SubscriptionMetadata(response.headers, mainBody);
++    final panel = usePanel ? _accountInfo(url, headers) : null;
+     final legacy = lastUpdateDate != null && subscriptionVariants.isEmpty;
+     final variants = legacy
+         ? const <_SimpleVariantBody>[]
+-        : await _fetchSimpleVariants(url, probeFetch, timeout, headers);
++        : await _fetchSimpleVariants(
++            url,
++            probeFetch,
++            timeout,
++            headers,
++            metadata,
++          );
+     final legacyXray = legacy
+-        ? await _fetchLegacyXrayBody(url, probeFetch, timeout, headers)
++        ? await _fetchLegacyXrayBody(
++            url,
++            probeFetch,
++            timeout,
++            headers,
++            metadata,
++          )
+         : null;
+     final disposition = response.headers.value('content-disposition');
+-    final userinfo = response.headers.value('subscription-userinfo');
+-    final providerHeaders = providerHeadersOf(response.headers.map);
+-    // Some subscription generators put HTTP-style metadata in comment lines.
+-    // Use only the title, never the download host, as the first label fallback.
+-    final bodyTitle = _subscriptionBodyTitle(
+-      await decompressDownload(response.data ?? Uint8List(0)),
+-    );
+-    // The row can only show traffic and an expiry if the panel sends them; this line says
+-    // which of the two shapes arrived, since a missing header and a mis-parsed one look the
+-    // same from the screen. The values themselves are the account's credentials — the line
+-    // keeps their shape and their length, never their content.
+-    commonPrint.log(
+-      'sub headers: userinfo=${userinfo == null ? 'absent' : 'present(${userinfo.length})'} '
+-      'provider=${providerHeaders.entries.map((e) => '${e.key}:${e.value.length}').join(', ')}',
+-    );
+-    for (final entry in providerHeaders.entries) {
+-      if (!entry.value.startsWith('base64:')) continue;
+-      final decoded = _decodeProviderBase64(entry.value);
+-      if (decoded != null) {
+-        commonPrint.log(
+-          'sub header ${entry.key} decoded: ${decoded.length} chars',
+-        );
+-      }
++    metadata.panel(await panel);
++    final providerHeaders = metadata.provider;
++    if (metadata._numbers['total'] == 0) {
++      providerHeaders['subscription-unlimited-traffic'] = 'true';
+     }
+-    // The panel names its servers behind its own API, so the same link is asked once for the
+-    // names. A failure here is normal (a panel without that endpoint) and changes nothing.
+-    unawaited((panelProbeForTesting ?? _probePanelNames)(url, headers));
+-    final statusOk =
+-        (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
+-    var mainBody = await decompressDownload(response.data ?? Uint8List(0));
++    final statusOk = status >= 200 && status < 300;
+     final xrayOnly =
+         xrayHealth(utf8.decode(mainBody, allowMalformed: true)).usable &&
+         (_primaryXrayBody(variants) != null || legacyXray != null);
+@@ -549,11 +657,10 @@ extension ProfileExtension on Profile {
+           await copyWith(
+             label: label.takeFirstValid([
+               ProviderHeaders(providerHeaders).title,
+-              bodyTitle,
+               getFileNameForDisposition(disposition),
+               defaultLabel,
+             ]),
+-            subscriptionInfo: SubscriptionInfo.formHString(userinfo),
++            subscriptionInfo: metadata.info,
+             providerHeaders: providerHeaders,
+             autoUpdateDuration:
+                 ProviderHeaders(providerHeaders).updateInterval ??
+@@ -881,37 +988,20 @@ extension ProfileExtension on Profile {
+         ).any((server) => server.address.isNotEmpty && server.port > 0);
+   }
+ 
+-  /// Asks the panel's own API for the names it gives its servers, and logs what arrives.
+-  ///
+-  /// This is how the panel's own clients do it: same link, client identified by the user
+-  /// agent, JSON back. A failure changes nothing — the app still has its nodes.
+-  static Future<PanelSubscription?> _probePanelNames(
+-    String subscriptionUrl,
++  static Future<PanelSubscription?> _accountInfo(
++    String url,
+     Map<String, String> headers,
+   ) async {
+     try {
+-      final api = PanelApi(
+-        subscriptionUrl: subscriptionUrl,
+-        get: (url, headers) async {
+-          final response = await request.getTextResponseForUrl(
+-            url,
+-            headers: headers,
+-          );
+-          return response.data;
+-        },
+-      );
+-      final panel = await api.fetch(headers: headers);
+-      if (panel == null) {
+-        commonPrint.log('panel resolve: no json at ${api.endpoint}');
+-        return null;
++      if (panelProbeForTesting case final probe?) {
++        return await probe(url, headers);
+       }
+-      commonPrint.log(
+-        'panel resolve: ${panel.servers.length} servers, '
+-        'first=${panel.servers.take(3).map((s) => s.label).join(' | ')}',
+-      );
+-      return panel;
+-    } catch (error) {
+-      commonPrint.log('panel resolve failed: ${compactError(error)}');
++      return await PanelApi(
++        subscriptionUrl: url,
++        get: request.subscriptionInfo,
++      ).fetch(headers: headers);
++    } catch (_) {
++      // Optional, subscriber-scoped metadata: no URL, headers or body in logs.
+       return null;
+     }
+   }
+@@ -1012,6 +1102,7 @@ extension ProfileExtension on Profile {
+     SubscriptionFetch fetch,
+     Duration timeout,
+     Map<String, String> deviceHeaders,
++    _SubscriptionMetadata metadata,
+   ) async {
+     if (subscriptionVariants.isNotEmpty) {
+       final results = await _refreshSavedVariants(
+@@ -1019,11 +1110,18 @@ extension ProfileExtension on Profile {
+         fetch,
+         timeout,
+         deviceHeaders,
++        metadata,
+       );
+       _noteXray(results);
+       return results;
+     }
+-    final results = await _discoverVariants(url, fetch, timeout, deviceHeaders);
++    final results = await _discoverVariants(
++      url,
++      fetch,
++      timeout,
++      deviceHeaders,
++      metadata,
++    );
+     _noteXray(results);
+     return results;
+   }
+@@ -1038,6 +1136,7 @@ extension ProfileExtension on Profile {
+     SubscriptionFetch fetch,
+     Duration timeout,
+     Map<String, String> deviceHeaders,
++    _SubscriptionMetadata metadata,
+   ) async {
+     var note = 'no client name was answered';
+     Uint8List? withoutNotes;
+@@ -1080,6 +1179,7 @@ extension ProfileExtension on Profile {
+           'ce=${response.headers.value('content-encoding')}',
+         );
+         if (body != null && format == SubscriptionFormat.xray && servers > 0) {
++          metadata.read(response.headers, body);
+           if (parseXraySubscription(text).any((server) => server.described)) {
+             _legacyNotesAgents[host] = agent;
+             portalFeeds.note(PortalFeed.xray, ok: true);
+@@ -1123,6 +1223,7 @@ extension ProfileExtension on Profile {
+     SubscriptionFetch fetch,
+     Duration timeout,
+     Map<String, String> deviceHeaders,
++    _SubscriptionMetadata metadata,
+   ) async {
+     final byBody = <String, _SimpleVariantBody>{};
+     for (final agent in xrayUserAgentCandidates) {
+@@ -1131,6 +1232,7 @@ extension ProfileExtension on Profile {
+         fetch,
+         timeout,
+         deviceHeaders,
++        metadata,
+         agent,
+       );
+       if (answer == null) continue;
+@@ -1173,6 +1275,7 @@ extension ProfileExtension on Profile {
+     SubscriptionFetch fetch,
+     Duration timeout,
+     Map<String, String> deviceHeaders,
++    _SubscriptionMetadata metadata,
+   ) async {
+     final refreshed = <_SimpleVariantBody>[];
+     for (final variant in subscriptionVariants) {
+@@ -1181,6 +1284,7 @@ extension ProfileExtension on Profile {
+         fetch,
+         timeout,
+         deviceHeaders,
++        metadata,
+         variant.userAgent,
+       );
+       refreshed.add(
+@@ -1202,6 +1306,7 @@ extension ProfileExtension on Profile {
+     SubscriptionFetch fetch,
+     Duration timeout,
+     Map<String, String> deviceHeaders,
++    _SubscriptionMetadata metadata,
+     String agent,
+   ) async {
+     try {
+@@ -1226,6 +1331,7 @@ extension ProfileExtension on Profile {
+         'format=${parsed?.format.name ?? 'none'} '
+         'servers=${parsed?.serverCount ?? 0}',
+       );
++      if (parsed != null) metadata.read(response.headers, body!);
+       return parsed;
+     } catch (error) {
+       commonPrint.log('simple probe [$agent]: ${compactError(error)}');
+@@ -1459,16 +1565,41 @@ typedef DeviceHeaders = Future<Map<String, String>> Function();
+ 
+ const fallbackTimeoutDuration = Duration(seconds: 10);
+ 
+-const providerHeaderNames = {
++// Only user-facing subscription facts may be inherited from a Simple
++// response. Never inherit provider controls or the caller's device identity.
++const _ticketHeaderNames = {
++  'profile-email',
++  'subscription-email',
++  'x-user-email',
++  'x-subscription-email',
++  'subscription-name',
++  'profile-name',
++  'x-subscription-name',
++  'subscription-username',
++  'profile-username',
++  'x-user-name',
++  'subscription-devices',
++  'subscription-device-limit',
++  'x-hwid-device-limit',
++  'subscription-status',
++  'subscription-reset',
++  'subscription-reset-at',
++  'subscription-last-reset',
++  'subscription-created',
++  'subscription-lifetime-used',
+   'announce',
+   'support-url',
+   'profile-title',
+   'profile-web-page-url',
+-  'profile-update-interval',
+   'x-hwid-max-devices-reached',
+   'x-hwid-not-supported',
+ };
+ 
++const providerHeaderNames = {
++  ..._ticketHeaderNames,
++  'profile-update-interval',
++};
++
+ const providerHeaderPrefix = 'flclashx-';
+ 
+ /// The subscription's own headers, keys lower-cased, first value kept.
+@@ -1481,13 +1612,3 @@ Map<String, String> providerHeadersOf(Map<String, List<String>> headers) {
+           key.toLowerCase(): value.first,
+   };
+ }
+-
+-/// The panel base64-encodes some headers so they survive any transport; this decodes one.
+-String? _decodeProviderBase64(String value) {
+-  try {
+-    final payload = value.substring('base64:'.length).trim();
+-    return utf8.decode(base64Decode(base64Url.normalize(payload)));
+-  } catch (_) {
+-    return null;
+-  }
+-}
+diff --git a/lib/models/provider_headers.dart b/lib/models/provider_headers.dart
+index 76acfd1f..3c2fa336 100644
+--- a/lib/models/provider_headers.dart
++++ b/lib/models/provider_headers.dart
+@@ -7,6 +7,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/ui/color.dart';
+ import 'package:material_ui/material_ui.dart' show ThemeMode;
+ 
++import 'common.dart';
+ import 'config.dart';
+ import 'profile.dart';
+ 
+@@ -28,6 +29,61 @@ class ProviderHeaders {
+ 
+   String? get title => _plainOrBase64(text('profile-title'));
+ 
++  /// Subscriber identity is opt-in. A support address in an announcement,
++  /// a URL path segment and Xray node credentials are not account fields.
++  String? _identity(List<String> keys) {
++    for (final key in keys) {
++      final raw = text(key);
++      if (raw == null) continue;
++      final value = raw.startsWith('base64:') ? _plainOrBase64(raw) : raw;
++      if (value != null &&
++          value.length <= 256 &&
++          !value.contains('://') &&
++          !value.contains(RegExp(r'[\r\n]'))) {
++        return value;
++      }
++    }
++    return null;
++  }
++
++  String? get subscriptionName => _identity(const [
++    'subscription-name',
++    'profile-name',
++    'x-subscription-name',
++    'flclashx-subscription-name',
++  ]);
++
++  String? get username => _identity(const [
++    'subscription-username',
++    'profile-username',
++    'x-user-name',
++    'flclashx-username',
++  ]);
++
++  String? get email {
++    final value = _identity(const [
++      'profile-email',
++      'subscription-email',
++      'x-user-email',
++      'x-subscription-email',
++      'flclashx-email',
++    ]);
++    if (value == null ||
++        !RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(value)) {
++      return null;
++    }
++    return value;
++  }
++
++  String? get accountStatus {
++    final explicit = _identity(const ['subscription-status']);
++    if (explicit != null) return explicit;
++    return RegExp(
++      r'(?:Status|Статус)\s*:?\s+([^\s|·]+)',
++      caseSensitive: false,
++    ).firstMatch(title ?? '')?.group(1);
++  }
++
+   /// The traffic the panel prints in its own title, e.g. `163.76 GiB`.
+   ///
+   /// There is no `subscription-userinfo` header from this panel, so the number in the title
+@@ -598,4 +654,14 @@ extension ProfileHeaders on Profile {
+   ProviderHeaders get headers => ProviderHeaders(providerHeaders);
+ 
+   String? get announcement => headers.announcement;
++
++  /// Usage in a panel title is not evidence of an unlimited plan. Keep the
++  /// ticket and the Android status line independent of the expiry date.
++  String? get subscriptionTrafficText {
++    final info = subscriptionInfo;
++    final used = (info?.upload ?? 0) + (info?.download ?? 0);
++    final total = info?.total ?? 0;
++    if (total > 0) return '${used.traffic.show} / ${total.traffic.show}';
++    return used > 0 ? used.traffic.show : headers.trafficText;
++  }
+ }
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 9dec5b69..1e4d220f 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -433,7 +433,10 @@ class ProfilesAction extends _$ProfilesAction {
+       _updateProfile(profile, showLoading: showLoading, apply: true);
+ 
+   /// Setup, already under way, goes on with the profile this stores.
+-  Future<void> fetchMissingFile(int id) async {
++  Future<void> fetchMissingFile(int id) => refreshForApply(id);
++
++  /// The caller owns the one awaited apply, including the live Simple child.
++  Future<void> refreshForApply(int id) async {
+     final latest = ref.read(profilesProvider).getProfile(id);
+     if (latest != null) {
+       await _updateProfile(latest, showLoading: false, apply: false);
+@@ -1008,6 +1011,7 @@ class ProfilesAction extends _$ProfilesAction {
+           ),
+       // The probe sees what the panel sent; the engine gets what it can run.
+       probeFetch: _probeFetch,
++      fetchPanelInfo: fetch == null,
+       isCurrent: isCurrent,
+     );
+   }
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 07915f38..f0159361 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -49,6 +49,19 @@ class ThemeSetting extends _$ThemeSetting with AutoDisposeNotifierMixin {
+ @riverpod
+ class CurrentProfileId extends _$CurrentProfileId
+     with AutoDisposeNotifierMixin {
++  /// The subscriptions exit awaits its own setup. Do not schedule a second
++  /// full setup from the synchronous current-id listener for this write.
++  bool applyingSelection = false;
++
++  void selectForApply(int? id) {
++    applyingSelection = true;
++    try {
++      state = id;
++    } finally {
++      applyingSelection = false;
++    }
++  }
++
+   @override
+   int? build() {
+     return null;
+@@ -291,18 +304,19 @@ Future<bool> migrateLegacyPortalSlots(
+   return changed;
+ }
+ 
+-/// Reconcile the saved mode only after profile rows have loaded from the database.
+-/// Never replace a missing slot with the first unrelated subscription.
+-void reconcilePortalMode(ProviderContainer container, Iterable<int> profileIds) {
++/// Boot and the subscriptions exit must choose the same usable assignment.
++({Mode mode, int? id}) portalSelection(
++  Mode configured,
++  PortalProfileSlots slots,
++  Iterable<int> profileIds,
++) {
+   final ids = profileIds.toSet();
+-  final slots = container.read(portalProfileSlotsProvider);
+   final network = slots.networkProfileId;
+   final simple = slots.simpleProfileId;
+   final networkReady = network != null && ids.contains(network);
+   final simpleReady = simple != null &&
+       slots.simpleProfileFormat != null &&
+       ids.contains(simple);
+-  final configured = container.read(patchClashConfigProvider).mode;
+   final mode = switch (configured) {
+     Mode.rule when !networkReady && simpleReady => Mode.global,
+     Mode.global when !simpleReady && networkReady => Mode.rule,
+@@ -311,6 +325,21 @@ void reconcilePortalMode(ProviderContainer container, Iterable<int> profileIds)
+   final selected = mode == Mode.global
+       ? (simpleReady ? simple : null)
+       : (networkReady ? network : null);
++  return (mode: mode, id: selected);
++}
++
++/// Reconcile the saved mode only after profile rows have loaded from the database.
++/// Never replace a missing slot with the first unrelated subscription.
++void reconcilePortalMode(
++  ProviderContainer container,
++  Iterable<int> profileIds,
++) {
++  final configured = container.read(patchClashConfigProvider).mode;
++  final (mode: mode, id: selected) = portalSelection(
++    configured,
++    container.read(portalProfileSlotsProvider),
++    profileIds,
++  );
+   if (mode != configured) {
+     container.read(patchClashConfigProvider.notifier).update(
+       (config) => config.copyWith(mode: mode),
+diff --git a/lib/providers/state/portal_rows.dart b/lib/providers/state/portal_rows.dart
+index 35eef314..b9ebd03d 100644
+--- a/lib/providers/state/portal_rows.dart
++++ b/lib/providers/state/portal_rows.dart
+@@ -248,6 +248,15 @@ final portalEngineRowsProvider =
+ 
+ /// The child's own list, remembered per profile.
+ ///
++/// Two Simple documents of one subscription must not share a saved row list.
++String portalChildRowsKey(int? id, PortalProfileSlots slots) {
++  if (id == null) return '';
++  final variant = slots.simpleProfileId == id
++      ? slots.simpleProfileVariantId
++      : null;
++  return variant == null ? '$id' : '$id:$variant';
++}
++
+ /// The engine has its cache and the child has its own — two documents, two cores, two lists.
+ /// A row remembered here is a server of the xray body and nothing else; the network mode never
+ /// reads this map, and the simple portal never reads the engine's. Keeping them apart is the
+@@ -504,10 +513,12 @@ Future<void> primePortalSavedRows(ProviderContainer container, Profile profile)
+     }
+     final parsed = parseXraySubscriptionResult(body);
+     if (parsed.ok) {
+-      container.read(portalChildRowsProvider.notifier).remember(
+-        profileId: '${profile.id}',
+-        servers: parsed.servers,
+-      );
++      container
++          .read(portalChildRowsProvider.notifier)
++          .remember(
++            profileId: portalChildRowsKey(profile.id, slots),
++            servers: parsed.servers,
++          );
+     }
+   } catch (_) {
+     // The live Xray provider may still answer; never borrow Network rows here.
+@@ -547,6 +558,35 @@ final portalActiveGroupProvider = Provider.autoDispose<String?>((ref) {
+       : groups.first.name;
+ });
+ 
++/// Use the same Simple engine document as SetupAction.getProfile. A missing
++/// pinned variant is not permission to fall back to the Network file.
++final selectedWireGuardProvider = Provider.autoDispose<bool>((ref) {
++  if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) != Mode.global) {
++    return false;
++  }
++  final slots = ref.watch(portalProfileSlotsProvider);
++  return slots.simpleProfileId == ref.watch(currentProfileIdProvider) &&
++      slots.simpleProfileFormat != null &&
++      slots.simpleProfileFormat != SimplePortalFormat.xray;
++});
++
++Future<String> _engineBody(Ref ref, Profile profile) async {
++  if (ref.watch(selectedWireGuardProvider)) {
++    final slots = ref.watch(portalProfileSlotsProvider);
++    if (slots.simpleProfileVariantId != null) {
++      final variant = profile.simpleVariantFor(
++        slots.simpleProfileVariantId,
++        format: slots.simpleProfileFormat!,
++      );
++      return variant == null
++          ? ''
++          : await profile.readVariantFormat(variant) ?? '';
++    }
++  }
++  final file = await profile.file;
++  return await file.exists() ? file.readAsString() : '';
++}
++
+ /// The current profile's own servers: the last resort of the list, and never a guess.
+ final profilePortalRowsProvider =
+     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
+@@ -556,9 +596,11 @@ final profilePortalRowsProvider =
+       ? ref.watch(portalActiveGroupProvider)
+       : portalGroupFor(ref.watch(appSettingProvider), profile.id, false);
+   try {
+-    final file = await profile.file;
+-    if (!await file.exists()) return const [];
+-    return validatedPortalRows(await file.readAsString(), groupName: groupName);
++    final filter = ref.watch(selectedWireGuardProvider) ? null : groupName;
++    return validatedPortalRows(
++      await _engineBody(ref, profile),
++      groupName: filter,
++    );
+   } catch (_) {
+     // An unreadable profile is not a list of servers; the caller keeps what it had.
+     return const [];
+@@ -572,9 +614,7 @@ final profilePortalGroupsProvider =
+   final profile = ref.watch(currentProfileProvider);
+   if (profile == null) return const [];
+   try {
+-    final file = await profile.file;
+-    if (!await file.exists()) return const [];
+-    return parsePortalGroups(await file.readAsString());
++    return parsePortalGroups(await _engineBody(ref, profile));
+   } catch (_) {
+     return const [];
+   }
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index 0308a36a..aa36de6d 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -285,14 +285,7 @@ SharedState sharedState(Ref ref) {
+   // in its own title and sends no subscription-userinfo, so the title's number is the fallback.
+   final profile = ref.watch(currentProfileProvider);
+   final subInfo = profile?.subscriptionInfo;
+-  final usedTraffic = (subInfo?.upload ?? 0) + (subInfo?.download ?? 0);
+-  final trafficLimit = subInfo?.total ?? 0;
+-  final statedTraffic = profile?.headers.trafficText;
+-  final trafficText = usedTraffic > 0 || trafficLimit > 0
+-      ? '${usedTraffic.traffic.show} / ${trafficLimit > 0 ? trafficLimit.traffic.show : '♾️'}'
+-      : statedTraffic != null
+-      ? '$statedTraffic / ♾️'
+-      : '';
++  final trafficText = profile?.subscriptionTrafficText ?? '';
+   final expireDate = subInfo?.expireDate;
+   final expiryText = expireDate == null
+       ? ''
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index e18b2355..5a11e5c9 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -967,31 +967,42 @@ PortalShown _portalShown(
+   final status = ref.watch(portalStatusProvider);
+   final profileKey = '${ref.watch(currentProfileIdProvider) ?? ''}';
+   final mode = simple ? RowsOwner.child : RowsOwner.engine;
+-  final servers = simple
+-      ? (ref.watch(xrayServersProvider).value ?? const <XrayServerConfig>[])
++  final answer = simple ? ref.watch(xrayServersProvider) : null;
++  final servers = answer != null && !answer.isLoading
++      ? answer.value ?? const <XrayServerConfig>[]
+       : const <XrayServerConfig>[];
+-  final cachedRows = simple
++  // WireGuard also runs on the engine, but its document is the selected
++  // Simple variant. A Network group/cache is not a fallback for that file.
++  final wireGuard = !simple && ref.watch(selectedWireGuardProvider);
++  final cachedRows = simple || wireGuard
+       ? const <PortalRow>[]
+       : (ref.watch(portalEngineRowsProvider)['$profileKey:$groupName'] ??
+             const <PortalRow>[]);
+-  final savedRows = simple
++  final savedRows = simple || wireGuard
+       ? const <PortalRow>[]
+       : (ref.watch(portalSavedRowsProvider)['$profileKey:$groupName'] ??
+             const <PortalRow>[]);
+-  final hidden = simple ? const <String>{} : ref.watch(portalFiltersProvider).hidden;
++  final hidden = simple || wireGuard
++      ? const <String>{}
++      : ref.watch(portalFiltersProvider).hidden;
+   // The unscoped boot cache represents the first group, which may be off.
+   // Wait for the named projection instead of flashing its rows on restart.
+   if (hidden.isNotEmpty && groupName == null) {
+     return (group: null, source: 'none', owner: mode);
+   }
+   final profile = simple ? null : ref.watch(profilePortalRowsProvider);
+-  final profileRows = hidden.isNotEmpty && profile?.isLoading == true
++  final profileRows =
++      (wireGuard || hidden.isNotEmpty) && profile?.isLoading == true
+       ? const <PortalRow>[]
+       : profile?.value ?? const <PortalRow>[];
+   // Each mode reads its own cache and no other: the child's remembered servers for the simple
+   // portal, the engine's remembered groups for the network mode.
+   final childCacheRows = simple
+-      ? (ref.watch(portalChildRowsProvider)[profileKey] ?? const <PortalRow>[])
++      ? (ref.watch(portalChildRowsProvider)[portalChildRowsKey(
++              ref.watch(currentProfileIdProvider),
++              ref.watch(portalProfileSlotsProvider),
++            )] ??
++            const <PortalRow>[])
+       : const <PortalRow>[];
+   // Whose rows are on offer: only a core that is reading the tunnel now answers for itself.
+   // A live answer is the named group and nothing else. Substituting another group here is how
+@@ -1020,7 +1031,9 @@ PortalShown _portalShown(
+     live: live,
+     held: simple
+         ? heldChild
+-        : heldEngine?.group.name == groupName ? heldEngine : null,
++        : !wireGuard && heldEngine?.group.name == groupName
++        ? heldEngine
++        : null,
+     fallbacks: simple
+         ? [
+             (
+@@ -1526,6 +1539,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+   OwnedGroup? _heldEngine;
+ 
+   OwnedGroup? _heldChild;
++  String? _heldVariant;
+ 
+   int? _seenProfileId;
+ 
+@@ -1568,17 +1582,21 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+         ref.watch(portalProfileSlotsProvider).simpleProfileFormat ==
+             SimplePortalFormat.xray;
+     // The owner that answers now wins; until it does, this mode's own rows do.
++    final variant = ref
++        .watch(portalProfileSlotsProvider)
++        .simpleProfileVariantId;
+     final shown = _portalShown(
+       ref,
+       simple: childFormat,
+       groups: groups,
+       groupName: groupName,
+       heldEngine: _heldEngine,
+-      heldChild: _heldChild,
++      heldChild: _heldVariant == variant ? _heldChild : null,
+       remember: (value) {
+         if (value.owner == RowsOwner.engine) {
+-          _heldEngine = value;
++          _heldEngine = mode == Mode.rule ? value : null;
+         } else {
++          _heldVariant = variant;
+           _heldChild = value;
+         }
+       },
+@@ -2018,6 +2036,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+   OwnedGroup? _heldEngine;
+ 
+   OwnedGroup? _heldChild;
++  String? _heldVariant;
+ 
+   int? _seenProfileId;
+   Mode? _seenMode;
+@@ -2034,13 +2053,16 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+     ref
+         .read(portalChildRowsProvider.notifier)
+         .remember(
+-          profileId: '${ref.read(currentProfileIdProvider) ?? ''}',
++          profileId: portalChildRowsKey(
++            ref.read(currentProfileIdProvider),
++            ref.read(portalProfileSlotsProvider),
++          ),
+           servers: servers,
+         );
+   }
+ 
+   void _rememberGroups(List<Group> groups) {
+-    if (groups.isEmpty) return;
++    if (groups.isEmpty || ref.read(selectedWireGuardProvider)) return;
+     final profileId = '${ref.read(currentProfileIdProvider) ?? ''}';
+     final notifier = ref.read(portalEngineRowsProvider.notifier);
+     for (final group in groups) {
+@@ -2064,7 +2086,8 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+       ref.read(tcpDelayProvider.notifier).cancelSweep();
+       commonPrint.log('portal test: sweep cancelled, mode is now ${mode.name}');
+     }
+-    _rememberServers(ref.read(xrayServersProvider).value ?? const []);
++    final answer = ref.read(xrayServersProvider);
++    if (!answer.isLoading) _rememberServers(answer.value ?? const []);
+     _rememberGroups(ref.read(groupsProvider));
+     setState(() {});
+   }
+@@ -2108,7 +2131,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+       ref.read(tcpDelayProvider.notifier).resetForProfile();
+     });
+     ref.listen(xrayServersProvider, (previous, next) {
+-      if (!portalGateOpen) return;
++      if (!portalGateOpen || next.isLoading) return;
+       final servers = next.value;
+       if (servers == null || servers.isEmpty) return;
+       _rememberServers(servers);
+@@ -2131,17 +2154,21 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
+     final xrayServers = childFormat
+         ? (ref.watch(xrayServersProvider).value ?? const <XrayServerConfig>[])
+         : const <XrayServerConfig>[];
++    final variant = ref
++        .watch(portalProfileSlotsProvider)
++        .simpleProfileVariantId;
+     final shown = _portalShown(
+       ref,
+       simple: childFormat,
+       groups: groups,
+       groupName: groupName,
+       heldEngine: _heldEngine,
+-      heldChild: _heldChild,
++      heldChild: _heldVariant == variant ? _heldChild : null,
+       remember: (value) {
+         if (value.owner == RowsOwner.engine) {
+-          _heldEngine = value;
++          _heldEngine = mode == Mode.rule ? value : null;
+         } else {
++          _heldVariant = variant;
+           _heldChild = value;
+         }
+       },
+@@ -4109,9 +4136,11 @@ const _sweepDeadline = Duration(seconds: 120);
+ /// scroll position — and this only records how many of them the owner could see.
+ List<String> _visibleServerNames(ProviderReader read) {
+   final filters = read(portalFiltersProvider);
+-  final group = read(
+-    portalChildRowsProvider,
+-  )['${read(currentProfileIdProvider) ?? ''}'];
++  final group =
++      read(portalChildRowsProvider)[portalChildRowsKey(
++        read(currentProfileIdProvider),
++        read(portalProfileSlotsProvider),
++      )];
+   final visible = portalGroupOfRows(group ?? const <PortalRow>[]);
+   return [
+     for (final proxy in visible.all)
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index ab32e803..61fbc97a 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -122,42 +122,114 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+     }
+   }
+ 
+-  bool _needsApply() {
+-    final activeId = ref.read(currentProfileIdProvider);
+-    if (activeId == null) return false;
+-    if (ref.read(profileDocumentChangesProvider)[activeId] !=
+-        _openedDocumentChanges[activeId]) {
+-      return true;
+-    }
+-    final opened = _openedProfiles[activeId];
+-    final current = ref.read(profilesProvider).getProfile(activeId);
+-    if (opened != null && opened != current) return true;
++  ({Mode mode, int? id, bool reload}) _selection() {
+     final slots = ref.read(portalProfileSlotsProvider);
+-    final mode = ref.read(patchClashConfigProvider).mode;
+-    if (mode == Mode.rule) {
+-      return slots.networkProfileId != _openedSlots.networkProfileId &&
+-          (slots.networkProfileId == activeId ||
+-              _openedSlots.networkProfileId == activeId);
+-    }
+-    return (slots.simpleProfileId != _openedSlots.simpleProfileId ||
+-            slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
+-            slots.simpleProfileVariantId !=
+-                _openedSlots.simpleProfileVariantId) &&
+-        (slots.simpleProfileId == activeId ||
+-            _openedSlots.simpleProfileId == activeId);
++    final configured = ref.read(patchClashConfigProvider).mode;
++    final active = ref.read(currentProfileIdProvider);
++    final selected = portalSelection(
++      configured,
++      slots,
++      ref.read(profilesProvider).map((p) => p.id),
++    );
++    // Legacy profiles have no assignment until the first explicit choice.
++    final id = selected.id ?? (slots == _openedSlots ? active : null);
++    final changed = selected.mode == Mode.rule
++        ? slots.networkProfileId != _openedSlots.networkProfileId
++        : slots.simpleProfileId != _openedSlots.simpleProfileId ||
++              slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
++              slots.simpleProfileVariantId !=
++                  _openedSlots.simpleProfileVariantId;
++    return (
++      mode: selected.mode,
++      id: id,
++      reload: changed || selected.mode != configured || id != active,
++    );
++  }
++
++  bool _documentChanged(int id) =>
++      ref.read(profileDocumentChangesProvider)[id] !=
++      _openedDocumentChanges[id];
++
++  bool _needsApply() {
++    final selection = _selection();
++    if (selection.reload) return true;
++    final id = selection.id;
++    if (id == null) return false;
++    final opened = _openedProfiles[id];
++    return _documentChanged(id) ||
++        (opened != null && opened != ref.read(profilesProvider).getProfile(id));
+   }
+ 
+   Future<bool> _applyActiveProfile() async {
+     if (widget.onApplyActiveProfile case final apply?) return apply();
+-    final setup = ref.read(setupActionProvider.notifier);
+-    final simpleRunning =
+-        ref.read(patchClashConfigProvider).mode == Mode.global &&
+-        ref.read(isStartProvider);
+-    // The Simple child has its own live document; applying only Mihomo leaves
+-    // its previous revision running on the current tunnel. Do not leave after
+-    // a refused child reload while the old document still serves traffic.
+-    if (simpleRunning && !await setup.reapplyPortalDocument()) return false;
+-    return setup.applyProfile(force: true, silence: true);
++    // A sidebar transition can dispose the view while the download is pending.
++    final container = ProviderScope.containerOf(context, listen: false);
++    final selection = _selection();
++    final id = selection.id;
++    final slots = container.read(portalProfileSlotsProvider);
++    final mode = container.read(patchClashConfigProvider).mode;
++    final previous = container.read(currentProfileIdProvider);
++    final profile = container.read(profilesProvider).getProfile(id);
++    final setup = container.read(setupActionProvider.notifier);
++    bool stillSelected() =>
++        container.read(portalProfileSlotsProvider) == slots &&
++        container.read(patchClashConfigProvider).mode == mode &&
++        container.read(currentProfileIdProvider) == previous &&
++        (id == null || container.read(profilesProvider).getProfile(id) != null);
++
++    // A restore/edit is already the requested document. Never overwrite it
++    // with an immediate automatic download on the way out of the editor.
++    if (selection.reload &&
++        id != null &&
++        profile?.type == ProfileType.url &&
++        !_documentChanged(id)) {
++      await container.read(profilesActionProvider.notifier).refreshForApply(id);
++      if (!stillSelected()) return false;
++    }
++    final running = container.read(isStartProvider);
++    final wasChild =
++        mode == Mode.global &&
++        (_openedSlots.simpleProfileFormat ?? SimplePortalFormat.xray) ==
++            SimplePortalFormat.xray;
++    final child =
++        selection.mode == Mode.global &&
++        (slots.simpleProfileFormat ?? SimplePortalFormat.xray) ==
++            SimplePortalFormat.xray;
++    final restart =
++        running && (wasChild != child || mode != selection.mode || id == null);
++    if (restart && (!await setup.setRunning(false) || !stillSelected())) {
++      return false;
++    }
++    final intent = setup.runIntent;
++    if (selection.mode != mode) {
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((config) => config.copyWith(mode: selection.mode));
++    }
++    if (id != previous) {
++      container.read(currentProfileIdProvider.notifier).selectForApply(id);
++    }
++    // File-only changes and a new variant of the same subscription keep the
++    // same id. Force a fresh projection, including when the tunnel is off.
++    container.invalidate(xrayServersProvider);
++    container.invalidate(profilePortalGroupsProvider);
++    container.invalidate(profilePortalRowsProvider);
++    if (running && !restart && child && !await setup.reapplyPortalDocument()) {
++      return false;
++    }
++    final applied = id != previous
++        ? await setup.fullSetup()
++        : await setup.applyProfile(force: true, silence: true);
++    if (!applied ||
++        container.read(portalProfileSlotsProvider) != slots ||
++        container.read(currentProfileIdProvider) != id ||
++        container.read(patchClashConfigProvider).mode != selection.mode) {
++      return false;
++    }
++    if (restart && id != null && identical(intent, setup.runIntent)) {
++      return setup.setRunning(true);
++    }
++    return true;
+   }
+ 
+   Future<void> _leave() async {
+@@ -290,7 +362,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+                       ),
+                     ),
+                   ],
+-            body: picker ? list : SubscriptionShareLayout(child: list),
++            body: picker || state.profiles.isNotEmpty
++                ? list
++                : SubscriptionShareLayout(child: list),
+           ),
+         );
+       },
+@@ -322,6 +396,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+ 
+   late final ScrollController _controller;
+   final _selectedKey = GlobalKey();
++  final _receiverKey = GlobalKey();
+   var _revealed = false;
+ 
+   @override
+@@ -424,59 +499,98 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+   @override
+   Widget build(BuildContext context) {
+     final profiles = widget.profiles;
+-    // Measure the viewport, but let the column grow naturally when its
+-    // tickets exceed it. No intrinsic pass (cards contain LayoutBuilders).
+-    // Preserve lazy construction for a long list; short lists need their real
+-    // content height to position the tickets against the bottom inset.
+-    if (profiles.length > 8) {
+-      return ListView.separated(
+-        key: profilesStoreKey,
+-        controller: _controller,
+-        padding: _padding,
+-        itemCount: profiles.length,
+-        separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+-        itemBuilder: (context, index) => ProfileItem(
+-          key: profiles[index].id == widget.currentProfileId
+-              ? _selectedKey
+-              : ValueKey(profiles[index].id),
+-          profile: profiles[index],
+-          groupValue: widget.currentProfileId,
+-          readHealth: widget.readHealth,
+-          onChanged: (profileId) =>
+-              ref.read(currentProfileIdProvider.notifier).value = profileId,
+-        ),
+-      );
+-    }
+-    return LayoutBuilder(
+-      builder: (context, viewport) => SingleChildScrollView(
++    Widget ticket(int index) => ProfileItem(
++      key: profiles[index].id == widget.currentProfileId
++          ? _selectedKey
++          : ValueKey(profiles[index].id),
++      profile: profiles[index],
++      groupValue: widget.currentProfileId,
++      readHealth: widget.readHealth,
++      onChanged: (id) => ref.read(currentProfileIdProvider.notifier).value = id,
++    );
++    final padding = _padding;
++    // Reuse the ticket subtree as the viewport clips the header. Rebuilding
++    // it on every pixel of scroll also interrupts keyboard traversal.
++    final shortList = profiles.length > 8
++        ? null
++        : Column(
++            mainAxisAlignment: MainAxisAlignment.end,
++            spacing: widget.spacing,
++            children: [for (var i = 0; i < profiles.length; i++) ticket(i)],
++          );
++    // One scroll position clips the receiver progressively with the drag and
++    // reveals it on the return trip. No independent animation or snap (also
++    // safe with reduced motion), and no permanently reserved QR height.
++    return Padding(
++      padding: EdgeInsets.only(
++        top: widget.revealsSelected ? context.contentTopPadding : 0,
++      ),
++      child: CustomScrollView(
+         key: profilesStoreKey,
+         controller: _controller,
+-        padding: _padding,
+-        child: ConstrainedBox(
+-          constraints: BoxConstraints(
+-            minHeight: math.max(0, viewport.maxHeight - _padding.vertical),
+-          ),
+-          child: Column(
+-            mainAxisAlignment: MainAxisAlignment.end,
+-            children: [
+-              for (var index = 0; index < profiles.length; index++) ...[
+-                if (index != 0) SizedBox(height: widget.spacing),
+-                ProfileItem(
+-                  key: profiles[index].id == widget.currentProfileId
+-                      ? _selectedKey
+-                      : ValueKey(profiles[index].id),
+-                  profile: profiles[index],
+-                  groupValue: widget.currentProfileId,
+-                  readHealth: widget.readHealth,
+-                  onChanged: (profileId) {
+-                    ref.read(currentProfileIdProvider.notifier).value =
+-                        profileId;
+-                  },
+-                ),
+-              ],
+-            ],
+-          ),
+-        ),
++        slivers: [
++          if (widget.revealsSelected)
++            SliverLayoutBuilder(
++              builder: (context, constraints) {
++                final height = constraints.viewportMainAxisExtent;
++                // Retain exactly the measured extent when fully clipped. The
++                // receiver can then release its socket, token and clock without
++                // moving any of the cards. Re-entry issues a fresh invitation.
++                final receiver = _receiverKey.currentContext
++                    ?.findRenderObject();
++                final extent = receiver is RenderSliver
++                    ? receiver.geometry?.scrollExtent
++                    : null;
++                if (extent != null &&
++                    extent > 0 &&
++                    constraints.scrollOffset >= extent) {
++                  return SliverToBoxAdapter(
++                    key: _receiverKey,
++                    child: SizedBox(height: extent),
++                  );
++                }
++                return SliverToBoxAdapter(
++                  key: _receiverKey,
++                  child: Padding(
++                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
++                    child: ReceiveSubscriptionPanel(
++                      qrSize: (height * .65 - 224).clamp(144.0, 200.0),
++                    ),
++                  ),
++                );
++              },
++            ),
++          if (profiles.length > 8)
++            SliverPadding(
++              padding: padding,
++              sliver: SliverList.separated(
++                itemCount: profiles.length,
++                separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
++                itemBuilder: (_, index) => ticket(index),
++              ),
++            )
++          else
++            SliverLayoutBuilder(
++              builder: (context, constraints) {
++                // Real remaining height, not an intrinsic pass over LayoutBuilders.
++                final remaining =
++                    constraints.viewportMainAxisExtent -
++                    constraints.precedingScrollExtent -
++                    padding.vertical;
++                return SliverToBoxAdapter(
++                  child: Padding(
++                    padding: padding,
++                    child: ConstrainedBox(
++                      constraints: BoxConstraints(
++                        minHeight: math.max(0, remaining),
++                      ),
++                      child: shortList,
++                    ),
++                  ),
++                );
++              },
++            ),
++        ],
+       ),
+     );
+   }
+@@ -1092,6 +1206,150 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+     );
+   }
+ 
++  /// Keep the QR and selectors content-sized. Account details use the full
++  /// ticket width below them, rather than squeezing email into the QR gutter.
++  Widget _ticketAccount(BuildContext context) {
++    final l10n = context.appLocalizations;
++    final headers = profile.headers;
++    final info = profile.subscriptionInfo;
++    final seen = {profile.realLabel, headers.title, profile.defaultLabel};
++    final fields = <String>[];
++    void identity(String caption, String? value) {
++      if (value == null ||
++          value.trim().isEmpty ||
++          value.contains('://') ||
++          !seen.add(value.trim())) {
++        return;
++      }
++      fields.add('$caption: ${value.trim()}');
++    }
++
++    identity(l10n.name, profile.label);
++    identity(l10n.ticketPlan, headers.subscriptionName);
++    identity(l10n.account, headers.username);
++    identity(l10n.ticketEmail, headers.email);
++    identity(l10n.status, headers.accountStatus);
++    identity(l10n.ticketProvider, headers.serviceName);
++    int? count(String name) {
++      final value = int.tryParse(headers.text(name) ?? '');
++      return value != null && value >= 0 ? value : null;
++    }
++
++    final devices = count('subscription-devices');
++    final limit =
++        count('subscription-device-limit') ?? count('x-hwid-device-limit');
++    if (devices != null) {
++      fields.add(
++        '${l10n.ticketDevices}: $devices${limit == null ? '' : ' / $limit'}',
++      );
++    } else if (limit != null) {
++      fields.add('${l10n.ticketDeviceLimit}: $limit');
++    }
++    if (headers.deviceLimitReached) fields.add(l10n.deviceLimitReached);
++    if (headers.deviceIdUnsupported) fields.add(l10n.deviceIdUnsupported);
++    // A single aggregate is already on the main traffic line. Do not label
++    // a panel's combined counter as a download or invent a zero upload.
++    if (info != null &&
++        (info.upload > 0 && info.download > 0 ||
++            headers.text('subscription-directional-usage') == 'true')) {
++      fields.add('${l10n.upload}: ${info.upload.traffic.show}');
++      fields.add('${l10n.download}: ${info.download.traffic.show}');
++    }
++    if (headers.text('subscription-unlimited-traffic') == 'true') {
++      fields.add(l10n.trafficLine(l10n.profileTrafficUnlimited));
++    }
++    if (count('subscription-lifetime-used') case final used?) {
++      fields.add('${l10n.ticketLifetimeTraffic}: ${used.traffic.show}');
++    }
++    if (headers.updateInterval case final interval?) {
++      fields.add(
++        '${l10n.autoUpdateInterval}: ${l10n.profileHoursFigure(interval.inHours)}',
++      );
++    }
++    identity(l10n.filterTrafficReset, headers.text('subscription-reset'));
++    for (final (label, key) in [
++      (l10n.filterTrafficReset, 'subscription-reset-at'),
++      (l10n.ticketLastReset, 'subscription-last-reset'),
++      (l10n.ticketCreated, 'subscription-created'),
++    ]) {
++      final raw = headers.text(key);
++      if (raw == null) continue;
++      final number = int.tryParse(raw);
++      final date = number == null
++          ? DateTime.tryParse(raw)
++          : SubscriptionInfo.fromJson({'expire': number}).expireDate;
++      if (date != null) {
++        fields.add(
++          '$label: ${MaterialLocalizations.of(context).formatMediumDate(date.toLocal())}',
++        );
++      }
++    }
++    final links = <Widget>[];
++    final seenUrls = <String>{};
++    final announcement = headers.fullAnnouncement?.replaceAllMapped(
++      RegExp(r'[a-zA-Z][a-zA-Z0-9+.-]*://\S+'),
++      (match) {
++        final url = match[0]!;
++        final uri = Uri.tryParse(url);
++        if (uri == null ||
++            !uri.isScheme('https') ||
++            uri.host.isEmpty ||
++            uri.userInfo.isNotEmpty ||
++            url == profile.url) {
++          return '…';
++        }
++        if (seenUrls.add(url)) {
++          links.add(
++            TextButton(
++              onPressed: () => dialogs.openUrl(url),
++              child: Text(uri.host),
++            ),
++          );
++        }
++        return uri.host;
++      },
++    );
++    for (final (label, url) in [
++      (l10n.website, headers.webPageUrl),
++      (l10n.support, headers.supportUrl),
++      (l10n.buyPlan, headers.buyPlan?.url),
++      (l10n.buyTraffic, headers.buyTraffic?.url),
++    ]) {
++      if (url == null) continue;
++      final uri = Uri.tryParse(url);
++      if (uri == null ||
++          !uri.isScheme('https') ||
++          uri.host.isEmpty ||
++          uri.userInfo.isNotEmpty) {
++        continue;
++      }
++      links.add(
++        TextButton(onPressed: () => dialogs.openUrl(url), child: Text(label)),
++      );
++    }
++    if (fields.isEmpty && links.isEmpty && announcement == null) {
++      return const SizedBox.shrink();
++    }
++    final style = AppTextStyle.footnote.of(context);
++    return Padding(
++      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        spacing: 4,
++        children: [
++          if (fields.isNotEmpty)
++            Wrap(
++              spacing: 14,
++              runSpacing: 4,
++              children: [for (final field in fields) Text(field, style: style)],
++            ),
++          if (announcement != null) Text(announcement, style: style.toLighter),
++          if (links.isNotEmpty) Wrap(children: links),
++        ],
++      ),
++    );
++  }
++
+   static const _qrCaption = 24.0;
+ 
+   Widget _qrStub(BuildContext context, double side, bool isUpdating) {
+@@ -1191,9 +1449,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+           mainAxisSize: MainAxisSize.min,
+           children: [
+-            if (profile.type == ProfileType.url)
+-              _ticket(context, isUpdating, refreshFailed)
+-            else
++            if (profile.type == ProfileType.url) ...[
++              _ticket(context, isUpdating, refreshFailed),
++              _ticketAccount(context),
++            ] else
+               ListItem(
+                 key: Key(profile.id.toString()),
+                 minTileHeight: _profileItemHeight,
+diff --git a/lib/views/profiles/subscription_facts.dart b/lib/views/profiles/subscription_facts.dart
+index caeba579..75100f70 100644
+--- a/lib/views/profiles/subscription_facts.dart
++++ b/lib/views/profiles/subscription_facts.dart
+@@ -1,5 +1,3 @@
+-import 'package:fl_clash/common/common.dart';
+-import 'package:fl_clash/models/common.dart';
+ import 'package:fl_clash/models/profile.dart';
+ import 'package:fl_clash/models/provider_headers.dart';
+ 
+@@ -16,17 +14,7 @@ class SubscriptionFacts {
+ 
+   static SubscriptionFacts of(Profile profile) {
+     final info = profile.subscriptionInfo;
+-    final used = (info?.upload ?? 0) + (info?.download ?? 0);
+-    final total = info?.total ?? 0;
+-    final spendable = info != null && (used > 0 || total > 0);
+-    // The panel states usage only in its own title for this account; that text stands in
+-    // when there is no usage header. The total is unknown there, shown as unlimited.
+-    final stated = profile.headers.trafficText;
+-    final traffic = spendable
+-        ? '${used.traffic.show} / ${total > 0 ? total.traffic.show : '♾️'}'
+-        : stated != null
+-            ? '$stated / ♾️'
+-            : '— / —';
++    final traffic = profile.subscriptionTrafficText ?? '— / —';
+     final expire = info?.expireDate;
+     final mark = expire == null
+         ? '⏳'
+diff --git a/lib/views/profiles/subscription_share.dart b/lib/views/profiles/subscription_share.dart
+index 8b84a30e..b03cec96 100644
+--- a/lib/views/profiles/subscription_share.dart
++++ b/lib/views/profiles/subscription_share.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/common/pairing_transport.dart';
+ import 'package:fl_clash/common/subscription_pairing.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/pages/scan.dart';
++import 'package:fl_clash/providers/portal_window_visual.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+@@ -113,6 +114,17 @@ class _ReceiveSubscriptionPanelState
+   void initState() {
+     super.initState();
+     WidgetsBinding.instance.addObserver(this);
++    if (isDesktopTargetPlatform) {
++      _windowVisible = ref.read(portalWindowVisualProvider).visible;
++      ref.listenManual(portalWindowVisualProvider.select((s) => s.visible), (
++        _,
++        visible,
++      ) {
++        _windowVisible = visible;
++        _sync();
++        setState(() {});
++      });
++    }
+   }
+ 
+   @override
+@@ -121,12 +133,13 @@ class _ReceiveSubscriptionPanelState
+     _sync();
+   }
+ 
+-  bool get _foreground {
+-    final state = WidgetsBinding.instance.lifecycleState;
+-    return state == null ||
+-        state == AppLifecycleState.resumed ||
+-        (system.isDesktop && state == AppLifecycleState.inactive);
+-  }
++  Timer? _timer;
++  final _remaining = ValueNotifier<int>(0);
++  bool _windowVisible = true;
++
++  bool get _foreground => isDesktopTargetPlatform
++      ? _windowVisible
++      : WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+ 
+   void _sync() {
+     final active =
+@@ -144,16 +157,46 @@ class _ReceiveSubscriptionPanelState
+ 
+   void _stop() {
+     _generation++;
++    _timer?.cancel();
+     final session = _session;
+     _session = null;
+     unawaited(session?.close());
+   }
+ 
++  void _retry(Duration delay) {
++    _timer?.cancel();
++    if (!_active) return;
++    _timer = Timer(delay, () {
++      if (mounted && _active && !_importing) unawaited(_start());
++    });
++  }
++
++  void _countDown(PairingSession session) {
++    final expires = session.invitation.expires;
++    int secondsLeft() =>
++        (expires.difference(DateTime.now()).inMilliseconds / 1000).ceil();
++    final initial = secondsLeft();
++    _remaining.value = initial;
++    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
++      // Both an expired wall clock and a delayed timer can end the cycle.
++      final elapsed = initial - timer.tick;
++      _remaining.value = elapsed <= 0 ? 0 : secondsLeft().clamp(0, elapsed);
++      if (_remaining.value > 0) return;
++      timer.cancel();
++      // A claimed multi-link transfer owns its HTTP acknowledgement. Its
++      // completion, not the clock, starts the next session in that case.
++      if (!_importing) unawaited(_start());
++    });
++  }
++
+   Future<void> _start() async {
++    // Remove an expired image even if opening the next socket takes time.
++    final replacing = _session != null || !_available;
+     _stop();
+     final generation = _generation;
+     _received = null;
+     _available = true;
++    if (replacing) setState(() {});
+     PairingSession? session;
+     try {
+       session = await ref.read(pairingTransportProvider).receive((link) async {
+@@ -185,11 +228,25 @@ class _ReceiveSubscriptionPanelState
+       _session = session;
+       _available = session != null;
+     });
+-    if (session == null) return;
++    if (session == null) {
++      _retry(const Duration(seconds: 15));
++      return;
++    }
++    _countDown(session);
+     final received = await session.completed;
+     if (!mounted || generation != _generation) return;
++    _timer?.cancel();
++    if (!_active) {
++      _stop();
++      return;
++    }
++    if (!received && !DateTime.now().isBefore(session.invitation.expires)) {
++      unawaited(_start());
++      return;
++    }
+     setState(() => _received = received);
+-    if (received && _active) widget.onImported?.call();
++    _retry(const Duration(seconds: 3));
++    if (received) widget.onImported?.call();
+   }
+ 
+   @override
+@@ -216,6 +273,7 @@ class _ReceiveSubscriptionPanelState
+   void dispose() {
+     WidgetsBinding.instance.removeObserver(this);
+     _stop();
++    _remaining.dispose();
+     super.dispose();
+   }
+ 
+@@ -223,11 +281,18 @@ class _ReceiveSubscriptionPanelState
+   Widget build(BuildContext context) {
+     final l10n = context.appLocalizations;
+     final session = _session;
++    // Reserve the QR and countdown while binding. Otherwise scrolling back
++    // to a folded header could immediately clip its shorter loading state.
++    final pending = _active && _available && session == null;
++    final size = system.isTV ? 280.0 : widget.qrSize;
+     return Card(
+       margin: EdgeInsets.zero,
+       shape: AppShape.lg,
+       child: Padding(
+-        padding: const EdgeInsets.all(16),
++        padding: EdgeInsets.symmetric(
++          horizontal: 16,
++          vertical: system.isTV ? 8 : 16,
++        ),
+         child: Column(
+           mainAxisSize: MainAxisSize.min,
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+@@ -238,7 +303,9 @@ class _ReceiveSubscriptionPanelState
+               textAlign: TextAlign.center,
+             ),
+             const SizedBox(height: 12),
+-            if (session != null && _received == null)
++            if (pending)
++              SizedBox(height: size + 8)
++            else if (session != null && _received == null)
+               Center(
+                 child: Focus(
+                   onFocusChange: (value) => setState(() => _focused = value),
+@@ -262,7 +329,7 @@ class _ReceiveSubscriptionPanelState
+                           child: QrCodeView(
+                             key: const ValueKey('receive-subscription-qr'),
+                             data: session.invitation.payload,
+-                            size: system.isTV ? 280 : widget.qrSize,
++                            size: size,
+                           ),
+                         ),
+                       ),
+@@ -287,6 +354,26 @@ class _ReceiveSubscriptionPanelState
+                 textAlign: TextAlign.center,
+                 style: AppTextStyle.footnote.of(context),
+               ),
++            if (pending)
++              Text(
++                '—',
++                textAlign: TextAlign.center,
++                style: AppTextStyle.footnote.of(context, emphasized: true),
++              )
++            else if (session != null && _received == null)
++              ValueListenableBuilder<int>(
++                valueListenable: _remaining,
++                builder: (context, seconds, _) {
++                  final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
++                  final rest = (seconds % 60).toString().padLeft(2, '0');
++                  return Text(
++                    '${l10n.pairingCountdown} $minutes:$rest',
++                    key: const ValueKey('pairing-countdown'),
++                    style: AppTextStyle.footnote.of(context, emphasized: true),
++                    textAlign: TextAlign.center,
++                  );
++                },
++              ),
+             if (!system.isTV) ...[
+               const SizedBox(height: 12),
+               Center(
+@@ -301,7 +388,7 @@ class _ReceiveSubscriptionPanelState
+                 ),
+               ),
+             ],
+-            if (session != null && _received == null) ...[
++            if (pending || session != null && _received == null) ...[
+               const SizedBox(height: 8),
+               Text(
+                 l10n.pairingReceiveNote,
+@@ -309,8 +396,6 @@ class _ReceiveSubscriptionPanelState
+                 style: AppTextStyle.footnote.of(context),
+               ),
+             ],
+-            if (!_available || _received != null)
+-              TextButton(onPressed: _start, child: Text(l10n.pairingRenew)),
+           ],
+         ),
+       ),
+@@ -318,9 +403,8 @@ class _ReceiveSubscriptionPanelState
+   }
+ }
+ 
+-/// The list has its own scroll controller for revealing the selected ticket.
+-/// Keep the receiver clear of the floating toolbar, and let it scroll
+-/// independently on short screens or with enlarged text.
++/// The empty-library layout has no ticket list to host the receiver sliver.
++/// Keep it scrollable on short screens or with enlarged text.
+ class SubscriptionShareLayout extends StatelessWidget {
+   const SubscriptionShareLayout({super.key, required this.child});
+ 
+diff --git a/test/common/pairing_transport_test.dart b/test/common/pairing_transport_test.dart
+index ecea7f9c..b7872c3a 100644
+--- a/test/common/pairing_transport_test.dart
++++ b/test/common/pairing_transport_test.dart
+@@ -109,6 +109,19 @@ void main() {
+     },
+   );
+ 
++  test('a new receiver cycle generates a fresh one-use token', () async {
++    final transport = LanPairingTransport();
++    final first = await transport.receive((_) async => true, host: '127.0.0.1');
++    await first!.close();
++    final second = await transport.receive(
++      (_) async => true,
++      host: '127.0.0.1',
++    );
++    addTearDown(second!.close);
++    expect(first.invitation.token == second.invitation.token, isFalse);
++    expect(await first.completed, isFalse);
++  });
++
+   test('one exchange imports multiple links before acknowledging', () async {
+     final received = <String>[];
+     final session = await LanPairingTransport().receive((link) async {
+diff --git a/test/core/panel_api_hwid_test.dart b/test/core/panel_api_hwid_test.dart
+index 2e5a6d7c..af0088a4 100644
+--- a/test/core/panel_api_hwid_test.dart
++++ b/test/core/panel_api_hwid_test.dart
+@@ -2,6 +2,41 @@ import 'package:fl_clash/core/panel_api.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
++  test('unrelated JSON is not a subscriber account', () async {
++    final api = PanelApi(
++      subscriptionUrl: 'https://panel.invalid/abc',
++      get: (url, _) async =>
++          '{"status":"OK","email":"support@example.invalid"}',
++    );
++    expect(await api.fetch(), isNull);
++  });
++
++  test('the scoped response exposes public subscriber data only', () async {
++    final api = PanelApi(
++      subscriptionUrl: 'https://panel.invalid/sub/abc',
++      get: (url, _) async => '{"response":{"isFound":true,"user":{"username":"user","expiresAt":"2030-01-01T00:00:00Z"},"email":"webmaster@example.invalid"}}',
++    );
++    final result = await api.fetch();
++    expect(result?.details['subscription-username'], 'user');
++    expect(result?.expiresAt, DateTime.utc(2030));
++    expect(result?.details['profile-email'], isNull);
++  });
++
++  test(
++    'the info request is scoped to the same subscription and origin',
++    () async {
++      String? requested;
++      final api = PanelApi(
++        subscriptionUrl: 'https://panel.invalid/api/sub/abc#private',
++        get: (url, _) async {
++          requested = url;
++          return '{"response":{"isFound":false}}';
++        },
++      );
++      expect(await api.fetch(), isNull);
++      expect(requested, 'https://panel.invalid/api/sub/abc/info');
++    },
++  );
+   test(
+     'panel resolver keeps device identity beside its client format',
+     () async {
+diff --git a/test/database/dao_coverage_test.dart b/test/database/dao_coverage_test.dart
+index a466ab1c..48816108 100644
+--- a/test/database/dao_coverage_test.dart
++++ b/test/database/dao_coverage_test.dart
+@@ -25,6 +25,10 @@ void main() {
+       final imported = Profile(
+         id: 25,
+         type: ProfileType.url,
++        providerHeaders: const {
++          'profile-email': 'account@example.invalid',
++          'subscription-name': 'Annual',
++        },
+         autoUpdateDuration: const Duration(hours: 12),
+         subscriptionInfo: SubscriptionInfo.formHString(
+           'upload=1; download=2; total=100; expire=$seconds',
+@@ -33,6 +37,7 @@ void main() {
+       await database.profilesDao.putAll([imported.toCompanion()]);
+ 
+       final stored = await database.profilesDao.get(imported.id);
++      expect(stored?.providerHeaders, imported.providerHeaders);
+       expect(stored?.subscriptionInfo?.expire, seconds);
+       expect(stored?.subscriptionInfo?.expireDate, isA<DateTime>());
+       expect(SubscriptionFacts.of(stored!).mark, '✅');
+diff --git a/test/models/profile_test.dart b/test/models/profile_test.dart
+index e348db0f..8c6009ea 100644
+--- a/test/models/profile_test.dart
++++ b/test/models/profile_test.dart
+@@ -67,6 +67,22 @@ void main() {
+   });
+ 
+   group('SubscriptionInfo', () {
++    test('normalizes milliseconds without mistaking zero or -1 for a date', () {
++      expect(
++        SubscriptionInfo.formHString('expire=1893456000000').expire,
++        1893456000,
++      );
++      expect(
++        SubscriptionInfo.fromJson({'expire': 1893456000000}).expire,
++        1893456000,
++      );
++      for (final value in [0, -1, 99999999999999999]) {
++        expect(
++          SubscriptionInfo.formHString('expire=$value').expireDate,
++          isNull,
++        );
++      }
++    });
+     test('parses subscription-userinfo header values', () {
+       final info = SubscriptionInfo.formHString(
+         'upload=10; download=20; total=100; expire=200',
+diff --git a/test/models/subscription_variants_test.dart b/test/models/subscription_variants_test.dart
+index 1232a021..383ebbd9 100644
+--- a/test/models/subscription_variants_test.dart
++++ b/test/models/subscription_variants_test.dart
+@@ -4,6 +4,7 @@ import 'dart:typed_data';
+ 
+ import 'package:dio/dio.dart';
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/panel_api.dart';
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -106,6 +107,9 @@ void main() {
+ 
+   // The panel's own names probe would make a live HTTP request; the test seam
+   // replaces it with a no-op so no external request is ever made.
++  Profile profile() =>
++      Profile.normal(label: 'multi', url: _url, sendDeviceHeaders: false);
++
+   var probeCalls = 0;
+   setUp(() {
+     probeCalls = 0;
+@@ -116,8 +120,141 @@ void main() {
+   });
+   tearDown(() => ProfileExtension.panelProbeForTesting = null);
+ 
+-  Profile profile() =>
+-      Profile.normal(label: 'multi', url: _url, sendDeviceHeaders: false);
++  test('a valid Simple response fills missing default metadata on import and refresh', () async {
++    var expiry = 1893456000;
++    Future<Response<Uint8List>> fetch(
++      String url, {
++      Duration timeout = downloadTimeoutDuration,
++      Map<String, String> headers = const {},
++    }) async {
++      final agent = headers['User-Agent'];
++      if (agent == null) {
++        return _answer(_clashBody())
++          ..headers.set('profile-title', 'Service')
++          ..headers.set('subscription-userinfo', 'download=10; total=0');
++      }
++      if (agent != 'Happ/2.9.1') return _status(503);
++      return _answer(_vless('one.example', 'One'))
++        ..headers.set('subscription-userinfo', 'download=5; expire=$expiry')
++        ..headers.set('profile-email', 'one@example.invalid')
++        ..headers.set('subscription-name', 'Personal')
++        ..headers.set('announce', 'Subscription notice')
++        ..headers.set('profile-title', 'Alternate')
++        ..headers.set('profile-web-page-url', 'https://panel.invalid/account')
++        ..headers.set('set-cookie', 'private');
++    }
++
++    final first = await profile().update(validate: _ok, fetch: fetch);
++    expect(first.subscriptionInfo?.expire, expiry);
++    expect(first.subscriptionInfo?.download, 10);
++    expect(first.providerHeaders['profile-email'], 'one@example.invalid');
++    expect(first.headers.title, 'Service');
++    expect(first.headers.fullAnnouncement, 'Subscription notice');
++    expect(first.headers.webPageUrl, 'https://panel.invalid/account');
++    expect(first.providerHeaders, isNot(contains('set-cookie')));
++    expiry++;
++    final fresh = await first.update(validate: _ok, fetch: fetch);
++    expect(fresh.subscriptionInfo?.expire, expiry);
++    expect(fresh.lastUpdateDate, first.lastUpdateDate);
++    final legacy = await fresh
++        .copyWith(subscriptionVariants: [])
++        .update(validate: _ok, fetch: fetch);
++    expect(legacy.subscriptionInfo?.expire, expiry);
++  });
++
++  test(
++    'scoped panel account fills metadata without copying credentials',
++    () async {
++      ProfileExtension.panelProbeForTesting = (_, _) async =>
++          PanelSubscription.fromJson({
++            'response': {
++              'isFound': true,
++              'user': {
++                'username': 'sample-user',
++                'email': 'sample@example.invalid',
++                'expiresAt': '2030-01-01T00:00:00Z',
++                'trafficLimitBytes': '1234',
++                'trafficUsedBytes': '100',
++                'hwidDeviceLimit': 4,
++                'userStatus': 'ACTIVE',
++                'trafficLimitStrategy': 'MONTH',
++                'shortUuid': 'never expose this',
++              },
++            },
++          });
++      final result = await profile().update(
++        validate: _ok,
++        fetch: _Fetcher(simple: {}).call,
++      );
++      expect(result.subscriptionInfo?.expire, 1893456000);
++      expect(result.subscriptionInfo?.total, 1234);
++      expect(result.subscriptionInfo?.download, 100);
++      expect(result.providerHeaders['subscription-username'], 'sample-user');
++      expect(result.providerHeaders['profile-email'], 'sample@example.invalid');
++      expect(result.providerHeaders['subscription-device-limit'], '4');
++      expect(
++        result.providerHeaders.values,
++        isNot(contains('never expose this')),
++      );
++    },
++  );
++
++  test('embedded subscription JSON does not read node credentials', () async {
++    Future<Response<Uint8List>> fetch(
++      String url, {
++      Duration timeout = downloadTimeoutDuration,
++      Map<String, String> headers = const {},
++    }) async {
++      if (headers.containsKey('User-Agent')) return _status(404);
++      return _answer(jsonEncode({
++        'subscriptionInfo': {
++          'username': 'subscriber',
++          'upload': 2,
++          'download': 3,
++          'total': 10,
++          'expireAt': '2030-01-01T00:00:00Z',
++        },
++        'proxies': [
++          {
++            'name': 'Node',
++            'server': 'node.example.invalid',
++            'email': 'node@example.invalid',
++            'type': 'ss',
++            'port': 443,
++          },
++        ],
++      }));
++    }
++    final result = await profile().update(validate: _ok, fetch: fetch);
++    expect(result.headers.username, 'subscriber');
++    expect(result.headers.email, isNull);
++    expect(result.subscriptionInfo?.expire, 1893456000);
++    expect(result.subscriptionInfo?.upload, 2);
++    expect(result.subscriptionInfo?.download, 3);
++    expect(result.subscriptionInfo?.total, 10);
++  });
++
++  test('body comments are a fallback; explicit zero clears an expiry', () async {
++    var explicit = false;
++    Future<Response<Uint8List>> fetch(
++      String url, {
++      Duration timeout = downloadTimeoutDuration,
++      Map<String, String> headers = const {},
++    }) async {
++      if (headers.containsKey('User-Agent')) return _status(404);
++      final answer = _answer(
++        '# subscription-userinfo: expire=1893456000; total=20\n${_clashBody()}',
++      );
++      if (explicit) answer.headers.set('Subscription-Userinfo', 'expire=0');
++      return answer;
++    }
++
++    final first = await profile().update(validate: _ok, fetch: fetch);
++    expect(first.subscriptionInfo?.expire, 1893456000);
++    explicit = true;
++    final fresh = await first.update(validate: _ok, fetch: fetch);
++    expect(fresh.subscriptionInfo?.expireDate, isNull);
++  });
+ 
+   test(
+     'first import discovers two distinct simple variants, each pinned to its agent',
+diff --git a/test/providers/wireguard_variant_profile_test.dart b/test/providers/wireguard_variant_profile_test.dart
+index f33737f4..fc007ea2 100644
+--- a/test/providers/wireguard_variant_profile_test.dart
++++ b/test/providers/wireguard_variant_profile_test.dart
+@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/action.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/core.dart';
+ import 'package:fl_clash/providers/database.dart';
++import 'package:fl_clash/providers/state.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -66,7 +67,9 @@ void main() {
+       );
+       final main = await appPath.getProfilePath('5');
+       await File(main).parent.create(recursive: true);
+-      await File(main).writeAsString('proxies:\n  - name: MIHOMO_ONLY\n');
++      await File(main).writeAsString(
++        'proxies:\n  - name: MIHOMO_ONLY\nproxy-groups:\n  - name: Network only\n',
++      );
+       await File('$main.simple.wireguard-0.txt').writeAsString(document);
+       final profile = Profile.normal(url: 'https://example.invalid/sub')
+           .copyWith(
+@@ -114,6 +117,15 @@ void main() {
+             SimplePortalFormat.wireguard,
+             variantId: 'wireguard-0',
+           );
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      final rows = await container.read(profilePortalRowsProvider.future);
++      expect(rows.map((row) => row.name), ['WireGuard']);
++      final groups = await container.read(profilePortalGroupsProvider.future);
++      expect(
++        groups.map((group) => group.name),
++        isNot(contains('Network only')),
++      );
+       final built = await container
+           .read(setupActionProvider.notifier)
+           .getProfile(
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index 77d9d036..66b5baea 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -31,6 +31,72 @@ Profile _profile(int id) => Profile(
+ );
+ 
+ void main() {
++  testWidgets(
++    'a different variant of the same ticket replaces held Simple rows',
++    (tester) async {
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([_profile(1)])),
++          currentProfileIdProvider.overrideWithBuild((_, _) => 1),
++          xrayServersProvider.overrideWith((ref) async {
++            final id = ref
++                .watch(portalProfileSlotsProvider)
++                .simpleProfileVariantId;
++            return [
++              XrayServerConfig(
++                name: id == 'xray-0' ? 'First node' : 'Second node',
++                protocol: 'vless',
++                address: 'example.invalid',
++                port: 443,
++                config: const {},
++              ),
++            ];
++          }),
++          profilePortalRowsProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        ],
++      );
++      addTearDown(container.dispose);
++      globalState.container = container;
++      final previous = portalRuntime.status.value;
++      addTearDown(() => portalRuntime.status.value = previous);
++      portalRuntime.status.value = const PortalRuntimeStatus(
++        generation: 1,
++        phase: 'Active',
++        owner: PortalOwner.xray,
++      );
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((s) => s.copyWith(mode: Mode.global));
++      final slots = container.read(portalProfileSlotsProvider.notifier);
++      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-0');
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Scaffold(body: PortalServerList(showFilterStrip: false)),
++          ),
++        ),
++      );
++      await tester.pump();
++      expect(find.text('First node'), findsOneWidget);
++      portalRuntime.status.value = previous;
++      await tester.pump();
++      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
++      await tester.pump();
++      expect(find.text('First node'), findsNothing);
++      await tester.pump();
++      expect(find.text('First node'), findsNothing);
++      expect(find.text('Second node'), findsOneWidget);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
+   testWidgets('a hidden selection cannot feed the dashboard from live or saved rows', (
+     tester,
+   ) async {
+diff --git a/test/views/profiles/profiles_assignment_e2e_test.dart b/test/views/profiles/profiles_assignment_e2e_test.dart
+index 9394b914..f398dde3 100644
+--- a/test/views/profiles/profiles_assignment_e2e_test.dart
++++ b/test/views/profiles/profiles_assignment_e2e_test.dart
+@@ -30,6 +30,30 @@ Profile _subscription(int id) => Profile.normal(
+   url: 'https://example.invalid/subscription/$id',
+ ).copyWith(id: id);
+ 
++class _MemoryFailures extends SubscriptionRefreshFailuresNotifier {
++  @override
++  Set<int> build() => {};
++
++  @override
++  Future<void> markSucceeded(int id) async {}
++}
++
++class _RecordingProfilesAction extends ProfilesAction {
++  final downloads = <int>[];
++
++  @override
++  void build() {}
++
++  @override
++  Future<Profile> download(
++    Profile profile, {
++    bool Function()? isCurrent,
++  }) async {
++    downloads.add(profile.id);
++    return profile;
++  }
++}
++
+ class _RecordingSetupAction extends SetupAction {
+   int applyCount = 0;
+   int childCount = 0;
+@@ -41,6 +65,9 @@ class _RecordingSetupAction extends SetupAction {
+   @override
+   void build() {}
+ 
++  @override
++  Future<bool> fullSetup() => applyProfile(force: true, silence: true);
++
+   @override
+   Future<bool> reapplyPortalDocument() async {
+     childCount++;
+@@ -77,6 +104,8 @@ Future<ProviderContainer> _pumpProfiles(
+ 
+   final container = ProviderContainer(
+     overrides: [
++      subscriptionRefreshFailuresProvider.overrideWith(_MemoryFailures.new),
++      profilesActionProvider.overrideWith(_RecordingProfilesAction.new),
+       profilesProvider.overrideWith(() => TestProfiles(profiles)),
+       currentProfileIdProvider.overrideWithBuild((_, _) => profiles.first.id),
+       if (setup != null) setupActionProvider.overrideWith(() => setup),
+@@ -134,6 +163,91 @@ Future<ProviderContainer> _pumpProfiles(
+ }
+ 
+ void main() {
++  testWidgets(
++    'Switching Network tickets fetches and applies the new source on Back',
++    (tester) async {
++      final setup = _RecordingSetupAction();
++      final container = await _pumpProfiles(
++        tester,
++        profiles: [_subscription(1), _subscription(2)],
++        activeAssigned: true,
++        setup: setup,
++      );
++      final actions = container.read(
++        profilesActionProvider.notifier,
++      ) as _RecordingProfilesAction;
++      final choice = find.byKey(const Key('format-select-mihomo')).last;
++      await tester.ensureVisible(choice);
++      await tester.pumpAndSettle();
++      await tester.tap(choice);
++      await tester.pump();
++      expect(container.read(portalProfileSlotsProvider).networkProfileId, 2);
++      expect(setup.applyCount, 0);
++      expect(actions.downloads, isEmpty);
++      await tester.binding.handlePopRoute();
++      await tester.pump();
++      expect(actions.downloads, [2]);
++      expect(setup.appliedId, 2);
++      expect(setup.applyCount, 1);
++      expect(setup.forced, true);
++    },
++  );
++
++  testWidgets(
++    'a Simple variant change reloads the same subscription and child on root exit',
++    (tester) async {
++      final setup = _RecordingSetupAction();
++      final container = await _pumpProfiles(
++        tester,
++        profiles: [_subscription(1)],
++        setup: setup,
++        simpleRunning: true,
++      );
++      final slots = container.read(portalProfileSlotsProvider.notifier);
++      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-0');
++      container.read(currentPageLabelProvider.notifier).toProfiles();
++      await tester.pump();
++      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
++      container
++          .read(currentPageLabelProvider.notifier)
++          .toPage(PageLabel.dashboard);
++      await tester.pump();
++      final actions = container.read(
++        profilesActionProvider.notifier,
++      ) as _RecordingProfilesAction;
++      expect(actions.downloads, [1]);
++      expect(setup.appliedId, 1);
++      expect(setup.childCount, 1);
++      expect(setup.applyCount, 1);
++      expect(
++        container.read(portalProfileSlotsProvider).simpleProfileVariantId,
++        'xray-1',
++      );
++    },
++  );
++
++  testWidgets('clearing Network switches to the remaining Simple assignment', (
++    tester,
++  ) async {
++    final setup = _RecordingSetupAction();
++    final container = await _pumpProfiles(
++      tester,
++      profiles: [_subscription(1), _subscription(2)],
++      activeAssigned: true,
++      setup: setup,
++    );
++    container.read(portalProfileSlotsProvider.notifier)
++      ..selectSimple(2, SimplePortalFormat.xray)
++      ..clearNetwork(1);
++    await tester.pump();
++    await tester.binding.handlePopRoute();
++    await tester.pump();
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(container.read(currentProfileIdProvider), 2);
++    expect(setup.appliedId, 2);
++    expect(setup.applyCount, 1);
++  });
++
+   testWidgets('Back applies the edited active subscription before leaving', (
+     tester,
+   ) async {
+@@ -331,27 +445,31 @@ void main() {
+     expect(applies, 1);
+   });
+ 
+-  testWidgets('Choosing a non-active Simple format does not apply on Back', (
+-    tester,
+-  ) async {
+-    var applies = 0;
+-    final container = await _pumpProfiles(
+-      tester,
+-      profiles: [_subscription(1), _subscription(2)],
+-      onApplyActiveProfile: () async {
+-        applies++;
+-        return true;
+-      },
+-    );
+-    await tester.ensureVisible(find.byKey(const Key('format-select-xray')).last);
+-    await tester.pumpAndSettle();
+-    await tester.tap(find.byKey(const Key('format-select-xray')).last);
+-    await tester.pump();
+-    expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
+-    await tester.binding.handlePopRoute();
+-    await tester.pump();
+-    expect(applies, 0);
+-  });
++  testWidgets(
++    'Choosing Simple while Network is assigned does not apply on Back',
++    (tester) async {
++      var applies = 0;
++      final container = await _pumpProfiles(
++        tester,
++        profiles: [_subscription(1), _subscription(2)],
++        activeAssigned: true,
++        onApplyActiveProfile: () async {
++          applies++;
++          return true;
++        },
++      );
++      await tester.ensureVisible(
++        find.byKey(const Key('format-select-xray')).last,
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const Key('format-select-xray')).last);
++      await tester.pump();
++      expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
++      await tester.binding.handlePopRoute();
++      await tester.pump();
++      expect(applies, 0);
++    },
++  );
+ 
+   testWidgets(
+     'A refused apply keeps the subscription page and retries on Back',
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index 538970c7..c4736aa7 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -11,10 +11,12 @@ import 'package:fl_clash/views/profiles/edit.dart';
+ import 'package:fl_clash/views/profiles/extend/extend.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
++import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
++import '../../helpers/pairing.dart';
+ import '../../helpers/test_app.dart';
+ import '../../helpers/test_profiles.dart';
+ 
+@@ -48,6 +50,7 @@ Future<ProviderContainer> _pumpProfiles(
+   required Size size,
+   bool mobile = false,
+   bool updating = false,
++  FakeTransport? transport,
+ }) async {
+   tester.view.physicalSize = size;
+   tester.view.devicePixelRatio = 1;
+@@ -56,6 +59,8 @@ Future<ProviderContainer> _pumpProfiles(
+ 
+   final container = ProviderContainer(
+     overrides: [
++      if (transport != null)
++        pairingTransportProvider.overrideWithValue(transport),
+       profilesProvider.overrideWith(() => TestProfiles(profiles)),
+       profilesActionProvider.overrideWith(_ProfilesActionWithoutDatabase.new),
+       if (mobile) isMobileViewProvider.overrideWith((_) => true),
+@@ -101,6 +106,48 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
+ ];
+ 
+ void main() {
++  for (final count in [6, 30]) {
++    testWidgets('receive header folds and returns with $count tickets', (
++      tester,
++    ) async {
++      final profiles = List.generate(count, _subscription);
++      final transport = FakeTransport();
++      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++      await _pumpProfiles(
++        tester,
++        profiles: profiles,
++        size: const Size(411, 800),
++        transport: transport,
++      );
++      await tester.pumpAndSettle();
++      final first = transport.session!;
++      expect(find.textContaining('05:00'), findsOneWidget);
++      final header = find.byKey(const ValueKey('scan-subscription-qr'));
++      expect(header.hitTestable(), findsOneWidget);
++      final list = find.byKey(profilesStoreKey);
++      await tester.dragFrom(const Offset(100, 690), const Offset(0, -505));
++      await tester.pumpAndSettle();
++      expect(header.hitTestable(), findsNothing);
++      expect(first.closed, isTrue);
++      await tester.pump(const Duration(minutes: 5));
++      expect(transport.session, same(first));
++      expect(tester.getRect(list).top, lessThan(150));
++      final scroll = tester.state<ScrollableState>(
++        find.descendant(of: list, matching: find.byType(Scrollable)),
++      );
++      scroll.position.jumpTo(0);
++      await tester.pumpAndSettle();
++      expect(header.hitTestable(), findsOneWidget);
++      expect(
++        tester.getRect(header).bottom,
++        lessThan(tester.getRect(find.text(profiles.first.label)).top),
++      );
++      expect(transport.session, isNot(same(first)));
++      expect(find.textContaining('05:00'), findsOneWidget);
++      await tester.pumpWidget(const SizedBox.shrink());
++    });
++  }
++
+   const names = ['details', 'delete', 'restore', 'refresh'];
+ 
+   for (final size in const [
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index 576a09ef..02d040c0 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -84,6 +84,85 @@ Future<ProviderContainer> _pumpCard(
+ }
+ 
+ void main() {
++  testWidgets(
++    'ticket distinguishes account, plan, email, traffic and expiry without exposing link credentials',
++    (tester) async {
++      final profile = _profile().copyWith(
++        label: 'Personal',
++        providerHeaders: {
++          'profile-title': 'Service',
++          'subscription-name': 'Yearly',
++          'subscription-username': 'subscriber',
++          'profile-email': 'member@example.invalid',
++          'subscription-devices': '2',
++          'subscription-device-limit': '4',
++          'subscription-status': 'ACTIVE',
++          'subscription-reset-at': '2030-01-01T10:00:00Z',
++          'profile-update-interval': '6',
++          'announce': 'Some news https://panel.invalid/secret',
++          'support-url': 'https://help.invalid/path',
++          'profile-web-page-url': 'https://panel.invalid/secret',
++          'authorization': 'hidden-value',
++          'x-hwid': 'hidden-device',
++        },
++        subscriptionInfo: const SubscriptionInfo(
++          download: 1024,
++          total: 0,
++          expire: 1893456000,
++        ),
++      );
++      await _pumpCard(tester, 320, profile: profile);
++      expect(find.text('Service'), findsOneWidget);
++      for (final text in [
++        'Personal',
++        'Yearly',
++        'subscriber',
++        'member@example.invalid',
++        '2 / 4',
++        'ACTIVE',
++        '2030',
++        '6 hours',
++        'Some news',
++        'Support',
++        'Website',
++      ]) {
++        expect(find.textContaining(text), findsWidgets, reason: text);
++      }
++      for (final text in [
++        'hidden-value',
++        'hidden-device',
++        'https://',
++        'secret',
++        '♾',
++        '∞',
++      ]) {
++        expect(find.textContaining(text), findsNothing, reason: text);
++      }
++      expect(tester.takeException(), isNull);
++    },
++  );
++
++  testWidgets(
++    'a title with usage alone does not assert unlimited traffic or time',
++    (tester) async {
++      await _pumpCard(
++        tester,
++        360,
++        profile: _profile().copyWith(
++          label: 'Service',
++          providerHeaders: {
++            'profile-title': 'Service Status Active 12.35 GiB | 0',
++          },
++          subscriptionInfo: null,
++        ),
++      );
++      expect(find.textContaining('12.35 GiB'), findsOneWidget);
++      expect(find.textContaining('♾'), findsNothing);
++      expect(find.textContaining('Email'), findsNothing);
++      expect(find.textContaining('Never expires'), findsNothing);
++    },
++  );
++
+   const actions = ['details', 'delete', 'restore', 'refresh'];
+ 
+   testWidgets(
+diff --git a/test/views/profiles/subscription_share_render_test.dart b/test/views/profiles/subscription_share_render_test.dart
+index 7b46fbd0..294eb10e 100644
+--- a/test/views/profiles/subscription_share_render_test.dart
++++ b/test/views/profiles/subscription_share_render_test.dart
+@@ -22,6 +22,10 @@ import '../../helpers/test_app.dart';
+ import '../../helpers/test_profiles.dart';
+ 
+ void main() {
++  setUp(
++    () => TestWidgetsFlutterBinding.ensureInitialized()
++        .handleAppLifecycleStateChanged(AppLifecycleState.resumed),
++  );
+   late Directory root;
+   setUpAll(() async {
+     root = scratchTempDir('pairing_render');
+diff --git a/test/views/profiles/subscription_share_test.dart b/test/views/profiles/subscription_share_test.dart
+index ac8814e8..165f822c 100644
+--- a/test/views/profiles/subscription_share_test.dart
++++ b/test/views/profiles/subscription_share_test.dart
+@@ -48,6 +48,47 @@ class NoopSetup extends SetupAction {
+ }
+ 
+ void main() {
++  testWidgets('pairing countdown rotates the one-time session each cycle', (
++    tester,
++  ) async {
++    final transport = FakeTransport();
++    final container = ProviderContainer(
++      overrides: [pairingTransportProvider.overrideWithValue(transport)],
++    );
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(child: Scaffold(body: ReceiveSubscriptionPanel())),
++      ),
++    );
++    await tester.pump();
++    await tester.pump();
++    final first = transport.session!;
++    final stale = transport.import!;
++    expect(find.textContaining('05:00'), findsOneWidget);
++    await tester.pump(const Duration(seconds: 1));
++    expect(find.textContaining('04:59'), findsOneWidget);
++    await tester.pump(const Duration(seconds: 299));
++    await tester.pump();
++    expect(first.closed, isTrue);
++    expect(await stale('https://example.invalid/old'), isFalse);
++    final second = transport.session!;
++    expect(second, isNot(same(first)));
++    expect(find.textContaining('05:00'), findsOneWidget);
++    expect(find.text(currentAppLocalizations.pairingRenew), findsNothing);
++    await tester.pump(const Duration(minutes: 5));
++    await tester.pump();
++    expect(second.closed, isTrue);
++    expect(transport.session, isNot(same(second)));
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++  });
++
++  setUp(
++    () => TestWidgetsFlutterBinding.ensureInitialized()
++        .handleAppLifecycleStateChanged(AppLifecycleState.resumed),
++  );
+   late Directory root;
+   setUpAll(() async {
+     root = scratchTempDir('subscription_share');

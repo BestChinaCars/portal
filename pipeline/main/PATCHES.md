@@ -880,3 +880,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 357 (pipeline-only)
 
 - Requirement: R-MAIN-171. PATCH 356 -> 357; VERSION 0.8.03.
+
+## 196-subscriptions-ticket-info.patch
+
+- Requirement: R-MAIN-172 — owner 28 Dec 20:26-20:31 — reload after selection changes, full subscription info in the ticket, real expiry instead of infinity, auto-renewing QR with countdown, collapsible receiver QR.
+- Title: Subscriptions screen after changes: exiting re-checks the selected slots, re-fetches and applies them; the ticket shows the full subscription info (name, account, email, provider, status, devices, traffic breakdown, dates, interval, announcements, links); expired-vs-unlimited parsing fixed; the receiver QR collapses on scroll, ticks a countdown and renews itself every cycle.
+
+## Release driver patch 358 (pipeline-only)
+
+- Requirement: R-MAIN-173. PATCH 357 -> 358; VERSION 0.8.03.

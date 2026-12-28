@@ -912,3 +912,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-171: Advance the release driver to patch 357
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-172: Subscriptions screen after changes: exiting re-checks the selected slots, re-fetches and applies them; the ticket shows the full subscription info (name, account, email, provider, status, devices, traffic breakdown, dates, interval, announcements, links); expired-vs-unlimited parsing fixed; the receiver QR collapses on scroll, ticks a countdown and renews itself every cycle
+
+- Source: owner 28 Dec 20:26-20:31 — reload after selection changes, full subscription info in the ticket, real expiry instead of infinity, auto-renewing QR with countdown, collapsible receiver QR.
+- Status: patch 196; merge 7c6027ff.
+
+## R-MAIN-173: Advance the release driver to patch 358
+
+- Status: pipeline-only; VERSION 0.8.03.
