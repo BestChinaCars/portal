@@ -6,6 +6,7 @@
   "ticketCreated": "Created",
   "ticketLifetimeTraffic": "Lifetime traffic",
   "ticketProvider": "Provider",
+  "ticketUpdated": "Updated",
   "ticketPlan": "Plan",
   "pairingCountdown": "New code in",
   "pairingReceive": "Receive a subscription",

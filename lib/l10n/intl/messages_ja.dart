@@ -2062,6 +2062,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketLastReset": MessageLookupByLibrary.simpleMessage("前回の通信量リセット"),
     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累計通信量"),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
+    "ticketUpdated": MessageLookupByLibrary.simpleMessage("更新"),
     "ticketPlan": MessageLookupByLibrary.simpleMessage("プラン"),
     "ticketProvider": MessageLookupByLibrary.simpleMessage("プロバイダー"),
     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),

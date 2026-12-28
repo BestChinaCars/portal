@@ -6,6 +6,7 @@
   "ticketCreated": "创建时间",
   "ticketLifetimeTraffic": "累计流量",
   "ticketProvider": "服务商",
+  "ticketUpdated": "已更新",
   "ticketPlan": "套餐",
   "pairingCountdown": "距离更新还有",
   "pairingReceive": "接收订阅",

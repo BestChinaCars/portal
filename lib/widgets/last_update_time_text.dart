@@ -7,12 +7,14 @@ class LastUpdateTimeText extends StatelessWidget {
   final DateTime? lastUpdateDate;
   final TextStyle? style;
   final bool compact;
+  final String? prefix;
 
   const LastUpdateTimeText({
     super.key,
     required this.lastUpdateDate,
     this.style,
     this.compact = false,
+    this.prefix,
   });
 
   @override
@@ -23,10 +25,11 @@ class LastUpdateTimeText extends StatelessWidget {
     return TickBuilder(
       duration: const Duration(minutes: 1),
       builder: (context, _) {
-        return Text(
-          lastUpdateDate!.getLastUpdateTimeDesc(context, compact: compact),
-          style: style,
+        final age = lastUpdateDate!.getLastUpdateTimeDesc(
+          context,
+          compact: compact,
         );
+        return Text(prefix == null ? age : '$prefix $age', style: style);
       },
     );
   }

@@ -151,34 +151,15 @@ void main() {
     expect(find.textContaining('Mihomo, '), findsOneWidget);
     expect(find.byKey(const Key('profile-settings-3')), findsNothing);
     expect(find.byKey(const Key('profile-extend-3')), findsNothing);
-    final info = tester.getRect(find.byKey(const Key('profile-details-3')));
-    final edit = find.byKey(const Key('profile-edit-3'));
-    expect(find.descendant(of: edit, matching: find.byGlyph(AppGlyphs.edit)), findsOneWidget);
-    expect(tester.widget<IconButton>(edit).tooltip, 'Редактировать');
-    expect(tester.getRect(edit).right, lessThanOrEqualTo(info.left));
-    expect(tester.getRect(edit).center.dy, closeTo(info.center.dy, 1));
-    var bottom = tester.getRect(find.byType(CommonCard)).top;
-    for (final (key, glyph, label) in [
-      ('details', AppGlyphs.info, 'Подробнее'),
-      ('delete', AppGlyphs.delete, 'Удалить'),
-      ('restore', AppGlyphs.undo, 'Восстановить'),
-      ('refresh', AppGlyphs.sync, 'Обновить'),
+    await tester.tap(find.byKey(const Key('profile-menu-3')));
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Редактировать',
+      'Подробнее',
+      'Удалить',
+      'Восстановить',
     ]) {
-      final button = find.byKey(Key('profile-$key-3'));
-      expect(
-        find.descendant(of: button, matching: find.byGlyph(glyph)),
-        findsOneWidget,
-      );
-      final action = tester.widget<IconButton>(button);
-      expect(action.tooltip, label);
-      expect(
-        find.descendant(of: button, matching: find.text(label)),
-        findsNothing,
-      );
-      final rect = tester.getRect(button);
-      expect(rect.top, greaterThanOrEqualTo(bottom));
-      expect(rect.shortestSide, greaterThanOrEqualTo(48));
-      bottom = rect.bottom;
+      expect(find.text(label), findsWidgets);
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -218,6 +199,10 @@ void main() {
     await tester.pump();
     expect(changed, isEmpty);
     expect(container.read(currentProfileIdProvider), 1);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Close').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('format-select-xray')));
     await tester.pump();
     expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
