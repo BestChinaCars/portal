@@ -160,7 +160,7 @@ void main() {
       );
       final container = await pumpProfiles(tester, profiles: [url, file]);
 
-      expect(find.byKey(Key('profile-menu-${url.id}')), findsOneWidget);
+      expect(find.byKey(Key('profile-rail-${url.id}')), findsOneWidget);
       expect(find.textContaining('3KB / 4KB'), findsOneWidget);
       expect(
         find.textContaining(currentAppLocalizations.minutesAgoShort(5)),
@@ -327,9 +327,7 @@ void main() {
       overrides: [profilesActionProvider.overrideWith(() => action)],
     );
 
-    await tester.tap(find.byKey(Key('profile-menu-${home.id}')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(currentAppLocalizations.delete).last);
+    await tester.tap(find.byKey(Key('profile-delete-${home.id}')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Home is still used'), findsOneWidget);
@@ -338,6 +336,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(action.deleted, [home.id]);
+  });
+
+  testWidgets('a hidden subscription never reopens its credential on resume', (
+    tester,
+  ) async {
+    final profile = urlProfile('Home');
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    await pumpProfiles(tester, profiles: [profile], isActive: active);
+    final qr = find.byKey(Key('profile-qr-${profile.id}'));
+    final revealed = find.descendant(of: qr, matching: find.byType(QrCodeView));
+    await tester.tap(qr);
+    await tester.pumpAndSettle();
+    expect(revealed, findsOneWidget);
+    active.value = false;
+    await tester.pump();
+    active.value = true;
+    await tester.pumpAndSettle();
+    expect(revealed, findsNothing);
   });
 
   group('the selected profile is revealed', () {

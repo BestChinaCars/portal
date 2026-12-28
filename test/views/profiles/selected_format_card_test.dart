@@ -151,15 +151,15 @@ void main() {
     expect(find.textContaining('Mihomo, '), findsOneWidget);
     expect(find.byKey(const Key('profile-settings-3')), findsNothing);
     expect(find.byKey(const Key('profile-extend-3')), findsNothing);
-    await tester.tap(find.byKey(const Key('profile-menu-3')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-menu-3')), findsNothing);
     for (final label in [
       'Редактировать',
       'Подробнее',
       'Удалить',
       'Восстановить',
+      'Обновить',
     ]) {
-      expect(find.text(label), findsWidgets);
+      expect(find.byTooltip(label), findsOneWidget);
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });

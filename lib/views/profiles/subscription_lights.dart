@@ -11,6 +11,7 @@ import 'package:fl_clash/models/provider_headers.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -398,7 +399,7 @@ class _SubscriptionFormatsLightsState
         )),
       );
       return _BackupRow(
-        mode: modeLabel,
+        kind: kind,
         client: variantLabel ?? coreLabel,
         suffix: keySuffix,
         backup: backup,
@@ -419,18 +420,24 @@ class _SubscriptionFormatsLightsState
       onToggle(!selected);
     }
 
+    final ticket = widget.ticketMode;
+    final failed = verdict == LaunchVerdict.failed;
+    final colors = TicketPalette.of(context);
+    final accent = ticket
+        ? (failed ? colors.coral : colors.cyan)
+        : (failed ? _failedModeColor : _selectedModeColor);
     final check = Checkbox(
       value: selected,
       onChanged: canToggle ? (_) => toggle() : null,
-      activeColor: verdict == LaunchVerdict.failed
-          ? _failedModeColor
-          : _selectedModeColor,
-      materialTapTargetSize: widget.ticketMode
+      activeColor: accent,
+      checkColor: ticket ? colors.traffic : null,
+      side: ticket && !selected
+          ? BorderSide(color: colors.muted, width: 1.5)
+          : null,
+      materialTapTargetSize: ticket
           ? MaterialTapTargetSize.padded
           : MaterialTapTargetSize.shrinkWrap,
-      visualDensity: widget.ticketMode
-          ? VisualDensity.standard
-          : VisualDensity.compact,
+      visualDensity: ticket ? VisualDensity.standard : VisualDensity.compact,
     );
     final selector = Semantics(
       key: Key('format-option-$keySuffix'),
@@ -446,117 +453,87 @@ class _SubscriptionFormatsLightsState
       hint: enabled ? null : _reason(context, health),
       onTap: canToggle ? toggle : null,
       child: ExcludeSemantics(
-        // A tint and a genuine checkbox make each assignment visible.
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: selected
-                ? (verdict == LaunchVerdict.failed
-                          ? _failedModeColor
-                          : _selectedModeColor)
-                      .withValues(alpha: 0.12)
-                : widget.ticketMode
-                ? theme.colorScheme.surfaceContainerLow
-                : Colors.transparent,
-            shape: AppShape.md,
-          ),
-          child: InkWell(
-            mouseCursor: clickableCursor,
-            key: Key('format-select-$keySuffix'),
-            onTap: canToggle ? toggle : null,
-            customBorder: AppShape.md,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: widget.ticketMode
-                    ? EdgeInsets.zero
-                    : const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    if (widget.ticketMode)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: GlyphIcon(
-                          kind == FormatKind.mihomo
-                              ? AppGlyphs.proxies
-                              : AppGlyphs.vpn,
-                          size: 17,
-                          color: selected
-                              ? theme.colorScheme.primary
-                              : labelColor,
-                        ),
-                      ),
-                    if (!widget.ticketMode) ...[
-                      check,
-                      const SizedBox(width: 6),
-                    ],
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        child: InkWell(
+          mouseCursor: clickableCursor,
+          key: Key('format-select-$keySuffix'),
+          onTap: canToggle ? toggle : null,
+          customBorder: ticket ? AppShape.sm : AppShape.md,
+          child: ticket
+              ? _TicketRow(
+                  kind: kind,
+                  title: modeLabel,
+                  subtitle: subtitle,
+                  selected: selected,
+                  enabled: enabled,
+                  failed: failed,
+                  trailing: check,
+                )
+              : DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: selected
+                        ? accent.withValues(alpha: .12)
+                        : Colors.transparent,
+                    shape: AppShape.md,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
                         children: [
-                          // Tight leading on purpose: two rows of a labelled
-                          // control have to fit the row a ListTile lends them.
-                          Text(
-                            modeLabel,
-                            softWrap: true,
-                            style: AppTextStyle.caption1
-                                .of(context, emphasized: selected)
-                                .copyWith(color: labelColor, height: 1.1),
-                          ),
-                          Text(
-                            subtitle,
-                            maxLines: widget.ticketMode ? null : 1,
-                            overflow: widget.ticketMode
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
-                            style: AppTextStyle.caption2
-                                .of(context)
-                                .copyWith(
-                                  color: enabled
-                                      ? theme.colorScheme.onSurfaceVariant
-                                      : theme.colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.45),
-                                  height: 1.1,
+                          check,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  modeLabel,
+                                  style: AppTextStyle.caption1
+                                      .of(context, emphasized: selected)
+                                      .copyWith(color: labelColor, height: 1.1),
                                 ),
-                          ),
-                          if (widget.ticketMode &&
-                              verdict == LaunchVerdict.failed)
-                            Text(
-                              context
-                                  .appLocalizations
-                                  .subscriptionFormatStartFailed,
-                              style: AppTextStyle.caption2
-                                  .of(context)
-                                  .copyWith(color: theme.colorScheme.error),
-                            ),
-                          if (!widget.ticketMode && variantLabel != null)
-                            Text(
-                              variantLabel,
-                              maxLines: widget.ticketMode ? null : 1,
-                              overflow: widget.ticketMode
-                                  ? TextOverflow.visible
-                                  : TextOverflow.ellipsis,
-                              style: AppTextStyle.caption2
-                                  .of(context)
-                                  .copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.55),
-                                    height: 1.1,
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyle.caption2
+                                      .of(context)
+                                      .copyWith(
+                                        color: enabled
+                                            ? theme.colorScheme.onSurfaceVariant
+                                            : labelColor,
+                                        height: 1.1,
+                                      ),
+                                ),
+                                if (variantLabel != null)
+                                  Text(
+                                    variantLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyle.caption2
+                                        .of(context)
+                                        .copyWith(
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant
+                                              .withValues(alpha: .55),
+                                          height: 1.1,
+                                        ),
                                   ),
+                              ],
                             ),
+                          ),
                         ],
                       ),
                     ),
-                    if (widget.ticketMode) check,
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );
-    if (widget.ticketMode) {
+    if (ticket) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: selector,
@@ -753,7 +730,7 @@ class _SubscriptionFormatsLightsState
           l10n.ticketBackupHint,
           style: AppTextStyle.footnote
               .of(context)
-              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              .copyWith(color: TicketPalette.of(context).muted),
         ),
       );
     }
@@ -787,15 +764,96 @@ final _ticketBackupProvider = FutureProvider.autoDispose
       return target == null ? null : (target: target, written: written);
     }, retry: (_, _) => null);
 
+/// Assignment and restore use the same leading glyph, text column and 48 dp
+/// trailing slot. Only the two lines and the action change in restore mode.
+class _TicketRow extends StatelessWidget {
+  const _TicketRow({
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+    this.selected = false,
+    this.enabled = true,
+    this.failed = false,
+  });
+
+  final FormatKind kind;
+  final String title, subtitle;
+  final Widget trailing;
+  final bool selected, enabled, failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = TicketPalette.of(context);
+    final accent = failed ? colors.coral : colors.cyan;
+    final caption = AppTextStyle.caption2
+        .of(context)
+        .copyWith(color: colors.muted, height: 1.1);
+    return Ink(
+      decoration: ShapeDecoration(
+        shape: AppShape.sm.copyWith(
+          side: selected
+              ? BorderSide(
+                  color: failed ? colors.coral : colors.activeLine,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                )
+              : BorderSide.none,
+        ),
+        color: selected ? colors.active : colors.quiet,
+      ),
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: GlyphIcon(
+              kind == FormatKind.mihomo ? AppGlyphs.proxies : AppGlyphs.vpn,
+              size: 17,
+              color: selected || failed ? accent : colors.muted,
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyle.caption1
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: enabled ? colors.ink : colors.muted,
+                          height: 1.1,
+                        ),
+                  ),
+                  Text(subtitle, style: caption),
+                  if (failed)
+                    Text(
+                      context.appLocalizations.subscriptionFormatStartFailed,
+                      style: caption.copyWith(color: colors.coral),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox.square(dimension: 48, child: trailing),
+        ],
+      ),
+    );
+  }
+}
+
 class _BackupRow extends StatelessWidget {
   const _BackupRow({
-    required this.mode,
+    required this.kind,
     required this.client,
     required this.suffix,
     required this.backup,
     required this.restore,
   });
-  final String mode, client, suffix;
+  final FormatKind kind;
+  final String client, suffix;
   final AsyncValue<_TicketBackup?> backup;
   final ValueChanged<ConfigRestoreTarget>? restore;
 
@@ -821,43 +879,27 @@ class _BackupRow extends StatelessWidget {
         : value == null
         ? strings.ticketNoBackup
         : '${strings.ticketLastBackup}\n${date == null ? '—' : stamp(date)}';
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 52),
-      child: Row(
-        children: [
-          IconButton(
-            key: Key('format-restore-$suffix'),
-            tooltip: value == null
-                ? strings.subscriptionRestoreUnavailable
-                : strings.restore,
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            icon: GlyphIcon(
-              AppGlyphs.undo,
-              size: 19,
-              color: value == null || restore == null
-                  ? Theme.of(context).disabledColor
-                  : Theme.of(context).colorScheme.primary,
-            ),
-            onPressed: value == null || restore == null
-                ? null
-                : () => restore!(value),
+    final colors = TicketPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: _TicketRow(
+        kind: kind,
+        title: client,
+        subtitle: detail,
+        trailing: IconButton(
+          key: Key('format-restore-$suffix'),
+          tooltip: value == null
+              ? strings.subscriptionRestoreUnavailable
+              : strings.restore,
+          style: IconButton.styleFrom(
+            foregroundColor: colors.cyan,
+            disabledForegroundColor: colors.muted.withValues(alpha: .6),
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$mode · $client',
-                    style: AppTextStyle.caption1.of(context, emphasized: true),
-                  ),
-                  Text(detail, style: AppTextStyle.caption2.of(context)),
-                ],
-              ),
-            ),
-          ),
-        ],
+          icon: const GlyphIcon(AppGlyphs.undo, size: 19),
+          onPressed: value == null || restore == null
+              ? null
+              : () => restore!(value),
+        ),
       ),
     );
   }
