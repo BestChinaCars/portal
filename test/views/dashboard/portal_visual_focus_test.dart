@@ -391,8 +391,17 @@ void main() {
       _show(container); // still inactive and unfocused, but visible again
       await tester.pump();
       expect(tester.binding.transientCallbackCount, greaterThan(0));
+      // Desktop follows the window visibility snapshot: a lifecycle report
+      // alone neither pauses nor resumes a visible window's visuals.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      _hide(container);
+      await tester.pump();
       expect(tester.binding.transientCallbackCount, 0);
+      _show(container);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
     } finally {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());

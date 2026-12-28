@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Native window visibility and focus without any desktop plugin types.
@@ -6,6 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// first native query or focus event arrives; the foreground app-lifecycle
 /// gate is tracked separately and requires `resumed`.
 typedef PortalWindowVisual = ({bool visible, bool focused});
+
+/// True on desktop targets (macOS, Windows, Linux), read through
+/// [defaultTargetPlatform] so widget tests can simulate a mobile platform.
+bool get isDesktopTargetPlatform => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => true,
+  _ => false,
+};
 
 class PortalWindowVisualNotifier extends Notifier<PortalWindowVisual> {
   @override

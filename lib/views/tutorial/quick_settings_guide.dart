@@ -56,7 +56,9 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
     super.initState();
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
     _lifecycleResumed =
-        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
+        isDesktopTargetPlatform ||
+        lifecycleState == null ||
+        lifecycleState == AppLifecycleState.resumed;
     _controller = AnimationController(
       vsync: this,
       duration: QuickSettingsGuide.period,
@@ -92,11 +94,11 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
       return;
     }
     final visual = container.read(portalWindowVisualProvider);
-    _windowActive = visual.visible && visual.focused;
+    _windowActive = visual.visible && (isDesktopTargetPlatform || visual.focused);
     _windowSubscription = container.listen(
       portalWindowVisualProvider,
       (_, next) {
-        final active = next.visible && next.focused;
+        final active = next.visible && (isDesktopTargetPlatform || next.focused);
         if (active == _windowActive) return;
         _windowActive = active;
         _syncTicker();
@@ -106,7 +108,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _lifecycleResumed = state == AppLifecycleState.resumed;
+    _lifecycleResumed = isDesktopTargetPlatform || state == AppLifecycleState.resumed;
     _syncTicker();
   }
 

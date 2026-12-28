@@ -493,7 +493,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   }
 
   void _syncFollowTimer(AppLifecycleState? state) {
-    final foreground = state == null || state == AppLifecycleState.resumed;
+    final foreground =
+        state == null || isDesktopTargetPlatform || state == AppLifecycleState.resumed;
     if (!foreground || !_windowActive) {
       _follow?.cancel();
       _follow = null;
@@ -532,7 +533,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     WidgetsBinding.instance.addObserver(this);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onScreenPointer);
     final visual = ref.read(portalWindowVisualProvider);
-    _windowActive = visual.visible && visual.focused;
+    _windowActive = visual.visible && (isDesktopTargetPlatform || visual.focused);
     _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
     TutorialBus.last.addListener(_onAction);
     tutorialTilePicked.addListener(_onTilePicked);
@@ -1508,7 +1509,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   @override
   Widget build(BuildContext context) {
     ref.listen(portalWindowVisualProvider, (_, next) {
-      final active = next.visible && next.focused;
+      final active = next.visible && (isDesktopTargetPlatform || next.focused);
       if (active == _windowActive) return;
       _windowActive = active;
       _syncFollowTimer(WidgetsBinding.instance.lifecycleState);

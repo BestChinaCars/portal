@@ -389,19 +389,14 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
   AppLifecycleState? _lifecycleState;
   bool _appForeground = false;
 
-  // Desktop Flutter can report `inactive` when another visible window gains
-  // focus. Only a hidden/paused/detached lifecycle or native window hide /
-  // minimize makes that desktop dashboard ineligible. Android (including TV)
-  // still requires `resumed`, so screen-off/background behavior is unchanged.
+  // Desktop Flutter reports lifecycle per focus: a visible unfocused window
+  // can be `inactive`, and the first report may not match the window at all.
+  // Desktop visuals therefore follow the native window visibility snapshot
+  // only — they run while the window is visible (focused or not) and pause
+  // when it is hidden/minimized. Android (including TV) still requires
+  // `resumed`, so screen-off/background behavior is unchanged.
   bool _foregroundFor(AppLifecycleState? state) =>
-      state == AppLifecycleState.resumed ||
-      (state == AppLifecycleState.inactive &&
-          switch (defaultTargetPlatform) {
-            TargetPlatform.macOS ||
-            TargetPlatform.windows ||
-            TargetPlatform.linux => true,
-            _ => false,
-          });
+      isDesktopTargetPlatform || state == AppLifecycleState.resumed;
 
   /// Dashboard-local conditions at the scope's own position, re-read with
   /// dependency registration on every [didChangeDependencies].
