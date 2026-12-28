@@ -343,7 +343,7 @@ void main() {
       await _pumpProfiles(
         tester,
         profiles: profiles,
-        // The receive panel is now above the list; keep enough height to
+        // The receive panel is below the list; keep enough height to
         // compare both complete ticket rails in the same viewport.
         size: const Size(411, 1400),
       );

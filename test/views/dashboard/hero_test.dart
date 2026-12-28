@@ -34,7 +34,6 @@ import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
-import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
@@ -281,38 +280,52 @@ void main() {
     child: Scaffold(body: HeroDashboard(space: true)),
   );
 
-  testWidgets('first phone screen shows receive QR and scan without scrolling', (tester) async {
+  testWidgets('first phone screen keeps logo at top and receive QR after form', (tester) async {
     setUp_(pairing: FakeTransport());
     await pump(tester, child: spaceDashboard, size: const Size(360, 640));
     await tester.pump(); await tester.pump();
+    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
+    final form = find.byType(AddProfileForm);
     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
-    expect(qr.hitTestable(), findsOneWidget);
+    expect(brand, findsOneWidget);
+    expect(qr, findsOneWidget);
+    expect(scan, findsOneWidget);
+    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(form).top));
+    expect(tester.getRect(form).bottom, lessThan(tester.getRect(qr).top));
+    expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
+    await tester.ensureVisible(scan);
+    await tester.pumpAndSettle();
     expect(scan.hitTestable(), findsOneWidget);
-    expect(tester.getRect(scan).bottom, lessThanOrEqualTo(640));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('empty portal wall reaches the viewport edges', (tester) async {
+  testWidgets('first TV screen receives below logo without a scan action', (tester) async {
+    system.setTVForTesting(true);
+    addTearDown(() => system.setTVForTesting(false));
+    setUp_(pairing: FakeTransport());
+    await pump(tester, child: spaceDashboard, size: const Size(1280, 720));
+    await tester.pump();
+    await tester.pump();
+    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
+    final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+    expect(brand, findsOneWidget);
+    expect(qr, findsOneWidget);
+    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(qr).top));
+    expect(find.byKey(const ValueKey('scan-subscription-qr')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('empty screen presents brand before the subscription form', (tester) async {
     setUp_();
     await pump(tester, child: spaceDashboard, size: const Size(800, 900));
-    final gate = find.byType(PortalGatewayCore);
-    final stage = tester.widget<PortalStage>(find.descendant(
-      of: gate,
-      matching: find.byType(PortalStage),
-    ));
-    expect(stage.wallInset, greaterThan(0));
-    final wall = find.descendant(
-      of: find.byType(PortalStage),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is CustomPaint && widget.painter is PortalWallPainter,
-      ),
-    );
-    expect(wall, findsOneWidget);
-    expect(tester.getSize(wall).width, greaterThan(stage.gateSize.width));
-    expect(tester.getRect(wall).left, closeTo(0, 1));
-    expect(tester.getRect(wall).right, closeTo(800, 1));
+    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
+    final form = find.byType(AddProfileForm);
+    expect(brand, findsOneWidget);
+    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(form).top));
+    expect(find.byType(PortalGatewayCore), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
@@ -357,7 +370,9 @@ void main() {
       expect(find.byGlyph(AppGlyphs.settings), findsNothing);
       expect(find.text(appName), findsOneWidget);
       expect(find.byTooltip('Open portal'), findsNothing);
-      expect(find.byType(PortalGatewayCore), findsOneWidget);
+      expect(find.byType(PortalGatewayCore), findsNothing);
+      expect(find.byKey(const ValueKey('subscriptions-brand-mark')), findsOneWidget);
+      expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));

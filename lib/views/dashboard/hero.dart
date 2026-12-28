@@ -17,6 +17,7 @@ import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
+import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/connection/connection_feeds.dart';
@@ -1098,40 +1099,18 @@ class _EmptyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Receiving is the first action, including on short TV/phone screens.
-        const AddProfileForm(),
-        const SizedBox(height: 24),
-        const _GetSubscriptionLink(),
-        const SizedBox(height: 24),
-        // The same portal the working screen draws, in its closed state: the start screen
-        // is the product's face, not a stretched logo strip.
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
-            final space = PortalSpaceScope.of(context);
-            return Center(
-              child: PortalGatewayCore(
-                isStart: false,
-                suspended: false,
-                runTime: null,
-                size: side,
-                wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
-                spaceHeight: space ? side : null,
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 18),
-        Text(
-          appName,
-          textAlign: TextAlign.center,
-          style: AppTextStyle.title2.of(context, emphasized: true),
-        ),
-        const SizedBox(height: 24),
+        Center(child: SubscriptionBrandMark()),
+        SizedBox(height: 24),
+        AddProfileForm(),
+        SizedBox(height: 24),
+        _GetSubscriptionLink(),
+        SizedBox(height: 24),
+        ReceiveSubscriptionPanel(),
+        SizedBox(height: 24),
       ],
     );
   }

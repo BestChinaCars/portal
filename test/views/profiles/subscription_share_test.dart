@@ -8,7 +8,6 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/profiles/edit.dart';
 import 'package:fl_clash/ui/ui.dart';
-import 'package:flutter/services.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -213,7 +212,7 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('TV QR is large and D-pad reaches the wide scan action', (
+  testWidgets('TV receive QR is large and has no camera scan action', (
     tester,
   ) async {
     system.setTVForTesting(true);
@@ -222,15 +221,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    var scans = 0;
     final transport = FakeTransport();
     final container = ProviderContainer(
       overrides: [
         pairingTransportProvider.overrideWithValue(transport),
-        subscriptionScannerProvider.overrideWithValue((_) async {
-          scans++;
-          return null;
-        }),
         profilesProvider.overrideWith(TestProfiles.new),
       ],
     );
@@ -246,16 +240,20 @@ void main() {
     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
     expect(tester.getSize(qr).width, 280);
-    expect(scan.hitTestable(), findsOneWidget);
-    final focus = Focus.of(tester.element(qr));
-    focus.requestFocus();
-    await tester.pump();
-    expect(focus.hasFocus, isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle();
-    expect(scans, 1);
+    expect(scan, findsNothing);
+    expect(
+      tester.getRect(qr).top,
+      greaterThan(
+        tester
+            .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
+            .bottom,
+      ),
+    );
+    // Even a direct scanner request must not open the camera on TV.
+    expect(
+      await container.read(subscriptionScannerProvider)(tester.element(qr)),
+      isNull,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
   });
@@ -310,7 +308,7 @@ void main() {
   });
 
   for (final page in [
-    'first',
+    'form',
     'empty',
     'list',
     'edit',
@@ -318,7 +316,7 @@ void main() {
     'sort',
     'add',
   ]) {
-    testWidgets('$page displays receive QR and wide scan button by default', (
+    testWidgets('$page shows receive QR only on the main subscriptions list', (
       tester,
     ) async {
       final transport = FakeTransport();
@@ -345,7 +343,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: TestApp(
-            child: page == 'first'
+            child: page == 'form'
                 ? const Scaffold(
                     body: SingleChildScrollView(child: AddProfileForm()),
                   )
@@ -380,19 +378,83 @@ void main() {
       }
       final qr = find.byKey(const ValueKey('receive-subscription-qr'));
       final scan = find.byKey(const ValueKey('scan-subscription-qr'));
-      expect(qr, findsOneWidget);
-      expect(scan, findsOneWidget);
-      expect(tester.getRect(scan).width, greaterThan(tester.getRect(qr).width));
-      expect(
-        tester.getRect(scan).top,
-        greaterThanOrEqualTo(tester.getRect(qr).bottom),
-      );
+      if (page == 'empty' || page == 'list') {
+        final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
+        expect(qr, findsOneWidget);
+        expect(scan, findsOneWidget);
+        expect(brand, findsOneWidget);
+        expect(tester.getRect(brand).bottom, lessThan(tester.getRect(qr).top));
+        if (page == 'list') {
+          expect(
+            tester.getRect(find.text('Saved')).bottom,
+            lessThan(tester.getRect(qr).top),
+          );
+        }
+        expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
+        expect(
+          tester.getRect(scan).width,
+          lessThan(tester.getRect(find.byType(ReceiveSubscriptionPanel)).width),
+        );
+        expect(
+          tester.getRect(scan).top,
+          greaterThan(tester.getRect(qr).bottom),
+        );
+      } else {
+        expect(qr, findsNothing);
+        expect(scan, findsNothing);
+        expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
+        expect(transport.session, isNull);
+      }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
-      expect(transport.session!.closed, isTrue);
+      if (page == 'empty' || page == 'list') {
+        expect(transport.session!.closed, isTrue);
+      }
     });
   }
+
+  testWidgets('add sheet over the list does not mount a second receive panel', (
+    tester,
+  ) async {
+    final transport = FakeTransport();
+    final container = ProviderContainer(
+      overrides: [
+        pairingTransportProvider.overrideWithValue(transport),
+        profilesProvider.overrideWith(
+          () => TestProfiles([
+            Profile.normal(label: 'Saved', url: 'https://example.com/sub'),
+          ]),
+        ),
+      ],
+    );
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: ProfilesView()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
+    await tester.tap(find.byTooltip(currentAppLocalizations.addProfile));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddProfileForm), findsOneWidget);
+    expect(
+      find.byType(ReceiveSubscriptionPanel, skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AddProfileForm),
+        matching: find.byType(ReceiveSubscriptionPanel),
+      ),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+  });
 
   testWidgets('received link uses silent import and confirms only afterwards', (
     tester,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/ui/activate_box.dart';
@@ -194,6 +195,17 @@ void main() {
       (_) {},
     );
   }
+
+  testWidgets('TV scanner route shows unavailable instead of starting a camera', (tester) async {
+    system.setTVForTesting(true);
+    addTearDown(() => system.setTVForTesting(false));
+    await pumpScanPage(tester, onPopped: (_) {});
+    expect(platform.startCalls, 0);
+    expect(find.text(currentAppLocalizations.cameraUnavailable), findsOneWidget);
+    expect(find.byType(MobileScanner), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   group('ScanPage lifecycle', () {
     testWidgets('disposing the page does not break the dispose contract', (

@@ -84,7 +84,7 @@ Future<void> _submitLink(WidgetTester tester, String link) async {
 }
 
 void main() {
-  testWidgets('offers the paste, file, QR, and custom entries', (tester) async {
+  testWidgets('add sheet offers link, paste, file and custom without receive QR', (tester) async {
     final container = _containerFor(tester);
     await _openMenu(tester, container);
 
@@ -92,7 +92,8 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byTooltip(l10n.paste), findsOne);
     expect(find.byTooltip(l10n.file), findsOne);
-    expect(find.text(l10n.pairingScan), findsOne);
+    expect(find.text(l10n.pairingScan), findsNothing);
+    expect(find.byKey(const ValueKey('receive-subscription-qr')), findsNothing);
     expect(find.text(l10n.add), findsOne);
     expect(find.text(l10n.customProfile), findsOne);
     expect(tester.takeException(), null);
