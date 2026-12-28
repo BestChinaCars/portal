@@ -804,17 +804,23 @@ class ProfilesAction extends _$ProfilesAction {
     String ageSecretKey = '',
     bool sendDeviceHeaders = true,
     bool navigateToProfiles = true,
+    bool interactive = true,
   }) async {
     // The library as it stood before this import: only the first import of an
     // empty library may claim the free Network slot.
     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
     final key = link.isShareLink ? null : _subscriptionUrlKey(link);
     if (key != null && !_importsInFlight.add(key)) {
-      return globalState.loadingRun(tag: LoadingTag.profiles, () {
-        throw _DuplicateSubscriptionException(
-          currentAppLocalizations.existsTip(currentAppLocalizations.link),
-        );
-      }, title: currentAppLocalizations.addProfile);
+      return globalState.loadingRun(
+        tag: LoadingTag.profiles,
+        () {
+          throw _DuplicateSubscriptionException(
+            currentAppLocalizations.existsTip(currentAppLocalizations.link),
+          );
+        },
+        title: currentAppLocalizations.addProfile,
+        silence: !interactive,
+      );
     }
     try {
       final profile = await globalState.loadingRun(
@@ -843,8 +849,10 @@ class ProfilesAction extends _$ProfilesAction {
                     sendDeviceHeaders: sendDeviceHeaders,
                   ).copyWith(ageSecretKey: ageSecretKey),
                   download,
+                  interactive: interactive,
                 );
         },
+        silence: !interactive,
         title: currentAppLocalizations.addProfile,
       );
       if (profile != null) {
@@ -859,7 +867,7 @@ class ProfilesAction extends _$ProfilesAction {
             libraryWasEmpty: libraryWasEmpty,
           );
         }
-        noticeDeviceHeaders(profile, manual: true);
+        if (interactive) noticeDeviceHeaders(profile, manual: true);
         return profile;
       }
       return null;
@@ -1128,11 +1136,13 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<Profile> _withAgeSecretKey(
     Profile profile,
-    Future<Profile> Function(Profile profile) save,
-  ) async {
+    Future<Profile> Function(Profile profile) save, {
+    bool interactive = true,
+  }) async {
     try {
       return await save(profile);
     } on AgeSecretKeyRequiredException {
+      if (!interactive) rethrow;
       final key = (await dialogs.showAgeSecretKeyInput())?.trim();
       if (key == null || key.isEmpty) {
         rethrow;

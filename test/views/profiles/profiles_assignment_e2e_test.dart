@@ -343,6 +343,8 @@ void main() {
         return true;
       },
     );
+    await tester.ensureVisible(find.byKey(const Key('format-select-xray')).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('format-select-xray')).last);
     await tester.pump();
     expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_pairing.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/theme_manager.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -156,7 +157,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
     if (_leaving || !mounted || capture.barcodes.isEmpty) {
       return;
     }
-    final url = profileUrlFromQrCodes(
+    final url = SubscriptionQr.first(
       capture.barcodes.map((barcode) => barcode.rawValue),
     );
     if (url == null) {
@@ -200,7 +201,9 @@ class _ScanPageState extends ConsumerState<ScanPage>
     _picking = true;
     final String? url;
     try {
-      url = await globalState.safeRun<String?>(picker.pickerConfigQRCode);
+      url = await globalState.safeRun<String?>(
+        () => picker.pickerConfigQRCode(acceptPairing: true),
+      );
     } finally {
       _picking = false;
     }
@@ -420,7 +423,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
               child: Text(
                 invalid
                     ? appLocalizations.invalidProfileQrcode
-                    : appLocalizations.qrcodeDesc,
+                    : appLocalizations.pairingScanHint,
                 textAlign: TextAlign.center,
                 maxLines: _hintMaxLines,
                 overflow: TextOverflow.ellipsis,

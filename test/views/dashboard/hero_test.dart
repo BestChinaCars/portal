@@ -26,6 +26,8 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/profiles/add.dart';
+import 'package:fl_clash/views/profiles/subscription_share.dart';
+import '../../helpers/pairing.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
@@ -152,11 +154,13 @@ void main() {
     bool suspended = false,
     String? logoPath,
     DateTime Function()? clock,
+    FakeTransport? pairing,
     Size size = const Size(450, 900),
   }) {
     container = ProviderContainer(
       overrides: [
         initProvider.overrideWithBuild((_, _) => true),
+        if (pairing != null) pairingTransportProvider.overrideWithValue(pairing),
         panelLogoPathProvider.overrideWith((_, _) async => logoPath),
         profilesProvider.overrideWith(() => TestProfiles(profiles)),
         if (xrayServers != null)
@@ -276,6 +280,19 @@ void main() {
   const spaceDashboard = PortalVisualFocusScope(
     child: Scaffold(body: HeroDashboard(space: true)),
   );
+
+  testWidgets('first phone screen shows receive QR and scan without scrolling', (tester) async {
+    setUp_(pairing: FakeTransport());
+    await pump(tester, child: spaceDashboard, size: const Size(360, 640));
+    await tester.pump(); await tester.pump();
+    final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+    final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+    expect(qr.hitTestable(), findsOneWidget);
+    expect(scan.hitTestable(), findsOneWidget);
+    expect(tester.getRect(scan).bottom, lessThanOrEqualTo(640));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 
   testWidgets('empty portal wall reaches the viewport edges', (tester) async {
     setUp_();

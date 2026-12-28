@@ -55,6 +55,116 @@ class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
+  /// `Receive a subscription`
+  String get pairingReceive {
+    return Intl.message(
+      'Receive a subscription',
+      name: 'pairingReceive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.`
+  String get pairingReceiveHint {
+    return Intl.message(
+      'Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.',
+      name: 'pairingReceiveHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scan QR code`
+  String get pairingScan {
+    return Intl.message(
+      'Scan QR code',
+      name: 'pairingScan',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scan a subscription or a device pairing QR code.`
+  String get pairingScanHint {
+    return Intl.message(
+      'Scan a subscription or a device pairing QR code.',
+      name: 'pairingScanHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Code expired. Create a new code.`
+  String get pairingExpired {
+    return Intl.message(
+      'Code expired. Create a new code.',
+      name: 'pairingExpired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New QR code`
+  String get pairingRenew {
+    return Intl.message(
+      'New QR code',
+      name: 'pairingRenew',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Transfer failed. Check Wi-Fi and create a new code.`
+  String get pairingFailed {
+    return Intl.message(
+      'Transfer failed. Check Wi-Fi and create a new code.',
+      name: 'pairingFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Subscription added`
+  String get pairingReceived {
+    return Intl.message(
+      'Subscription added',
+      name: 'pairingReceived',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Subscription sent`
+  String get pairingSent {
+    return Intl.message(
+      'Subscription sent',
+      name: 'pairingSent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send a subscription`
+  String get pairingSendTitle {
+    return Intl.message(
+      'Send a subscription',
+      name: 'pairingSendTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send to {host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.`
+  String pairingSendHint(String host) {
+    return Intl.message(
+      'Send to $host? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.',
+      name: 'pairingSendHint',
+      desc: '',
+      args: [host],
+    );
+  }
+
   /// `Agent access`
   String get agentAccess {
     return Intl.message(

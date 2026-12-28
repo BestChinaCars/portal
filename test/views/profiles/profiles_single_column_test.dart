@@ -345,11 +345,15 @@ void main() {
       await _pumpProfiles(
         tester,
         profiles: profiles,
-        size: const Size(411, 900),
+        // The receive panel is now above the list; keep enough height to
+        // compare both complete ticket rails in the same viewport.
+        size: const Size(411, 1400),
       );
       final cards = _cardRects(tester, profiles);
       for (final profile in profiles) {
-        await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
+        await tester.ensureVisible(find.byKey(Key('profile-restore-${profile.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
         await tester.pumpAndSettle();
         expect(find.byKey(Key('profile-qr-${profile.id}')), findsNothing);
         expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
@@ -380,11 +384,15 @@ void main() {
       size: const Size(320, 600),
     );
     final before = _cardRects(tester, [profile]).single;
+    await tester.ensureVisible(find.byKey(Key('profile-qr-${profile.id}')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('profile-qr-${profile.id}')));
     await tester.pumpAndSettle();
     final qr = tester.getRect(find.byType(QrCodeView));
     expect(qr.width, greaterThanOrEqualTo(128));
     expect(qr.width, greaterThanOrEqualTo(before.height * .38));
+    await tester.ensureVisible(find.byKey(Key('profile-restore-${profile.id}')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
     await tester.pumpAndSettle();
     expect(find.byType(QrCodeView), findsNothing);
@@ -394,13 +402,17 @@ void main() {
     for (final action in names) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(tester.getRect(button).left, greaterThanOrEqualTo(restore.right));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       expect(button.hitTestable(), findsOneWidget);
     }
     expect(find.byType(Checkbox), findsNothing);
+    await tester.ensureVisible(find.byKey(Key('profile-restore-${profile.id}')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
     await tester.pumpAndSettle();
     expect(find.byType(QrCodeView), findsNothing);
-    expect(_cardRects(tester, [profile]).single, before);
+    expect(_cardRects(tester, [profile]).single.size, before.size);
     expect(tester.takeException(), isNull);
   });
 

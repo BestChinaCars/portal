@@ -8,6 +8,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/edit.dart';
+import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -114,9 +115,11 @@ Future<FocusNode> pumpEditProfile(
   return outsideFocus;
 }
 
-bool _isInAppBar() {
+bool _isBeforeForm() {
   final context = FocusManager.instance.primaryFocus?.context;
-  return context?.findAncestorWidgetOfExactType<AppBar>() != null;
+  return context?.findAncestorWidgetOfExactType<AppBar>() != null ||
+      context?.findAncestorWidgetOfExactType<ReceiveSubscriptionPanel>() !=
+          null;
 }
 
 bool _isTextFieldFocused() {
@@ -147,9 +150,9 @@ void main() {
     final outsideFocus = await pumpEditProfile(tester);
     expect(FocusManager.instance.primaryFocus, outsideFocus);
 
-    for (var i = 0; i < 4 && !_isTextFieldFocused(); i++) {
+    for (var i = 0; i < 8 && !_isTextFieldFocused(); i++) {
       if (i > 0) {
-        expect(_isInAppBar(), isTrue);
+        expect(_isBeforeForm(), isTrue);
       }
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
@@ -163,6 +166,8 @@ void main() {
     'the profile file row shows its size and update time without chips',
     (tester) async {
       await pumpEditProfile(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pump();
       final row = find.widgetWithText(
         DecorationListItem,
         currentAppLocalizations.profile,
@@ -172,6 +177,8 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump(const Duration(milliseconds: 400));
+        await tester.drag(find.byType(ListView), const Offset(0, -250));
+        await tester.pump();
       }
       expect(row, findsOneWidget);
       expect(

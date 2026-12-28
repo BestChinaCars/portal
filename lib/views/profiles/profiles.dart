@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
+import 'subscription_share.dart';
 import 'edit.dart';
 import 'subscription_facts.dart';
 import 'subscription_lights.dart';
@@ -263,27 +264,29 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                       ),
                     ),
                   ],
-            body: NullStatusSwitcher(
-              isEmpty: state.profiles.isEmpty,
-              nullStatus: NullStatus(
-                label: appLocalizations.nullTip(appLocalizations.profiles),
-                description: appLocalizations.nullProfileDesc,
-                illustration: NullStatusIllustration.profile,
-                action: AddProfileMenu(
-                  builder: (open) => TonalButton(
-                    size: TonalButtonSize.bar,
-                    glyph: AppGlyphs.addCircle,
-                    label: appLocalizations.addProfile,
-                    onPressed: open,
+            body: SubscriptionShareLayout(
+              child: NullStatusSwitcher(
+                isEmpty: state.profiles.isEmpty,
+                nullStatus: NullStatus(
+                  label: appLocalizations.nullTip(appLocalizations.profiles),
+                  description: appLocalizations.nullProfileDesc,
+                  illustration: NullStatusIllustration.profile,
+                  action: AddProfileMenu(
+                    builder: (open) => TonalButton(
+                      size: TonalButtonSize.bar,
+                      glyph: AppGlyphs.addCircle,
+                      label: appLocalizations.addProfile,
+                      onPressed: open,
+                    ),
                   ),
                 ),
-              ),
-              child: _ProfilesGrid(
-                profiles: state.profiles,
-                currentProfileId: state.currentProfileId,
-                spacing: spacing,
-                revealsSelected: !picker,
-                readHealth: widget.readHealth,
+                child: _ProfilesGrid(
+                  profiles: state.profiles,
+                  currentProfileId: state.currentProfileId,
+                  spacing: spacing,
+                  revealsSelected: !picker,
+                  readHealth: widget.readHealth,
+                ),
               ),
             ),
           ),
@@ -368,6 +371,10 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   /// three-line estimate left them off-screen.
   void _reveal(int index) {
     if (!mounted || !_controller.hasClients) {
+      return;
+    }
+    if (index == 0) {
+      _controller.jumpTo(0);
       return;
     }
     final itemContext = _selectedKey.currentContext;
@@ -1370,24 +1377,26 @@ class _ReorderableProfilesSheetState
         onPressed: _handleSave,
         tooltip: context.appLocalizations.save,
       ),
-      body: ReorderableListView.builder(
-        buildDefaultDragHandles: false,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.contentTopPadding,
-          bottom: 32 + context.bottomInset,
+      body: SubscriptionShareLayout(
+        child: ReorderableListView.builder(
+          buildDefaultDragHandles: false,
+          padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+            top: context.contentTopPadding,
+            bottom: 32 + context.bottomInset,
+          ),
+          proxyDecorator: (child, index, animation) {
+            return commonProxyDecorator(_buildItem(index), index, animation);
+          },
+          onReorderItem: (oldIndex, newIndex) {
+            setState(() {
+              profiles = profiles.copyAndReorder(oldIndex, newIndex);
+            });
+          },
+          itemBuilder: (_, index) {
+            return _buildItem(index);
+          },
+          itemCount: profiles.length,
         ),
-        proxyDecorator: (child, index, animation) {
-          return commonProxyDecorator(_buildItem(index), index, animation);
-        },
-        onReorderItem: (oldIndex, newIndex) {
-          setState(() {
-            profiles = profiles.copyAndReorder(oldIndex, newIndex);
-          });
-        },
-        itemBuilder: (_, index) {
-          return _buildItem(index);
-        },
-        itemCount: profiles.length,
       ),
       title: appLocalizations.profilesSort,
     );

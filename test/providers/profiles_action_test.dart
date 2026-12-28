@@ -18,6 +18,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -296,6 +297,40 @@ void main() {
     final config = loadYaml(await (await profile.file).readAsString()) as Map;
     return [for (final proxy in config['proxies'] as List) proxy as Map];
   }
+
+  testWidgets(
+    'pairing import never asks for an encryption key or opens a dialog',
+    (tester) async {
+      final action = _ScriptedProfilesAction([
+        const AgeSecretKeyRequiredException(),
+      ]);
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          profilesActionProvider.overrideWith(() => action),
+        ],
+      );
+      globalState.container = container;
+      await pumpHost(tester);
+      final result = await container
+          .read(profilesActionProvider.notifier)
+          .addProfileFromLink(
+            'https://example.com/encrypted',
+            navigateToProfiles: false,
+            interactive: false,
+          );
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+      expect(action.downloads, 1);
+      expect(container.read(profilesProvider), isEmpty);
+      expect(find.byType(CommonDialog), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
 
   testWidgets('rejects an existing subscription URL before downloading', (
     tester,
