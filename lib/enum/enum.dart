@@ -544,6 +544,7 @@ enum PageLabel {
   access,
   connections,
   dns,
+  diagnostics,
 }
 
 enum RuleAction {

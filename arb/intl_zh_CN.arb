@@ -60,6 +60,8 @@
   "modeNetwork": "门户网络",
   "direct": "直连",
   "dashboard": "仪表盘",
+  "diagnostics": "诊断",
+  "editDiagnostics": "编辑诊断",
   "proxies": "门户",
   "profile": "订阅",
   "announcement": "公告",

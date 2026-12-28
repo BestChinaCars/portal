@@ -710,6 +710,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "HWID 미지원",
     ),
     "deviceLimitReached": MessageLookupByLibrary.simpleMessage("기기 한도에 도달했습니다"),
+    "diagnostics": MessageLookupByLibrary.simpleMessage("진단"),
     "dialerProxy": MessageLookupByLibrary.simpleMessage("다이얼러 프록시"),
     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
       "다이얼러 프록시는 NTP 서버에 연결할 때 사용하는 아웃바운드입니다.",
@@ -773,6 +774,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "duration": MessageLookupByLibrary.simpleMessage("소요 시간"),
     "edit": MessageLookupByLibrary.simpleMessage("편집"),
     "editDashboard": MessageLookupByLibrary.simpleMessage("대시보드 편집"),
+    "editDiagnostics": MessageLookupByLibrary.simpleMessage("진단 편집"),
     "editGlobalRules": MessageLookupByLibrary.simpleMessage("전역 규칙 편집"),
     "editProxy": MessageLookupByLibrary.simpleMessage("프록시 편집"),
     "editProxyGroup": MessageLookupByLibrary.simpleMessage("프록시 그룹 편집"),

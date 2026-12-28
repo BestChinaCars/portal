@@ -60,6 +60,8 @@
   "modeNetwork": "포털 네트워크",
   "direct": "직접",
   "dashboard": "대시보드",
+  "diagnostics": "진단",
+  "editDiagnostics": "진단 편집",
   "proxies": "프록시",
   "profile": "프로필",
   "announcement": "공지",

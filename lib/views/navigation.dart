@@ -99,6 +99,14 @@ class Navigation implements NavigationPort {
         builder: (_) =>
             const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
       ),
+      // A sidebar destination on wide layouts; on phones open it full-screen
+      // from Tools without adding another primary tab.
+      NavigationItem(
+        glyph: AppGlyphs.speed,
+        label: PageLabel.diagnostics,
+        builder: (_) => const DiagnosticsView(),
+        modes: [NavigationItemMode.desktop, NavigationItemMode.moreFull],
+      ),
       NavigationItem(
         glyph: AppGlyphs.connections,
         label: PageLabel.connections,

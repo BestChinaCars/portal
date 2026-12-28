@@ -895,6 +895,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
       "Límite de dispositivos alcanzado",
     ),
+    "diagnostics": MessageLookupByLibrary.simpleMessage("Diagnóstico"),
     "dialerProxy": MessageLookupByLibrary.simpleMessage("Proxy de marcación"),
     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
       "El proxy de marcación es la salida que se usa para llegar al servidor NTP.",
@@ -968,6 +969,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "duration": MessageLookupByLibrary.simpleMessage("Duración"),
     "edit": MessageLookupByLibrary.simpleMessage("Editar"),
     "editDashboard": MessageLookupByLibrary.simpleMessage("Editar panel"),
+    "editDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Editar diagnóstico",
+    ),
     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
       "Editar reglas globales",
     ),

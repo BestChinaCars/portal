@@ -60,6 +60,8 @@
   "modeNetwork": "Сеть порталов",
   "direct": "Прямой",
   "dashboard": "Панель",
+  "diagnostics": "Диагностика",
+  "editDiagnostics": "Настроить диагностику",
   "proxies": "Порталы",
   "profile": "Подписка",
   "announcement": "Объявление",

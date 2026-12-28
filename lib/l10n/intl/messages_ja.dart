@@ -723,6 +723,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
       "デバイス数の上限に達しました",
     ),
+    "diagnostics": MessageLookupByLibrary.simpleMessage("診断"),
     "dialerProxy": MessageLookupByLibrary.simpleMessage("ダイヤラープロキシ"),
     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
       "ダイヤラープロキシは NTP サーバーへの接続に使用するアウトバウンドです。",
@@ -786,6 +787,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "duration": MessageLookupByLibrary.simpleMessage("経過時間"),
     "edit": MessageLookupByLibrary.simpleMessage("編集"),
     "editDashboard": MessageLookupByLibrary.simpleMessage("ダッシュボードを編集"),
+    "editDiagnostics": MessageLookupByLibrary.simpleMessage("診断を編集"),
     "editGlobalRules": MessageLookupByLibrary.simpleMessage("グローバルルールを編集"),
     "editProxy": MessageLookupByLibrary.simpleMessage("プロキシを編集"),
     "editProxyGroup": MessageLookupByLibrary.simpleMessage("プロキシグループを編集"),

@@ -60,6 +60,8 @@
   "modeNetwork": "Réseau des portails",
   "direct": "Direct",
   "dashboard": "Tableau de bord",
+  "diagnostics": "Diagnostic",
+  "editDiagnostics": "Modifier le diagnostic",
   "proxies": "Proxys",
   "profile": "Profil",
   "announcement": "Annonce",

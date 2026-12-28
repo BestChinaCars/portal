@@ -14,38 +14,74 @@ import 'package:material_ui/material_ui.dart';
 import 'edit.dart';
 import 'hero.dart';
 import 'layout.dart';
+import 'portal_visual_focus.dart';
 import 'style.dart';
 import 'wide.dart';
 import 'widget_registry.dart';
 import 'widgets/core_status_button.dart';
 
-class DashboardView extends ConsumerStatefulWidget {
+class DashboardView extends ConsumerWidget {
   const DashboardView({super.key, this.platform});
 
   /// The host's platform when null.
   final SupportPlatform? platform;
 
   @override
-  ConsumerState<DashboardView> createState() => _DashboardViewState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(
+      themeSettingProvider.select((state) => state.style),
+    );
+    if (style == ThemeStyle.original) {
+      return _DashboardCards(platform: platform);
+    }
+    final space = style == ThemeStyle.space;
+    return Material(
+      color: space ? PortalPalette.page : DashboardColors.of(context).page,
+      child: SafeArea(
+        bottom: false,
+        child: DashboardDensityScope(
+          density: DashboardDensity.mobile,
+          scale: math.max(1.0, MediaQuery.textScalerOf(context).scale(1)),
+          child: HeroDashboard(space: space),
+        ),
+      ),
+    );
+  }
 }
 
-class _DashboardViewState extends ConsumerState<DashboardView> {
-  var _editing = false;
-  var _wide = false;
+/// Also opened as a route from Tools, outside the home dashboard's gate.
+class DiagnosticsView extends StatelessWidget {
+  const DiagnosticsView({super.key});
 
-  /// What editing started from, kept across resizes until the cards are picked.
-  List<DashboardWidget>? _editedArrangement;
+  @override
+  Widget build(BuildContext context) {
+    // Release the cards' explicit probe watches when a sidebar page is kept
+    // alive off screen. TickerMode alone cannot detach those watches.
+    if (!PageActivityScope.isActiveOf(context)) return const SizedBox.shrink();
+    return const PortalVisualFocusScope(
+      child: _DashboardCards(diagnostics: true),
+    );
+  }
+}
+
+class _DashboardCards extends ConsumerStatefulWidget {
+  const _DashboardCards({this.platform, this.diagnostics = false});
+
+  final SupportPlatform? platform;
+  final bool diagnostics;
+
+  @override
+  ConsumerState<_DashboardCards> createState() => _DashboardCardsState();
+}
+
+class _DashboardCardsState extends ConsumerState<_DashboardCards> {
+  var _editing = false;
+
+  /// Keep the wide home preset across resizes until the first edit is saved.
+  List<DashboardWidget>? _widePreset;
   final _cardKeys = <DashboardWidget, GlobalKey>{};
 
-  void _setEditing(bool editing, SupportPlatform platform) {
-    final chosen = ref.read(appSettingProvider).dashboardWidgetsChosen;
-    setState(() {
-      _editing = editing;
-      _editedArrangement = editing && _wide && !chosen
-          ? wideDashboardWidgetsOf(platform)
-          : null;
-    });
-  }
+  void _setEditing(bool value) => setState(() => _editing = value);
 
   GlobalKey _cardKeyOf(DashboardWidget widget) =>
       _cardKeys.putIfAbsent(widget, GlobalKey.new);
@@ -54,200 +90,140 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   Widget build(BuildContext context) {
     final platform = widget.platform ?? SupportPlatform.currentPlatform;
     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
-    final style = ref.watch(themeSettingProvider.select((state) => state.style));
-    final hero = style != ThemeStyle.original;
-    final space = style == ThemeStyle.space;
-    final mode = hero
-        ? ref.watch(patchClashConfigProvider.select((state) => state.mode))
-        : null;
-    final editable = !hero && !ref.watch(widgetEditingDeniedProvider);
-    final chosen = ref.watch(
-      appSettingProvider.select((state) => state.dashboardWidgetsChosen),
-    );
+    final editable = !ref.watch(widgetEditingDeniedProvider);
+    final useHomePreset =
+        !widget.diagnostics &&
+        !ref.watch(
+          appSettingProvider.select((state) => state.dashboardWidgetsChosen),
+        );
+    final saved = widget.diagnostics
+        ? ref.watch(
+            appSettingProvider.select((state) => state.diagnosticsWidgets),
+          )
+        : ref.watch(
+            dashboardStateProvider.select((state) => state.dashboardWidgets),
+          );
+    final announcement =
+        !widget.diagnostics && ref.watch(announcementProvider) != null;
     if (!editable) {
       _editing = false;
     }
     final editing = _editing;
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
     final appLocalizations = context.appLocalizations;
-    if (hero) {
-      // No app bar at all on the working screen: an empty bar still reserves its
-      // height and reads as a hole above the portal.
-      return Material(
-        color: space ? PortalPalette.page : DashboardColors.of(context).page,
-        child: SafeArea(
-          bottom: false,
-          child: DashboardDensityScope(
-            density: DashboardDensity.mobile,
-            scale: scale,
-            child: HeroDashboard(space: space),
-          ),
-        ),
-      );
-    }
-    // The page shell mounts the one shared visual gate above DashboardView;
-    // classic cards and edit mode inherit it with the hero.
+    final title = widget.diagnostics
+        ? appLocalizations.diagnostics
+        : appLocalizations.dashboard;
+    final editTitle = widget.diagnostics
+        ? appLocalizations.editDiagnostics
+        : appLocalizations.editDashboard;
     return CommonScaffold(
       backgroundColor: DashboardColors.of(context).page,
-        // The hero screen carries its own header: a title bar with the page name,
-        // a mode toggle and the developer core-reset button is noise there.
-        title: editing
-            ? appLocalizations.editDashboard
-            : (hero ? '' : appLocalizations.dashboard),
-        actions: [if (!editing && !hero) const CoreStatusButton()],
-        confirmationAction: editing
-            ? IconButtonData(
-                glyph: AppGlyphs.check,
-                tooltip: appLocalizations.done,
-                onPressed: () => _setEditing(false, platform),
-              )
-            : null,
-        iconActions: [
-          // The original dashboard has no bottom island any more, and the island was where
-          // settings lived. A gear at the right edge of the bar, beside the core status and the
-          // mode toggle, keeps the way in where someone used to ClashX expects to find it.
-          if (!editing && !hero)
-            IconButtonData(
-              glyph: AppGlyphs.settings,
-              tooltip: appLocalizations.tools,
-              onPressed: () => openRootDestination(
-                context,
-                ref,
-                PageLabel.tools,
-                (_) => const ToolsView(),
-              ),
+      title: editing ? editTitle : title,
+      actions: [if (!editing) const CoreStatusButton()],
+      confirmationAction: editing
+          ? IconButtonData(
+              glyph: AppGlyphs.check,
+              tooltip: appLocalizations.done,
+              onPressed: () => _setEditing(false),
+            )
+          : null,
+      iconActions: [
+        // On the original dashboard the gear is the way into Tools.
+        if (!editing && !widget.diagnostics)
+          IconButtonData(
+            glyph: AppGlyphs.settings,
+            tooltip: appLocalizations.tools,
+            onPressed: () => openRootDestination(
+              context,
+              ref,
+              PageLabel.tools,
+              (_) => const ToolsView(),
             ),
-          if (mode != null && !hero && ref.watch(globalModeAllowedProvider))
-            IconButtonData(
-              glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
-              tooltip: '${appLocalizations.outboundMode}: ${mode.label}',
-              onPressed: () => ref
-                  .read(setupActionProvider.notifier)
-                  .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
-            ),
-          if (editable && !editing)
-            IconButtonData(
-              glyph: AppGlyphs.edit,
-              tooltip: appLocalizations.editDashboard,
-              onPressed: () => _setEditing(true, platform),
-            ),
-        ],
-        // The providers learn a resize a frame late, too late for the cards.
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final room = constraints.biggest / scale;
-            // A phone turned on its side is still a phone: the shorter side of the *layout*
-            // grows in landscape, which is what used to fool this into the wide layout. The
-            // density is decided by the physical shorter side instead, so the stacked cards
-            // stay stacked and fill the wide window — and a tablet or a desktop window, whose
-            // shorter side is already large, gets the columns it has room for.
-            // `MediaQuery.size` is already in logical points — dividing by the device pixel
-            // ratio again turned a phone's 389 pt into 250 and nothing was ever wide.
-            final view = MediaQuery.sizeOf(context);
-            final shortestSide = math.min(view.width, view.height);
-            final layout = DashboardDensity.of(room, shortest: shortestSide);
-            if (hero) {
-              return DashboardDensityScope(
-                density: DashboardDensity.mobile,
-                scale: scale,
-                child: const HeroDashboard(),
-              );
-            }
-            _wide = layout.isDesktop;
-            final arranged = editing
-                ? (chosen ? null : _editedArrangement)
-                : layout.isDesktop && !chosen
+          ),
+        if (editable && !editing)
+          IconButtonData(
+            glyph: AppGlyphs.edit,
+            tooltip: editTitle,
+            onPressed: () => _setEditing(true),
+          ),
+      ],
+      // The providers learn a resize a frame late, too late for the cards.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final room = constraints.biggest / scale;
+          // A phone turned on its side is still a phone: the shorter side of the *layout*
+          // grows in landscape, which is what used to fool this into the wide layout. The
+          // density is decided by the physical shorter side instead, so the stacked cards
+          // stay stacked and fill the wide window — and a tablet or a desktop window, whose
+          // shorter side is already large, gets the columns it has room for.
+          // `MediaQuery.size` is already in logical points — dividing by the device pixel
+          // ratio again turned a phone's 389 pt into 250 and nothing was ever wide.
+          final view = MediaQuery.sizeOf(context);
+          final shortestSide = math.min(view.width, view.height);
+          final layout = DashboardDensity.of(room, shortest: shortestSide);
+          if (!useHomePreset) {
+            _widePreset = null;
+          } else if (!editing) {
+            _widePreset = layout.isDesktop
                 ? wideDashboardWidgetsOf(platform)
                 : null;
-            if (layout.isDesktop && !editing) {
-              return DashboardDensityScope(
-                density: layout,
-                scale: scale,
-                child: _WideCards(
-                  platform: platform,
-                  arranged: arranged,
-                  columns: dashboardColumnsOf(room.width),
-                  gap: gap,
-                ),
-              );
-            }
+          }
+          final cards = withFixedCards([
+            for (final card in _widePreset ?? saved)
+              if (card.platforms.contains(platform)) card,
+          ], announcement: announcement);
+          if (layout.isDesktop && !editing) {
             return DashboardDensityScope(
-              density: DashboardDensity.mobile,
+              density: layout,
               scale: scale,
-              child: _MobileDashboard(
-                platform: platform,
-                arranged: arranged,
+              child: WideDashboard(
+                cards: cards,
+                columns: dashboardColumnsOf(room.width),
                 gap: gap,
-                editing: editing,
-                cardKeyOf: _cardKeyOf,
-                onDone: () => _setEditing(false, platform),
               ),
             );
-          },
-        ),
-      );
-  }
-}
-
-class _WideCards extends ConsumerWidget {
-  const _WideCards({
-    required this.platform,
-    required this.arranged,
-    required this.columns,
-    required this.gap,
-  });
-
-  final SupportPlatform platform;
-  final List<DashboardWidget>? arranged;
-  final int columns;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<DashboardWidget> saved =
-        arranged ??
-        ref.watch(
-          dashboardStateProvider.select((state) => state.dashboardWidgets),
-        );
-    final announcement = ref.watch(announcementProvider) != null;
-    return WideDashboard(
-      cards: withFixedCards([
-        for (final widget in saved)
-          if (widget.platforms.contains(platform)) widget,
-      ], announcement: announcement),
-      columns: columns,
-      gap: gap,
+          }
+          return DashboardDensityScope(
+            density: DashboardDensity.mobile,
+            scale: scale,
+            child: _MobileDashboard(
+              platform: platform,
+              cards: cards,
+              gap: gap,
+              editing: editing,
+              diagnostics: widget.diagnostics,
+              cardKeyOf: _cardKeyOf,
+              onDone: () => _setEditing(false),
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-class _MobileDashboard extends ConsumerWidget {
+class _MobileDashboard extends StatelessWidget {
   const _MobileDashboard({
     required this.platform,
-    required this.arranged,
+    required this.cards,
     required this.gap,
     required this.editing,
+    required this.diagnostics,
     required this.cardKeyOf,
     required this.onDone,
   });
 
   final SupportPlatform platform;
-
-  /// The wide arrangement a wide window edits until someone picks the cards.
-  final List<DashboardWidget>? arranged;
+  final List<DashboardWidget> cards;
   final double gap;
   final bool editing;
+  final bool diagnostics;
   final GlobalKey Function(DashboardWidget widget) cardKeyOf;
   final VoidCallback onDone;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<DashboardWidget> saved =
-        arranged ??
-        ref.watch(
-          dashboardStateProvider.select((state) => state.dashboardWidgets),
-        );
-    final announcement = ref.watch(announcementProvider) != null;
+  Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top + 4;
     final bottom = 16 + context.bottomInset;
     return CustomScrollView(
@@ -259,14 +235,11 @@ class _MobileDashboard extends ConsumerWidget {
         SliverLayoutBuilder(
           builder: (context, constraints) {
             final side = dashboardMobileSideOf(constraints.crossAxisExtent);
-            final widgets = withFixedCards([
-              for (final widget in saved)
-                if (widget.platforms.contains(platform)) widget,
-            ], announcement: announcement);
             if (editing) {
               return DashboardEditor(
                 platform: platform,
-                widgets: widgets,
+                widgets: cards,
+                diagnostics: diagnostics,
                 cardKeyOf: cardKeyOf,
                 padding: EdgeInsets.fromLTRB(side, top, side, bottom),
                 gap: gap,
@@ -281,7 +254,7 @@ class _MobileDashboard extends ConsumerWidget {
                 child: Column(
                   spacing: gap,
                   children: [
-                    for (final widget in widgets)
+                    for (final widget in cards)
                       RepaintBoundary(
                         key: cardKeyOf(widget),
                         child: widget.card,

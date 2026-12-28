@@ -24,6 +24,9 @@ _AppSettingProps _$AppSettingPropsFromJson(
   dashboardWidgetsChosen:
       _readDashboardWidgetsChosen(json, 'dashboardWidgetsChosen') as bool? ??
       false,
+  diagnosticsWidgets: json['diagnosticsWidgets'] == null
+      ? defaultDiagnosticsWidgets
+      : _diagnosticsWidgetsFromJson(json['diagnosticsWidgets'] as List),
   onlyStatisticsProxy: json['onlyStatisticsProxy'] as bool? ?? false,
   showNotificationStopAction:
       json['showNotificationStopAction'] as bool? ?? true,
@@ -207,6 +210,9 @@ Map<String, dynamic> _$AppSettingPropsToJson(
       .map((e) => _$DashboardWidgetEnumMap[e]!)
       .toList(),
   'dashboardWidgetsChosen': instance.dashboardWidgetsChosen,
+  'diagnosticsWidgets': instance.diagnosticsWidgets
+      .map((e) => _$DashboardWidgetEnumMap[e]!)
+      .toList(),
   'onlyStatisticsProxy': instance.onlyStatisticsProxy,
   'showNotificationStopAction': instance.showNotificationStopAction,
   'autoLaunch': instance.autoLaunch,
