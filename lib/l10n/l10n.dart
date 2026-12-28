@@ -55,6 +55,71 @@ class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
+  /// `Email`
+  String get ticketEmail {
+    return Intl.message('Email', name: 'ticketEmail', desc: '', args: []);
+  }
+
+  /// `Devices`
+  String get ticketDevices {
+    return Intl.message('Devices', name: 'ticketDevices', desc: '', args: []);
+  }
+
+  /// `Device limit`
+  String get ticketDeviceLimit {
+    return Intl.message(
+      'Device limit',
+      name: 'ticketDeviceLimit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Last traffic reset`
+  String get ticketLastReset {
+    return Intl.message(
+      'Last traffic reset',
+      name: 'ticketLastReset',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Created`
+  String get ticketCreated {
+    return Intl.message('Created', name: 'ticketCreated', desc: '', args: []);
+  }
+
+  /// `Lifetime traffic`
+  String get ticketLifetimeTraffic {
+    return Intl.message(
+      'Lifetime traffic',
+      name: 'ticketLifetimeTraffic',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Provider`
+  String get ticketProvider {
+    return Intl.message('Provider', name: 'ticketProvider', desc: '', args: []);
+  }
+
+  /// `Plan`
+  String get ticketPlan {
+    return Intl.message('Plan', name: 'ticketPlan', desc: '', args: []);
+  }
+
+  /// `New code in`
+  String get pairingCountdown {
+    return Intl.message(
+      'New code in',
+      name: 'pairingCountdown',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Receive a subscription`
   String get pairingReceive {
     return Intl.message(
@@ -75,10 +140,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Use the same trusted Wi-Fi. This code expires in 5 minutes.`
+  /// `Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.`
   String get pairingReceiveNote {
     return Intl.message(
-      'Use the same trusted Wi-Fi. This code expires in 5 minutes.',
+      'Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.',
       name: 'pairingReceiveNote',
       desc: '',
       args: [],
@@ -105,10 +170,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Code expired. Create a new code.`
+  /// `Code expired. Waiting for a new code…`
   String get pairingExpired {
     return Intl.message(
-      'Code expired. Create a new code.',
+      'Code expired. Waiting for a new code…',
       name: 'pairingExpired',
       desc: '',
       args: [],
@@ -125,10 +190,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Transfer failed. Check Wi-Fi and create a new code.`
+  /// `Transfer failed. Check Wi-Fi and scan the new code.`
   String get pairingFailed {
     return Intl.message(
-      'Transfer failed. Check Wi-Fi and create a new code.',
+      'Transfer failed. Check Wi-Fi and scan the new code.',
       name: 'pairingFailed',
       desc: '',
       args: [],

@@ -248,6 +248,15 @@ final portalEngineRowsProvider =
 
 /// The child's own list, remembered per profile.
 ///
+/// Two Simple documents of one subscription must not share a saved row list.
+String portalChildRowsKey(int? id, PortalProfileSlots slots) {
+  if (id == null) return '';
+  final variant = slots.simpleProfileId == id
+      ? slots.simpleProfileVariantId
+      : null;
+  return variant == null ? '$id' : '$id:$variant';
+}
+
 /// The engine has its cache and the child has its own — two documents, two cores, two lists.
 /// A row remembered here is a server of the xray body and nothing else; the network mode never
 /// reads this map, and the simple portal never reads the engine's. Keeping them apart is the
@@ -504,10 +513,12 @@ Future<void> primePortalSavedRows(ProviderContainer container, Profile profile) 
     }
     final parsed = parseXraySubscriptionResult(body);
     if (parsed.ok) {
-      container.read(portalChildRowsProvider.notifier).remember(
-        profileId: '${profile.id}',
-        servers: parsed.servers,
-      );
+      container
+          .read(portalChildRowsProvider.notifier)
+          .remember(
+            profileId: portalChildRowsKey(profile.id, slots),
+            servers: parsed.servers,
+          );
     }
   } catch (_) {
     // The live Xray provider may still answer; never borrow Network rows here.
@@ -547,6 +558,35 @@ final portalActiveGroupProvider = Provider.autoDispose<String?>((ref) {
       : groups.first.name;
 });
 
+/// Use the same Simple engine document as SetupAction.getProfile. A missing
+/// pinned variant is not permission to fall back to the Network file.
+final selectedWireGuardProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) != Mode.global) {
+    return false;
+  }
+  final slots = ref.watch(portalProfileSlotsProvider);
+  return slots.simpleProfileId == ref.watch(currentProfileIdProvider) &&
+      slots.simpleProfileFormat != null &&
+      slots.simpleProfileFormat != SimplePortalFormat.xray;
+});
+
+Future<String> _engineBody(Ref ref, Profile profile) async {
+  if (ref.watch(selectedWireGuardProvider)) {
+    final slots = ref.watch(portalProfileSlotsProvider);
+    if (slots.simpleProfileVariantId != null) {
+      final variant = profile.simpleVariantFor(
+        slots.simpleProfileVariantId,
+        format: slots.simpleProfileFormat!,
+      );
+      return variant == null
+          ? ''
+          : await profile.readVariantFormat(variant) ?? '';
+    }
+  }
+  final file = await profile.file;
+  return await file.exists() ? file.readAsString() : '';
+}
+
 /// The current profile's own servers: the last resort of the list, and never a guess.
 final profilePortalRowsProvider =
     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
@@ -556,9 +596,11 @@ final profilePortalRowsProvider =
       ? ref.watch(portalActiveGroupProvider)
       : portalGroupFor(ref.watch(appSettingProvider), profile.id, false);
   try {
-    final file = await profile.file;
-    if (!await file.exists()) return const [];
-    return validatedPortalRows(await file.readAsString(), groupName: groupName);
+    final filter = ref.watch(selectedWireGuardProvider) ? null : groupName;
+    return validatedPortalRows(
+      await _engineBody(ref, profile),
+      groupName: filter,
+    );
   } catch (_) {
     // An unreadable profile is not a list of servers; the caller keeps what it had.
     return const [];
@@ -572,9 +614,7 @@ final profilePortalGroupsProvider =
   final profile = ref.watch(currentProfileProvider);
   if (profile == null) return const [];
   try {
-    final file = await profile.file;
-    if (!await file.exists()) return const [];
-    return parsePortalGroups(await file.readAsString());
+    return parsePortalGroups(await _engineBody(ref, profile));
   } catch (_) {
     return const [];
   }

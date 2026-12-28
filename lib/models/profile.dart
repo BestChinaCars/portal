@@ -32,16 +32,113 @@ import 'provider_headers.dart';
 part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
 
-String? _subscriptionBodyTitle(Uint8List bytes) {
-  final prefix = utf8.decode(bytes.take(8192).toList(), allowMalformed: true);
-  final match = RegExp(
-    r'^\s*#\s*profile-title\s*:\s*(.+?)\s*$',
-    multiLine: true,
-    caseSensitive: false,
-  ).firstMatch(prefix);
-  final value = match?.group(1)?.trim();
-  if (value == null || value.isEmpty) return null;
-  return ProviderHeaders({'profile-title': value}).title;
+/// Only missing account fields may be filled by another usable format of the
+/// same subscription. Never inherit provider controls, cookies or node data.
+class _SubscriptionMetadata {
+  _SubscriptionMetadata(Headers headers, Uint8List body)
+    : provider = providerHeadersOf(headers.map) {
+    read(headers, body);
+  }
+
+  final Map<String, String> provider;
+  final _numbers = <String, int>{};
+
+  void _userInfo(String? value) {
+    final fields = SubscriptionInfo._fields(value);
+    if (fields.containsKey('upload') && fields.containsKey('download')) {
+      provider['subscription-directional-usage'] = 'true';
+    }
+    for (final entry in fields.entries) {
+      _numbers.putIfAbsent(entry.key, () => entry.value);
+    }
+    for (final field in value?.split(';') ?? const <String>[]) {
+      final pair = field.split('=');
+      if (pair.length != 2) continue;
+      final key = switch (pair.first.trim().toLowerCase()) {
+        'email' => 'profile-email',
+        'username' => 'subscription-username',
+        'name' => 'subscription-name',
+        'devices' => 'subscription-devices',
+        'device-limit' => 'subscription-device-limit',
+        'reset' => 'subscription-reset-at',
+        _ => null,
+      };
+      if (key != null && pair.last.trim().isNotEmpty) {
+        provider.putIfAbsent(key, () => pair.last.trim());
+      }
+    }
+  }
+
+  void read(Headers headers, Uint8List body) {
+    _userInfo(headers['subscription-userinfo']?.join(';'));
+    for (final name in _ticketHeaderNames) {
+      final value = headers[name]?.firstOrNull?.trim();
+      if (value != null && value.isNotEmpty) {
+        provider.putIfAbsent(name, () => value);
+      }
+    }
+    final prefix = utf8.decode(body.take(8192).toList(), allowMalformed: true);
+    for (final match in RegExp(
+      r'^[ \t]*#[ \t]*([\w-]+)[ \t]*:[ \t]*([^\r\n]+)',
+      multiLine: true,
+    ).allMatches(prefix)) {
+      final key = match[1]!.toLowerCase();
+      final value = match[2]!.trim();
+      if (key == 'subscription-userinfo') {
+        _userInfo(value);
+      } else if (_ticketHeaderNames.contains(key)) {
+        provider.putIfAbsent(key, () => value);
+      }
+    }
+    // Never walk arbitrary Xray outbounds: their email identifies a node,
+    // not the person who owns the subscription.
+    if (prefix.trimLeft().startsWith('{') &&
+        body.length <= 1024 * 1024 &&
+        (prefix.contains('"subscriptionInfo"') ||
+            prefix.contains('"subscription"'))) {
+      try {
+        final json = jsonDecode(utf8.decode(body));
+        if (json is Map<String, dynamic>) {
+          final account = json['subscriptionInfo'] ?? json['subscription'];
+          if (account is Map<String, dynamic>) {
+            panel(PanelSubscription.fromJson(account));
+          }
+        }
+      } on FormatException {
+        // Metadata is optional; the normal config validator owns acceptance.
+      }
+    }
+  }
+
+  void panel(PanelSubscription? panel) {
+    if (panel == null) return;
+    for (final entry in panel.details.entries) {
+      provider.putIfAbsent(entry.key, () => entry.value);
+    }
+    if (panel.expiresAt case final date?) {
+      _numbers.putIfAbsent('expire', () => date.millisecondsSinceEpoch ~/ 1000);
+    }
+    if (panel.trafficLimit case final limit? when limit >= 0) {
+      _numbers.putIfAbsent('total', () => limit);
+    }
+    if (panel.upload case final upload? when upload >= 0) {
+      _numbers.putIfAbsent('upload', () => upload);
+    }
+    if (panel.download case final download? when download >= 0) {
+      _numbers.putIfAbsent('download', () => download);
+    }
+    if (_numbers.containsKey('upload') && _numbers.containsKey('download')) {
+      provider['subscription-directional-usage'] = 'true';
+    }
+    if (panel.trafficUsed case final used? when used >= 0) {
+      if (!_numbers.containsKey('download') &&
+          !_numbers.containsKey('upload')) {
+        _numbers['download'] = used;
+      }
+    }
+  }
+
+  SubscriptionInfo get info => SubscriptionInfo.fromJson(_numbers);
 }
 
 typedef ValidateConfig =
@@ -50,8 +147,13 @@ typedef ValidateConfig =
 /// Past DateTime's last moment, 8.64e15 ms, an expiry would throw where shown.
 const _maxExpireSeconds = 8640000000000;
 
-int _validExpire(num seconds) =>
-    seconds > 0 && seconds <= _maxExpireSeconds ? seconds.toInt() : 0;
+int _validExpire(num value) {
+  if (value <= 0 || value > _maxExpireSeconds) return 0;
+  // Some panels use contemporary 13-digit Unix milliseconds instead of
+  // seconds. Normalize at both boundaries, including existing SQLite rows.
+  if (value >= 1000000000000 && value < _maxExpireSeconds) return value ~/ 1000;
+  return value.toInt();
+}
 
 @freezed
 abstract class SubscriptionInfo with _$SubscriptionInfo {
@@ -65,23 +167,30 @@ abstract class SubscriptionInfo with _$SubscriptionInfo {
   factory SubscriptionInfo.fromJson(Map<String, Object?> json) =>
       _$SubscriptionInfoFromJson(json);
 
-  factory SubscriptionInfo.formHString(String? info) {
-    if (info == null) return const SubscriptionInfo();
-    final Map<String, int> map = {};
+  factory SubscriptionInfo.formHString(String? info) =>
+      SubscriptionInfo.fromJson(_fields(info));
+
+  static Map<String, int> _fields(String? info) {
+    final map = <String, int>{};
+    if (info == null) return map;
     for (final field in info.split(';')) {
       final separator = field.indexOf('=');
       if (separator == -1) continue;
+      final key = field.substring(0, separator).trim().toLowerCase();
+      if (!const {'upload', 'download', 'total', 'expire'}.contains(key)) {
+        continue;
+      }
       final value = _parseCount(field.substring(separator + 1).trim());
-      if (value != null) {
-        map[field.substring(0, separator).trim().toLowerCase()] = value;
+      if (value == null) continue;
+      if (key == 'expire') {
+        if (value == 0 || value == -1 || _validExpire(value) > 0) {
+          map[key] = value;
+        }
+      } else if (value >= 0) {
+        map[key] = value;
       }
     }
-    return SubscriptionInfo(
-      upload: map['upload'] ?? 0,
-      download: map['download'] ?? 0,
-      total: map['total'] ?? 0,
-      expire: _validExpire(map['expire'] ?? 0),
-    );
+    return map;
   }
 
   static int? _parseCount(String value) {
@@ -371,8 +480,12 @@ extension ProfileExtension on Profile {
     /// to see the body the panel sent, not the body the engine was handed.
     SubscriptionFetch? probeFetch,
     DeviceHeaders? deviceHeaders,
+    bool? fetchPanelInfo,
     bool Function()? isCurrent,
   }) async {
+    // An injected transport must not silently open a second, live HTTP path.
+    final usePanel =
+        panelProbeForTesting != null || (fetchPanelInfo ?? fetch == null);
     fetch ??= request.getFileResponseForUrl;
     final sent = sendDeviceHeaders
         ? await (deviceHeaders ?? deviceIdentity.headers)()
@@ -388,6 +501,7 @@ extension ProfileExtension on Profile {
         downloadTimeoutDuration,
         isCurrent,
         probeFetch ?? fetch,
+        usePanel,
       );
     } on ProfileUpdateSupersededException {
       rethrow;
@@ -408,6 +522,7 @@ extension ProfileExtension on Profile {
           downloadTimeoutDuration,
           isCurrent,
           probeFetch ?? fetch,
+          usePanel,
         );
       } on ProfileUpdateSupersededException {
         rethrow;
@@ -437,6 +552,7 @@ extension ProfileExtension on Profile {
           fallbackTimeoutDuration,
           isCurrent,
           probeFetch ?? fetch,
+          usePanel,
         );
         commonPrint.log(
           'subscription served by ${fallback.host}'
@@ -465,6 +581,7 @@ extension ProfileExtension on Profile {
     Duration timeout,
     bool Function()? isCurrent,
     SubscriptionFetch probeFetch,
+    bool usePanel,
   ) async {
     final Response<Uint8List> response;
     try {
@@ -490,44 +607,35 @@ extension ProfileExtension on Profile {
     // A profile imported before variant metadata existed keeps its original
     // update path. The saved body reveals its format, not the exact client UA
     // that produced it; neither invent an agent nor disable its Xray refresh.
+    var mainBody = await decompressDownload(response.data ?? Uint8List(0));
+    final metadata = _SubscriptionMetadata(response.headers, mainBody);
+    final panel = usePanel ? _accountInfo(url, headers) : null;
     final legacy = lastUpdateDate != null && subscriptionVariants.isEmpty;
     final variants = legacy
         ? const <_SimpleVariantBody>[]
-        : await _fetchSimpleVariants(url, probeFetch, timeout, headers);
+        : await _fetchSimpleVariants(
+            url,
+            probeFetch,
+            timeout,
+            headers,
+            metadata,
+          );
     final legacyXray = legacy
-        ? await _fetchLegacyXrayBody(url, probeFetch, timeout, headers)
+        ? await _fetchLegacyXrayBody(
+            url,
+            probeFetch,
+            timeout,
+            headers,
+            metadata,
+          )
         : null;
     final disposition = response.headers.value('content-disposition');
-    final userinfo = response.headers.value('subscription-userinfo');
-    final providerHeaders = providerHeadersOf(response.headers.map);
-    // Some subscription generators put HTTP-style metadata in comment lines.
-    // Use only the title, never the download host, as the first label fallback.
-    final bodyTitle = _subscriptionBodyTitle(
-      await decompressDownload(response.data ?? Uint8List(0)),
-    );
-    // The row can only show traffic and an expiry if the panel sends them; this line says
-    // which of the two shapes arrived, since a missing header and a mis-parsed one look the
-    // same from the screen. The values themselves are the account's credentials — the line
-    // keeps their shape and their length, never their content.
-    commonPrint.log(
-      'sub headers: userinfo=${userinfo == null ? 'absent' : 'present(${userinfo.length})'} '
-      'provider=${providerHeaders.entries.map((e) => '${e.key}:${e.value.length}').join(', ')}',
-    );
-    for (final entry in providerHeaders.entries) {
-      if (!entry.value.startsWith('base64:')) continue;
-      final decoded = _decodeProviderBase64(entry.value);
-      if (decoded != null) {
-        commonPrint.log(
-          'sub header ${entry.key} decoded: ${decoded.length} chars',
-        );
-      }
+    metadata.panel(await panel);
+    final providerHeaders = metadata.provider;
+    if (metadata._numbers['total'] == 0) {
+      providerHeaders['subscription-unlimited-traffic'] = 'true';
     }
-    // The panel names its servers behind its own API, so the same link is asked once for the
-    // names. A failure here is normal (a panel without that endpoint) and changes nothing.
-    unawaited((panelProbeForTesting ?? _probePanelNames)(url, headers));
-    final statusOk =
-        (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
-    var mainBody = await decompressDownload(response.data ?? Uint8List(0));
+    final statusOk = status >= 200 && status < 300;
     final xrayOnly =
         xrayHealth(utf8.decode(mainBody, allowMalformed: true)).usable &&
         (_primaryXrayBody(variants) != null || legacyXray != null);
@@ -549,11 +657,10 @@ extension ProfileExtension on Profile {
           await copyWith(
             label: label.takeFirstValid([
               ProviderHeaders(providerHeaders).title,
-              bodyTitle,
               getFileNameForDisposition(disposition),
               defaultLabel,
             ]),
-            subscriptionInfo: SubscriptionInfo.formHString(userinfo),
+            subscriptionInfo: metadata.info,
             providerHeaders: providerHeaders,
             autoUpdateDuration:
                 ProviderHeaders(providerHeaders).updateInterval ??
@@ -881,37 +988,20 @@ extension ProfileExtension on Profile {
         ).any((server) => server.address.isNotEmpty && server.port > 0);
   }
 
-  /// Asks the panel's own API for the names it gives its servers, and logs what arrives.
-  ///
-  /// This is how the panel's own clients do it: same link, client identified by the user
-  /// agent, JSON back. A failure changes nothing — the app still has its nodes.
-  static Future<PanelSubscription?> _probePanelNames(
-    String subscriptionUrl,
+  static Future<PanelSubscription?> _accountInfo(
+    String url,
     Map<String, String> headers,
   ) async {
     try {
-      final api = PanelApi(
-        subscriptionUrl: subscriptionUrl,
-        get: (url, headers) async {
-          final response = await request.getTextResponseForUrl(
-            url,
-            headers: headers,
-          );
-          return response.data;
-        },
-      );
-      final panel = await api.fetch(headers: headers);
-      if (panel == null) {
-        commonPrint.log('panel resolve: no json at ${api.endpoint}');
-        return null;
+      if (panelProbeForTesting case final probe?) {
+        return await probe(url, headers);
       }
-      commonPrint.log(
-        'panel resolve: ${panel.servers.length} servers, '
-        'first=${panel.servers.take(3).map((s) => s.label).join(' | ')}',
-      );
-      return panel;
-    } catch (error) {
-      commonPrint.log('panel resolve failed: ${compactError(error)}');
+      return await PanelApi(
+        subscriptionUrl: url,
+        get: request.subscriptionInfo,
+      ).fetch(headers: headers);
+    } catch (_) {
+      // Optional, subscriber-scoped metadata: no URL, headers or body in logs.
       return null;
     }
   }
@@ -1012,6 +1102,7 @@ extension ProfileExtension on Profile {
     SubscriptionFetch fetch,
     Duration timeout,
     Map<String, String> deviceHeaders,
+    _SubscriptionMetadata metadata,
   ) async {
     if (subscriptionVariants.isNotEmpty) {
       final results = await _refreshSavedVariants(
@@ -1019,11 +1110,18 @@ extension ProfileExtension on Profile {
         fetch,
         timeout,
         deviceHeaders,
+        metadata,
       );
       _noteXray(results);
       return results;
     }
-    final results = await _discoverVariants(url, fetch, timeout, deviceHeaders);
+    final results = await _discoverVariants(
+      url,
+      fetch,
+      timeout,
+      deviceHeaders,
+      metadata,
+    );
     _noteXray(results);
     return results;
   }
@@ -1038,6 +1136,7 @@ extension ProfileExtension on Profile {
     SubscriptionFetch fetch,
     Duration timeout,
     Map<String, String> deviceHeaders,
+    _SubscriptionMetadata metadata,
   ) async {
     var note = 'no client name was answered';
     Uint8List? withoutNotes;
@@ -1080,6 +1179,7 @@ extension ProfileExtension on Profile {
           'ce=${response.headers.value('content-encoding')}',
         );
         if (body != null && format == SubscriptionFormat.xray && servers > 0) {
+          metadata.read(response.headers, body);
           if (parseXraySubscription(text).any((server) => server.described)) {
             _legacyNotesAgents[host] = agent;
             portalFeeds.note(PortalFeed.xray, ok: true);
@@ -1123,6 +1223,7 @@ extension ProfileExtension on Profile {
     SubscriptionFetch fetch,
     Duration timeout,
     Map<String, String> deviceHeaders,
+    _SubscriptionMetadata metadata,
   ) async {
     final byBody = <String, _SimpleVariantBody>{};
     for (final agent in xrayUserAgentCandidates) {
@@ -1131,6 +1232,7 @@ extension ProfileExtension on Profile {
         fetch,
         timeout,
         deviceHeaders,
+        metadata,
         agent,
       );
       if (answer == null) continue;
@@ -1173,6 +1275,7 @@ extension ProfileExtension on Profile {
     SubscriptionFetch fetch,
     Duration timeout,
     Map<String, String> deviceHeaders,
+    _SubscriptionMetadata metadata,
   ) async {
     final refreshed = <_SimpleVariantBody>[];
     for (final variant in subscriptionVariants) {
@@ -1181,6 +1284,7 @@ extension ProfileExtension on Profile {
         fetch,
         timeout,
         deviceHeaders,
+        metadata,
         variant.userAgent,
       );
       refreshed.add(
@@ -1202,6 +1306,7 @@ extension ProfileExtension on Profile {
     SubscriptionFetch fetch,
     Duration timeout,
     Map<String, String> deviceHeaders,
+    _SubscriptionMetadata metadata,
     String agent,
   ) async {
     try {
@@ -1226,6 +1331,7 @@ extension ProfileExtension on Profile {
         'format=${parsed?.format.name ?? 'none'} '
         'servers=${parsed?.serverCount ?? 0}',
       );
+      if (parsed != null) metadata.read(response.headers, body!);
       return parsed;
     } catch (error) {
       commonPrint.log('simple probe [$agent]: ${compactError(error)}');
@@ -1459,14 +1565,39 @@ typedef DeviceHeaders = Future<Map<String, String>> Function();
 
 const fallbackTimeoutDuration = Duration(seconds: 10);
 
-const providerHeaderNames = {
+// Only user-facing subscription facts may be inherited from a Simple
+// response. Never inherit provider controls or the caller's device identity.
+const _ticketHeaderNames = {
+  'profile-email',
+  'subscription-email',
+  'x-user-email',
+  'x-subscription-email',
+  'subscription-name',
+  'profile-name',
+  'x-subscription-name',
+  'subscription-username',
+  'profile-username',
+  'x-user-name',
+  'subscription-devices',
+  'subscription-device-limit',
+  'x-hwid-device-limit',
+  'subscription-status',
+  'subscription-reset',
+  'subscription-reset-at',
+  'subscription-last-reset',
+  'subscription-created',
+  'subscription-lifetime-used',
   'announce',
   'support-url',
   'profile-title',
   'profile-web-page-url',
-  'profile-update-interval',
   'x-hwid-max-devices-reached',
   'x-hwid-not-supported',
+};
+
+const providerHeaderNames = {
+  ..._ticketHeaderNames,
+  'profile-update-interval',
 };
 
 const providerHeaderPrefix = 'flclashx-';
@@ -1480,14 +1611,4 @@ Map<String, String> providerHeadersOf(Map<String, List<String>> headers) {
             key.toLowerCase().startsWith(providerHeaderPrefix))
           key.toLowerCase(): value.first,
   };
-}
-
-/// The panel base64-encodes some headers so they survive any transport; this decodes one.
-String? _decodeProviderBase64(String value) {
-  try {
-    final payload = value.substring('base64:'.length).trim();
-    return utf8.decode(base64Decode(base64Url.normalize(payload)));
-  } catch (_) {
-    return null;
-  }
 }

@@ -1543,11 +1543,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Override destination connects to the sniffed domain instead of the original address.",
     ),
     "overrideEntries": MessageLookupByLibrary.simpleMessage("Override entries"),
+    "pairingCountdown": MessageLookupByLibrary.simpleMessage("New code in"),
     "pairingExpired": MessageLookupByLibrary.simpleMessage(
-      "Code expired. Create a new code.",
+      "Code expired. Waiting for a new code…",
     ),
     "pairingFailed": MessageLookupByLibrary.simpleMessage(
-      "Transfer failed. Check Wi-Fi and create a new code.",
+      "Transfer failed. Check Wi-Fi and scan the new code.",
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage(
       "Receive a subscription",
@@ -1556,7 +1557,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Scan with the smartphone that has the subscription",
     ),
     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
-      "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
+      "Use the same trusted Wi-Fi. The code changes automatically every 5 minutes.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Subscription added",
@@ -2385,10 +2386,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
       "Connect once with the selected configuration so the system can create a backup.",
     ),
+    "ticketCreated": MessageLookupByLibrary.simpleMessage("Created"),
+    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage("Device limit"),
+    "ticketDevices": MessageLookupByLibrary.simpleMessage("Devices"),
+    "ticketEmail": MessageLookupByLibrary.simpleMessage("Email"),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("Last backup:"),
+    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
+      "Last traffic reset",
+    ),
+    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
+      "Lifetime traffic",
+    ),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
       "No backup available",
     ),
+    "ticketPlan": MessageLookupByLibrary.simpleMessage("Plan"),
+    "ticketProvider": MessageLookupByLibrary.simpleMessage("Provider"),
     "tight": MessageLookupByLibrary.simpleMessage("Tight"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
     "time": MessageLookupByLibrary.simpleMessage("Time"),

@@ -122,42 +122,114 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     }
   }
 
-  bool _needsApply() {
-    final activeId = ref.read(currentProfileIdProvider);
-    if (activeId == null) return false;
-    if (ref.read(profileDocumentChangesProvider)[activeId] !=
-        _openedDocumentChanges[activeId]) {
-      return true;
-    }
-    final opened = _openedProfiles[activeId];
-    final current = ref.read(profilesProvider).getProfile(activeId);
-    if (opened != null && opened != current) return true;
+  ({Mode mode, int? id, bool reload}) _selection() {
     final slots = ref.read(portalProfileSlotsProvider);
-    final mode = ref.read(patchClashConfigProvider).mode;
-    if (mode == Mode.rule) {
-      return slots.networkProfileId != _openedSlots.networkProfileId &&
-          (slots.networkProfileId == activeId ||
-              _openedSlots.networkProfileId == activeId);
-    }
-    return (slots.simpleProfileId != _openedSlots.simpleProfileId ||
-            slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
-            slots.simpleProfileVariantId !=
-                _openedSlots.simpleProfileVariantId) &&
-        (slots.simpleProfileId == activeId ||
-            _openedSlots.simpleProfileId == activeId);
+    final configured = ref.read(patchClashConfigProvider).mode;
+    final active = ref.read(currentProfileIdProvider);
+    final selected = portalSelection(
+      configured,
+      slots,
+      ref.read(profilesProvider).map((p) => p.id),
+    );
+    // Legacy profiles have no assignment until the first explicit choice.
+    final id = selected.id ?? (slots == _openedSlots ? active : null);
+    final changed = selected.mode == Mode.rule
+        ? slots.networkProfileId != _openedSlots.networkProfileId
+        : slots.simpleProfileId != _openedSlots.simpleProfileId ||
+              slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
+              slots.simpleProfileVariantId !=
+                  _openedSlots.simpleProfileVariantId;
+    return (
+      mode: selected.mode,
+      id: id,
+      reload: changed || selected.mode != configured || id != active,
+    );
+  }
+
+  bool _documentChanged(int id) =>
+      ref.read(profileDocumentChangesProvider)[id] !=
+      _openedDocumentChanges[id];
+
+  bool _needsApply() {
+    final selection = _selection();
+    if (selection.reload) return true;
+    final id = selection.id;
+    if (id == null) return false;
+    final opened = _openedProfiles[id];
+    return _documentChanged(id) ||
+        (opened != null && opened != ref.read(profilesProvider).getProfile(id));
   }
 
   Future<bool> _applyActiveProfile() async {
     if (widget.onApplyActiveProfile case final apply?) return apply();
-    final setup = ref.read(setupActionProvider.notifier);
-    final simpleRunning =
-        ref.read(patchClashConfigProvider).mode == Mode.global &&
-        ref.read(isStartProvider);
-    // The Simple child has its own live document; applying only Mihomo leaves
-    // its previous revision running on the current tunnel. Do not leave after
-    // a refused child reload while the old document still serves traffic.
-    if (simpleRunning && !await setup.reapplyPortalDocument()) return false;
-    return setup.applyProfile(force: true, silence: true);
+    // A sidebar transition can dispose the view while the download is pending.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final selection = _selection();
+    final id = selection.id;
+    final slots = container.read(portalProfileSlotsProvider);
+    final mode = container.read(patchClashConfigProvider).mode;
+    final previous = container.read(currentProfileIdProvider);
+    final profile = container.read(profilesProvider).getProfile(id);
+    final setup = container.read(setupActionProvider.notifier);
+    bool stillSelected() =>
+        container.read(portalProfileSlotsProvider) == slots &&
+        container.read(patchClashConfigProvider).mode == mode &&
+        container.read(currentProfileIdProvider) == previous &&
+        (id == null || container.read(profilesProvider).getProfile(id) != null);
+
+    // A restore/edit is already the requested document. Never overwrite it
+    // with an immediate automatic download on the way out of the editor.
+    if (selection.reload &&
+        id != null &&
+        profile?.type == ProfileType.url &&
+        !_documentChanged(id)) {
+      await container.read(profilesActionProvider.notifier).refreshForApply(id);
+      if (!stillSelected()) return false;
+    }
+    final running = container.read(isStartProvider);
+    final wasChild =
+        mode == Mode.global &&
+        (_openedSlots.simpleProfileFormat ?? SimplePortalFormat.xray) ==
+            SimplePortalFormat.xray;
+    final child =
+        selection.mode == Mode.global &&
+        (slots.simpleProfileFormat ?? SimplePortalFormat.xray) ==
+            SimplePortalFormat.xray;
+    final restart =
+        running && (wasChild != child || mode != selection.mode || id == null);
+    if (restart && (!await setup.setRunning(false) || !stillSelected())) {
+      return false;
+    }
+    final intent = setup.runIntent;
+    if (selection.mode != mode) {
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((config) => config.copyWith(mode: selection.mode));
+    }
+    if (id != previous) {
+      container.read(currentProfileIdProvider.notifier).selectForApply(id);
+    }
+    // File-only changes and a new variant of the same subscription keep the
+    // same id. Force a fresh projection, including when the tunnel is off.
+    container.invalidate(xrayServersProvider);
+    container.invalidate(profilePortalGroupsProvider);
+    container.invalidate(profilePortalRowsProvider);
+    if (running && !restart && child && !await setup.reapplyPortalDocument()) {
+      return false;
+    }
+    final applied = id != previous
+        ? await setup.fullSetup()
+        : await setup.applyProfile(force: true, silence: true);
+    if (!applied ||
+        container.read(portalProfileSlotsProvider) != slots ||
+        container.read(currentProfileIdProvider) != id ||
+        container.read(patchClashConfigProvider).mode != selection.mode) {
+      return false;
+    }
+    if (restart && id != null && identical(intent, setup.runIntent)) {
+      return setup.setRunning(true);
+    }
+    return true;
   }
 
   Future<void> _leave() async {
@@ -290,7 +362,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                       ),
                     ),
                   ],
-            body: picker ? list : SubscriptionShareLayout(child: list),
+            body: picker || state.profiles.isNotEmpty
+                ? list
+                : SubscriptionShareLayout(child: list),
           ),
         );
       },
@@ -322,6 +396,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
 
   late final ScrollController _controller;
   final _selectedKey = GlobalKey();
+  final _receiverKey = GlobalKey();
   var _revealed = false;
 
   @override
@@ -424,59 +499,98 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   @override
   Widget build(BuildContext context) {
     final profiles = widget.profiles;
-    // Measure the viewport, but let the column grow naturally when its
-    // tickets exceed it. No intrinsic pass (cards contain LayoutBuilders).
-    // Preserve lazy construction for a long list; short lists need their real
-    // content height to position the tickets against the bottom inset.
-    if (profiles.length > 8) {
-      return ListView.separated(
-        key: profilesStoreKey,
-        controller: _controller,
-        padding: _padding,
-        itemCount: profiles.length,
-        separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
-        itemBuilder: (context, index) => ProfileItem(
-          key: profiles[index].id == widget.currentProfileId
-              ? _selectedKey
-              : ValueKey(profiles[index].id),
-          profile: profiles[index],
-          groupValue: widget.currentProfileId,
-          readHealth: widget.readHealth,
-          onChanged: (profileId) =>
-              ref.read(currentProfileIdProvider.notifier).value = profileId,
-        ),
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, viewport) => SingleChildScrollView(
-        key: profilesStoreKey,
-        controller: _controller,
-        padding: _padding,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: math.max(0, viewport.maxHeight - _padding.vertical),
-          ),
-          child: Column(
+    Widget ticket(int index) => ProfileItem(
+      key: profiles[index].id == widget.currentProfileId
+          ? _selectedKey
+          : ValueKey(profiles[index].id),
+      profile: profiles[index],
+      groupValue: widget.currentProfileId,
+      readHealth: widget.readHealth,
+      onChanged: (id) => ref.read(currentProfileIdProvider.notifier).value = id,
+    );
+    final padding = _padding;
+    // Reuse the ticket subtree as the viewport clips the header. Rebuilding
+    // it on every pixel of scroll also interrupts keyboard traversal.
+    final shortList = profiles.length > 8
+        ? null
+        : Column(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              for (var index = 0; index < profiles.length; index++) ...[
-                if (index != 0) SizedBox(height: widget.spacing),
-                ProfileItem(
-                  key: profiles[index].id == widget.currentProfileId
-                      ? _selectedKey
-                      : ValueKey(profiles[index].id),
-                  profile: profiles[index],
-                  groupValue: widget.currentProfileId,
-                  readHealth: widget.readHealth,
-                  onChanged: (profileId) {
-                    ref.read(currentProfileIdProvider.notifier).value =
-                        profileId;
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
+            spacing: widget.spacing,
+            children: [for (var i = 0; i < profiles.length; i++) ticket(i)],
+          );
+    // One scroll position clips the receiver progressively with the drag and
+    // reveals it on the return trip. No independent animation or snap (also
+    // safe with reduced motion), and no permanently reserved QR height.
+    return Padding(
+      padding: EdgeInsets.only(
+        top: widget.revealsSelected ? context.contentTopPadding : 0,
+      ),
+      child: CustomScrollView(
+        key: profilesStoreKey,
+        controller: _controller,
+        slivers: [
+          if (widget.revealsSelected)
+            SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final height = constraints.viewportMainAxisExtent;
+                // Retain exactly the measured extent when fully clipped. The
+                // receiver can then release its socket, token and clock without
+                // moving any of the cards. Re-entry issues a fresh invitation.
+                final receiver = _receiverKey.currentContext
+                    ?.findRenderObject();
+                final extent = receiver is RenderSliver
+                    ? receiver.geometry?.scrollExtent
+                    : null;
+                if (extent != null &&
+                    extent > 0 &&
+                    constraints.scrollOffset >= extent) {
+                  return SliverToBoxAdapter(
+                    key: _receiverKey,
+                    child: SizedBox(height: extent),
+                  );
+                }
+                return SliverToBoxAdapter(
+                  key: _receiverKey,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: ReceiveSubscriptionPanel(
+                      qrSize: (height * .65 - 224).clamp(144.0, 200.0),
+                    ),
+                  ),
+                );
+              },
+            ),
+          if (profiles.length > 8)
+            SliverPadding(
+              padding: padding,
+              sliver: SliverList.separated(
+                itemCount: profiles.length,
+                separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+                itemBuilder: (_, index) => ticket(index),
+              ),
+            )
+          else
+            SliverLayoutBuilder(
+              builder: (context, constraints) {
+                // Real remaining height, not an intrinsic pass over LayoutBuilders.
+                final remaining =
+                    constraints.viewportMainAxisExtent -
+                    constraints.precedingScrollExtent -
+                    padding.vertical;
+                return SliverToBoxAdapter(
+                  child: Padding(
+                    padding: padding,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(0, remaining),
+                      ),
+                      child: shortList,
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }
@@ -1092,6 +1206,150 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
     );
   }
 
+  /// Keep the QR and selectors content-sized. Account details use the full
+  /// ticket width below them, rather than squeezing email into the QR gutter.
+  Widget _ticketAccount(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final headers = profile.headers;
+    final info = profile.subscriptionInfo;
+    final seen = {profile.realLabel, headers.title, profile.defaultLabel};
+    final fields = <String>[];
+    void identity(String caption, String? value) {
+      if (value == null ||
+          value.trim().isEmpty ||
+          value.contains('://') ||
+          !seen.add(value.trim())) {
+        return;
+      }
+      fields.add('$caption: ${value.trim()}');
+    }
+
+    identity(l10n.name, profile.label);
+    identity(l10n.ticketPlan, headers.subscriptionName);
+    identity(l10n.account, headers.username);
+    identity(l10n.ticketEmail, headers.email);
+    identity(l10n.status, headers.accountStatus);
+    identity(l10n.ticketProvider, headers.serviceName);
+    int? count(String name) {
+      final value = int.tryParse(headers.text(name) ?? '');
+      return value != null && value >= 0 ? value : null;
+    }
+
+    final devices = count('subscription-devices');
+    final limit =
+        count('subscription-device-limit') ?? count('x-hwid-device-limit');
+    if (devices != null) {
+      fields.add(
+        '${l10n.ticketDevices}: $devices${limit == null ? '' : ' / $limit'}',
+      );
+    } else if (limit != null) {
+      fields.add('${l10n.ticketDeviceLimit}: $limit');
+    }
+    if (headers.deviceLimitReached) fields.add(l10n.deviceLimitReached);
+    if (headers.deviceIdUnsupported) fields.add(l10n.deviceIdUnsupported);
+    // A single aggregate is already on the main traffic line. Do not label
+    // a panel's combined counter as a download or invent a zero upload.
+    if (info != null &&
+        (info.upload > 0 && info.download > 0 ||
+            headers.text('subscription-directional-usage') == 'true')) {
+      fields.add('${l10n.upload}: ${info.upload.traffic.show}');
+      fields.add('${l10n.download}: ${info.download.traffic.show}');
+    }
+    if (headers.text('subscription-unlimited-traffic') == 'true') {
+      fields.add(l10n.trafficLine(l10n.profileTrafficUnlimited));
+    }
+    if (count('subscription-lifetime-used') case final used?) {
+      fields.add('${l10n.ticketLifetimeTraffic}: ${used.traffic.show}');
+    }
+    if (headers.updateInterval case final interval?) {
+      fields.add(
+        '${l10n.autoUpdateInterval}: ${l10n.profileHoursFigure(interval.inHours)}',
+      );
+    }
+    identity(l10n.filterTrafficReset, headers.text('subscription-reset'));
+    for (final (label, key) in [
+      (l10n.filterTrafficReset, 'subscription-reset-at'),
+      (l10n.ticketLastReset, 'subscription-last-reset'),
+      (l10n.ticketCreated, 'subscription-created'),
+    ]) {
+      final raw = headers.text(key);
+      if (raw == null) continue;
+      final number = int.tryParse(raw);
+      final date = number == null
+          ? DateTime.tryParse(raw)
+          : SubscriptionInfo.fromJson({'expire': number}).expireDate;
+      if (date != null) {
+        fields.add(
+          '$label: ${MaterialLocalizations.of(context).formatMediumDate(date.toLocal())}',
+        );
+      }
+    }
+    final links = <Widget>[];
+    final seenUrls = <String>{};
+    final announcement = headers.fullAnnouncement?.replaceAllMapped(
+      RegExp(r'[a-zA-Z][a-zA-Z0-9+.-]*://\S+'),
+      (match) {
+        final url = match[0]!;
+        final uri = Uri.tryParse(url);
+        if (uri == null ||
+            !uri.isScheme('https') ||
+            uri.host.isEmpty ||
+            uri.userInfo.isNotEmpty ||
+            url == profile.url) {
+          return '…';
+        }
+        if (seenUrls.add(url)) {
+          links.add(
+            TextButton(
+              onPressed: () => dialogs.openUrl(url),
+              child: Text(uri.host),
+            ),
+          );
+        }
+        return uri.host;
+      },
+    );
+    for (final (label, url) in [
+      (l10n.website, headers.webPageUrl),
+      (l10n.support, headers.supportUrl),
+      (l10n.buyPlan, headers.buyPlan?.url),
+      (l10n.buyTraffic, headers.buyTraffic?.url),
+    ]) {
+      if (url == null) continue;
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          !uri.isScheme('https') ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty) {
+        continue;
+      }
+      links.add(
+        TextButton(onPressed: () => dialogs.openUrl(url), child: Text(label)),
+      );
+    }
+    if (fields.isEmpty && links.isEmpty && announcement == null) {
+      return const SizedBox.shrink();
+    }
+    final style = AppTextStyle.footnote.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          if (fields.isNotEmpty)
+            Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              children: [for (final field in fields) Text(field, style: style)],
+            ),
+          if (announcement != null) Text(announcement, style: style.toLighter),
+          if (links.isNotEmpty) Wrap(children: links),
+        ],
+      ),
+    );
+  }
+
   static const _qrCaption = 24.0;
 
   Widget _qrStub(BuildContext context, double side, bool isUpdating) {
@@ -1191,9 +1449,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (profile.type == ProfileType.url)
-              _ticket(context, isUpdating, refreshFailed)
-            else
+            if (profile.type == ProfileType.url) ...[
+              _ticket(context, isUpdating, refreshFailed),
+              _ticketAccount(context),
+            ] else
               ListItem(
                 key: Key(profile.id.toString()),
                 minTileHeight: _profileItemHeight,

@@ -67,6 +67,22 @@ void main() {
   });
 
   group('SubscriptionInfo', () {
+    test('normalizes milliseconds without mistaking zero or -1 for a date', () {
+      expect(
+        SubscriptionInfo.formHString('expire=1893456000000').expire,
+        1893456000,
+      );
+      expect(
+        SubscriptionInfo.fromJson({'expire': 1893456000000}).expire,
+        1893456000,
+      );
+      for (final value in [0, -1, 99999999999999999]) {
+        expect(
+          SubscriptionInfo.formHString('expire=$value').expireDate,
+          isNull,
+        );
+      }
+    });
     test('parses subscription-userinfo header values', () {
       final info = SubscriptionInfo.formHString(
         'upload=10; download=20; total=100; expire=200',

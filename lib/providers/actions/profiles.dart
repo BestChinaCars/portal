@@ -433,7 +433,10 @@ class ProfilesAction extends _$ProfilesAction {
       _updateProfile(profile, showLoading: showLoading, apply: true);
 
   /// Setup, already under way, goes on with the profile this stores.
-  Future<void> fetchMissingFile(int id) async {
+  Future<void> fetchMissingFile(int id) => refreshForApply(id);
+
+  /// The caller owns the one awaited apply, including the live Simple child.
+  Future<void> refreshForApply(int id) async {
     final latest = ref.read(profilesProvider).getProfile(id);
     if (latest != null) {
       await _updateProfile(latest, showLoading: false, apply: false);
@@ -1008,6 +1011,7 @@ class ProfilesAction extends _$ProfilesAction {
           ),
       // The probe sees what the panel sent; the engine gets what it can run.
       probeFetch: _probeFetch,
+      fetchPanelInfo: fetch == null,
       isCurrent: isCurrent,
     );
   }

@@ -30,6 +30,30 @@ Profile _subscription(int id) => Profile.normal(
   url: 'https://example.invalid/subscription/$id',
 ).copyWith(id: id);
 
+class _MemoryFailures extends SubscriptionRefreshFailuresNotifier {
+  @override
+  Set<int> build() => {};
+
+  @override
+  Future<void> markSucceeded(int id) async {}
+}
+
+class _RecordingProfilesAction extends ProfilesAction {
+  final downloads = <int>[];
+
+  @override
+  void build() {}
+
+  @override
+  Future<Profile> download(
+    Profile profile, {
+    bool Function()? isCurrent,
+  }) async {
+    downloads.add(profile.id);
+    return profile;
+  }
+}
+
 class _RecordingSetupAction extends SetupAction {
   int applyCount = 0;
   int childCount = 0;
@@ -40,6 +64,9 @@ class _RecordingSetupAction extends SetupAction {
 
   @override
   void build() {}
+
+  @override
+  Future<bool> fullSetup() => applyProfile(force: true, silence: true);
 
   @override
   Future<bool> reapplyPortalDocument() async {
@@ -77,6 +104,8 @@ Future<ProviderContainer> _pumpProfiles(
 
   final container = ProviderContainer(
     overrides: [
+      subscriptionRefreshFailuresProvider.overrideWith(_MemoryFailures.new),
+      profilesActionProvider.overrideWith(_RecordingProfilesAction.new),
       profilesProvider.overrideWith(() => TestProfiles(profiles)),
       currentProfileIdProvider.overrideWithBuild((_, _) => profiles.first.id),
       if (setup != null) setupActionProvider.overrideWith(() => setup),
@@ -134,6 +163,91 @@ Future<ProviderContainer> _pumpProfiles(
 }
 
 void main() {
+  testWidgets(
+    'Switching Network tickets fetches and applies the new source on Back',
+    (tester) async {
+      final setup = _RecordingSetupAction();
+      final container = await _pumpProfiles(
+        tester,
+        profiles: [_subscription(1), _subscription(2)],
+        activeAssigned: true,
+        setup: setup,
+      );
+      final actions = container.read(
+        profilesActionProvider.notifier,
+      ) as _RecordingProfilesAction;
+      final choice = find.byKey(const Key('format-select-mihomo')).last;
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
+      await tester.pump();
+      expect(container.read(portalProfileSlotsProvider).networkProfileId, 2);
+      expect(setup.applyCount, 0);
+      expect(actions.downloads, isEmpty);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(actions.downloads, [2]);
+      expect(setup.appliedId, 2);
+      expect(setup.applyCount, 1);
+      expect(setup.forced, true);
+    },
+  );
+
+  testWidgets(
+    'a Simple variant change reloads the same subscription and child on root exit',
+    (tester) async {
+      final setup = _RecordingSetupAction();
+      final container = await _pumpProfiles(
+        tester,
+        profiles: [_subscription(1)],
+        setup: setup,
+        simpleRunning: true,
+      );
+      final slots = container.read(portalProfileSlotsProvider.notifier);
+      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-0');
+      container.read(currentPageLabelProvider.notifier).toProfiles();
+      await tester.pump();
+      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
+      container
+          .read(currentPageLabelProvider.notifier)
+          .toPage(PageLabel.dashboard);
+      await tester.pump();
+      final actions = container.read(
+        profilesActionProvider.notifier,
+      ) as _RecordingProfilesAction;
+      expect(actions.downloads, [1]);
+      expect(setup.appliedId, 1);
+      expect(setup.childCount, 1);
+      expect(setup.applyCount, 1);
+      expect(
+        container.read(portalProfileSlotsProvider).simpleProfileVariantId,
+        'xray-1',
+      );
+    },
+  );
+
+  testWidgets('clearing Network switches to the remaining Simple assignment', (
+    tester,
+  ) async {
+    final setup = _RecordingSetupAction();
+    final container = await _pumpProfiles(
+      tester,
+      profiles: [_subscription(1), _subscription(2)],
+      activeAssigned: true,
+      setup: setup,
+    );
+    container.read(portalProfileSlotsProvider.notifier)
+      ..selectSimple(2, SimplePortalFormat.xray)
+      ..clearNetwork(1);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(container.read(currentProfileIdProvider), 2);
+    expect(setup.appliedId, 2);
+    expect(setup.applyCount, 1);
+  });
+
   testWidgets('Back applies the edited active subscription before leaving', (
     tester,
   ) async {
@@ -331,27 +445,31 @@ void main() {
     expect(applies, 1);
   });
 
-  testWidgets('Choosing a non-active Simple format does not apply on Back', (
-    tester,
-  ) async {
-    var applies = 0;
-    final container = await _pumpProfiles(
-      tester,
-      profiles: [_subscription(1), _subscription(2)],
-      onApplyActiveProfile: () async {
-        applies++;
-        return true;
-      },
-    );
-    await tester.ensureVisible(find.byKey(const Key('format-select-xray')).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('format-select-xray')).last);
-    await tester.pump();
-    expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(applies, 0);
-  });
+  testWidgets(
+    'Choosing Simple while Network is assigned does not apply on Back',
+    (tester) async {
+      var applies = 0;
+      final container = await _pumpProfiles(
+        tester,
+        profiles: [_subscription(1), _subscription(2)],
+        activeAssigned: true,
+        onApplyActiveProfile: () async {
+          applies++;
+          return true;
+        },
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('format-select-xray')).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('format-select-xray')).last);
+      await tester.pump();
+      expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(applies, 0);
+    },
+  );
 
   testWidgets(
     'A refused apply keeps the subscription page and retries on Back',

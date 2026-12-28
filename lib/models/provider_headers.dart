@@ -7,6 +7,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/ui/color.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
+import 'common.dart';
 import 'config.dart';
 import 'profile.dart';
 
@@ -27,6 +28,61 @@ class ProviderHeaders {
   String? get supportUrl => text('support-url');
 
   String? get title => _plainOrBase64(text('profile-title'));
+
+  /// Subscriber identity is opt-in. A support address in an announcement,
+  /// a URL path segment and Xray node credentials are not account fields.
+  String? _identity(List<String> keys) {
+    for (final key in keys) {
+      final raw = text(key);
+      if (raw == null) continue;
+      final value = raw.startsWith('base64:') ? _plainOrBase64(raw) : raw;
+      if (value != null &&
+          value.length <= 256 &&
+          !value.contains('://') &&
+          !value.contains(RegExp(r'[\r\n]'))) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  String? get subscriptionName => _identity(const [
+    'subscription-name',
+    'profile-name',
+    'x-subscription-name',
+    'flclashx-subscription-name',
+  ]);
+
+  String? get username => _identity(const [
+    'subscription-username',
+    'profile-username',
+    'x-user-name',
+    'flclashx-username',
+  ]);
+
+  String? get email {
+    final value = _identity(const [
+      'profile-email',
+      'subscription-email',
+      'x-user-email',
+      'x-subscription-email',
+      'flclashx-email',
+    ]);
+    if (value == null ||
+        !RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(value)) {
+      return null;
+    }
+    return value;
+  }
+
+  String? get accountStatus {
+    final explicit = _identity(const ['subscription-status']);
+    if (explicit != null) return explicit;
+    return RegExp(
+      r'(?:Status|Статус)\s*:?\s+([^\s|·]+)',
+      caseSensitive: false,
+    ).firstMatch(title ?? '')?.group(1);
+  }
 
   /// The traffic the panel prints in its own title, e.g. `163.76 GiB`.
   ///
@@ -598,4 +654,14 @@ extension ProfileHeaders on Profile {
   ProviderHeaders get headers => ProviderHeaders(providerHeaders);
 
   String? get announcement => headers.announcement;
+
+  /// Usage in a panel title is not evidence of an unlimited plan. Keep the
+  /// ticket and the Android status line independent of the expiry date.
+  String? get subscriptionTrafficText {
+    final info = subscriptionInfo;
+    final used = (info?.upload ?? 0) + (info?.download ?? 0);
+    final total = info?.total ?? 0;
+    if (total > 0) return '${used.traffic.show} / ${total.traffic.show}';
+    return used > 0 ? used.traffic.show : headers.trafficText;
+  }
 }

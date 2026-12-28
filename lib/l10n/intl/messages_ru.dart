@@ -1613,18 +1613,19 @@ class MessageLookup extends MessageLookupByLibrary {
     "overrideEntries": MessageLookupByLibrary.simpleMessage(
       "Переопределяемые параметры",
     ),
+    "pairingCountdown": MessageLookupByLibrary.simpleMessage("Новый код через"),
     "pairingExpired": MessageLookupByLibrary.simpleMessage(
-      "Код истёк. Создайте новый.",
+      "Срок действия кода истёк. Ждём новый код…",
     ),
     "pairingFailed": MessageLookupByLibrary.simpleMessage(
-      "Не удалось передать подписку. Проверьте Wi-Fi и создайте новый код.",
+      "Не удалось передать подписку. Проверьте Wi-Fi и отсканируйте новый код.",
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage("Получить подписку"),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
       "Отсканируйте смартфоном, на котором есть подписка",
     ),
     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
-      "Оба устройства должны быть в одной доверенной сети Wi-Fi. Код действует 5 минут.",
+      "Подключитесь к одной доверенной сети Wi-Fi. Код обновляется автоматически каждые 5 минут.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Подписка добавлена",
@@ -2485,12 +2486,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
       "Подключитесь один раз с выбранным конфигом, чтобы система сделала бэкап",
     ),
+    "ticketCreated": MessageLookupByLibrary.simpleMessage("Дата создания"),
+    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage(
+      "Лимит устройств",
+    ),
+    "ticketDevices": MessageLookupByLibrary.simpleMessage("Устройства"),
+    "ticketEmail": MessageLookupByLibrary.simpleMessage("Электронная почта"),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
       "Последний бэкап:",
+    ),
+    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
+      "Последний сброс трафика",
+    ),
+    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
+      "Трафик за всё время",
     ),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
       "Нет доступной копии",
     ),
+    "ticketPlan": MessageLookupByLibrary.simpleMessage("Тариф"),
+    "ticketProvider": MessageLookupByLibrary.simpleMessage("Провайдер"),
     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
     "time": MessageLookupByLibrary.simpleMessage("Время"),

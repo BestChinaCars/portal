@@ -49,6 +49,19 @@ class ThemeSetting extends _$ThemeSetting with AutoDisposeNotifierMixin {
 @riverpod
 class CurrentProfileId extends _$CurrentProfileId
     with AutoDisposeNotifierMixin {
+  /// The subscriptions exit awaits its own setup. Do not schedule a second
+  /// full setup from the synchronous current-id listener for this write.
+  bool applyingSelection = false;
+
+  void selectForApply(int? id) {
+    applyingSelection = true;
+    try {
+      state = id;
+    } finally {
+      applyingSelection = false;
+    }
+  }
+
   @override
   int? build() {
     return null;
@@ -291,18 +304,19 @@ Future<bool> migrateLegacyPortalSlots(
   return changed;
 }
 
-/// Reconcile the saved mode only after profile rows have loaded from the database.
-/// Never replace a missing slot with the first unrelated subscription.
-void reconcilePortalMode(ProviderContainer container, Iterable<int> profileIds) {
+/// Boot and the subscriptions exit must choose the same usable assignment.
+({Mode mode, int? id}) portalSelection(
+  Mode configured,
+  PortalProfileSlots slots,
+  Iterable<int> profileIds,
+) {
   final ids = profileIds.toSet();
-  final slots = container.read(portalProfileSlotsProvider);
   final network = slots.networkProfileId;
   final simple = slots.simpleProfileId;
   final networkReady = network != null && ids.contains(network);
   final simpleReady = simple != null &&
       slots.simpleProfileFormat != null &&
       ids.contains(simple);
-  final configured = container.read(patchClashConfigProvider).mode;
   final mode = switch (configured) {
     Mode.rule when !networkReady && simpleReady => Mode.global,
     Mode.global when !simpleReady && networkReady => Mode.rule,
@@ -311,6 +325,21 @@ void reconcilePortalMode(ProviderContainer container, Iterable<int> profileIds) 
   final selected = mode == Mode.global
       ? (simpleReady ? simple : null)
       : (networkReady ? network : null);
+  return (mode: mode, id: selected);
+}
+
+/// Reconcile the saved mode only after profile rows have loaded from the database.
+/// Never replace a missing slot with the first unrelated subscription.
+void reconcilePortalMode(
+  ProviderContainer container,
+  Iterable<int> profileIds,
+) {
+  final configured = container.read(patchClashConfigProvider).mode;
+  final (mode: mode, id: selected) = portalSelection(
+    configured,
+    container.read(portalProfileSlotsProvider),
+    profileIds,
+  );
   if (mode != configured) {
     container.read(patchClashConfigProvider.notifier).update(
       (config) => config.copyWith(mode: mode),

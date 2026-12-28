@@ -53,6 +53,7 @@ class Request {
     Duration timeout = downloadTimeoutDuration,
     Map<String, String> headers = const {},
     String? userAgent,
+    bool followRedirects = true,
   }) {
     final target = downloadTarget(url);
     final cancelToken = CancelToken();
@@ -62,6 +63,7 @@ class Request {
           target.uri,
           options: Options(
             responseType: responseType,
+            followRedirects: followRedirects,
             headers: {...headers, ...target.headers, ...?userAgentHeader(userAgent)},
             // Nothing asks for a range, so a 206 is a cut-off copy.
             validateStatus: (status) =>
@@ -118,6 +120,23 @@ class Request {
       );
       rethrow;
     }
+  }
+
+  /// Optional account metadata must not forward device headers to another
+  /// origin, log the credential-bearing path, or delay a working download.
+  Future<String?> subscriptionInfo(
+    String url,
+    Map<String, String> headers,
+  ) async {
+    final response = await _download<String>(
+      url,
+      ResponseType.plain,
+      headers: headers,
+      userAgent: headers['User-Agent'],
+      timeout: const Duration(seconds: 3),
+      followRedirects: false,
+    );
+    return response.data;
   }
 
   Future<Response<String>> getTextResponseForUrl(

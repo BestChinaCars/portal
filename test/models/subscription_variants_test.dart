@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/panel_api.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -106,6 +107,9 @@ void main() {
 
   // The panel's own names probe would make a live HTTP request; the test seam
   // replaces it with a no-op so no external request is ever made.
+  Profile profile() =>
+      Profile.normal(label: 'multi', url: _url, sendDeviceHeaders: false);
+
   var probeCalls = 0;
   setUp(() {
     probeCalls = 0;
@@ -116,8 +120,141 @@ void main() {
   });
   tearDown(() => ProfileExtension.panelProbeForTesting = null);
 
-  Profile profile() =>
-      Profile.normal(label: 'multi', url: _url, sendDeviceHeaders: false);
+  test('a valid Simple response fills missing default metadata on import and refresh', () async {
+    var expiry = 1893456000;
+    Future<Response<Uint8List>> fetch(
+      String url, {
+      Duration timeout = downloadTimeoutDuration,
+      Map<String, String> headers = const {},
+    }) async {
+      final agent = headers['User-Agent'];
+      if (agent == null) {
+        return _answer(_clashBody())
+          ..headers.set('profile-title', 'Service')
+          ..headers.set('subscription-userinfo', 'download=10; total=0');
+      }
+      if (agent != 'Happ/2.9.1') return _status(503);
+      return _answer(_vless('one.example', 'One'))
+        ..headers.set('subscription-userinfo', 'download=5; expire=$expiry')
+        ..headers.set('profile-email', 'one@example.invalid')
+        ..headers.set('subscription-name', 'Personal')
+        ..headers.set('announce', 'Subscription notice')
+        ..headers.set('profile-title', 'Alternate')
+        ..headers.set('profile-web-page-url', 'https://panel.invalid/account')
+        ..headers.set('set-cookie', 'private');
+    }
+
+    final first = await profile().update(validate: _ok, fetch: fetch);
+    expect(first.subscriptionInfo?.expire, expiry);
+    expect(first.subscriptionInfo?.download, 10);
+    expect(first.providerHeaders['profile-email'], 'one@example.invalid');
+    expect(first.headers.title, 'Service');
+    expect(first.headers.fullAnnouncement, 'Subscription notice');
+    expect(first.headers.webPageUrl, 'https://panel.invalid/account');
+    expect(first.providerHeaders, isNot(contains('set-cookie')));
+    expiry++;
+    final fresh = await first.update(validate: _ok, fetch: fetch);
+    expect(fresh.subscriptionInfo?.expire, expiry);
+    expect(fresh.lastUpdateDate, first.lastUpdateDate);
+    final legacy = await fresh
+        .copyWith(subscriptionVariants: [])
+        .update(validate: _ok, fetch: fetch);
+    expect(legacy.subscriptionInfo?.expire, expiry);
+  });
+
+  test(
+    'scoped panel account fills metadata without copying credentials',
+    () async {
+      ProfileExtension.panelProbeForTesting = (_, _) async =>
+          PanelSubscription.fromJson({
+            'response': {
+              'isFound': true,
+              'user': {
+                'username': 'sample-user',
+                'email': 'sample@example.invalid',
+                'expiresAt': '2030-01-01T00:00:00Z',
+                'trafficLimitBytes': '1234',
+                'trafficUsedBytes': '100',
+                'hwidDeviceLimit': 4,
+                'userStatus': 'ACTIVE',
+                'trafficLimitStrategy': 'MONTH',
+                'shortUuid': 'never expose this',
+              },
+            },
+          });
+      final result = await profile().update(
+        validate: _ok,
+        fetch: _Fetcher(simple: {}).call,
+      );
+      expect(result.subscriptionInfo?.expire, 1893456000);
+      expect(result.subscriptionInfo?.total, 1234);
+      expect(result.subscriptionInfo?.download, 100);
+      expect(result.providerHeaders['subscription-username'], 'sample-user');
+      expect(result.providerHeaders['profile-email'], 'sample@example.invalid');
+      expect(result.providerHeaders['subscription-device-limit'], '4');
+      expect(
+        result.providerHeaders.values,
+        isNot(contains('never expose this')),
+      );
+    },
+  );
+
+  test('embedded subscription JSON does not read node credentials', () async {
+    Future<Response<Uint8List>> fetch(
+      String url, {
+      Duration timeout = downloadTimeoutDuration,
+      Map<String, String> headers = const {},
+    }) async {
+      if (headers.containsKey('User-Agent')) return _status(404);
+      return _answer(jsonEncode({
+        'subscriptionInfo': {
+          'username': 'subscriber',
+          'upload': 2,
+          'download': 3,
+          'total': 10,
+          'expireAt': '2030-01-01T00:00:00Z',
+        },
+        'proxies': [
+          {
+            'name': 'Node',
+            'server': 'node.example.invalid',
+            'email': 'node@example.invalid',
+            'type': 'ss',
+            'port': 443,
+          },
+        ],
+      }));
+    }
+    final result = await profile().update(validate: _ok, fetch: fetch);
+    expect(result.headers.username, 'subscriber');
+    expect(result.headers.email, isNull);
+    expect(result.subscriptionInfo?.expire, 1893456000);
+    expect(result.subscriptionInfo?.upload, 2);
+    expect(result.subscriptionInfo?.download, 3);
+    expect(result.subscriptionInfo?.total, 10);
+  });
+
+  test('body comments are a fallback; explicit zero clears an expiry', () async {
+    var explicit = false;
+    Future<Response<Uint8List>> fetch(
+      String url, {
+      Duration timeout = downloadTimeoutDuration,
+      Map<String, String> headers = const {},
+    }) async {
+      if (headers.containsKey('User-Agent')) return _status(404);
+      final answer = _answer(
+        '# subscription-userinfo: expire=1893456000; total=20\n${_clashBody()}',
+      );
+      if (explicit) answer.headers.set('Subscription-Userinfo', 'expire=0');
+      return answer;
+    }
+
+    final first = await profile().update(validate: _ok, fetch: fetch);
+    expect(first.subscriptionInfo?.expire, 1893456000);
+    explicit = true;
+    final fresh = await first.update(validate: _ok, fetch: fetch);
+    expect(fresh.subscriptionInfo?.expireDate, isNull);
+  });
 
   test(
     'first import discovers two distinct simple variants, each pinned to its agent',

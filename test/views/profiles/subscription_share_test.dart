@@ -48,6 +48,47 @@ class NoopSetup extends SetupAction {
 }
 
 void main() {
+  testWidgets('pairing countdown rotates the one-time session each cycle', (
+    tester,
+  ) async {
+    final transport = FakeTransport();
+    final container = ProviderContainer(
+      overrides: [pairingTransportProvider.overrideWithValue(transport)],
+    );
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: Scaffold(body: ReceiveSubscriptionPanel())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final first = transport.session!;
+    final stale = transport.import!;
+    expect(find.textContaining('05:00'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('04:59'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 299));
+    await tester.pump();
+    expect(first.closed, isTrue);
+    expect(await stale('https://example.invalid/old'), isFalse);
+    final second = transport.session!;
+    expect(second, isNot(same(first)));
+    expect(find.textContaining('05:00'), findsOneWidget);
+    expect(find.text(currentAppLocalizations.pairingRenew), findsNothing);
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(second.closed, isTrue);
+    expect(transport.session, isNot(same(second)));
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+  });
+
+  setUp(
+    () => TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+  );
   late Directory root;
   setUpAll(() async {
     root = scratchTempDir('subscription_share');

@@ -1,11 +1,6 @@
 import 'dart:convert';
 
-/// The panel's own API, asked the way its client apps ask it.
-///
-/// A subscription body carries nodes, not names: the readable name, the flag and the
-/// description live in a JSON document the panel serves to clients that identify themselves
-/// (Incy/Happ). The field names below were read out of the Incy APK's serializers:
-/// `success`, `servers`, `serverName`, `serverFlag`, `description`, `address`, `port`.
+/// Optional, subscriber-scoped information from the public panel endpoint.
 class PanelApi {
   const PanelApi({required this.subscriptionUrl, required this.get});
 
@@ -16,20 +11,36 @@ class PanelApi {
   /// A GET that returns the body as text, or null when the request failed.
   final Future<String?> Function(String url, Map<String, String> headers) get;
 
-  /// The endpoint the panel's clients call, on the same host as the subscription.
-  Uri get endpoint => Uri.parse(
-    subscriptionUrl,
-  ).replace(path: '/api/subscription/resolve', query: '');
+  // The host-wide resolver contains no subscription identifier. Use the
+  // subscriber-facing Remnawave /sub/{id}/info route (also reverse-proxied
+  // as /{id}/info), never an admin endpoint or a provider-supplied link.
+  Uri? get endpoint {
+    final uri = Uri.tryParse(subscriptionUrl);
+    if (uri == null ||
+        !uri.isScheme('https') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery) {
+      return null;
+    }
+    final parts = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+    if (parts.isEmpty || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(parts.last)) {
+      return null;
+    }
+    if (parts.length > 1 &&
+        !{'sub', 'subscription'}.contains(parts[parts.length - 2])) {
+      return null;
+    }
+    return uri.removeFragment().replace(pathSegments: [...parts, 'info']);
+  }
 
-  /// Asks for the named server list.
-  ///
-  /// The client is identified by the user agent, exactly as a subscription download is;
-  /// that is what makes the panel answer with the named JSON rather than an error.
   Future<PanelSubscription?> fetch({
     String userAgent = 'Incy/3.9.9',
     Map<String, String> headers = const {},
   }) async {
-    final body = await get(endpoint.toString(), {
+    final uri = endpoint;
+    if (uri == null) return null;
+    final body = await get(uri.toString(), {
       ...headers,
       'User-Agent': userAgent,
       'Accept': 'application/json',
@@ -37,53 +48,133 @@ class PanelApi {
     if (body == null || body.trim().isEmpty) return null;
     try {
       final decoded = jsonDecode(body);
-      if (decoded is! Map) return null;
-      return PanelSubscription.fromJson(Map<String, dynamic>.from(decoded));
-    } catch (_) {
+      if (decoded is! Map<String, dynamic>) return null;
+      // A reverse proxy may return generic site metadata on unknown routes.
+      // Do not mistake its status or webmaster email for a subscriber.
+      final data = decoded['response'] ?? decoded['data'] ?? decoded;
+      if (data is! Map<String, dynamic> ||
+          data['user'] is! Map<String, dynamic>) {
+        return null;
+      }
+      final panel = PanelSubscription.fromJson(decoded);
+      return panel.isEmpty ? null : panel;
+    } on FormatException {
       return null;
     }
   }
 }
 
-/// What the panel says about one subscription: its servers and its traffic.
+/// Only account facts are retained. Never copy raw JSON, short UUIDs, server
+/// credentials, subscription URLs, device IDs or administrative fields.
 class PanelSubscription {
   const PanelSubscription({
     required this.servers,
     this.trafficLimit,
     this.trafficUsed,
+    this.upload,
+    this.download,
     this.expiresAt,
+    this.details = const {},
   });
 
   final List<PanelServer> servers;
   final int? trafficLimit;
   final int? trafficUsed;
+  final int? upload;
+  final int? download;
   final DateTime? expiresAt;
+  final Map<String, String> details;
 
   static PanelSubscription fromJson(Map<String, dynamic> json) {
-    final list = _firstList(json, ['servers', 'SERVERS', 'nodes', 'data']);
+    final envelope = json['response'] ?? json['data'];
+    final data = envelope is Map<String, dynamic> ? envelope : json;
+    if (data['isFound'] == false || json['success'] == false) {
+      return const PanelSubscription(servers: []);
+    }
+    final user = data['user'];
+    final account = user is Map<String, dynamic> ? user : data;
+    final traffic = account['userTraffic'];
+    final list = _firstList(data, ['servers', 'SERVERS', 'nodes', 'data']);
+    final details = <String, String>{};
+    void field(String key, List<String> names) {
+      final value = _firstString(account, names);
+      if (value != null && value.length <= 256 && !value.contains('://')) {
+        details[key] = value;
+      }
+    }
+
+    void count(String key, List<String> names) {
+      final value = _firstInt(account, names) ?? _firstInt(data, names);
+      if (value != null && value >= 0) details[key] = '$value';
+    }
+
+    field('subscription-username', ['username', 'userName']);
+    field('subscription-name', ['subscriptionName', 'planName']);
+    field('profile-email', ['email']);
+    field('subscription-status', ['userStatus', 'status']);
+    field('subscription-reset', ['trafficLimitStrategy', 'resetStrategy']);
+    count('subscription-devices', [
+      'devicesCount',
+      'hwidDeviceCount',
+      'devicesUsed',
+    ]);
+    count('subscription-device-limit', ['hwidDeviceLimit', 'deviceLimit']);
+    count('subscription-lifetime-used', [
+      'lifetimeTrafficUsedBytes',
+      'lifetimeUsedTrafficBytes',
+    ]);
+    for (final (key, names) in [
+      ('subscription-reset-at', ['nextTrafficResetAt', 'resetAt']),
+      ('subscription-last-reset', ['lastTrafficResetAt']),
+      ('subscription-created', ['createdAt']),
+    ]) {
+      final date = _firstDate(account, names);
+      if (date != null) details[key] = date.toUtc().toIso8601String();
+    }
     return PanelSubscription(
       servers: [
         for (final item in list)
-          if (item is Map)
-            PanelServer.fromJson(Map<String, dynamic>.from(item)),
+          if (item is Map<String, dynamic>) PanelServer.fromJson(item),
       ],
-      trafficLimit: _firstInt(json, [
+      upload: _firstInt(account, ['upload', 'uploadBytes']),
+      download: _firstInt(account, ['download', 'downloadBytes']),
+      trafficLimit: _firstInt(account, [
+        'trafficLimitBytes',
         'trafficLimit',
         'total',
         'limit',
         'TRAFFIC_LIMIT',
       ]),
-      trafficUsed: _firstInt(json, ['trafficUsed', 'used', 'TRAFFIC_USED']),
-      expiresAt: _firstDate(json, [
+      trafficUsed:
+          _firstInt(account, [
+            'trafficUsedBytes',
+            'usedTrafficBytes',
+            'trafficUsed',
+            'used',
+            'TRAFFIC_USED',
+          ]) ??
+          (traffic is Map<String, dynamic>
+              ? _firstInt(traffic, ['usedTrafficBytes'])
+              : null),
+      expiresAt: _firstDate(account, [
         'expiresAt',
+        'expireAt',
         'expires',
         'expire',
         'Expires',
       ]),
+      details: details,
     );
   }
 
-  bool get isEmpty => servers.isEmpty;
+  bool get isEmpty =>
+      servers.isEmpty &&
+      details.isEmpty &&
+      expiresAt == null &&
+      trafficLimit == null &&
+      trafficUsed == null &&
+      upload == null &&
+      download == null;
 }
 
 /// One server as the panel names it.
@@ -149,8 +240,10 @@ int? _firstInt(Map<String, dynamic> json, List<String> keys) {
 DateTime? _firstDate(Map<String, dynamic> json, List<String> keys) {
   for (final key in keys) {
     final value = json[key];
-    if (value is int) {
-      final millis = value > 100000000000 ? value : value * 1000;
+    final stamp = int.tryParse('$value');
+    if (stamp != null) {
+      if (stamp <= 0 || stamp > 8640000000000000) continue;
+      final millis = stamp > 100000000000 ? stamp : stamp * 1000;
       return DateTime.fromMillisecondsSinceEpoch(millis);
     }
     if (value is String) {
