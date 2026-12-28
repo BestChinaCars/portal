@@ -160,9 +160,127 @@ DelayMap delaysAtLastTestBatch(Ref ref) {
   };
 }
 
+/// Which filters the strip and both server lists show, and in what order — stored per mode.
+///
+/// A chip turned off is a preference, not a step: it is written to the settings beside the
+/// open chip and the picks, one key per mode, because the two modes list different groups of
+/// the same subscription and hiding a name in one says nothing about the other.
+class PortalFiltersNotifier
+    extends Notifier<({Set<String> hidden, List<String> order})> {
+  bool get _simple =>
+      ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
+
+  @override
+  ({Set<String> hidden, List<String> order}) build() {
+    final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+    final settings = ref.watch(appSettingProvider);
+    return (
+      hidden: {
+        ...(mode == Mode.global
+            ? settings.portalHiddenFiltersXray
+            : settings.portalHiddenFiltersRules),
+      },
+      order: [
+        ...(mode == Mode.global
+            ? settings.portalFilterOrderXray
+            : settings.portalFilterOrderRules),
+      ],
+    );
+  }
+
+  void _write({Set<String>? hidden, List<String>? order}) {
+    final simple = _simple;
+    final next = (hidden: hidden ?? state.hidden, order: order ?? state.order);
+    state = next;
+    ref
+        .read(appSettingProvider.notifier)
+        .update(
+          (settings) => simple
+              ? settings.copyWith(
+                  portalHiddenFiltersXray: next.hidden.toList(),
+                  portalFilterOrderXray: next.order,
+                )
+              : settings.copyWith(
+                  portalHiddenFiltersRules: next.hidden.toList(),
+                  portalFilterOrderRules: next.order,
+                ),
+        );
+  }
+
+  void toggle(String name) {
+    final hidden = {...state.hidden};
+    if (hidden.remove(name)) {
+      // Turning a tile back on is always allowed.
+      _write(hidden: hidden);
+      return;
+    }
+    // Turning a tile off must leave at least two tiles visible — except for a subscription
+    // whose servers were spread into a single category, where one is the floor. Without the
+    // floor the owner can hide the last tile and lose the strip.
+    final groups = portalGroups(ref.read(groupsProvider));
+    final minVisible = groups.length <= 1 ? 1 : 2;
+    final visible = groups.where((group) => !hidden.contains(group.name));
+    if (visible.length <= minVisible) return;
+    hidden.add(name);
+    _write(hidden: hidden);
+  }
+
+  void reorder(List<String> order) => _write(order: order);
+}
+
+final portalFiltersProvider =
+    NotifierProvider<
+      PortalFiltersNotifier,
+      ({Set<String> hidden, List<String> order})
+    >(PortalFiltersNotifier.new);
+
+List<Group> portalGroups(List<Group> all) => [
+  for (final item in all)
+    if (item.hidden != true && !isBuiltinOutboundName(item.name)) item,
+];
+
+/// A group can also occur as a member of another group (for example Auto).
+/// Hide that reference too, but never blacklist a real server shared by two
+/// filters or change the engine's routing graph.
+Group portalVisibleMembers(Group group, Set<String> hidden) {
+  if (hidden.isEmpty || !group.all.any((p) => hidden.contains(p.name))) {
+    return group;
+  }
+  return group.copyWith(
+    all: group.all.where((p) => !hidden.contains(p.name)).toList(),
+  );
+}
+
+/// Stable feed order for new groups, even with a long saved order. The
+/// editor uses this same projection with an empty hidden set.
+List<Group> portalVisibleGroups(
+  List<Group> all,
+  Set<String> hidden,
+  List<String> order,
+) {
+  final groups = {
+    for (final group in portalGroups(all))
+      if (!hidden.contains(group.name))
+        group.name: portalVisibleMembers(group, hidden),
+  };
+  return [
+    for (final name in order) ?groups.remove(name),
+    ...groups.values,
+  ];
+}
+
+GroupsState _visiblePortalGroups(Ref ref) {
+  final current = ref.watch(currentGroupsStateProvider);
+  final filters = ref.watch(portalFiltersProvider);
+  if (filters.hidden.isEmpty && filters.order.isEmpty) return current;
+  return current.copyWith(
+    value: portalVisibleGroups(current.value, filters.hidden, filters.order),
+  );
+}
+
 @riverpod
 GroupsState visibleGroupsState(Ref ref) {
-  return _hideTimeoutProxies(ref, ref.watch(currentGroupsStateProvider));
+  return _hideTimeoutProxies(ref, _visiblePortalGroups(ref));
 }
 
 GroupsState _hideTimeoutProxies(Ref ref, GroupsState groups) {
@@ -191,7 +309,7 @@ GroupsState filterGroupsState(Ref ref, String query) {
   if (searchQuery.isEmpty) {
     return ref.watch(visibleGroupsStateProvider);
   }
-  final currentGroups = ref.watch(currentGroupsStateProvider);
+  final currentGroups = _visiblePortalGroups(ref);
   final matches = <Proxy, bool>{};
   final groups = currentGroups.value
       .map((group) {

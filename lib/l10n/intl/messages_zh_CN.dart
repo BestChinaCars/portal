@@ -1851,10 +1851,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "长按地球图标可编辑筛选器磁贴。也可以在“门户”中点按眼睛图标。拖动手柄可调整磁贴顺序，关闭开关可隐藏磁贴。",
+      "长按地球图标。“门户”中的卡片会折叠并显示开关。拖动左侧的手柄可调整顺序。教程结束后，点按眼睛图标即可进入或退出此模式。",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "试着隐藏最后一个磁贴。隐藏磁贴不会改变流量路由。",
+      "试着隐藏最后一个筛选器。对应的磁贴和门户列表将消失，但流量路由不会改变。",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "这些磁贴可以通过点击开启筛选器、长按关闭筛选器，在电脑上和手机上操作相同。点击即可开启，长按则关闭。在 TV 上用选择键切换，无需长按——如果您也想在电视上安装本应用。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",

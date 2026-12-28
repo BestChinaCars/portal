@@ -51,6 +51,9 @@ import 'hero.dart' show tourScrollLocked, portalClosedAtMs, portalOpenedAtMs;
 import 'portal_stage.dart';
 import 'portal_visual_focus.dart';
 
+export 'package:fl_clash/providers/state.dart'
+    show PortalFiltersNotifier, portalFiltersProvider, portalGroups, portalVisibleGroups;
+
 extension PortalSortExt on PortalSort {
   String get label => switch (this) {
     PortalSort.subscription => 'asInSubscription',
@@ -735,79 +738,6 @@ final portalLiveProvider = Provider<PortalLive>((ref) {
   );
 });
 
-/// Which filters the strip shows, and in what order — stored per mode.
-///
-/// A chip turned off is a preference, not a step: it is written to the settings beside the
-/// open chip and the picks, one key per mode, because the two modes list different groups of
-/// the same subscription and hiding a name in one says nothing about the other.
-class PortalFiltersNotifier
-    extends Notifier<({Set<String> hidden, List<String> order})> {
-  bool get _simple =>
-      ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
-
-  @override
-  ({Set<String> hidden, List<String> order}) build() {
-    final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
-    final settings = ref.watch(appSettingProvider);
-    return (
-      hidden: {
-        ...(mode == Mode.global
-            ? settings.portalHiddenFiltersXray
-            : settings.portalHiddenFiltersRules),
-      },
-      order: [
-        ...(mode == Mode.global
-            ? settings.portalFilterOrderXray
-            : settings.portalFilterOrderRules),
-      ],
-    );
-  }
-
-  void _write({Set<String>? hidden, List<String>? order}) {
-    final simple = _simple;
-    final next = (hidden: hidden ?? state.hidden, order: order ?? state.order);
-    state = next;
-    ref
-        .read(appSettingProvider.notifier)
-        .update(
-          (settings) => simple
-              ? settings.copyWith(
-                  portalHiddenFiltersXray: next.hidden.toList(),
-                  portalFilterOrderXray: next.order,
-                )
-              : settings.copyWith(
-                  portalHiddenFiltersRules: next.hidden.toList(),
-                  portalFilterOrderRules: next.order,
-                ),
-        );
-  }
-
-  void toggle(String name) {
-    final hidden = {...state.hidden};
-    if (hidden.remove(name)) {
-      // Turning a tile back on is always allowed.
-      _write(hidden: hidden);
-      return;
-    }
-    // Turning a tile off must leave at least two tiles visible — except for a subscription
-    // whose servers were spread into a single category, where one is the floor. Without the
-    // floor the owner can hide the last tile and lose the strip.
-    final total = portalGroups(ref.read(groupsProvider)).length;
-    final minVisible = total <= 1 ? 1 : 2;
-    if (total - hidden.length - 1 < minVisible) return;
-    hidden.add(name);
-    _write(hidden: hidden);
-  }
-
-  void reorder(List<String> order) => _write(order: order);
-}
-
-final portalFiltersProvider =
-    NotifierProvider<
-      PortalFiltersNotifier,
-      ({Set<String> hidden, List<String> order})
-    >(PortalFiltersNotifier.new);
-
 /// The engine's built-in outbounds sometimes arrive decorated ('DIRECT 🇷🇺',
 /// 'Direct '), so the check is on the leading word, not on an exact match.
 bool _isBuiltinOutbound(String name) => isBuiltinOutboundName(name);
@@ -831,39 +761,6 @@ String? _priorOrFallbackFor(WidgetRef ref, Group group) {
 bool _usableIn(String? name, Group group) {
   if (name == null || name.isEmpty || _isBuiltinOutbound(name)) return false;
   return group.all.any((member) => member.name == name);
-}
-
-List<Group> portalGroups(List<Group> all) => [
-  for (final item in all)
-    if (item.hidden != true && !_isBuiltinOutbound(item.name)) item,
-];
-
-/// Same list, after the user's own order and hidden set.
-List<Group> portalVisibleGroups(
-  List<Group> all,
-  Set<String> hidden,
-  List<String> order,
-) {
-  final visible = [
-    for (final group in portalGroups(all))
-      if (!hidden.contains(group.name)) group,
-  ];
-  if (order.isEmpty) return visible;
-  // One index per name, built once: the comparator used to scan the whole order list twice
-  // per comparison, and this function runs inside the builders of the panel — a hundred
-  // filters made the sort the most expensive thing in a frame.
-  final rank = <String, int>{
-    for (final (index, name) in order.indexed) name: index,
-  };
-  visible.sort((a, b) {
-    final ia = rank[a.name] ?? -1;
-    final ib = rank[b.name] ?? -1;
-    if (ia == -1 && ib == -1) return 0;
-    if (ia == -1) return 1;
-    if (ib == -1) return -1;
-    return ia.compareTo(ib);
-  });
-  return visible;
 }
 
 /// The name of the one group the simple portal draws when no engine serves one.
@@ -1081,9 +978,16 @@ PortalShown _portalShown(
       ? const <PortalRow>[]
       : (ref.watch(portalSavedRowsProvider)['$profileKey:$groupName'] ??
             const <PortalRow>[]);
-  final profileRows = simple
+  final hidden = simple ? const <String>{} : ref.watch(portalFiltersProvider).hidden;
+  // The unscoped boot cache represents the first group, which may be off.
+  // Wait for the named projection instead of flashing its rows on restart.
+  if (hidden.isNotEmpty && groupName == null) {
+    return (group: null, source: 'none', owner: mode);
+  }
+  final profile = simple ? null : ref.watch(profilePortalRowsProvider);
+  final profileRows = hidden.isNotEmpty && profile?.isLoading == true
       ? const <PortalRow>[]
-      : (ref.watch(profilePortalRowsProvider).value ?? const <PortalRow>[]);
+      : profile?.value ?? const <PortalRow>[];
   // Each mode reads its own cache and no other: the child's remembered servers for the simple
   // portal, the engine's remembered groups for the network mode.
   final childCacheRows = simple
@@ -1114,7 +1018,9 @@ PortalShown _portalShown(
   final shown = portalShownRows(
     mode: mode,
     live: live,
-    held: simple ? heldChild : heldEngine,
+    held: simple
+        ? heldChild
+        : heldEngine?.group.name == groupName ? heldEngine : null,
     fallbacks: simple
         ? [
             (
@@ -1170,6 +1076,13 @@ PortalShown _portalShown(
           ],
     remember: remember,
   );
+  if (hidden.isNotEmpty && shown.group != null) {
+    return (
+      group: portalVisibleMembers(shown.group!, hidden),
+      source: shown.source,
+      owner: shown.owner,
+    );
+  }
   final items = shown.group?.all ?? const <Proxy>[];
   final mark = '${mode.name}|${shown.source}|${items.length}';
   if (mark != _portalListMark) {
@@ -1646,13 +1559,8 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
     final theme = Theme.of(context);
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final modes = ref.watch(availableModesProvider);
-    final filters = ref.watch(portalFiltersProvider);
-    final groups = portalVisibleGroups(
-      ref.watch(groupsProvider),
-      filters.hidden,
-      filters.order,
-    );
-    final groupName = ref.watch(portalGroupProvider);
+    final groups = ref.watch(portalDashboardGroupsProvider);
+    final groupName = ref.watch(portalActiveGroupProvider);
     final simple = mode == Mode.global;
     final network = mode == Mode.rule;
     final childFormat =
@@ -2170,19 +2078,8 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
         simple &&
         ref.watch(portalProfileSlotsProvider).simpleProfileFormat ==
             SimplePortalFormat.xray;
-    final filters = ref.watch(portalFiltersProvider);
-    // The engine is the live source of the groups; before its first answer on a cold start
-    // the profile's own file already names the same filters, so the strip shows at once.
-    final engineGroups = ref.watch(groupsProvider);
-    final allGroups = engineGroups.isNotEmpty
-        ? engineGroups
-        : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
-    final groups = portalVisibleGroups(
-      allGroups,
-      filters.hidden,
-      filters.order,
-    );
-    final groupName = ref.watch(portalGroupProvider);
+    final groups = ref.watch(portalDashboardGroupsProvider);
+    final groupName = ref.watch(portalActiveGroupProvider);
     // The engine's own answer is kept while it is still in hand: with the portal closed there
     // are no groups to ask, and 'Сеть порталов' must then draw the engine's names instead of
     // the portal's. The listen is not a write during the build — it fires when the engine
@@ -4356,23 +4253,12 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
         ),
       );
     }
-    final engineGroups = ref.watch(groupsProvider);
-    final allGroups = engineGroups.isNotEmpty
-        ? engineGroups
-        : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
-    final filters = ref.watch(portalFiltersProvider);
-    final groups = portalVisibleGroups(
-      allGroups,
-      filters.hidden,
-      filters.order,
-    );
+    final groups = ref.watch(portalDashboardGroupsProvider);
     final visibleNames = {for (final group in groups) group.name};
     _chipKeys.removeWhere((name, _) => !visibleNames.contains(name));
     final display = ref.watch(portalDisplayProvider);
     final selectedGroup = ref.watch(portalGroupProvider);
-    final active = groups.any((group) => group.name == selectedGroup)
-        ? selectedGroup
-        : groups.firstOrNull?.name;
+    final active = ref.watch(portalActiveGroupProvider);
     if (selectedGroup != null && active != null && selectedGroup != active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || ref.read(portalGroupProvider) != selectedGroup) return;
@@ -5297,7 +5183,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                 // group, so the row's own group can be another filter than the one on screen —
                 // and writing under it is how a server changed in a filter the owner never opened.
                 final chosenGroup =
-                    ref.read(portalGroupProvider) ?? widget.group.name;
+                    ref.read(portalActiveGroupProvider) ?? widget.group.name;
                 // Picking a portal by hand is also the way out of a bypass: the filter stops
                 // being grey, because it is no longer routed around the portal.
                 ref.read(portalBypassProvider.notifier).forget(chosenGroup);
@@ -5510,172 +5396,6 @@ class PortalPlanCard extends ConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-/// The visibility/order mode of Portals. It owns neither a route nor an app bar.
-class PortalFilterList extends ConsumerWidget {
-  const PortalFilterList({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final filters = ref.watch(portalFiltersProvider);
-    final groups = {
-      for (final group in portalGroups(ref.watch(groupsProvider)))
-        group.name: group,
-    };
-    // Keep saved order, drop retired groups and append new ones in feed order.
-    final order = {
-      ...filters.order.where(groups.containsKey),
-      ...groups.keys,
-    }.toList();
-    final colors = Theme.of(context).colorScheme;
-    return ReorderableListView(
-      padding: EdgeInsets.fromLTRB(
-        16, context.contentTopPadding, 16, context.bottomInset + 16,
-      ),
-      header: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          context.appLocalizations.filtersHint,
-          style: AppTextStyle.footnote.of(context).copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
-      ),
-      // A dragged ListTile leaves the page's Material for the route overlay.
-      proxyDecorator: (child, index, animation) => commonProxyDecorator(
-        Material(
-          color: colors.surfaceContainerHigh,
-          shape: AppShape.md,
-          child: child,
-        ),
-        index,
-        animation,
-      ),
-      buildDefaultDragHandles: false,
-      onReorderItem: (from, to) {
-        final next = [...order];
-        next.insert(to, next.removeAt(from));
-        ref.read(portalFiltersProvider.notifier).reorder(next);
-      },
-      children: [
-        for (final (index, name) in order.indexed)
-          ListTile(
-            key: ValueKey(name),
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ReorderableDragStartListener(
-                  index: index,
-                  child: const Padding(
-                    padding: EdgeInsets.only(right: 8),
-                    child: GlyphIcon(AppGlyphs.dragHandle, size: 20),
-                  ),
-                ),
-                SizedBox.square(
-                  dimension: 20,
-                  child: CommonTargetIcon(
-                    src: groups[name]!.icon,
-                    fallback: GroupMonogram(name),
-                  ),
-                ),
-              ],
-            ),
-            title: Opacity(
-              opacity: filters.hidden.contains(name) ? 0.45 : 1,
-              child: Text(name),
-            ),
-            trailing: _TutorialFilterVisibilitySwitch(
-              name: name,
-              value: !filters.hidden.contains(name),
-              onChanged: (_) {
-                TutorialBus.fire(TutorialEvent.filterToggled);
-                ref.read(portalFiltersProvider.notifier).toggle(name);
-              },
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Registers the real visibility switch with the tour's spotlight registry.
-///
-/// The key sits on the production [Switch], not on a painted copy, so the
-/// cutout measures its live hitbox and a tap inside the hole flips the filter's
-/// visibility through the same handler as ordinary use.
-class _TutorialFilterVisibilitySwitch extends StatefulWidget {
-  const _TutorialFilterVisibilitySwitch({
-    required this.name,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String name;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  State<_TutorialFilterVisibilitySwitch> createState() =>
-      _TutorialFilterVisibilitySwitchState();
-}
-
-class _TutorialFilterVisibilitySwitchState
-    extends State<_TutorialFilterVisibilitySwitch> {
-  final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-filter-visibility');
-  bool _registered = false;
-  String? _registeredName;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncRegistration();
-  }
-
-  @override
-  void didUpdateWidget(_TutorialFilterVisibilitySwitch oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncRegistration();
-  }
-
-  void _syncRegistration() {
-    final shouldRegister = widget.name.isNotEmpty;
-    if (_registered && (!shouldRegister || _registeredName != widget.name)) {
-      tutorialSpotlightRegistry.unregister(
-        TutorialScreenTarget.filterVisibilitySwitch,
-        _registeredName ?? widget.name,
-        _key,
-      );
-      _registered = false;
-      _registeredName = null;
-    }
-    if (shouldRegister && (!_registered || _registeredName != widget.name)) {
-      tutorialSpotlightRegistry.register(
-        TutorialScreenTarget.filterVisibilitySwitch,
-        widget.name,
-        _key,
-      );
-      _registered = true;
-      _registeredName = widget.name;
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_registered) {
-      tutorialSpotlightRegistry.unregister(
-        TutorialScreenTarget.filterVisibilitySwitch,
-        _registeredName ?? widget.name,
-        _key,
-      );
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Switch(key: _key, value: widget.value, onChanged: widget.onChanged);
   }
 }
 

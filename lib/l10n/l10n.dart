@@ -9726,10 +9726,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Hold the globe to edit the filter tiles. You can also tap the eye in Portals. Drag a handle to move a tile or use its switch to hide it.`
+  /// `Hold the globe. The cards in Portals will fold up to show switches. Drag a handle on the left to reorder the cards. After the tour, tap the eye to enter or leave this mode.`
   String get tutorialBody2 {
     return Intl.message(
-      'Hold the globe to edit the filter tiles. You can also tap the eye in Portals. Drag a handle to move a tile or use its switch to hide it.',
+      'Hold the globe. The cards in Portals will fold up to show switches. Drag a handle on the left to reorder the cards. After the tour, tap the eye to enter or leave this mode.',
       name: 'tutorialBody2',
       desc: '',
       args: [],
@@ -10371,10 +10371,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Try hiding the last tile. Hiding a tile doesn’t change how its traffic is routed.`
+  /// `Try hiding the last filter. Its tile and list of portals will disappear without changing how traffic is routed.`
   String get tutorialBody2Off {
     return Intl.message(
-      'Try hiding the last tile. Hiding a tile doesn’t change how its traffic is routed.',
+      'Try hiding the last filter. Its tile and list of portals will disappear without changing how traffic is routed.',
       name: 'tutorialBody2Off',
       desc: '',
       args: [],

@@ -2526,10 +2526,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "Mantén pulsado el globo para editar las fichas de los filtros. También puedes pulsar el ojo en Proxies. Arrastra el tirador para mover una ficha o usa el interruptor para ocultarla.",
+      "Mantén pulsado el globo. Las tarjetas de Proxies se plegarán y aparecerán los interruptores. Arrastra un tirador de la izquierda para cambiar el orden. Después del tutorial, pulsa el ojo para entrar o salir de este modo.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Prueba a ocultar la última ficha. Esto no cambia la ruta del tráfico.",
+      "Prueba a ocultar el último filtro. Su ficha y su lista de proxies desaparecerán sin cambiar la ruta del tráfico.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "Estas fichas se activan con un toque y se desactivan manteniendo el dedo, en el ordenador igual que en el teléfono. Toca una para activar el filtro; mantén pulsado para desactivarlo. En TV se cambian con la tecla de selección, sin mantener pulsado, si también quieres instalar la aplicación en tu tele.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",

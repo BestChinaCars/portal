@@ -2,8 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/dashboard/portal_controls.dart'
-    show PortalFilterList;
+import 'package:fl_clash/views/proxies/common.dart';
 import 'package:fl_clash/views/proxies/list.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -155,7 +154,10 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           delayTestingGroupsProvider.select((state) => state.isNotEmpty),
         );
     final appLocalizations = context.appLocalizations;
-    final foldAllAction = routing && !_isTab ? _buildFoldAllAction() : null;
+    // Retain all trailing slots so a second tap at the same coordinate
+    // always reaches the eye. Folding and probing are routing actions.
+    final fold = !picker && !_isTab ? _buildFoldAllAction() : null;
+    final foldAllAction = editing ? fold?.copyWith(onPressed: null) : fold;
     final barActions = [
       if (!picker)
         IconButtonData(
@@ -166,12 +168,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
               : appLocalizations.filtersTitle,
           onPressed: toggleFilters,
         ),
-      if (routing)
+      if (!picker)
         IconButtonData(
           glyph: AppGlyphs.bolt,
           tooltip: appLocalizations.delayTestAll,
           isLoading: isTestingAll,
-          onPressed: isTestingAll
+          onPressed: editing || isTestingAll
               ? null
               : () => ref
                     .read(proxiesActionProvider.notifier)
@@ -194,25 +196,30 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           groupActions: !picker && !inLesson,
           searchActions: inLesson ? const [] : [?primaryAction],
           iconActions: inLesson ? const [] : [...barActions, ?foldAllAction],
-          menuItems: routing && !inLesson ? _buildMenuItems(context) : const [],
-          title: editing
-              ? appLocalizations.filtersTitle
-              : appLocalizations.proxies,
+          menuItems: !picker && !inLesson ? _buildMenuItems(context) : const [],
+          title: appLocalizations.proxies,
           searchState: inLesson || editing
               ? null
               : AppBarSearchState(onSearch: _onSearch),
-          // Back normally restores the routing list. In the guided walk it
-          // closes the destination, just like the lesson's OK button.
-          body: switch (proxiesType) {
-            _ when editing && inLesson => const PortalFilterList(),
-            _ when editing => BackLayerScope(
-              onBack: toggleFilters,
-              child: const PortalFilterList(),
-            ),
-            // Only list headers have the power control taught by the tour.
-            ProxiesType.tab when !inLesson => _tabView,
-            _ => const ProxiesListView(),
-          },
+          // Keep the content at the same element path while registering
+          // transient Back handling alongside it, never around it.
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              PortalFilterTransition(
+                editing: editing,
+                // The tour always uses the same real headers for both lessons.
+                child: proxiesType == ProxiesType.tab && !inLesson
+                    ? _tabView
+                    : const ProxiesListView(),
+              ),
+              if (editing && !inLesson)
+                BackLayerScope(
+                  onBack: toggleFilters,
+                  child: const SizedBox.shrink(),
+                ),
+            ],
+          ),
         ),
       ),
     );

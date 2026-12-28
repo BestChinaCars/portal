@@ -2366,10 +2366,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "Hold the globe to edit the filter tiles. You can also tap the eye in Portals. Drag a handle to move a tile or use its switch to hide it.",
+      "Hold the globe. The cards in Portals will fold up to show switches. Drag a handle on the left to reorder the cards. After the tour, tap the eye to enter or leave this mode.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Try hiding the last tile. Hiding a tile doesn’t change how its traffic is routed.",
+      "Try hiding the last filter. Its tile and list of portals will disappear without changing how traffic is routed.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",

@@ -2532,10 +2532,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "Maintenez le globe enfoncé pour modifier les tuiles des filtres. Vous pouvez aussi toucher l’œil dans « Proxys ». Faites glisser une poignée pour déplacer une tuile ou utilisez son interrupteur pour la masquer.",
+      "Maintenez le globe enfoncé. Les cartes de la page « Proxys » se replient pour afficher les interrupteurs. Faites glisser une poignée à gauche pour changer l’ordre. Après le tutoriel, touchez l’œil pour activer ou quitter ce mode.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Essayez de masquer la dernière tuile. Cela ne change pas le routage du trafic.",
+      "Essayez de masquer le dernier filtre. Sa tuile et sa liste de proxys disparaissent sans modifier le routage du trafic.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt, sur ordinateur comme sur téléphone. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Sur TV, elles se commandent avec la touche de sélection, sans appui long, si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",

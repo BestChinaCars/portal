@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/proxies/common.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -170,11 +171,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.byType(ProxiesView), findsOneWidget);
-    expect(find.byType(PortalFilterList), findsOneWidget);
+    expect(find.byType(PortalFilterSwitch), findsWidgets);
     expect(navigator.canPop(), isTrue);
     navigator.pop();
     await tester.pumpAndSettle();
-    expect(find.byType(PortalFilterList), findsNothing);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     navigator.pop();
     await tester.pump(const Duration(milliseconds: 350));
 

@@ -514,12 +514,47 @@ Future<void> primePortalSavedRows(ProviderContainer container, Profile profile) 
   }
 }
 
+/// One projection for the strip, server list and measurement controls, even
+/// when the engine is still starting and only the saved profile is available.
+final portalDashboardGroupsProvider = Provider.autoDispose<List<Group>>((ref) {
+  final live = ref.watch(groupsProvider);
+  final all = live.isNotEmpty
+      ? live
+      : ref.watch(profilePortalGroupsProvider).value ?? const <Group>[];
+  final filters = ref.watch(portalFiltersProvider);
+  return portalVisibleGroups(all, filters.hidden, filters.order);
+});
+
+/// Resolve before reading a cache, not a frame later when the strip repairs
+/// its persisted selection. The strip need not even be mounted.
+final portalActiveGroupProvider = Provider.autoDispose<String?>((ref) {
+  final simple = ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+      Mode.global;
+  final selected = portalGroupFor(
+    ref.watch(appSettingProvider),
+    ref.watch(currentProfileIdProvider),
+    simple,
+  );
+  if (simple) return selected;
+  final groups = ref.watch(portalDashboardGroupsProvider);
+  if (groups.isEmpty) {
+    return ref.watch(portalFiltersProvider).hidden.contains(selected)
+        ? null
+        : selected;
+  }
+  return groups.any((group) => group.name == selected)
+      ? selected
+      : groups.first.name;
+});
+
 /// The current profile's own servers: the last resort of the list, and never a guess.
 final profilePortalRowsProvider =
     FutureProvider.autoDispose<List<PortalRow>>((ref) async {
   final profile = ref.watch(currentProfileProvider);
   if (profile == null) return const [];
-  final groupName = portalGroupFor(ref.watch(appSettingProvider), profile.id, false);
+  final groupName = ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.rule
+      ? ref.watch(portalActiveGroupProvider)
+      : portalGroupFor(ref.watch(appSettingProvider), profile.id, false);
   try {
     final file = await profile.file;
     if (!await file.exists()) return const [];

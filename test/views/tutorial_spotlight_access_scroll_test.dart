@@ -28,7 +28,8 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
         portalBypassProvider,
         portalFiltersProvider,
         portalGroupProvider;
-import 'package:fl_clash/views/proxies/list.dart' show ListHeader;
+import 'package:fl_clash/views/proxies/common.dart';
+import 'package:fl_clash/views/proxies/list.dart' show ListHeader, ProxiesListView;
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -411,16 +412,8 @@ Rect _rectOfKey(WidgetTester tester, GlobalKey key) {
     seen.add('$rect');
     if ((rect.center - hole.center).distance > 1.0) continue;
     final finder = find.byElementPredicate((candidate) => candidate == element);
-    final tileFinder = find.ancestor(
-      of: finder,
-      matching: find.byType(ListTile),
-    );
-    final tile = tester.widget<ListTile>(tileFinder);
-    final title = tile.title;
-    var name = '';
-    if (title is Opacity && title.child is Text) {
-      name = (title.child as Text).data ?? '';
-    }
+    final header = find.ancestor(of: finder, matching: find.byType(ListHeader));
+    final name = tester.widget<ListHeader>(header).group.name;
     return (finder: finder, rect: rect, name: name);
   }
   fail('no visible Switch matches the spotlight hole $hole; switches=$seen');
@@ -545,7 +538,7 @@ void main() {
         expect(_rectInsideHole(hit.rect, hole), isTrue);
         await _expectPaintedArrow(tester, hole);
 
-        final list = find.byType(ReorderableListView);
+        final list = find.byType(ProxiesListView);
         final scrollable = tester.state<ScrollableState>(
           find.descendant(of: list, matching: find.byType(Scrollable)).first,
         );
@@ -582,7 +575,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.proxies);
     final portals = tester.state(find.byType(ProxiesView));
-    final handles = find.byType(ReorderableDragStartListener);
+    final handles = find.byType(FilterDragHandle);
     expect(handles, findsNWidgets(3));
     final first = tester.getCenter(handles.first);
     final last = tester.getCenter(handles.last);
@@ -594,7 +587,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(portalFiltersProvider).order, ['Gamma', 'Alpha', 'Beta']);
     final alphaSwitch = find.descendant(
-      of: find.byKey(const ValueKey('Alpha')),
+      of: find.byWidgetPredicate((w) => w is ListHeader && w.group.name == 'Alpha'),
       matching: find.byType(Switch),
     );
     await tester.tap(alphaSwitch);
@@ -604,14 +597,14 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     expect(tester.state(find.byType(ProxiesView)), same(portals));
     await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(alphaSwitch).value, isFalse);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     expect(tester.state(find.byType(ProxiesView)), same(portals));
     container.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
     await tester.pumpAndSettle();
@@ -632,7 +625,7 @@ void main() {
     await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
     await tester.pumpAndSettle();
     expect(_spotlightPaint(), findsOneWidget);
-    await tester.tap(find.text('Filters').first);
+    await tester.tap(find.text('Portals').first);
     await tester.pump(const Duration(milliseconds: 100));
     expect(_spotlightPaint(), findsNothing);
     expect(container.read(portalFiltersProvider).hidden, isEmpty);
@@ -744,7 +737,7 @@ void main() {
 
       // Scroll the real list: the spotlight must not block the drag.
       await tester.drag(
-        find.byType(ReorderableListView),
+        find.byType(ProxiesListView),
         const Offset(0, 180),
       );
       await tester.pump();
@@ -1109,7 +1102,7 @@ void main() {
           reason: 'the spotlight mask must not swallow the Back control');
       await tester.tap(back);
       await tester.pumpAndSettle();
-      expect(find.byType(ReorderableListView), findsNothing);
+      expect(find.byType(PortalFilterSwitch), findsNothing);
       expect(find.byKey(tutorialCardKey), findsOneWidget);
       expect(container.read(appSettingProvider).tutorialStep, 5);
       expect(tester.takeException(), isNull);

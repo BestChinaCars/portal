@@ -2017,10 +2017,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "지구본을 길게 눌러 필터 타일을 편집하세요. 프록시 화면에서 눈 아이콘을 눌러도 됩니다. 손잡이를 드래그하면 타일을 옮길 수 있고 스위치로 숨길 수 있습니다.",
+      "지구본을 길게 누르세요. 프록시 화면에서 카드가 접히고 스위치가 나타납니다. 왼쪽 손잡이를 드래그해 순서를 바꾸세요. 튜토리얼이 끝나면 눈 아이콘을 눌러 이 모드를 켜거나 끌 수 있습니다.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "마지막 타일을 숨겨 보세요. 타일을 숨겨도 트래픽 경로는 바뀌지 않습니다.",
+      "마지막 필터를 숨겨 보세요. 해당 타일과 프록시 목록이 사라지지만 트래픽 경로는 바뀌지 않습니다.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "이 타일은 탭으로 필터를 켜고 길게 눌러 끕니다. 컴퓨터에서도 스마트폰과 같은 방식입니다. 타일을 탭하여 켜고 길게 눌러 끄세요. TV에서는 길게 누르지 않고 선택 키로 전환할 수 있습니다. TV에도 앱을 설치할 때 유용합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",

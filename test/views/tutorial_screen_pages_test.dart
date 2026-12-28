@@ -22,6 +22,7 @@ import 'package:fl_clash/views/dashboard/hero.dart'
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
     show PortalVisualFocusScope;
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/proxies/common.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -284,6 +285,22 @@ void main() {
     tourResetTiles.value = 0;
   });
 
+  testWidgets('Portals omits hidden filters and their expanded server rows', (
+    tester,
+  ) async {
+    final container = _container(Profile.normal(url: 'https://example.invalid/list'));
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container, shell: const ProxiesView());
+    container.read(proxiesActionProvider.notifier).setShownGroupsUnfolded(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Server B', findRichText: true), findsWidgets);
+    container.read(portalFiltersProvider.notifier).toggle('Beta');
+    await tester.pumpAndSettle();
+    expect(find.text('Beta', findRichText: true), findsNothing);
+    expect(find.text('Server B', findRichText: true), findsNothing);
+    expect(find.text('Server A', findRichText: true), findsWidgets);
+  });
+
   testWidgets('Back from a pushed Portals lesson ends filter mode', (tester) async {
     final container = _container(
       Profile.normal(url: 'https://example.invalid/tour-pushed'),
@@ -294,7 +311,7 @@ void main() {
     await _startTour(tester, fromStep: 3);
     await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
     await tester.pumpAndSettle();
-    expect(find.byType(PortalFilterList), findsOneWidget);
+    expect(find.byType(PortalFilterSwitch), findsWidgets);
     expect(find.byType(ProxiesView), findsOneWidget);
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     await tester.tap(find.byType(BackButton));
@@ -326,6 +343,7 @@ void main() {
     // a desktop, the quick-settings one is Android only.
     expect(_pageLabel('4 из 8'), findsOneWidget);
     expect(find.text('Видимость фильтров'), findsOneWidget);
+    expect(find.textContaining('карточки свернутся', findRichText: true), findsWidgets);
 
     // A hold opens the same destination as a tap, in visibility mode.
     final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
@@ -334,7 +352,7 @@ void main() {
     expect(container.read(currentPageLabelProvider), PageLabel.proxies);
     expect(find.byType(ProxiesView), findsOneWidget);
     expect(
-      find.text('Фильтры'),
+      find.byType(PortalFilterSwitch),
       findsWidgets,
       reason: 'the editor did not open',
     );
@@ -354,7 +372,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The list is gone and the tour moved on to the fifth page.
-    expect(find.text('Фильтры'), findsNothing);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     expect(_pageLabel('5 из 8'), findsOneWidget);
     expect(container.read(portalFiltersProvider).hidden, {'Gamma'});
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
@@ -364,7 +382,7 @@ void main() {
     await tester.tap(globe);
     await tester.pumpAndSettle();
     expect(find.byType(ProxiesView), findsOneWidget);
-    expect(find.byType(PortalFilterList), findsNothing);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     // The power lesson needs the real list even for a tab-layout user. It
     // must not change the stored preference to make the power button appear.
     expect(tutorialSpotlightRegistry.keysOf(TutorialScreenTarget.portalPowerButton), isNotEmpty);
