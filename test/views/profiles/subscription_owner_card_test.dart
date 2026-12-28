@@ -83,29 +83,43 @@ Future<ProviderContainer> _pumpCard(
 }
 
 void main() {
-  const actions = ['details', 'edit', 'delete', 'extend', 'restore', 'refresh'];
+  const actions = ['details', 'delete', 'restore', 'refresh'];
 
-  testWidgets('ticket has six ordered actions without a gear', (tester) async {
-    await _pumpCard(tester, 411);
-    expect(find.byKey(const Key('profile-settings-42')), findsNothing);
-    final column = tester
-        .getCenter(find.byKey(const Key('profile-details-42')))
-        .dx;
-    var bottom = 0.0;
-    for (final name in actions) {
-      final button = find.byKey(Key('profile-$name-42'));
-      expect(button.hitTestable(), findsOneWidget);
-      final control = tester.widget<IconButton>(button);
-      expect(tester.getSemantics(button).label, control.tooltip, reason: name);
-      final rect = tester.getRect(button);
-      expect(rect.center.dx, closeTo(column, .1));
-      expect(rect.top, greaterThanOrEqualTo(bottom));
-      expect(rect.shortestSide, greaterThanOrEqualTo(48));
-      bottom = rect.bottom;
-    }
-  });
+  testWidgets(
+    'ticket has four ordered actions, edit beside info and a compact height',
+    (tester) async {
+      await _pumpCard(tester, 411);
+      expect(find.byKey(const Key('profile-settings-42')), findsNothing);
+      expect(find.byKey(const Key('profile-extend-42')), findsNothing);
+      final info = tester.getRect(find.byKey(const Key('profile-details-42')));
+      final edit = tester.getRect(find.byKey(const Key('profile-edit-42')));
+      expect(edit.right, lessThanOrEqualTo(info.left));
+      expect(edit.center.dy, closeTo(info.center.dy, 1));
+      expect(
+        tester.getRect(find.byType(CommonCard)).height,
+        lessThanOrEqualTo(265),
+      );
+      final column = info.center.dx;
+      var bottom = 0.0;
+      for (final name in actions) {
+        final button = find.byKey(Key('profile-$name-42'));
+        expect(button.hitTestable(), findsOneWidget);
+        final control = tester.widget<IconButton>(button);
+        expect(
+          tester.getSemantics(button).label,
+          control.tooltip,
+          reason: name,
+        );
+        final rect = tester.getRect(button);
+        expect(rect.center.dx, closeTo(column, .1));
+        expect(rect.top, greaterThanOrEqualTo(bottom));
+        expect(rect.shortestSide, greaterThanOrEqualTo(48));
+        bottom = rect.bottom;
+      }
+    },
+  );
 
-  const names = ['Details', 'Edit', 'Delete', 'Extend', 'Restore', 'Sync'];
+  const names = ['Details', 'Delete', 'Restore', 'Sync'];
 
   testWidgets(
     'hover slides only the pointed label left without moving the card',
@@ -114,29 +128,29 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      final button = find.byKey(const Key('profile-edit-42'));
+      final button = find.byKey(const Key('profile-delete-42'));
       final icon = tester.getRect(button);
       final card = tester.getRect(find.byType(CommonCard));
       final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
-      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
       await mouse.moveTo(icon.center);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 35));
-      final sliding = tester.getRect(find.text('Edit'));
+      final sliding = tester.getRect(find.text('Delete'));
       await tester.pumpAndSettle();
-      final text = tester.getRect(find.text('Edit'));
+      final text = tester.getRect(find.text('Delete'));
       expect(text.left, lessThan(sliding.left));
       expect(text.right, lessThan(icon.left));
       expect(text.center.dy, closeTo(icon.center.dy, 1));
       expect(tester.getRect(button), icon);
       expect(tester.getRect(find.byType(CommonCard)), card);
       expect(tester.getRect(find.byType(SubscriptionFormatsLights)), formats);
-      for (final other in names.where((name) => name != 'Edit')) {
+      for (final other in names.where((name) => name != 'Delete')) {
         expect(find.text(other), findsNothing);
       }
       await mouse.moveTo(Offset.zero);
       await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
     },
   );
 
@@ -437,7 +451,7 @@ void main() {
   });
 
   testWidgets(
-    '320 dp large text keeps the six actions reachable by scrolling',
+    '320 dp large text keeps the four rail actions reachable by scrolling',
     (tester) async {
       await _pumpCard(tester, 320, scale: 3);
       final card = tester.getRect(find.byType(CommonCard));

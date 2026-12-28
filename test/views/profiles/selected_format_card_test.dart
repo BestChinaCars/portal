@@ -150,12 +150,17 @@ void main() {
     expect(find.textContaining('Xray, '), findsOneWidget);
     expect(find.textContaining('Mihomo, '), findsOneWidget);
     expect(find.byKey(const Key('profile-settings-3')), findsNothing);
+    expect(find.byKey(const Key('profile-extend-3')), findsNothing);
+    final info = tester.getRect(find.byKey(const Key('profile-details-3')));
+    final edit = find.byKey(const Key('profile-edit-3'));
+    expect(find.descendant(of: edit, matching: find.byGlyph(AppGlyphs.edit)), findsOneWidget);
+    expect(tester.widget<IconButton>(edit).tooltip, 'Редактировать');
+    expect(tester.getRect(edit).right, lessThanOrEqualTo(info.left));
+    expect(tester.getRect(edit).center.dy, closeTo(info.center.dy, 1));
     var bottom = tester.getRect(find.byType(CommonCard)).top;
     for (final (key, glyph, label) in [
       ('details', AppGlyphs.info, 'Подробнее'),
-      ('edit', AppGlyphs.edit, 'Редактировать'),
       ('delete', AppGlyphs.delete, 'Удалить'),
-      ('extend', AppGlyphs.puzzle, 'Расширение'),
       ('restore', AppGlyphs.undo, 'Восстановить'),
       ('refresh', AppGlyphs.sync, 'Обновить'),
     ]) {

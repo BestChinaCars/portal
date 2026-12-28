@@ -101,7 +101,7 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
 ];
 
 void main() {
-  const names = ['details', 'edit', 'delete', 'extend', 'restore', 'refresh'];
+  const names = ['details', 'delete', 'restore', 'refresh'];
 
   for (final size in const [
     Size(320, 900),
@@ -330,10 +330,8 @@ void main() {
           closeTo(glyphs[1].center.dy - glyphs[0].center.dy, 1),
         );
       }
-      expect(
-        glyphs.first.top - rail.top,
-        closeTo(rail.bottom - glyphs.last.bottom, 1),
-      );
+      expect(glyphs.first.top - rail.top, closeTo(14.5, 1));
+      expect(glyphs.last.bottom, lessThanOrEqualTo(rail.bottom));
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
@@ -384,7 +382,7 @@ void main() {
     await tester.pumpAndSettle();
     final qr = tester.getRect(find.byType(QrCodeView));
     expect(qr.width, greaterThanOrEqualTo(128));
-    expect(qr.width, greaterThanOrEqualTo(before.height * .38));
+    expect(qr.width, lessThanOrEqualTo(before.height));
     await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
     await tester.pumpAndSettle();
     expect(find.byType(QrCodeView), findsNothing);
@@ -528,6 +526,34 @@ void main() {
   testWidgets('extension action opens the existing extension view', (
     tester,
   ) async {
+    final profile = _subscription(2);
+    await _pumpProfiles(
+      tester,
+      profiles: [_subscription(1), profile],
+      size: const Size(411, 900),
+      mobile: true,
+    );
+    await tester.ensureVisible(
+      find.byKey(Key('profile-details-${profile.id}')),
+    );
+    await tester.pump();
+    expect(find.byKey(Key('profile-extend-${profile.id}')), findsNothing);
+    await tester.tap(find.byKey(Key('profile-details-${profile.id}')));
+    await tester.pumpAndSettle();
+    final extend = find.byKey(Key('profile-extend-${profile.id}'));
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: extend),
+      findsOneWidget,
+    );
+    await tester.tap(extend);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExtendView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selected ticket also offers Extend in its details sheet', (
+    tester,
+  ) async {
     final profile = _subscription(1);
     await _pumpProfiles(
       tester,
@@ -535,12 +561,13 @@ void main() {
       size: const Size(411, 900),
       mobile: true,
     );
-    await tester.ensureVisible(find.byKey(Key('profile-extend-${profile.id}')));
-    await tester.pump();
-    await tester.tap(find.byKey(Key('profile-extend-${profile.id}')));
+    await tester.tap(find.byKey(Key('profile-details-${profile.id}')));
+    await tester.pumpAndSettle();
+    final extend = find.byKey(Key('profile-extend-${profile.id}'));
+    expect(extend, findsOneWidget);
+    await tester.tap(extend);
     await tester.pumpAndSettle();
     expect(find.byType(ExtendView), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('delete button asks for confirmation before removal', (

@@ -66,6 +66,11 @@ const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
 /// buttons sit flush at the screen's own edges.
 const _heroSide = 16.0;
 
+// The pinned header and the floating power control share this breakpoint.
+bool _wideHero(double viewportWidth) =>
+    getProfilesColumns(viewportWidth - 2 * _heroSide,
+        spacing: 16, minItemWidth: 320) > 1;
+
 RadialGradient _spaceWallGradient(Color haze, Color sky) => RadialGradient(
   center: const Alignment(0, -.68),
   radius: 1.15,
@@ -100,6 +105,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
   final _subscriptionsKey = GlobalKey();
   final _circuitKey = GlobalKey();
   final _heroAreaKey = GlobalKey();
+  final _filterStripKey = GlobalKey(debugLabel: 'hero-filter-strip');
   final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
   bool _showScrollToggle = false;
 
@@ -581,8 +587,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth - padding.horizontal;
-          final wide =
-              getProfilesColumns(width, spacing: 16, minItemWidth: 320) > 1;
+          final wide = _wideHero(constraints.maxWidth);
           final servers = PortalServerList(
             key: tutorialKeys[TutorialTarget.autoPingColumn],
             showFilterStrip: false,
@@ -668,25 +673,28 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                   header,
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        _heroSide,
-                        0,
-                        _heroSide,
-                        padding.bottom,
-                      ),
+                      padding: EdgeInsets.only(bottom: padding.bottom),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 8),
-                          panel,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: _heroSide),
+                            child: panel,
+                          ),
                           const SizedBox(height: 4),
+                          // Match the narrow strip's full-bleed width. Reparenting
+                          // retains its keyed scrollable and tile state.
                           if (mode == Mode.rule)
-                            const ClipRect(child: PortalFilterStrip()),
+                            ClipRect(child: PortalFilterStrip(key: _filterStripKey)),
                           Expanded(
-                            child: SingleChildScrollView(
-                              controller: _scrollController,
-                              physics: physics,
-                              child: servers,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: _heroSide),
+                              child: SingleChildScrollView(
+                                controller: _scrollController,
+                                physics: physics,
+                                child: servers,
+                              ),
                             ),
                           ),
                         ],
@@ -744,107 +752,101 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
             });
           }
 
-          return Padding(
-            padding: EdgeInsets.only(top: inset),
-            child: CustomScrollView(
-              controller: _scrollController,
-              physics: physics,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    key: _heroAreaKey,
-                    padding: EdgeInsets.only(top: padding.top - inset),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        header,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: _heroSide,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [const SizedBox(height: 8), panel],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (!system.isTV && !pinFilters)
-                  toolbar(const PortalModeSwitch())
-                else
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(_heroSide, _gap / 2, _heroSide, _gap / 2),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (system.isTV)
-                            Focus(
-                              canRequestFocus: false,
-                              skipTraversal: true,
-                              onKeyEvent: (_, event) {
-                                if (event is! KeyDownEvent ||
-                                    event.logicalKey != LogicalKeyboardKey.arrowUp) {
-                                  return KeyEventResult.ignored;
-                                }
-                                _gatewayFocusNode.requestFocus();
-                                return KeyEventResult.handled;
-                              },
-                              child: const PortalModeSwitch(),
-                            )
-                          else
-                            const PortalModeSwitch(),
-                          if (system.isTV && mode == Mode.rule) ...[
-                            const SizedBox(height: 4),
-                            ConstrainedBox(
-                                constraints: const BoxConstraints(maxHeight: 96),
-                                child: const SingleChildScrollView(
-                                  child: PortalFilterStrip(),
-                                ),
+          return Stack(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: inset),
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: physics,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        key: _heroAreaKey,
+                        padding: EdgeInsets.only(top: padding.top - inset),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            header,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: _heroSide,
                               ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [const SizedBox(height: 8), panel],
+                              ),
+                            ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                if (pinFilters) toolbar(const PortalFilterStrip(), strip: true),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      _heroSide,
-                      _gap / 2,
-                      _heroSide,
-                      // Keep the final server reachable above the floating control.
-                      _gap + padding.bottom + _scrollToggleHeight,
+                    if (!system.isTV && !pinFilters)
+                      toolbar(const PortalModeSwitch())
+                    else
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(_heroSide, _gap / 2, _heroSide, _gap / 2),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (system.isTV)
+                                Focus(
+                                  canRequestFocus: false,
+                                  skipTraversal: true,
+                                  onKeyEvent: (_, event) {
+                                    if (event is! KeyDownEvent ||
+                                        event.logicalKey != LogicalKeyboardKey.arrowUp) {
+                                      return KeyEventResult.ignored;
+                                    }
+                                    _gatewayFocusNode.requestFocus();
+                                    return KeyEventResult.handled;
+                                  },
+                                  child: const PortalModeSwitch(),
+                                )
+                              else
+                                const PortalModeSwitch(),
+                              if (system.isTV && mode == Mode.rule) ...[
+                                const SizedBox(height: 4),
+                                ConstrainedBox(
+                                    constraints: const BoxConstraints(maxHeight: 96),
+                                    child: const SingleChildScrollView(
+                                      child: PortalFilterStrip(),
+                                    ),
+                                  ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (pinFilters) toolbar(PortalFilterStrip(key: _filterStripKey), strip: true),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          _heroSide,
+                          _gap / 2,
+                          _heroSide,
+                          // Keep the final server reachable above the floating control.
+                          _gap + padding.bottom + _scrollToggleHeight,
+                        ),
+                        child: servers,
+                      ),
                     ),
-                    child: servers,
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              if (!tourScrollLocked.value)
+                Positioned(
+                  right: _heroSide,
+                  bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                  child: _PortalToggleReveal(visible: _showScrollToggle),
+                ),
+            ],
           );
         },
       ),
     );
-    return Stack(
-      children: [
-        page,
-        if (!tourScrollLocked.value &&
-            getProfilesColumns(
-                  MediaQuery.sizeOf(context).width - padding.horizontal,
-                  spacing: 16,
-                  minItemWidth: 320,
-                ) <=
-                1)
-          Positioned(
-            right: _heroSide,
-            bottom: 16 + MediaQuery.paddingOf(context).bottom,
-            child: _PortalToggleReveal(visible: _showScrollToggle),
-          ),
-      ],
-    );
+    return page;
   }
 }
 
