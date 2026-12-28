@@ -112,7 +112,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
                     onPressed: () => Clipboard.setData(
                       ClipboardData(
                         text:
-                            '${card['app']}\n${card['fingerprint']} ${card['pairingId']}',
+                            '${card['app']}\n${card['fingerprint']} ${card['pairingId']}\nPIN ${card['code']}',
                       ),
                     ),
                     child: Text(l.agentShare),

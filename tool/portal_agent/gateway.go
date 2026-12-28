@@ -101,7 +101,7 @@ func listen(port int) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{card: card{"https://" + l.Addr().String(), fingerprint(cert.Certificate[0]), "p_" + randomID(), fmt.Sprintf("%08d", code), time.Now().UTC().Add(120 * time.Second)}, device: "d_" + randomID(), events: make(chan object, 16), now: time.Now, waiting: make(map[string]chan reply)}
+	g := &gateway{card: card{"https://" + l.Addr().String(), fingerprint(cert.Certificate[0]), "p_" + randomID(), fmt.Sprintf("%08d", code), time.Now().UTC().Add(180 * time.Second)}, device: "d_" + randomID(), events: make(chan object, 16), now: time.Now, waiting: make(map[string]chan reply)}
 	// During pairing accept an unknown client certificate with TLS proof of
 	// possession. Authorization binds its complete fingerprint in ServeHTTP.
 	conf := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true}
