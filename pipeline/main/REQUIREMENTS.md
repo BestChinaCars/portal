@@ -894,3 +894,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-167: Advance the release driver to patch 355
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-168: The floating corner power button follows liquid glass in standard and ultra tiers for all states; opaque fill removed when glass is enabled, red off glyph and rim kept
+
+- Source: owner 28 Dec 19:15 — make the floating corner power button obey liquid glass.
+- Status: patch 194; merge fd3def8b.
+
+## R-MAIN-169: Advance the release driver to patch 356
+
+- Status: pipeline-only; VERSION 0.8.03.

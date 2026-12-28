@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "2e42e44350821ce6b9bc3d3b78b48cc46b5fa7ab",
+ "product_tree": "23e68be62025408042843fdce5777a3eeed41110",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4199,6 +4199,18 @@
    ],
    "sha256": "a156d26d51a1758755f231b190edb78e32a1dade4b44915216e26dc805dd8f82",
    "bytes": 46187
+  },
+  {
+   "id": "power-fab-liquid-glass",
+   "file": "194-power-fab-liquid-glass.patch",
+   "title": "The floating corner power button follows liquid glass in standard and ultra tiers for all states; opaque fill removed when glass is enabled, red off glyph and rim kept",
+   "requirement": "R-MAIN-168: owner 28 Dec 19:15 — make the floating corner power button obey liquid glass.",
+   "paths": [
+    "lib/views/dashboard/hero.dart",
+    "test/views/dashboard/hero_test.dart"
+   ],
+   "sha256": "f4d5bc30c218b85022763a85d781f6231d1e5e42ec3992e9dd196f91eadde251",
+   "bytes": 14092
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

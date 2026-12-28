@@ -862,3 +862,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 355 (pipeline-only)
 
 - Requirement: R-MAIN-167. PATCH 354 -> 355; VERSION 0.8.03.
+
+## 194-power-fab-liquid-glass.patch
+
+- Requirement: R-MAIN-168 — owner 28 Dec 19:15 — make the floating corner power button obey liquid glass.
+- Title: The floating corner power button follows liquid glass in standard and ultra tiers for all states; opaque fill removed when glass is enabled, red off glyph and rim kept.
+
+## Release driver patch 356 (pipeline-only)
+
+- Requirement: R-MAIN-169. PATCH 355 -> 356; VERSION 0.8.03.
