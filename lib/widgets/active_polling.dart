@@ -37,9 +37,12 @@ mixin ActivePollingMixin<T extends StatefulWidget>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
-    _isForeground = system.isAndroid
-        ? lifecycleState == AppLifecycleState.resumed
-        : lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
+    _isForeground =
+        isDesktopTargetPlatform ||
+        (system.isAndroid
+            ? lifecycleState == AppLifecycleState.resumed
+            : lifecycleState == null ||
+                  lifecycleState == AppLifecycleState.resumed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _syncPolling();
@@ -102,7 +105,8 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    final isForeground = state == AppLifecycleState.resumed;
+    final isForeground =
+        isDesktopTargetPlatform || state == AppLifecycleState.resumed;
     if (_isForeground == isForeground) {
       return;
     }

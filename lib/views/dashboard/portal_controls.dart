@@ -3939,10 +3939,14 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
     onBattery: _power.onBattery,
   );
 
-  bool get _powerPollVisible =>
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-      ref.read(portalWindowVisualProvider).visible &&
-      ref.read(portalWindowVisualProvider).focused;
+  bool get _powerPollVisible {
+    final visual = ref.read(portalWindowVisualProvider);
+    if (!visual.visible) return false;
+    if (isDesktopTargetPlatform) return true;
+    return WidgetsBinding.instance.lifecycleState ==
+            AppLifecycleState.resumed &&
+        visual.focused;
+  }
 
   void _syncPowerPoll() {
     if (!mounted) return;
