@@ -19,6 +19,22 @@ void main() {
     );
   });
 
+  test('scanner parses only the invitation, never a links request body', () {
+    final current = DateTime.now();
+    final livePayload = PairingInvitation(
+      host: '192.168.1.20',
+      port: 12345,
+      token: 'abcdefghijklmnopqrstuvwxyz012345',
+      expires: current.add(const Duration(minutes: 4)),
+    ).payload;
+    final code = SubscriptionQr.first([
+      '{"links":["https://example.com/one","https://example.com/two"]}',
+      livePayload,
+    ]);
+    expect(code, livePayload);
+    expect(SubscriptionQr.parse(code!, now: current)!.pairing, isNotNull);
+  });
+
   test('rejects expired, public, ambiguous and malformed pairing codes', () {
     for (final invalid in [
       payload.replaceFirst('192.168.1.20', 'example.com'),

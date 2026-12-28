@@ -151,7 +151,8 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m62(label) => "${label}必须为数字";
 
-  static String m63(host) => "发送至 ${host}？请选择订阅或输入链接。仅在可信的局域网中使用：此传输未加密。";
+  static String m63(host) =>
+      "发送至 ${host}？请勾选要发送的订阅，或输入链接以仅发送该链接。仅在可信的局域网中使用：此传输未加密。";
 
   static String m64(label) => "${label} 必须在 1024 到 49151 之间";
 
@@ -1151,8 +1152,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "传输失败。请检查 Wi-Fi 并生成新码。",
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage("接收订阅"),
-    "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "请在另一台设备的 Portal 中扫描此码。请连接同一个可信 Wi-Fi。此一次性二维码将在 5 分钟后过期。",
+    "pairingReceiveHint": MessageLookupByLibrary.simpleMessage("请用已有订阅的智能手机扫描"),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "请连接同一个可信 Wi-Fi。此二维码将在 5 分钟后过期。",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage("订阅已添加"),
     "pairingRenew": MessageLookupByLibrary.simpleMessage("生成新二维码"),

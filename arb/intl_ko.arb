@@ -1,6 +1,7 @@
 {
   "pairingReceive": "구독 받기",
-  "pairingReceiveHint": "다른 기기의 Portal에서 이 코드를 스캔하세요. 동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 일회용 코드는 5분 후 만료됩니다.",
+  "pairingReceiveHint": "구독이 있는 스마트폰으로 스캔하세요",
+  "pairingReceiveNote": "동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 이 코드는 5분 후 만료됩니다.",
   "pairingScan": "QR 코드 스캔",
   "pairingScanHint": "구독 또는 기기 페어링 QR 코드를 스캔하세요.",
   "pairingExpired": "코드가 만료되었습니다. 새 코드를 만드세요.",
@@ -9,7 +10,7 @@
   "pairingReceived": "구독이 추가되었습니다",
   "pairingSent": "구독이 전송되었습니다",
   "pairingSendTitle": "구독 보내기",
-  "pairingSendHint": "{host}에 보낼까요? 구독을 선택하거나 링크를 입력하세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.",
+  "pairingSendHint": "{host}에 보낼까요? 보낼 구독에 체크하거나 링크를 입력해 해당 링크만 보내세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.",
   "agentAccess": "에이전트 접근",
   "agentActive": "설정이 켜져 있으면 최소화해도 활성 상태 유지",
   "agentEnable": "이 기기에서 페어링",

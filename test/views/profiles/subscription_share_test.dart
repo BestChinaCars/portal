@@ -91,13 +91,12 @@ void main() {
         await tester.pumpAndSettle();
         if (pairing) {
           expect(transport.sent, isEmpty);
-          expect(
-            find.text(currentAppLocalizations.pairingSendHint(invitation.host)),
-            findsOneWidget,
-          );
-          await tester.tap(find.text(profile.label));
+          expect(find.byType(CheckboxListTile), findsNothing);
+          await tester.tap(find.text(currentAppLocalizations.send));
           await tester.pumpAndSettle();
-          expect(transport.sent, [profile.url]);
+          expect(transport.sent, [
+            [profile.url],
+          ]);
           expect(action.links, isEmpty);
           expect(
             find.text(currentAppLocalizations.pairingSent),
@@ -112,6 +111,107 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'sender checks several subscriptions and cannot send an empty set',
+    (tester) async {
+      final transport = FakeTransport();
+      final profiles = [
+        Profile.normal(label: 'First', url: 'https://example.com/first'),
+        Profile.normal(label: 'Second', url: 'https://example.com/second'),
+      ];
+      final container = ProviderContainer(
+        overrides: [
+          pairingTransportProvider.overrideWithValue(transport),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profiles[1].id),
+          subscriptionScannerProvider.overrideWithValue(
+            (_) async => FakeSession().invitation.payload,
+          ),
+          profilesProvider.overrideWith(() => TestProfiles(profiles)),
+        ],
+      );
+      globalState.container = container;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            child: Scaffold(body: ReceiveSubscriptionPanel()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('scan-subscription-qr')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      final checkboxes = tester
+          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+          .toList();
+      expect(checkboxes.map((item) => item.value), [false, true]);
+      await tester.tap(find.text('Second'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, currentAppLocalizations.send),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('First'));
+      await tester.pump();
+      await tester.tap(find.text('Second'));
+      await tester.pump();
+      await tester.tap(find.text(currentAppLocalizations.send));
+      await tester.pumpAndSettle();
+      expect(transport.sent, [
+        [profiles[0].url, profiles[1].url],
+      ]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    },
+  );
+
+  testWidgets('typed link sends alone instead of checked subscriptions', (
+    tester,
+  ) async {
+    final transport = FakeTransport();
+    final container = ProviderContainer(
+      overrides: [
+        pairingTransportProvider.overrideWithValue(transport),
+        subscriptionScannerProvider.overrideWithValue(
+          (_) async => FakeSession().invitation.payload,
+        ),
+        profilesProvider.overrideWith(
+          () => TestProfiles([
+            Profile.normal(label: 'Saved', url: 'https://example.com/saved'),
+          ]),
+        ),
+      ],
+    );
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: Scaffold(body: ReceiveSubscriptionPanel())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('scan-subscription-qr')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      'https://example.com/manual',
+    );
+    await tester.tap(find.text(currentAppLocalizations.send));
+    await tester.pumpAndSettle();
+    expect(transport.sent, [
+      ['https://example.com/manual'],
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+  });
 
   testWidgets('TV QR is large and D-pad reaches the wide scan action', (
     tester,
@@ -186,6 +286,15 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    expect(
+      find.text(currentAppLocalizations.pairingReceiveHint),
+      findsOneWidget,
+    );
+    expect(
+      find.text(currentAppLocalizations.pairingReceiveNote),
+      findsOneWidget,
+    );
+    expect(find.text(currentAppLocalizations.pairingReceive), findsNothing);
     final first = transport.session!;
     active.value = false;
     await tester.pump();
@@ -316,10 +425,15 @@ void main() {
     expect(find.text(currentAppLocalizations.pairingReceived), findsNothing);
     gate.complete();
     expect(await imported, isTrue);
+    expect(await transport.import!('https://example.com/other'), isTrue);
+    expect(action.interactiveCalls, [false, false]);
     transport.session!.done.complete(true);
     await tester.pump();
     await tester.pump();
-    expect(action.links, ['https://example.com/sub']);
+    expect(action.links, [
+      'https://example.com/sub',
+      'https://example.com/other',
+    ]);
     expect(find.text(currentAppLocalizations.pairingReceived), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();

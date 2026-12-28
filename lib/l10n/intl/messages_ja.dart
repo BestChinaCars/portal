@@ -155,7 +155,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(label) => "${label}は数値である必要があります";
 
   static String m63(host) =>
-      "${host} に送信しますか？サブスクリプションを選ぶかリンクを入力してください。転送は暗号化されないため、信頼できるローカルネットワークのみを使用してください。";
+      "${host} に送信しますか？送信するサブスクリプションにチェックを入れるか、リンクを入力してそのリンクだけを送信してください。転送は暗号化されないため、信頼できるローカルネットワークのみを使用してください。";
 
   static String m64(label) => "${label} は 1024〜49151 の範囲で指定してください";
 
@@ -1273,7 +1273,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage("サブスクリプションを受信"),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "別の端末のPortalでこのコードをスキャンしてください。同じ信頼できるWi-Fiを使用してください。使い捨てコードの有効期限は5分です。",
+      "サブスクリプションがあるスマートフォンでスキャンしてください",
+    ),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "同じ信頼できるWi-Fiを使用してください。このコードは5分で期限切れになります。",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage("サブスクリプションを追加しました"),
     "pairingRenew": MessageLookupByLibrary.simpleMessage("新しいQRコード"),
