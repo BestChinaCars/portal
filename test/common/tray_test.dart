@@ -22,6 +22,30 @@ void main() {
       );
     });
 
+    test(
+      'windows switches outline and filled icons for both taskbar shades',
+      () {
+        for (final darkTheme in [true, false]) {
+          final shade = darkTheme ? '' : '_light';
+          for (final (isStart, safeMode, status) in [
+            (false, false, 1),
+            (true, false, 4),
+            (true, true, 1),
+          ]) {
+            expect(
+              windows.getTrayIcon(
+                isStart: isStart,
+                tunEnable: false,
+                safeMode: safeMode,
+                darkTheme: darkTheme,
+              ),
+              'assets/images/tray/windows/status_$status$shade.ico',
+            );
+          }
+        }
+      },
+    );
+
     test('linux loads png files from the unix directory', () {
       expect(
         linux.getTrayIcon(isStart: false, tunEnable: false, safeMode: false),

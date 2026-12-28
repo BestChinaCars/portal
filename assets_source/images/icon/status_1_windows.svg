@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Windows off: an unfilled contour of the same portal silhouette as the on icon.
+     Both states occupy the same 108-unit canvas and the same outer bounds. -->
+<svg width="108" height="108" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">
+  <title>Windows tray: portal off (outline)</title>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M22.5 17.5H85.5Q92.5 17.5 92.5 24.5V90.5H78V32H30V90.5H15.5V24.5Q15.5 17.5 22.5 17.5Z M18.5 20.5H89.5V87.5H81V29H27V87.5H18.5Z"/>
+  <circle cx="54" cy="54" r="14" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+</svg>

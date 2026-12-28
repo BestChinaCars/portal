@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Windows on: the same portal silhouette and outer bounds as the off contour. -->
+<svg width="108" height="108" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">
+  <title>Windows tray: portal on (filled)</title>
+  <path fill="#FFFFFF" d="M22.5 17.5H85.5Q92.5 17.5 92.5 24.5V90.5H78V32H30V90.5H15.5V24.5Q15.5 17.5 22.5 17.5Z"/>
+  <circle cx="54" cy="54" r="14" fill="#FFFFFF"/>
+</svg>

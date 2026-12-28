@@ -316,7 +316,10 @@ def main() -> None:
                 os.path.join(folder, f"status_{state}.png"),
             )
 
-    for state, fill in ((1, False), (2, False), (3, True), (4, True)):
+    # The two visible Windows states (1/4 and their _light variants) are owned by
+    # generate_status_icons.dart and its Windows-only SVGs. Do not overwrite them
+    # here: this legacy all-platform branding script only maintains statuses 2/3.
+    for state, fill in ((2, False), (3, True)):
         save_tray_ico(
             os.path.join(ASSETS, f"tray/windows/status_{state}.ico"),
             filled=fill,

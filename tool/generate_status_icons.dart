@@ -8,6 +8,11 @@ const pngOutputDir = 'assets/images/tray/unix';
 const icoOutputDir = 'assets/images/tray/windows';
 const macosOutputDir = 'assets/images/tray/macos';
 const statusIconNames = ['status_1', 'status_2', 'status_3', 'status_4'];
+// Windows uses its own two-state mark; the shared SVGs still own Unix/macOS.
+const windowsStatusIconSources = {
+  'status_1': '$sourceDir/status_1_windows.svg',
+  'status_4': '$sourceDir/status_4_windows.svg',
+};
 const macosStatusIconSources = {
   'status_1': '$sourceDir/glyph.svg',
   'status_4': '$sourceDir/status_4.svg',
@@ -17,11 +22,26 @@ const trayScales = [1, 2, 3, 4];
 const appIconSource = 'assets/images/icon.png';
 const appIconOutput = 'windows/runner/resources/app_icon.ico';
 
-Future<void> main() async {
-  final rsvgConvert = await _findExecutable('rsvg-convert');
-  if (rsvgConvert == null) {
+Future<void> main(List<String> args) async {
+  if (args.any((arg) => arg != '--windows-only')) {
     stderr.writeln(
-      'rsvg-convert is required. Install librsvg before generating icons.',
+      'Usage: dart run tool/generate_status_icons.dart [--windows-only]',
+    );
+    exitCode = 1;
+    return;
+  }
+  final windowsOnly = args.contains('--windows-only');
+  final rsvgConvert = await _findExecutable('rsvg-convert');
+  final magick = rsvgConvert == null ? await _findExecutable('magick') : null;
+  if (rsvgConvert == null && magick == null) {
+    stderr.writeln('Install librsvg (rsvg-convert) or ImageMagick (magick).');
+    exitCode = 1;
+    return;
+  }
+  if (!windowsOnly && rsvgConvert == null) {
+    stderr.writeln(
+      'Full regeneration requires rsvg-convert; magick is only used for '
+      '--windows-only to preserve Unix/macOS rendering.',
     );
     exitCode = 1;
     return;
@@ -29,40 +49,67 @@ Future<void> main() async {
 
   await Directory(icoOutputDir).create(recursive: true);
   final tempDir = await Directory.systemTemp.createTemp('status_icons_');
-  final renderer = _Renderer(rsvgConvert, tempDir);
+  final renderer = _Renderer(rsvgConvert, magick, tempDir);
   try {
-    for (final name in statusIconNames) {
-      final source = File('$sourceDir/$name.svg');
+    if (!windowsOnly) {
+      for (final name in statusIconNames) {
+        final source = File('$sourceDir/$name.svg');
+        if (!source.existsSync()) {
+          stderr.writeln('Missing source SVG: ${source.path}');
+          exitCode = 1;
+          return;
+        }
+        await _writeTrayVariants(renderer, source, name, pngOutputDir);
+        if (!windowsStatusIconSources.containsKey(name)) {
+          await _writeIco(
+            renderer,
+            source,
+            File('$icoOutputDir/$name.ico'),
+            sizes: trayIcoSizes,
+          );
+        }
+      }
+    }
+    for (final MapEntry(key: name, value: path)
+        in windowsStatusIconSources.entries) {
+      final source = File(path);
       if (!source.existsSync()) {
-        stderr.writeln('Missing source SVG: ${source.path}');
+        stderr.writeln('Missing Windows source SVG: ${source.path}');
         exitCode = 1;
         return;
       }
-      await _writeTrayVariants(renderer, source, name, pngOutputDir);
       await _writeIco(
         renderer,
         source,
         File('$icoOutputDir/$name.ico'),
         sizes: trayIcoSizes,
       );
-    }
-    for (final MapEntry(key: name, value: path)
-        in macosStatusIconSources.entries) {
-      final source = File(path);
-      if (!source.existsSync()) {
-        stderr.writeln('Missing source SVG: ${source.path}');
-        exitCode = 1;
-        return;
-      }
-      await _writeTrayVariants(
+      await _writeIco(
         renderer,
-        await renderer.monochrome(source),
-        name,
-        macosOutputDir,
+        await renderer.darkInk(source),
+        File('$icoOutputDir/${name}_light.ico'),
+        sizes: trayIcoSizes,
       );
     }
-    final appIcon = await renderer.wrapRaster(File(appIconSource));
-    await _writeIco(renderer, appIcon, File(appIconOutput));
+    if (!windowsOnly) {
+      for (final MapEntry(key: name, value: path)
+          in macosStatusIconSources.entries) {
+        final source = File(path);
+        if (!source.existsSync()) {
+          stderr.writeln('Missing source SVG: ${source.path}');
+          exitCode = 1;
+          return;
+        }
+        await _writeTrayVariants(
+          renderer,
+          await renderer.monochrome(source),
+          name,
+          macosOutputDir,
+        );
+      }
+      final appIcon = await renderer.wrapRaster(File(appIconSource));
+      await _writeIco(renderer, appIcon, File(appIconOutput));
+    }
   } finally {
     if (tempDir.existsSync()) {
       await tempDir.delete(recursive: true);
@@ -111,23 +158,35 @@ Future<String?> _findExecutable(String executable) async {
 }
 
 class _Renderer {
-  _Renderer(this.rsvgConvert, this.tempDir);
+  _Renderer(this.rsvgConvert, this.magick, this.tempDir);
 
-  final String rsvgConvert;
+  final String? rsvgConvert;
+  final String? magick;
   final Directory tempDir;
   int _sequence = 0;
 
   Future<Uint8List> render(File source, int size) async {
     final output = File('${tempDir.path}/${_sequence++}-$size.png');
-    final result = await Process.run(rsvgConvert, [
-      '-w',
-      '$size',
-      '-h',
-      '$size',
-      '-o',
-      output.path,
-      source.path,
-    ]);
+    final result = rsvgConvert != null
+        ? await Process.run(rsvgConvert!, [
+            '-w',
+            '$size',
+            '-h',
+            '$size',
+            '-o',
+            output.path,
+            source.path,
+          ])
+        : await Process.run(magick!, [
+            '-background',
+            'none',
+            '-density',
+            '384',
+            source.path,
+            '-resize',
+            '${size}x$size!',
+            'PNG32:${output.path}',
+          ]);
     if (result.exitCode != 0) {
       stderr
         ..writeln('Failed to render ${source.path} at ${size}px')
@@ -135,6 +194,15 @@ class _Renderer {
       exit(result.exitCode);
     }
     return output.readAsBytes();
+  }
+
+  // Light taskbars need dark ink. Keep this derived from the exact same geometry.
+  Future<File> darkInk(File source) async {
+    final copy = File('${tempDir.path}/dark-${_basename(source)}');
+    await copy.writeAsString(
+      (await source.readAsString()).replaceAll('#FFFFFF', '#000000'),
+    );
+    return copy;
   }
 
   // librsvg only follows image references inside the SVG's own directory, so
