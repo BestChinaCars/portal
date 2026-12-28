@@ -24,6 +24,7 @@ class _RecordingProfilesAction extends ProfilesAction {
     String ageSecretKey = '',
     bool sendDeviceHeaders = true,
     bool navigateToProfiles = true,
+    bool interactive = true,
   }) async {
     singles.add(link);
     ageSecretKeys.add(ageSecretKey);
@@ -91,7 +92,7 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byTooltip(l10n.paste), findsOne);
     expect(find.byTooltip(l10n.file), findsOne);
-    expect(find.byTooltip(l10n.qrcode), findsOne);
+    expect(find.text(l10n.pairingScan), findsOne);
     expect(find.text(l10n.add), findsOne);
     expect(find.text(l10n.customProfile), findsOne);
     expect(tester.takeException(), null);

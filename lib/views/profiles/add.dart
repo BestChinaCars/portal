@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/pages/scan.dart';
+import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
@@ -46,15 +46,17 @@ class _AddProfileSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return AddProfileForm(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+    return SingleChildScrollView(
+      child: AddProfileForm(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        showTitle: true,
+        onDone: () => Navigator.of(context).popUntil((route) => route.isFirst),
       ),
-      showTitle: true,
-      onDone: () => Navigator.of(context).popUntil((route) => route.isFirst),
     );
   }
 }
@@ -116,12 +118,12 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
   }
 
   Future<void> _scan() async {
-    final url = await BaseNavigator.push<String>(context, const ScanPage());
-    if (!mounted || url == null) return;
-    setState(() {
-      _controller.text = url;
-      _error = null;
-    });
+    await scanSubscription(
+      context,
+      ref,
+      link: _controller.text,
+      onImported: _finish,
+    );
   }
 
   Future<void> _submit() async {
@@ -174,6 +176,10 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
         return;
       }
     }
+    _finish();
+  }
+
+  void _finish() {
     if (!mounted) return;
     if (widget.onDone != null) {
       widget.onDone!();
@@ -201,13 +207,15 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
             ),
             const SizedBox(height: 14),
           ],
+          ReceiveSubscriptionPanel(onImported: _finish, onScan: _scan),
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: TextField(
                   controller: _controller,
-                  autofocus: true,
+                  autofocus: false,
                   minLines: 1,
                   maxLines: 3,
                   keyboardType: TextInputType.url,
@@ -234,11 +242,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
                 tooltip: appLocalizations.file,
                 onPressed: _busy ? null : _pickFile,
                 icon: const GlyphIcon(AppGlyphs.importFile, fill: 1),
-              ),
-              IconButton.filledTonal(
-                tooltip: appLocalizations.qrcode,
-                onPressed: _scan,
-                icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
               ),
             ],
           ),

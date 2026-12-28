@@ -47,7 +47,7 @@ class LinkReceiver {
     LinkReceiverTexts texts, {
     @visibleForTesting String? host,
   }) async {
-    host ??= await _lanHost();
+    host ??= await lanHost();
     if (host == null) {
       return null;
     }
@@ -57,7 +57,7 @@ class LinkReceiver {
     return receiver;
   }
 
-  static Future<String?> _lanHost() async {
+  static Future<String?> lanHost() async {
     final interfaces = await NetworkInterface.list(
       type: InternetAddressType.IPv4,
     );
@@ -82,7 +82,6 @@ class LinkReceiver {
         .replaceAll('=', '');
   }
 
-  @visibleForTesting
   static String? lanAddress(Iterable<InternetAddress> addresses) {
     for (final address in addresses) {
       final bytes = address.rawAddress;

@@ -160,6 +160,7 @@ const _frozenViews = <String>[
   'lib/views/profiles/profiles.dart',
   'lib/views/profiles/subscription_facts.dart',
   'lib/views/profiles/subscription_lights.dart',
+  'lib/views/profiles/subscription_share.dart',
   'lib/views/proxies/card.dart',
   'lib/views/proxies/common.dart',
   'lib/views/proxies/group_tabs.dart',

@@ -242,6 +242,24 @@ void main() {
   });
 
   group('ScanPage barcode handling', () {
+    testWidgets('a pairing QR returns a typed invitation, not a local link', (
+      tester,
+    ) async {
+      String? result;
+      await pumpScanPage(tester, onPopped: (value) => result = value);
+      final expires = DateTime.now()
+          .add(const Duration(minutes: 4))
+          .millisecondsSinceEpoch;
+      final invitation =
+          'portal-pair://192.168.1.10:12345/v1'
+          '?token=abcdefghijklmnopqrstuvwxyz012345&expires=$expires';
+      platform.emit(_textCapture([invitation]));
+      await pumpFrames(tester);
+      expect(result, invitation);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets(
       'the whole preview scans, since the platform takes a code first seen '
       'outside a scan window for a duplicate once it is inside',
@@ -320,7 +338,7 @@ void main() {
 
       await tester.pump(const Duration(seconds: 2));
 
-      expect(find.text(currentAppLocalizations.qrcodeDesc), findsOneWidget);
+      expect(find.text(currentAppLocalizations.pairingScanHint), findsOneWidget);
 
       platform.emit(
         _capture(type: BarcodeType.url, rawValue: 'https://sub.example/x'),
@@ -589,7 +607,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(currentAppLocalizations.settings), findsOneWidget);
-      expect(find.text(currentAppLocalizations.qrcodeDesc), findsNothing);
+      expect(find.text(currentAppLocalizations.pairingScanHint), findsNothing);
       expect(find.byTooltip(currentAppLocalizations.pickFromAlbum), findsOne);
     });
 
@@ -623,7 +641,7 @@ void main() {
       await pumpFrames(tester);
 
       expect(platform.startCalls, 2);
-      expect(find.text(currentAppLocalizations.qrcodeDesc), findsOneWidget);
+      expect(find.text(currentAppLocalizations.pairingScanHint), findsOneWidget);
     });
 
     testWidgets('a failed start can be retried', (tester) async {
@@ -642,7 +660,7 @@ void main() {
       await pumpFrames(tester);
 
       expect(platform.startCalls, 2);
-      expect(find.text(currentAppLocalizations.qrcodeDesc), findsOneWidget);
+      expect(find.text(currentAppLocalizations.pairingScanHint), findsOneWidget);
     });
 
     testWidgets('a device without a camera offers no retry', (tester) async {

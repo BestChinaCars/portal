@@ -443,7 +443,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       16 + context.bottomInset,
     );
     if (profile == null) {
-      return Padding(
+      return SingleChildScrollView(
         padding: padding,
         child: Center(
           child: ConstrainedBox(
@@ -1100,6 +1100,11 @@ class _EmptyHero extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Receiving is the first action, including on short TV/phone screens.
+        const AddProfileForm(),
+        const SizedBox(height: 24),
+        const _GetSubscriptionLink(),
+        const SizedBox(height: 24),
         // The same portal the working screen draws, in its closed state: the start screen
         // is the product's face, not a stretched logo strip.
         LayoutBuilder(
@@ -1125,11 +1130,6 @@ class _EmptyHero extends StatelessWidget {
           style: AppTextStyle.title2.of(context, emphasized: true),
         ),
         const SizedBox(height: 24),
-        // No "Add profile" gate: the field, the paste key, the file picker, the scanner and
-        // its Add button are on the screen from the first launch.
-        const AddProfileForm(),
-        const SizedBox(height: 40),
-        const _GetSubscriptionLink(),
       ],
     );
   }

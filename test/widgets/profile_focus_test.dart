@@ -104,7 +104,10 @@ void main() {
     await pumpProfiles(tester, profiles: profiles);
 
     final cards = find
-        .byType(FilledButton)
+        .descendant(
+          of: find.byType(ProfileItem),
+          matching: find.byType(FilledButton),
+        )
         .evaluate()
         .map((element) => element.widget)
         .toList();

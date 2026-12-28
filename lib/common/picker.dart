@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_pairing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -39,12 +40,15 @@ class Picker {
     return uri;
   }
 
-  Future<String?> pickerConfigQRCode() async {
+  Future<String?> pickerConfigQRCode({bool acceptPairing = false}) async {
     final xFile = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (xFile == null) {
       return null;
     }
-    final url = profileUrlFromQrCodes(await _qrCodesIn(xFile.path));
+    final values = await _qrCodesIn(xFile.path);
+    final url = acceptPairing
+        ? SubscriptionQr.first(values)
+        : profileUrlFromQrCodes(values);
     if (url == null) {
       throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
     }
