@@ -307,6 +307,28 @@ hooks:
       ]);
     });
 
+    test('unsigned macOS bundle retains the file picker entitlement', () {
+      final entitlements = File('macos/Runner/Release.entitlements').readAsStringSync();
+      expect(entitlements, contains('com.apple.security.files.user-selected.read-write'));
+      const root = '/portal';
+      const app = '/portal/build/Portal.app';
+      expect(setup.macosAdhocSignArguments(app, app, root), [
+        '--force',
+        '--sign',
+        '-',
+        '--entitlements',
+        p.join(root, 'macos', 'Runner', 'Release.entitlements'),
+        app,
+      ]);
+      const core = '$app/Contents/MacOS/FlClashCore';
+      expect(setup.macosAdhocSignArguments(app, core, root), [
+        '--force',
+        '--sign',
+        '-',
+        core,
+      ]);
+    });
+
     test('a release tag is the app version, else the pubspec one', () {
       expect(
         setup.appVersionOf(
