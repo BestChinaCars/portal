@@ -952,3 +952,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 365 (pipeline-only)
 
 - Requirement: R-MAIN-187. PATCH 364 -> 365; VERSION 0.8.03.
+
+## 204-first-run-ready-gate.patch
+
+- Requirement: R-MAIN-188 — owner 29 Dec 00:33 — on first entry wait as long as needed, but the working screen must show the subscription and servers at once, never an empty screen.
+- Title: First-run ready gate: the dashboard shows a loading state until the active subscription rows are ready, uses primed rows on cold start, and falls through to the normal empty state if parsing fails; regression tests added.
+
+## Release driver patch 366 (pipeline-only)
+
+- Requirement: R-MAIN-189. PATCH 365 -> 366; VERSION 0.8.03.

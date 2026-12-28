@@ -1,0 +1,373 @@
+diff --git a/lib/views/dashboard/dashboard.dart b/lib/views/dashboard/dashboard.dart
+index 491e096f..82fe0164 100644
+--- a/lib/views/dashboard/dashboard.dart
++++ b/lib/views/dashboard/dashboard.dart
+@@ -31,6 +31,54 @@ class DashboardView extends ConsumerWidget {
+     final style = ref.watch(
+       themeSettingProvider.select((state) => state.style),
+     );
++    // Import publishes profile metadata before the file-backed projections have
++    // finished parsing. Do not mount either working dashboard with empty rows.
++    // A failed/empty parse completes the futures too, so the normal empty/error
++    // UI remains reachable; a slow parse has no arbitrary timeout.
++    final profile = ref.watch(currentProfileProvider);
++    if (profile != null) {
++      final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
++      final slots = ref.watch(portalProfileSlotsProvider);
++      final xray = mode == Mode.global &&
++          slots.simpleProfileId == profile.id &&
++          slots.simpleProfileFormat == SimplePortalFormat.xray;
++      final rows = xray
++          ? ref.watch(xrayServersProvider)
++          : ref.watch(profilePortalRowsProvider);
++      final groups = mode == Mode.rule
++          ? ref.watch(profilePortalGroupsProvider)
++          : null;
++      // Cold start primes these projections from the accepted on-disk
++      // generation before showing the window. They already belong to this
++      // profile and selection, so another asynchronous read need not hold up
++      // the first frame or a later refresh.
++      final savedRows = xray
++          ? ref.watch(portalChildRowsProvider)[
++              portalChildRowsKey(profile.id, slots)
++            ]
++          : mode == Mode.rule
++          ? ref.watch(portalSavedRowsProvider)[
++              '${profile.id}:${ref.watch(portalActiveGroupProvider)}'
++            ]
++          : null;
++      final hasSavedRows = savedRows?.isNotEmpty ?? false;
++      // Riverpod retries a failed future as AsyncLoading(error: ...). Once
++      // the first attempt has answered with an error, reveal the normal empty
++      // state instead of leaving the person on a spinner through retries.
++      if (!hasSavedRows &&
++          ((rows.isLoading && !rows.hasValue && !rows.hasError) ||
++              (groups != null &&
++                  groups.isLoading &&
++                  !groups.hasValue &&
++                  !groups.hasError))) {
++        return Material(
++          color: style == ThemeStyle.space
++              ? PortalPalette.page
++              : DashboardColors.of(context).page,
++          child: const Center(child: CommonCircleLoading.page()),
++        );
++      }
++    }
+     if (style == ThemeStyle.original) {
+       return _DashboardCards(platform: platform);
+     }
+diff --git a/test/views/dashboard/announcement_test.dart b/test/views/dashboard/announcement_test.dart
+index d40ad346..088fec90 100644
+--- a/test/views/dashboard/announcement_test.dart
++++ b/test/views/dashboard/announcement_test.dart
+@@ -29,7 +29,12 @@ void main() {
+ 
+   void setUpProfiles(List<Profile> profiles) {
+     container = ProviderContainer(
+-      overrides: [profilesProvider.overrideWith(() => TestProfiles(profiles))],
++      overrides: [
++        profilesProvider.overrideWith(() => TestProfiles(profiles)),
++        // Presentation tests have profile metadata, not on-disk documents.
++        profilePortalRowsProvider.overrideWith((ref) async => const []),
++        profilePortalGroupsProvider.overrideWith((ref) async => const []),
++      ],
+     );
+     globalState.container = container;
+     container.listen(currentProfileIdProvider, (_, _) {});
+diff --git a/test/views/dashboard/edit_test.dart b/test/views/dashboard/edit_test.dart
+index 2e93c589..92a33dff 100644
+--- a/test/views/dashboard/edit_test.dart
++++ b/test/views/dashboard/edit_test.dart
+@@ -19,7 +19,13 @@ void main() {
+ 
+   setUp(() {
+     container = ProviderContainer(
+-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        // Card-edit fixtures do not create profile files; let the readiness
++        // gate receive completed (empty) projections for their fake profile.
++        profilePortalRowsProvider.overrideWith((ref) async => const []),
++        profilePortalGroupsProvider.overrideWith((ref) async => const []),
++      ],
+     );
+     globalState.container = container;
+   });
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 2c7c3a21..7640dd1e 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -155,6 +155,7 @@ void main() {
+     String? logoPath,
+     DateTime Function()? clock,
+     FakeTransport? pairing,
++    bool projectionReady = false,
+     Size size = const Size(450, 900),
+   }) {
+     container = ProviderContainer(
+@@ -163,6 +164,12 @@ void main() {
+         if (pairing != null) pairingTransportProvider.overrideWithValue(pairing),
+         panelLogoPathProvider.overrideWith((_, _) async => logoPath),
+         profilesProvider.overrideWith(() => TestProfiles(profiles)),
++        // Only DashboardView tests need the file-backed readiness projections;
++        // the other Hero fixtures exercise the live view directly.
++        if (projectionReady) ...[
++          profilePortalRowsProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => groups),
++        ],
+         if (xrayServers != null)
+           xrayServersProvider.overrideWith((ref) async => xrayServers),
+         outboundIpProbeProvider.overrideWith(_Ips.new),
+@@ -3083,7 +3090,7 @@ void main() {
+   testWidgets(
+     'switching Portal Classic to Space and back keeps a live session',
+     (tester) async {
+-      setUp_(profiles: [_profile()], running: true);
++      setUp_(profiles: [_profile()], running: true, projectionReady: true);
+       container.listen(themeSettingProvider, (_, _) {});
+       void select(ThemeStyle style) => container
+           .read(themeSettingProvider.notifier)
+@@ -3134,7 +3141,7 @@ void main() {
+   testWidgets('the dashboard swaps its grid for the hero in enhanced style', (
+     tester,
+   ) async {
+-    setUp_(profiles: [_profile()]);
++    setUp_(profiles: [_profile()], projectionReady: true);
+     container.listen(themeSettingProvider, (_, _) {});
+     container
+         .read(themeSettingProvider.notifier)
+diff --git a/test/views/dashboard/portal_bus_screenshot_test.dart b/test/views/dashboard/portal_bus_screenshot_test.dart
+index ebdc59ca..108a2bdf 100644
+--- a/test/views/dashboard/portal_bus_screenshot_test.dart
++++ b/test/views/dashboard/portal_bus_screenshot_test.dart
+@@ -275,6 +275,11 @@ void main() {
+         initProvider.overrideWithBuild((_, _) => true),
+         panelLogoPathProvider.overrideWith((_, _) async => null),
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
++        // The screenshot fixture supplies live groups, not a file on disk.
++        profilePortalRowsProvider.overrideWith((ref) async => const []),
++        profilePortalGroupsProvider.overrideWith(
++          (ref) async => [_group('Media'), _group('Chat')],
++        ),
+         outboundIpProbeProvider.overrideWith(_Ips.new),
+         ipQualityProvider.overrideWith(
+           (_, ip) async => IpQuality(
+diff --git a/test/views/dashboard/portal_visual_gate_shell_test.dart b/test/views/dashboard/portal_visual_gate_shell_test.dart
+index a449d33a..889013c4 100644
+--- a/test/views/dashboard/portal_visual_gate_shell_test.dart
++++ b/test/views/dashboard/portal_visual_gate_shell_test.dart
+@@ -163,6 +163,10 @@ class _ShellHarness {
+         initProvider.overrideWithBuild((_, _) => true),
+         panelLogoPathProvider.overrideWith((_, _) async => null),
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
++        // This lifecycle fixture seeds live groups without a profile file. The
++        // dashboard readiness gate needs the corresponding completed projections.
++        profilePortalRowsProvider.overrideWith((ref) async => const []),
++        profilePortalGroupsProvider.overrideWith((ref) async => groups),
+         outboundIpProbeProvider.overrideWith(_Ips.new),
+         ipQualityProvider.overrideWith(
+           (_, ip) async => IpQuality(
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index 66b5baea..97322c75 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -9,6 +9,7 @@ import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/dashboard/dashboard.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
+@@ -31,6 +32,190 @@ Profile _profile(int id) => Profile(
+ );
+ 
+ void main() {
++  testWidgets('first Network entry waits for the subscription rows before showing the dashboard', (tester) async {
++    final rows = Completer<List<PortalRow>>();
++    final groups = Completer<List<Group>>();
++    final profile = _profile(1);
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles()),
++      currentProfileIdProvider.overrideWithBuild((_, _) => null),
++      profilePortalRowsProvider.overrideWith((ref) => rows.future),
++      profilePortalGroupsProvider.overrideWith((ref) => groups.future),
++      portalNoteIndexProvider.overrideWith((ref) async => const PortalNoteIndex.empty()),
++      viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++    ]);
++    globalState.container = container;
++    container.read(themeSettingProvider.notifier).update(
++      (state) => state.copyWith(style: ThemeStyle.enhanced),
++    );
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    container.read(appSettingProvider.notifier).update(
++      (state) => state.copyWith(tutorialSeen: true, portalSimpleIntroSeen: true),
++    );
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(locale: Locale('en'), child: DashboardView()),
++      ));
++      expect(find.byType(PortalServerList), findsNothing);
++      container.read(profilesProvider.notifier).put(profile);
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      await tester.pump();
++      expect(find.byType(CommonCircleLoading), findsOneWidget);
++      expect(find.byType(PortalServerList), findsNothing);
++      expect(find.textContaining('Subscription 1'), findsNothing);
++      await tester.pump(const Duration(seconds: 45));
++      expect(find.byType(PortalServerList), findsNothing,
++          reason: 'A slow parse must not reveal an empty working screen.');
++      groups.complete([const Group(name: 'VPN - Main', type: GroupType.Selector,
++          hidden: false, all: [Proxy(name: 'First node', type: 'ss')])]);
++      await tester.pump();
++      expect(find.byType(PortalServerList), findsNothing);
++      rows.complete([const PortalRow(name: 'First node', type: 'ss')]);
++      await tester.pump();
++      await tester.pump();
++      expect(find.byType(PortalServerList), findsOneWidget);
++      expect(find.textContaining('Subscription 1'), findsWidgets);
++      expect(find.text('First node'), findsWidgets);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump();
++    }
++  });
++
++  testWidgets('Simple entry waits for its child servers, not Network rows', (tester) async {
++    final servers = Completer<List<XrayServerConfig>>();
++    final profile = _profile(2);
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      xrayServersProvider.overrideWith((ref) => servers.future),
++      profilePortalRowsProvider.overrideWith((ref) async => const []),
++      portalNoteIndexProvider.overrideWith((ref) async => const PortalNoteIndex.empty()),
++      viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++    ]);
++    globalState.container = container;
++    container.read(themeSettingProvider.notifier).update(
++      (state) => state.copyWith(style: ThemeStyle.enhanced),
++    );
++    container.read(appSettingProvider.notifier).update(
++      (state) => state.copyWith(tutorialSeen: true, portalSimpleIntroSeen: true),
++    );
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.global),
++    );
++    container.read(portalProfileSlotsProvider.notifier).selectSimple(
++      profile.id, SimplePortalFormat.xray,
++    );
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(locale: Locale('en'), child: DashboardView()),
++      ));
++      expect(find.byType(CommonCircleLoading), findsOneWidget);
++      expect(find.byType(PortalServerList), findsNothing);
++      await tester.pump(const Duration(seconds: 45));
++      expect(find.byType(PortalServerList), findsNothing);
++      servers.complete([const XrayServerConfig(name: 'Child node', protocol: 'vless',
++        address: 'example.invalid', port: 443, config: {})]);
++      await tester.pump();
++      await tester.pump();
++      expect(find.byType(PortalServerList), findsOneWidget);
++      expect(find.text('Child node'), findsWidgets);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump();
++    }
++  });
++
++  testWidgets('a failed subscription parse leaves loading and shows the normal empty state', (tester) async {
++    final rows = Completer<List<PortalRow>>();
++    final groups = Completer<List<Group>>();
++    final profile = _profile(3);
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      profilePortalRowsProvider.overrideWith((ref) => rows.future),
++      profilePortalGroupsProvider.overrideWith((ref) => groups.future),
++      portalNoteIndexProvider.overrideWith((ref) async => const PortalNoteIndex.empty()),
++      viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++    ]);
++    globalState.container = container;
++    container.read(themeSettingProvider.notifier).update(
++      (state) => state.copyWith(style: ThemeStyle.enhanced),
++    );
++    container.read(appSettingProvider.notifier).update(
++      (state) => state.copyWith(tutorialSeen: true, portalSimpleIntroSeen: true),
++    );
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(locale: Locale('en'), child: DashboardView()),
++      ));
++      expect(find.byType(PortalServerList), findsNothing);
++      groups.complete(const []);
++      rows.completeError(const FormatException('unreadable profile'));
++      await tester.pump();
++      await tester.pump();
++      expect(container.read(profilePortalGroupsProvider).isLoading, isFalse);
++      expect(container.read(profilePortalRowsProvider).hasError, isTrue);
++      expect(find.byType(CommonCircleLoading), findsNothing);
++      expect(find.byType(PortalServerList), findsOneWidget);
++      expect(find.text('Proxy group is empty'), findsOneWidget);
++    } finally {
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump();
++    }
++  });
++
++  testWidgets('cold entry uses primed subscription rows without waiting for another file read', (tester) async {
++    final rows = Completer<List<PortalRow>>();
++    final groups = Completer<List<Group>>();
++    final profile = _profile(4);
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      profilePortalRowsProvider.overrideWith((ref) => rows.future),
++      profilePortalGroupsProvider.overrideWith((ref) => groups.future),
++      portalNoteIndexProvider.overrideWith((ref) async => const PortalNoteIndex.empty()),
++      viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++    ]);
++    globalState.container = container;
++    container.read(themeSettingProvider.notifier).update(
++      (state) => state.copyWith(style: ThemeStyle.enhanced),
++    );
++    container.read(appSettingProvider.notifier).update(
++      (state) => state.copyWith(tutorialSeen: true, portalSimpleIntroSeen: true),
++    );
++    container.read(patchClashConfigProvider.notifier).update(
++      (state) => state.copyWith(mode: Mode.rule),
++    );
++    container.read(portalSavedRowsProvider.notifier).remember(profile.id, null,
++      [const PortalRow(name: 'Saved node', type: 'ss')]);
++    try {
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(locale: Locale('en'), child: DashboardView()),
++      ));
++      expect(find.byType(PortalServerList), findsOneWidget);
++      expect(find.text('Saved node'), findsWidgets);
++    } finally {
++      rows.complete(const []);
++      groups.complete(const []);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump();
++    }
++  });
++
+   testWidgets(
+     'a different variant of the same ticket replaces held Simple rows',
+     (tester) async {

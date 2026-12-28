@@ -984,3 +984,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-187: Advance the release driver to patch 365
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-188: First-run ready gate: the dashboard shows a loading state until the active subscription rows are ready, uses primed rows on cold start, and falls through to the normal empty state if parsing fails; regression tests added
+
+- Source: owner 29 Dec 00:33 — on first entry wait as long as needed, but the working screen must show the subscription and servers at once, never an empty screen.
+- Status: patch 204; merge 729e1dd5.
+
+## R-MAIN-189: Advance the release driver to patch 366
+
+- Status: pipeline-only; VERSION 0.8.03.

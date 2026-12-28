@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "b3334d9d6625dfe134294b46f1998a93fa215e94",
+ "product_tree": "8885657ed9db2f1ae88384b00c0d2421e325c0d8",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4433,6 +4433,23 @@
    ],
    "sha256": "ff7312d25edbcdffbe61d1d79edce69e6300007f7cf98f4c5096f5a2303aeaf2",
    "bytes": 2362
+  },
+  {
+   "id": "first-run-ready-gate",
+   "file": "204-first-run-ready-gate.patch",
+   "title": "First-run ready gate: the dashboard shows a loading state until the active subscription rows are ready, uses primed rows on cold start, and falls through to the normal empty state if parsing fails; regression tests added",
+   "requirement": "R-MAIN-188: owner 29 Dec 00:33 — on first entry wait as long as needed, but the working screen must show the subscription and servers at once, never an empty screen.",
+   "paths": [
+    "lib/views/dashboard/dashboard.dart",
+    "test/views/dashboard/announcement_test.dart",
+    "test/views/dashboard/edit_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/dashboard/portal_bus_screenshot_test.dart",
+    "test/views/dashboard/portal_visual_gate_shell_test.dart",
+    "test/views/dashboard/profile_switch_rows_test.dart"
+   ],
+   "sha256": "962cadbeef04000de2a64a1b16aff50e401fde05b96b6b8cc50e5c70a5e250c4",
+   "bytes": 18059
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
