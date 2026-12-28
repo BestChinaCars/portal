@@ -840,7 +840,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "disclaimer": MessageLookupByLibrary.simpleMessage("Aviso legal"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal es un cliente gratuito y de código abierto basado en el núcleo Mihomo. Aquí tienes en breve qué hace, qué no hace y qué datos recoge. Al pulsar «Acepto» aceptas estas condiciones.",
+      "Portal es un cliente gratuito y de código abierto basado en el núcleo Prizrak, creado por el equipo de Portal Connect para su propia red de portales. Funciona principalmente con la suscripción de Portal Connect, pero también acepta otras suscripciones. A continuación se explica brevemente qué hace y qué datos recopila. Al pulsar «Acepto», aceptas estas condiciones.",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "El código fuente es abierto bajo la licencia GPL-3.0. El núcleo Mihomo y otros componentes de terceros tienen sus propias licencias. Los autores no responden por compilaciones modificadas o distribuidas por terceros.",
@@ -857,7 +857,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Responsabilidad",
     ),
     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
-      "La aplicación solo gestiona configuraciones y enruta el tráfico según reglas en tu dispositivo.\n\nNo vendemos nada ni ofrecemos servidores proxy, nodos, suscripciones ni acceso a la red. Todos los servidores y suscripciones provienen de proveedores externos; su legalidad, seguridad y calidad son asunto entre tú y ese proveedor. La aplicación no está vinculada a esos proveedores ni responde por ellos.",
+      "La aplicación solo gestiona configuraciones y enruta el tráfico según reglas en tu dispositivo.\n\nPortal Connect vende una suscripción y proporciona los servidores de su propia red; su calidad y disponibilidad son responsabilidad de Portal Connect. Otras suscripciones, configuraciones y enlaces provienen de sus respectivos proveedores: su legalidad, seguridad y calidad son asunto entre tú y ellos, y la aplicación no se hace responsable de ellos.",
     ),
     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
       "Qué es y qué no es",

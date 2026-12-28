@@ -684,7 +684,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "discardChanges": MessageLookupByLibrary.simpleMessage("変更を破棄しますか？"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("免責事項"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal は Mihomo コアを基にした無料のオープンソースクライアントです。何をするか、何をしないか、どのデータを収集するかを簡潔に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
+      "Portal は Prizrak コアを使用した無料のオープンソースクライアントで、Portal Connect チームが自社のポータルネットワーク向けに開発しました。Portal Connect のサブスクリプションを第一に想定していますが、他のサブスクリプションにも対応しています。以下では、アプリの機能と収集するデータを簡単に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "ソースコードは GPL-3.0 ライセンスで公開されています。Mihomo コアとその他のサードパーティ製コンポーネントには、それぞれのライセンスが適用されます。改変されたビルドや第三者が配布するビルドについて、作者は責任を負いません。",
@@ -699,7 +699,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "disclaimerResponsibilityTitle": MessageLookupByLibrary.simpleMessage("責任"),
     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
-      "本アプリはお使いの端末上で設定を管理し、ルールに従ってトラフィックを転送するだけです。\n\n私たちは何も販売せず、プロキシサーバー、ノード、サブスクリプション、ネットワーク接続も提供しません。サーバーとサブスクリプションはすべて第三者の提供者から入手するものであり、その合法性、安全性、品質は利用者と提供者の間の問題です。本アプリはそうした提供者と関係がなく、責任も負いません。",
+      "本アプリは端末上で設定を管理し、ルールに従ってトラフィックを転送するだけです。\n\nPortal Connect はサブスクリプションを販売し、自社ネットワークのサーバーを提供しています。その品質と可用性には Portal Connect が責任を負います。その他のサブスクリプション、設定、リンクはそれぞれの提供者から届きます。その合法性、安全性、品質は利用者と提供者の間の問題であり、本アプリはそれらについて責任を負いません。",
     ),
     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
       "できること、含まれないもの",

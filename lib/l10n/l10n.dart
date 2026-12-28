@@ -3096,10 +3096,10 @@ class AppLocalizations {
     return Intl.message('Disclaimer', name: 'disclaimer', desc: '', args: []);
   }
 
-  /// `Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.`
+  /// `Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.`
   String get disclaimerDesc {
     return Intl.message(
-      'Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.',
+      'Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.',
       name: 'disclaimerDesc',
       desc: '',
       args: [],
@@ -3116,10 +3116,10 @@ class AppLocalizations {
     );
   }
 
-  /// `The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.`
+  /// `The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.`
   String get disclaimerSoftwareContent {
     return Intl.message(
-      'The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.',
+      'The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.',
       name: 'disclaimerSoftwareContent',
       desc: '',
       args: [],

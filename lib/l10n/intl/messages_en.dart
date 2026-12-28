@@ -796,7 +796,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "disclaimer": MessageLookupByLibrary.simpleMessage("Disclaimer"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.",
+      "Portal is a free, open-source client on the Prizrak core, made by the Portal Connect team for its own portal network. It works with the Portal Connect subscription first, but accepts other subscriptions too. Below is a short note on what it does and what data it collects. Tapping Agree means you accept these terms.",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "The source code is open under the GPL-3.0 license. The Prizrak core and other third-party components carry their own licenses. The authors are not responsible for modified builds or builds distributed by third parties.",
@@ -813,7 +813,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Responsibility",
     ),
     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
-      "The app only manages configurations and routes traffic by rules on your device.\n\nWe sell nothing and provide no proxy servers, nodes, subscriptions or network access. Every server and subscription comes from a third-party provider, and their legality, safety and quality are between you and that provider. The app is not affiliated with such providers and is not responsible for them.",
+      "The app only manages configurations and routes traffic by rules on your device.\n\nPortal Connect sells a subscription and provides the servers of its own network — their quality and availability are on it. Other subscriptions, configurations and links come from their own providers: their legality, safety and quality stay between you and them, and the app is not responsible for them.",
     ),
     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
       "What it is and what it is not",
