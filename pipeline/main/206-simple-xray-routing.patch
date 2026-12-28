@@ -1,0 +1,2116 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+index 5beeb20f..31fd0c6e 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+@@ -19,7 +19,6 @@ import com.follow.clashx.common.XrayTunHolder
+ import io.flutter.embedding.engine.plugins.FlutterPlugin
+ import io.flutter.plugin.common.MethodCall
+ import io.flutter.plugin.common.MethodChannel
+-import org.json.JSONArray
+ import org.json.JSONObject
+ import java.io.ByteArrayOutputStream
+ import java.io.File
+@@ -57,19 +56,6 @@ import kotlinx.coroutines.launch
+  * and an app uid is denied that read (`netlinkrib: permission denied`). The exclusion is by
+  * uid, exactly like `VpnService.protect`, and it needs no interface name at all.
+  */
+-/** An exact replay of our DNS exception is replaceable; panel IP rules are not. */
+-internal fun isGeneratedDirectDnsRule(
+-    fields: Set<String>,
+-    type: String,
+-    outboundTag: String,
+-    addresses: List<String>,
+-    directTag: String,
+-    dnsAddresses: List<String>,
+-): Boolean = fields == setOf("type", "ip", "outboundTag") &&
+-    type.equals("field", ignoreCase = true) &&
+-    outboundTag == directTag &&
+-    addresses == dnsAddresses
+-
+ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGateway {
+     init {
+         // Nothing: the shared instance is created by [obtain] and adopted by the engine.
+@@ -628,283 +614,15 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         }
+     }
+ 
+-    /**
+-     * The node's configuration with the tunnel as its only entry point.
+-     *
+-     * The panel document is passed through as it is — outbounds, routing, dns — and only its
+-     * inbounds are replaced: a socks listener the panel declared would be a bridge into a
+-     * core that no longer has anyone on the other side, so it goes. The tun inbound states
+-     * the descriptor's number and the tunnel's addresses. It states no outbound interface:
+-     * see the class comment — the core would have to enumerate interfaces to resolve one, and
+-     * the service keeps this app out of the tunnel by uid instead.
+-     */
+     private fun tunDocument(config: String, tun: XrayTun, logFile: File): String {
+-        val root = JSONObject(config)
+-        val inbounds = JSONArray()
+-        // A panel's own listeners are not ours to keep. Whatever the document declares as an
+-        // entry point — socks, http, mixed, dokodemo, anything else — would be a port this app
+-        // opens on the phone on the provider's terms, and an inbound without credentials is an
+-        // open relay to whoever can reach it. The tunnel is the only way in that this app
+-        // needs, so every declared inbound goes; the tun inbound below is put in its place.
+-        // Linux and Android both reach 127.0.0.1 from other apps, so "it listens on loopback"
+-        // is not a protection either.
+-        val dropped = mutableListOf<String>()
+-        root.optJSONArray("inbounds")?.let { existing ->
+-            for (index in 0 until existing.length()) {
+-                val item = existing.optJSONObject(index) ?: continue
+-                val protocol = item.optString("protocol").ifEmpty { "?" }
+-                dropped.add("$protocol@${item.optString("listen")}")
+-            }
+-        }
+-        if (dropped.isNotEmpty()) {
+-            Log.i(TAG, "inbounds from the subscription are dropped: ${dropped.joinToString(", ")}")
+-        }
+-        inbounds.put(
+-            JSONObject().apply {
+-                put("tag", TUN_INBOUND_TAG)
+-                put("protocol", "tun")
+-                put(
+-                    "settings",
+-                    JSONObject().apply {
+-                        // Four keys, and nothing else, is the whole document this core can be
+-                        // given on Android without it reading the interface table:
+-                        //  - `name` must stay non-empty. An empty one sends
+-                        //    infra/conf/tun.go to GetAvailableTunName(), which calls
+-                        //    net.Interfaces() — the same netlink read the core is denied, one
+-                        //    step earlier, at config build.
+-                        //  - `autoSystemRoutingTable` must never be emitted. It is a []string of
+-                        //    routes in this schema, not a flag, so a boolean refuses the whole
+-                        //    config; and a non-empty list implies `autoOutboundsInterface: auto`,
+-                        //    which resolves through net.InterfaceByName.
+-                        //  - `autoOutboundsInterface` must never be emitted, for that reason.
+-                        //    See the class comment: the uid exclusion is what keeps the core's
+-                        //    transport out of the tunnel.
+-                        //  - `autoSystemWfpBlockLeak` and `autoSystemDnsToGateway` are system
+-                        //    takeovers: the first is Windows' firewall, and the second has no
+-                        //    implementation on Android (proxy/tun's Android reader exposes no
+-                        //    ConfigureSystemDNS), so it can only be checked, never honoured.
+-                        //  - The system routes are the VpnService's and are already in place: the
+-                        //    core has no root to add its own, and must not try to.
+-                        put("name", TUN_NAME)
+-                        put("mtu", tun.mtu)
+-                        put("gateway", JSONArray(tun.gateway))
+-                        put("dns", JSONArray(tun.dns))
+-                    },
+-                )
+-            },
+-        )
+-        root.put("inbounds", inbounds)
+-        // Stats on the tagged tun inbound count the actual payload the owner
+-        // carries, including DNS and direct routes. Keep all panel policy fields.
+-        val policy = root.optJSONObject("policy") ?: JSONObject().also { root.put("policy", it) }
+-        val system = policy.optJSONObject("system") ?: JSONObject().also { policy.put("system", it) }
+-        system.put("statsInboundUplink", true)
+-        system.put("statsInboundDownlink", true)
+-        if (root.optJSONObject("stats") == null) root.put("stats", JSONObject())
+-        // The tunnel's DNS is the core's own business: the VpnService hands every resolver
+-        // query to 198.18.0.2:53, and the core must answer it with its DNS module instead of
+-        // routing the packet somewhere that cannot exist.
+-        hijackTunnelDns(root)
+-        // A document that carries an observatory or a balancer asks the core to keep notes on
+-        // its own outbounds. Two pieces make that work inside a tunnel and neither is the
+-        // panel's business to get right:
+-        //  - `stats`, an empty object: the burst observatory reports into it, and a document
+-        //    that names `burstObservatory` without it is refused by the core at build.
+-        //  - a direct rule for the DNS servers' own addresses. The DNS module resolves names
+-        //    through the `dns` outbound, whose queries are ordinary connections to those
+-        //    addresses; without the rule they come back into the router, are handed to the
+-        //    balancer, and the balancer's health check asks DNS again — a loop that answers
+-        //    nothing and looks like a dead node.
+-        prepareObservatory(root)
+-        // The acknowledgement this start waits for is an info-level line, and it is only
+-        // written if the core logs at all — the panel's own level may filter it out. `error`
+-        // is the core's general log; `access` records requests, which is not what a start
+-        // reads. A file rather than the console: the plugin has to read the core's line, not
+-        // only have it appear in logcat.
+-        val log = root.optJSONObject("log") ?: JSONObject()
+-        log.put("loglevel", ACK_LOG_LEVEL)
+-        log.put("error", logFile.absolutePath)
+-        root.put("log", log)
++        val root = xrayTunDocument(config, TUN_NAME, tun.mtu, tun.gateway, tun.dns)
++        // Start waits for the info-level TUN acknowledgement in this file.
++        val log = root.section("log")
++        log.addProperty("loglevel", ACK_LOG_LEVEL)
++        log.addProperty("error", logFile.absolutePath)
+         return root.toString()
+     }
+ 
+-    /// Makes the document answer its own DNS inside the tunnel.
+-    ///
+-    /// The service gives every app the resolver `198.18.0.2` (see `VpnService`), so the
+-    /// packets a name lookup produces arrive at the core as ordinary connections to
+-    /// `198.18.0.2:53`. A panel document has no reason to hijack that address: its own DNS
+-    /// section is written for a machine where the system resolver is real, and its routing
+-    /// sends port 53 wherever it sends everything else. The result on the phone is a query
+-    /// handed to `direct` for an address nothing answers — `[tun-in -> direct] …
+-    /// 198.18.0.2:53` in the core's log — and every name lookup sits there until it times
+-    /// out. That is exactly what the panel's balancer document did, and why 'Авто-выбор'
+-    /// resolved nothing while a concrete node seemed to work.
+-    ///
+-    /// Three things make it resolve, and none of them touch the node:
+-    ///  1. a `dns` section with at least one server the module can actually query;
+-    ///  2. one outbound of protocol `dns` — the document's own if it already has one, else
+-    ///     one appended under a tag of ours;
+-    ///  3. a routing rule, first in the list, that sends the tunnel inbound's port 53 to it.
+-    ///
+-    /// Rewritten rather than refused. A document whose DNS cannot be hijacked is not
+-    /// unusable — it is a document that has not been told what the tunnel is — and refusing
+-    /// it would fall back to a single node, which silently turns 'Авто-выбор' into "the
+-    /// first server" and loses the balancer the owner picked. The rewrite keeps a concrete
+-    /// node working exactly as it did (the same rule applies to it) and makes the balancer
+-    /// pick behave like one.
+-    private fun hijackTunnelDns(root: JSONObject) {
+-        val dns = root.optJSONObject("dns") ?: JSONObject().also { root.put("dns", it) }
+-        val servers = dns.optJSONArray("servers")
+-        if (servers == null || servers.length() == 0) {
+-            // No resolver of the panel's own: two anycast resolvers are enough to answer,
+-            // and their own traffic leaves by whatever the document routes.
+-            dns.put("servers", JSONArray(listOf(FALLBACK_DNS_1, FALLBACK_DNS_2)))
+-        }
+-
+-        val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
+-        var dnsTag: String? = null
+-        for (index in 0 until outbounds.length()) {
+-            val item = outbounds.optJSONObject(index) ?: continue
+-            if (!item.optString("protocol").equals("dns", ignoreCase = true)) continue
+-            val tag = item.optString("tag")
+-            if (tag.isEmpty()) {
+-                item.put("tag", DNS_OUTBOUND_TAG)
+-                dnsTag = DNS_OUTBOUND_TAG
+-            } else {
+-                dnsTag = tag
+-            }
+-            break
+-        }
+-        if (dnsTag == null) {
+-            dnsTag = DNS_OUTBOUND_TAG
+-            outbounds.put(
+-                JSONObject().apply {
+-                    put("tag", dnsTag)
+-                    put("protocol", "dns")
+-                },
+-            )
+-        }
+-
+-        val routing = root.optJSONObject("routing") ?: JSONObject().also { root.put("routing", it) }
+-        val existing = routing.optJSONArray("rules") ?: JSONArray()
+-        val rules = JSONArray()
+-        rules.put(
+-            JSONObject().apply {
+-                put("type", "field")
+-                put("inboundTag", JSONArray(listOf(TUN_INBOUND_TAG)))
+-                put("port", DNS_PORT)
+-                put("outboundTag", dnsTag)
+-            },
+-        )
+-        // A rule of this shape that is already there is replaced, not stacked: a document
+-        // that is started twice must not arrive at the core with two of them.
+-        for (index in 0 until existing.length()) {
+-            val item = existing.optJSONObject(index) ?: continue
+-            if (isTunnelDnsRule(item)) continue
+-            rules.put(item)
+-        }
+-        routing.put("rules", rules)
+-        Log.i(TAG, "tunnel dns goes to outbound $dnsTag; ${rules.length()} routing rules")
+-    }
+-
+-    /// Makes an observatory or balancer document work inside the tunnel.
+-    ///
+-    /// Only the documents that ask for it are touched: a plain single-node document keeps its
+-    /// own routing untouched. `stats` is added empty because the burst observatory writes its
+-    /// results there and the core refuses the document without it, and the DNS servers' own
+-    /// addresses get a direct rule first — the pattern Happ ships — so a resolver query cannot
+-    /// be routed back through the node whose health depends on it.
+-    private fun prepareObservatory(root: JSONObject) {
+-        val wantsObservatory = root.has("observatory") || root.has("burstObservatory") ||
+-            root.optJSONObject("routing")?.optJSONArray("balancers")?.length()?.let { it > 0 } == true
+-        if (!wantsObservatory) return
+-        if (!root.has("stats")) root.put("stats", JSONObject())
+-
+-        val addresses = JsonArrayOfDnsAddresses(root)
+-        if (addresses.isEmpty()) return
+-        val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
+-        var directTag: String? = null
+-        for (index in 0 until outbounds.length()) {
+-            val item = outbounds.optJSONObject(index) ?: continue
+-            if (!item.optString("protocol").equals("freedom", ignoreCase = true)) continue
+-            val tag = item.optString("tag")
+-            if (tag.isNotEmpty()) {
+-                directTag = tag
+-                break
+-            }
+-        }
+-        if (directTag == null) {
+-            directTag = DIRECT_OUTBOUND_TAG
+-            outbounds.put(
+-                JSONObject().apply {
+-                    put("tag", directTag)
+-                    put("protocol", "freedom")
+-                },
+-            )
+-        }
+-        val routing = root.optJSONObject("routing") ?: JSONObject().also { root.put("routing", it) }
+-        val existing = routing.optJSONArray("rules") ?: JSONArray()
+-        val rules = JSONArray()
+-        // First, so nothing later can claim these addresses: the resolver's own traffic is not
+-        // a payload to be routed, it is how this core finds out where anything is.
+-        rules.put(
+-            JSONObject().apply {
+-                put("type", "field")
+-                put("ip", JSONArray(addresses))
+-                put("outboundTag", directTag)
+-            },
+-        )
+-        for (index in 0 until existing.length()) {
+-            val item = existing.optJSONObject(index) ?: continue
+-            if (isDirectDnsRule(item, addresses, directTag ?: DIRECT_OUTBOUND_TAG)) continue
+-            rules.put(item)
+-        }
+-        routing.put("rules", rules)
+-        Log.i(TAG, "observatory document: stats added, ${addresses.size} dns address(es) go direct")
+-    }
+-
+-    /// The literal addresses of the document's own DNS servers: a rule can only name IPs.
+-    private fun JsonArrayOfDnsAddresses(root: JSONObject): List<String> {
+-        val servers = root.optJSONObject("dns")?.optJSONArray("servers") ?: return emptyList()
+-        val found = mutableListOf<String>()
+-        for (index in 0 until servers.length()) {
+-            val raw = when (val item = servers.opt(index)) {
+-                is String -> item
+-                is JSONObject -> item.optString("address")
+-                else -> ""
+-            }
+-            // `8.8.8.8`, `8.8.8.8:53`, `https://1.1.1.1/dns-query`: take the host and keep it
+-            // only when it is an address, never a name.
+-            val host = raw.removePrefix("https://").removePrefix("tls://")
+-                .removePrefix("quic://").substringBefore('/').substringBefore(':')
+-            if (host.count { it == '.' } == 3 && host.all { it.isDigit() || it == '.' }) {
+-                found.add(host)
+-            }
+-        }
+-        return found
+-    }
+-
+-    /// Only the exact rule this class writes for these resolver addresses is replaceable.
+-    private fun isDirectDnsRule(rule: JSONObject, addresses: List<String>, directTag: String): Boolean {
+-        val ip = rule.optJSONArray("ip") ?: return false
+-        return isGeneratedDirectDnsRule(
+-            fields = rule.keys().asSequence().toSet(),
+-            type = rule.optString("type"),
+-            outboundTag = rule.optString("outboundTag"),
+-            addresses = (0 until ip.length()).map { ip.optString(it) },
+-            directTag = directTag,
+-            dnsAddresses = addresses,
+-        )
+-    }
+-
+-    /// The rule this class writes, whichever tag an older version gave it.
+-    private fun isTunnelDnsRule(rule: JSONObject): Boolean {
+-        if (!rule.optString("type").equals("field", ignoreCase = true)) return false
+-        val inbound = rule.optJSONArray("inboundTag") ?: return false
+-        if (inbound.length() != 1 || inbound.optString(0) != TUN_INBOUND_TAG) return false
+-        return rule.optString("port") == DNS_PORT.toString()
+-    }
+-
+     /// Copies the geodata shipped as assets into filesDir, once per install.
+     ///
+     /// Xray reads geosite.dat and geoip.dat from XRAY_LOCATION_ASSET, and an APK cannot put
+@@ -1235,9 +953,6 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         /// The document the core is started from, and the log this start reads.
+         private const val CONFIG_NAME = "xray-tun.json"
+ 
+-        /// The direct outbound this class adds when a document needs one and has none.
+-        private const val DIRECT_OUTBOUND_TAG = "portal-direct"
+-
+         /// The measurement core's own document: a different file, so a sweep can never be
+         /// mistaken for the tunnel's configuration or overwrite it.
+         private const val MEASURE_CONFIG_NAME = "xray-measure.json"
+@@ -1262,15 +977,6 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         private const val ACK_LOG_LEVEL = "info"
+ 
+         private const val TUN_NAME = "portal0"
+-        private const val TUN_INBOUND_TAG = "tun-in"
+-
+-        /// The outbound that answers the tunnel's own DNS queries, and the port they arrive on.
+-        private const val DNS_OUTBOUND_TAG = "portal-dns"
+-        private const val DNS_PORT = 53
+-
+-        /// Used only when the document has no resolver of its own to query.
+-        private const val FALLBACK_DNS_1 = "1.1.1.1"
+-        private const val FALLBACK_DNS_2 = "8.8.8.8"
+ 
+         val CHANNEL = "${Components.PACKAGE_NAME}/xray"
+     }
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayTunDocument.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayTunDocument.kt
+new file mode 100644
+index 00000000..b1186a81
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayTunDocument.kt
+@@ -0,0 +1,110 @@
++package com.follow.clashx.plugins
++
++import com.google.gson.JsonArray
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++import com.google.gson.JsonPrimitive
++
++private const val TUN_TAG = "tun-in" // also used by the native traffic counters
++
++private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.asString
++
++internal fun JsonObject.section(key: String) = get(key) as? JsonObject
++    ?: JsonObject().also { add(key, it) }
++
++private fun strings(values: List<String>) = JsonArray().apply { values.forEach { add(it) } }
++
++/**
++ * Only the app's descriptor is an entry point. Copy the user inlet's sniffing,
++ * never a panel socket, listener credentials, or system route/interface settings.
++ * VpnService already owns the routes and excludes our UID from the VPN.
++ */
++internal fun xrayTunDocument(
++    config: String,
++    name: String,
++    mtu: Int,
++    gateway: List<String>,
++    dns: List<String>,
++): JsonObject {
++    val root = JsonParser.parseString(config).asJsonObject
++    val inbounds = (root["inbounds"] as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
++    // Same preference as xrayTrafficInbound in Dart. A loopback reserve or
++    // dokodemo DNS listener must never capture ordinary user traffic.
++    val panel = listOf("tun", "socks", "mixed", "http").firstNotNullOfOrNull { protocol ->
++        inbounds.firstOrNull { it.text("protocol").equals(protocol, ignoreCase = true) }
++    }
++    val sniff = panel?.get("sniffing") as? JsonObject ?: JsonObject().apply {
++        // Recover the domain for routing without replacing a working DNS answer.
++        // Explicit panel settings retain Xray's own routeOnly default (false).
++        addProperty("routeOnly", true)
++    }
++    if (!sniff.has("enabled")) sniff.addProperty("enabled", true)
++    if (!sniff.has("destOverride")) sniff.add("destOverride", strings(listOf("http", "tls", "quic")))
++    val tun = JsonObject().apply {
++        addProperty("tag", TUN_TAG)
++        addProperty("protocol", "tun")
++        add("sniffing", sniff)
++        // No interface lookup or route management: Android forbids netlink here.
++        add("settings", JsonObject().apply {
++            addProperty("name", name)
++            addProperty("mtu", mtu)
++            add("gateway", strings(gateway))
++            add("dns", strings(dns))
++        })
++    }
++    root.add("inbounds", JsonArray().apply { add(tun) })
++    root.section("policy").section("system").apply {
++        addProperty("statsInboundUplink", true)
++        addProperty("statsInboundDownlink", true)
++    }
++    root.section("stats")
++    hijackTunnelDns(root, dns, panel?.text("tag"))
++    return root
++}
++
++private fun hijackTunnelDns(root: JsonObject, addresses: List<String>, panelTag: String?) {
++    // An empty DNS section activates Xray's normal local resolver (Android
++    // uses the underlying network for this UID). Never replace panel servers,
++    // DNS tags or hosts, or send all traffic to their addresses DIRECT.
++    root.section("dns")
++    val outbounds = root.getAsJsonArray("outbounds")
++    val outbound = outbounds.filterIsInstance<JsonObject>().firstOrNull {
++        it.text("protocol").equals("dns", ignoreCase = true)
++    } ?: JsonObject().also {
++        it.addProperty("protocol", "dns")
++        outbounds.add(it)
++    }
++    if (outbound.text("tag").isNullOrEmpty()) {
++        val taken = outbounds.filterIsInstance<JsonObject>().mapNotNull { it.text("tag") }.toSet()
++        var tag = "portal-dns"
++        var suffix = 0
++        while (tag in taken) tag = "portal-dns-${++suffix}"
++        outbound.addProperty("tag", tag)
++    }
++    // Only the synthetic VpnService resolver belongs to the adapter. Xray's
++    // upstream DNS traffic has a different inbound and follows the panel rules.
++    val hijack = JsonObject().apply {
++        addProperty("type", "field")
++        add("inboundTag", strings(listOf(TUN_TAG)))
++        add("ip", strings(addresses))
++        addProperty("port", 53)
++        add("outboundTag", outbound["tag"])
++    }
++    val routing = root.section("routing")
++    val rules = JsonArray().apply { add(hijack) }
++    (routing["rules"] as? JsonArray)?.forEach { rule ->
++        if (rule == hijack) return@forEach
++        if (!panelTag.isNullOrEmpty() && panelTag != TUN_TAG && rule.isJsonObject) {
++            val tags = rule.asJsonObject["inboundTag"]
++            if (tags is JsonArray) {
++                tags.forEachIndexed { index, tag ->
++                    if (tag.asString == panelTag) tags.set(index, JsonPrimitive(TUN_TAG))
++                }
++            } else if (tags is JsonPrimitive && tags.asString == panelTag) {
++                rule.asJsonObject.add("inboundTag", strings(listOf(TUN_TAG)))
++            }
++        }
++        rules.add(rule)
++    }
++    routing.add("rules", rules)
++}
+diff --git a/android/service/src/main/java/com/follow/clashx/service/VpnService.kt b/android/service/src/main/java/com/follow/clashx/service/VpnService.kt
+index 4fbb0cd8..62bbeb1d 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/VpnService.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/VpnService.kt
+@@ -262,7 +262,7 @@ class VpnService : SystemVpnService(), ManagedService {
+                     descriptor = descriptor,
+                     mtu = options.tunMtu,
+                     gateway = listOf(IPV4_ADDRESS),
+-                    dns = listOf(DNS),
++                    dns = if (options.ipv6) listOf(DNS, DNS6) else listOf(DNS),
+                     epoch = fdEpoch,
+                 ),
+             )
+diff --git a/android/tests/app/ServiceStateMachineTest.kt b/android/tests/app/ServiceStateMachineTest.kt
+index 8c2b6803..0ac53979 100644
+--- a/android/tests/app/ServiceStateMachineTest.kt
++++ b/android/tests/app/ServiceStateMachineTest.kt
+@@ -373,8 +373,12 @@ class ServiceStateMachineTest {
+         machine.syncSharedState(configuredState())
+         assertTrue(machine.beginPing())
+         val old = machine.currentPingToken()
++        machine.reportPingResult(ok = true, deferred = true)
+         machine.resetNativeFreshness()
+         assertTrue(machine.beginPing())
++        // Both completions must be for real app handoffs, or the deferred
++        // guard rejects both tokens before we exercise the generation fence.
++        machine.reportPingResult(ok = true, deferred = true)
+         machine.finishDeferredPing(old)
+         assertTrue(host.notificationParams.last().pingInFlight)
+         machine.finishDeferredPing(machine.currentPingToken())
+diff --git a/android/tests/app/XrayPanelRoutePreservationTest.kt b/android/tests/app/XrayPanelRoutePreservationTest.kt
+index 8f559dd6..d24e3cb8 100644
+--- a/android/tests/app/XrayPanelRoutePreservationTest.kt
++++ b/android/tests/app/XrayPanelRoutePreservationTest.kt
+@@ -1,50 +1,109 @@
+ package com.follow.clashx.plugins
+ 
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertTrue
+ import org.junit.Test
+ 
+ class XrayPanelRoutePreservationTest {
+-    private val dnsAddresses = listOf("8.8.8.8", "1.1.1.1")
++    private val panel = JsonParser.parseString("""
++        {
++          "inbounds":[
++            {"protocol":"dokodemo-door","tag":"dns-in","sniffing":{"enabled":false}},
++            {"protocol":"socks","tag":"socks-in","listen":"0.0.0.0","port":8888,
++             "sniffing":{"enabled":true,"routeOnly":false,"destOverride":["http","tls"],
++                         "domainsExcluded":["domain:excluded.test"]}}
++          ],
++          "dns":{"tag":"resolver","hosts":{"panel.test":"192.0.2.9"},
++                 "servers":[{"address":"https://192.0.2.1/dns-query","domains":["domain:ru"]},"9.9.9.9"]},
++          "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"},
++                       {"tag":"custom-dns","protocol":"dns","settings":{"nonIPQuery":"drop"}}],
++          "routing":{"domainStrategy":"IPIfNonMatch","domainMatcher":"mph",
++                     "balancers":[{"tag":"tier1","selector":["proxy"]}],
++                     "rules":[
++                        {"inboundTag":["resolver"],"outboundTag":"proxy"},
++                        {"type":"field","ip":["geoip:private"],"balancerTag":"tier1"},
++                        {"type":"field","ip":["geoip:cn","geoip:ru"],"outboundTag":"direct"},
++                        {"domain":["domain:ru","domain:vk.com"],"outboundTag":"direct"},
++                        {"network":"tcp,udp","balancerTag":"tier1"}
++                     ]},
++          "burstObservatory":{"subjectSelector":["proxy"]},
++          "policy":{"system":{"statsOutboundUplink":true},"levels":{"0":{"connIdle":17}}}
++        }
++    """).asJsonObject
+ 
+-    @Test fun `panel balancer IP rule is not mistaken for Portal DNS rule`() {
+-        assertFalse(isGeneratedDirectDnsRule(
+-            fields = setOf("type", "ip", "balancerTag"),
+-            type = "field",
+-            outboundTag = "",
+-            addresses = listOf("geoip:private"),
+-            directTag = "direct",
+-            dnsAddresses = dnsAddresses,
+-        ))
++    private fun adapt(source: JsonObject) = xrayTunDocument(
++        source.toString(), "portal0", 1500, listOf("198.18.0.1/30"), listOf("198.18.0.2"),
++    )
++
++    @Test fun `TUN inherits only user sniffing and preserves panel resolver routing and IP rules`() {
++        val child = adapt(panel)
++        val tun = child.getAsJsonArray("inbounds").single().asJsonObject
++        assertEquals("tun", tun["protocol"].asString)
++        assertEquals("tun-in", tun["tag"].asString)
++        assertFalse(tun.has("port"))
++        assertFalse(tun.has("listen"))
++        assertEquals(panel.getAsJsonArray("inbounds")[1].asJsonObject["sniffing"], tun["sniffing"])
++        assertEquals(setOf("name", "mtu", "gateway", "dns"), tun.getAsJsonObject("settings").keySet())
++        for (field in listOf("dns", "outbounds", "burstObservatory")) assertEquals(panel[field], child[field])
++        val routing = child.getAsJsonObject("routing").deepCopy()
++        val first = routing.getAsJsonArray("rules").remove(0).asJsonObject
++        assertEquals(53, first["port"].asInt)
++        assertEquals("tun-in", first.getAsJsonArray("inboundTag").single().asString)
++        assertEquals("198.18.0.2", first.getAsJsonArray("ip").single().asString)
++        assertEquals("custom-dns", first["outboundTag"].asString)
++        assertEquals(panel["routing"], routing)
++        assertEquals(panel.getAsJsonObject("policy")["levels"], child.getAsJsonObject("policy")["levels"])
++        val system = child.getAsJsonObject("policy").getAsJsonObject("system")
++        for (key in listOf("statsInboundUplink", "statsInboundDownlink", "statsOutboundUplink")) {
++            assertTrue(system[key].asBoolean)
++        }
++        assertTrue(child.has("stats"))
++        assertEquals(child, adapt(child))
++    }
++
++    @Test fun `no panel resolver uses core default and no public IP bypass even for an observer`() {
++        panel.remove("dns")
++        panel.remove("inbounds")
++        panel.getAsJsonArray("outbounds").remove(2)
++        val child = adapt(panel)
++        val tun = child.getAsJsonArray("inbounds").single().asJsonObject
++        val sniff = tun.getAsJsonObject("sniffing")
++        assertTrue(sniff["enabled"].asBoolean)
++        assertTrue(sniff["routeOnly"].asBoolean)
++        assertEquals(listOf("http", "tls", "quic"), sniff.getAsJsonArray("destOverride").map { it.asString })
++        assertFalse(child.getAsJsonObject("dns").has("servers"))
++        val dns = child.getAsJsonArray("outbounds").last().asJsonObject
++        assertEquals("dns", dns["protocol"].asString)
++        val rules = child.getAsJsonObject("routing").getAsJsonArray("rules")
++        assertEquals(dns["tag"], rules.first().asJsonObject["outboundTag"])
++        assertEquals(panel.getAsJsonObject("routing").getAsJsonArray("rules").toList(), rules.drop(1))
+     }
+ 
+-    @Test fun `panel direct IP exclusions remain in the routing table`() {
+-        assertFalse(isGeneratedDirectDnsRule(
+-            fields = setOf("type", "ip", "outboundTag"),
+-            type = "field",
+-            outboundTag = "direct",
+-            addresses = listOf("geoip:cn", "geoip:ru"),
+-            directTag = "direct",
+-            dnsAddresses = dnsAddresses,
+-        ))
++    @Test fun `nullable panel fields behave as omitted and both virtual resolvers are intercepted`() {
++        val user = panel.getAsJsonArray("inbounds")[1].asJsonObject
++        user.add("sniffing", null)
++        user.add("tag", null)
++        panel.getAsJsonObject("routing").add("rules", null)
++        val addresses = listOf("198.18.0.2", "fdfe:dcba:9876::2")
++        val child = xrayTunDocument(panel.toString(), "portal0", 1500, listOf("198.18.0.1/30"), addresses)
++        val tun = child.getAsJsonArray("inbounds").single().asJsonObject
++        assertTrue(tun.getAsJsonObject("sniffing")["enabled"].asBoolean)
++        val hijack = child.getAsJsonObject("routing").getAsJsonArray("rules").single().asJsonObject
++        assertEquals(addresses, hijack.getAsJsonArray("ip").map { it.asString })
+     }
+ 
+-    @Test fun `only Portal's exact DNS rule is replaceable`() {
+-        assertTrue(isGeneratedDirectDnsRule(
+-            fields = setOf("type", "ip", "outboundTag"),
+-            type = "field",
+-            outboundTag = "direct",
+-            addresses = dnsAddresses,
+-            directTag = "direct",
+-            dnsAddresses = dnsAddresses,
+-        ))
+-        assertFalse(isGeneratedDirectDnsRule(
+-            fields = setOf("type", "ip", "outboundTag", "network"),
+-            type = "field",
+-            outboundTag = "direct",
+-            addresses = dnsAddresses,
+-            directTag = "direct",
+-            dnsAddresses = dnsAddresses,
+-        ))
++    @Test fun `inbound scoped routes follow the TUN but reserve and DNS tags stay distinct`() {
++        val original = panel.getAsJsonObject("routing").getAsJsonArray("rules")
++        original.add(JsonParser.parseString("""{"inboundTag":["socks-in","reserve"],"outboundTag":"proxy"}"""))
++        val sniff = panel.getAsJsonArray("inbounds")[1].asJsonObject.getAsJsonObject("sniffing")
++        sniff.addProperty("routeOnly", true)
++        val child = adapt(panel)
++        val rules = child.getAsJsonObject("routing").getAsJsonArray("rules")
++        assertEquals(original.first(), rules[1])
++        assertEquals(listOf("tun-in", "reserve"), rules.last().asJsonObject.getAsJsonArray("inboundTag").map { it.asString })
++        assertEquals(sniff, child.getAsJsonArray("inbounds").single().asJsonObject["sniffing"])
+     }
+ }
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index c8d56487..4ee4ee2f 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -8,6 +8,7 @@ import '../../common/path.dart';
+ import '../../common/print.dart';
+ import '../../models/clash_config.dart';
+ import '../../models/common.dart';
++import '../xray_subscription.dart' show xrayTrafficInbound;
+ import 'measure_config_file.dart';
+ import 'measure_process.dart';
+ 
+@@ -121,7 +122,7 @@ class DesktopXrayChild {
+     }
+     final freePort = await freeLoopbackPort();
+     final apiPort = await freeLoopbackPort();
+-    final config = _withSocksInbound(document, freePort, apiPort);
++    final config = withSocksInbound(document, freePort, apiPort);
+     if (config == null) {
+       commonPrint.log('desktop child: the document is not a JSON object');
+       return false;
+@@ -355,7 +356,7 @@ class DesktopXrayChild {
+     ],
+   };
+ 
+-  static Map<String, Object?>? _withSocksInbound(
++  static Map<String, Object?>? withSocksInbound(
+     String document,
+     int port,
+     int apiPort,
+@@ -370,13 +371,40 @@ class DesktopXrayChild {
+       return null;
+     }
+     if (decoded is! Map<String, Object?>) return null;
++    const appTag = 'portal-inlet';
++    final panel = xrayTrafficInbound(decoded);
++    final sniffing = panel?['sniffing'];
++    final panelTag = panel?['tag'];
++    final routing = decoded['routing'];
++    final rules = routing is Map ? routing['rules'] : null;
++    if (panelTag is String && panelTag.isNotEmpty && rules is List) {
++      for (final rule in rules.whereType<Map>()) {
++        final tags = rule['inboundTag'];
++        if (tags == panelTag) {
++          rule['inboundTag'] = [appTag];
++        } else if (tags is List && tags.contains(panelTag)) {
++          rule['inboundTag'] = [
++            for (final tag in tags) tag == panelTag ? appTag : tag,
++          ];
++        }
++      }
++    }
++    final policy = decoded['policy'];
++    final system = policy is Map ? policy['system'] : null;
+     final inbounds = <Object?>[
+       {
+         'listen': '127.0.0.1',
+         'port': port,
+         'protocol': 'socks',
+         'settings': {'udp': true},
+-        'tag': 'portal-inlet',
++        'tag': appTag,
++        // Missing policy: route by HTTP host / SNI, keep the resolved IP.
++        // An explicit policy retains Xray's own routeOnly default (false).
++        'sniffing': {
++          'enabled': true,
++          'destOverride': ['http', 'tls', 'quic'],
++          if (sniffing is Map) ...sniffing else 'routeOnly': true,
++        },
+       },
+     ];
+     return {
+@@ -392,7 +420,9 @@ class DesktopXrayChild {
+         ],
+       },
+       'policy': <String, Object?>{
++        if (policy is Map<String, Object?>) ...policy,
+         'system': <String, Object?>{
++          if (system is Map<String, Object?>) ...system,
+           'statsInboundUplink': true,
+           'statsInboundDownlink': true,
+           'statsOutboundUplink': true,
+diff --git a/lib/core/portal_document.dart b/lib/core/portal_document.dart
+index 72d5a2bb..ee413858 100644
+--- a/lib/core/portal_document.dart
++++ b/lib/core/portal_document.dart
+@@ -1,9 +1,5 @@
+-/// The document the simple portal runs: the selected panel configuration when
+-/// that configuration owns a reserve balancer, otherwise Portal's own list.
+-///
+-/// The panel's reserve route and its observatory clock must not be replaced by
+-/// an app-generated selector. For ordinary nodes without that policy, Portal's
+-/// own document keeps the core's node list and automatic measurements available.
++/// Simple runs the selected panel policy intact. Only node-only subscriptions
++/// and documents without a usable default proxy need an app-owned selector.
+ /// Notification measurements use a separate catalog, never injected into the
+ /// active panel configuration.
+ library;
+@@ -22,13 +18,8 @@ const portalSelectedTag = 'portal-selected';
+ 
+ /// The document for [servers] with [selected] as the node the tunnel uses.
+ ///
+-/// The panel's own element is passed through per node: its first real outbound is the node, and
+-/// anything it declares about that node (transport, tls, headers) is kept untouched. What the
+-/// document adds is a tag, a rule, and the observatory.
+-///
+-/// [probeInterval] is how often the core re-times every node. mihomo's own url-test groups use
+-/// the same order of magnitude; the value comes from the owner's switch, not from a constant
+-/// buried here.
++/// Panel routing, DNS, transports and observatories belong to this server.
++/// [probeInterval] and [probeUrl] apply only to app-generated documents.
+ String portalChildDocument(
+   List<XrayServerConfig> servers, {
+   required String selected,
+@@ -40,10 +31,7 @@ String portalChildDocument(
+   PingAlgorithm pingAlgorithm = PingAlgorithm.native,
+ }) {
+   final chosen = xrayServerFor(servers, selected);
+-  // The panel's fallback and observatory are one routing policy. Passing its
+-  // selected document through unchanged keeps both its reserve chain and its
+-  // own probe clock, independent of Portal's separate AUTO setting.
+-  if (chosen != null && xrayHasPanelFallback(chosen.config)) {
++  if (chosen != null && xrayHasPanelRoute(chosen.config)) {
+     return const JsonEncoder.withIndent(' ').convert(chosen.config);
+   }
+   if (pingAlgorithm == PingAlgorithm.native || probeInterval == null) {
+@@ -54,29 +42,7 @@ String portalChildDocument(
+       probeUrl: probeUrl,
+     );
+   }
+-  final selectedBalancer = chosen == null
+-      ? null
+-      : xrayBalancerTag(chosen.config);
+-  final document = selectedBalancer != null
+-      ? Map<String, Object?>.from(chosen!.config)
+-      : <String, Object?>{
+-          'log': {'loglevel': 'warning'},
+-          'routing': {
+-            'domainStrategy': 'AsIs',
+-            'rules': [
+-              {
+-                'type': 'field',
+-                'network': 'tcp,udp',
+-                'outboundTag': portalSelectedTag,
+-              },
+-            ],
+-          },
+-        };
+-  final outbounds = <Map<String, Object?>>[
+-    if (selectedBalancer != null)
+-      for (final node in (document['outbounds'] as List? ?? const []))
+-        if (node is Map) Map<String, Object?>.from(node),
+-  ];
++  final outbounds = <Map<String, Object?>>[];
+   final names = <String, int>{};
+   for (final server in servers) {
+     names.update(server.name, (n) => n + 1, ifAbsent: () => 1);
+@@ -94,35 +60,17 @@ String portalChildDocument(
+       // HTTPing uses the real outbound, including its transport and mux.
+       outbounds.add({...members[i], 'tag': tag});
+     }
+-    if (selectedBalancer == null && server.name == selected && node != null) {
++    if (server.name == selected && node != null) {
+       outbounds.add({...node, 'tag': portalSelectedTag});
+     }
+   }
+-  if (selectedBalancer == null) {
+-    if (!outbounds.any((item) => item['tag'] == portalSelectedTag) &&
+-        outbounds.isNotEmpty) {
+-      outbounds.add({...outbounds.first, 'tag': portalSelectedTag});
+-    }
+-    outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
+-    outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
+-  }
+-  document['outbounds'] = outbounds;
+-  final previous = document['burstObservatory'] ?? document['observatory'];
+-  final selectors = <Object?>[
+-    portalNodeTagPrefix,
+-    if (previous is Map && previous['subjectSelector'] is List)
+-      ...(previous['subjectSelector'] as List),
+-  ];
+-  final previousPing = previous is Map ? previous['pingConfig'] : null;
+-  document.remove('observatory');
+-  document.remove('burstObservatory');
++  final document = _selectedDocument(outbounds);
+   document['burstObservatory'] = {
+-    'subjectSelector': selectors,
++    'subjectSelector': [portalNodeTagPrefix],
+     'pingConfig': {
+-      if (previousPing is Map) ...Map<String, Object?>.from(previousPing),
+       'destination': xrayPingUrl(pingAlgorithm, probeUrl, outbounds),
+       'interval': '${probeInterval.inSeconds}s',
+-      'timeout': previousPing is Map ? previousPing['timeout'] ?? '5s' : '5s',
++      'timeout': '5s',
+       'sampling': 1,
+       'httpMethod': 'HEAD',
+     },
+@@ -130,6 +78,29 @@ String portalChildDocument(
+   return const JsonEncoder.withIndent(' ').convert(document);
+ }
+ 
++Map<String, Object?> _selectedDocument(List<Map<String, Object?>> outbounds) {
++  if (outbounds.isNotEmpty &&
++      !outbounds.any((item) => item['tag'] == portalSelectedTag)) {
++    outbounds.add({...outbounds.first, 'tag': portalSelectedTag});
++  }
++  outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
++  outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
++  return {
++    'log': {'loglevel': 'warning'},
++    'outbounds': outbounds,
++    'routing': {
++      'domainStrategy': 'AsIs',
++      'rules': [
++        {
++          'type': 'field',
++          'network': 'tcp,udp',
++          'outboundTag': portalSelectedTag,
++        },
++      ],
++    },
++  };
++}
++
+ /// The restart path requires the current probe URL explicitly. Keeping it required prevents
+ /// a node switch from silently reverting the balancer observatory to the default endpoint.
+ String portalRestartChildDocument(
+@@ -196,12 +167,7 @@ Map<String, Object?>? _nodeOutbound(Object? config) {
+   final outbounds = document['outbounds'];
+   if (outbounds is! List) return null;
+   for (final item in outbounds) {
+-    if (item is! Map) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+-    if (protocol.isEmpty || protocol == 'blackhole' || protocol == 'freedom') {
+-      continue;
+-    }
+-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
++    if (item is! Map || !xrayProxyOutbound(item)) continue;
+     return Map<String, Object?>.from(item);
+   }
+   return null;
+@@ -216,33 +182,6 @@ String _nativePortalChildDocument(
+   Duration? probeInterval,
+   String probeUrl = 'https://www.gstatic.com/generate_204',
+ }) {
+-  final chosen = xrayServerFor(servers, selected);
+-  if (chosen != null && xrayBalancerTag(chosen.config) != null) {
+-    // Auto is a routing policy, not an alias for its first proxy. Keep the panel's
+-    // selectors, strategy, fallback and observatory together.
+-    final document = Map<String, Object?>.from(chosen.config);
+-    // The panel times its own balancer with its own probe. A panel that probes plain http on
+-    // port 80 gets no answer on a network that filters it, and then leastLoad never receives a
+-    // single RTT sample: the group keeps its first member and the dashboard calls the group
+-    // dead while the tunnel carries traffic. The mechanism stays the panel's; the destination
+-    // becomes the url this app already measures its rows with.
+-    final burst = document['burstObservatory'];
+-    if (burst is Map) {
+-      final ping = burst['pingConfig'];
+-      if (ping is Map) {
+-        document['burstObservatory'] = <String, Object?>{
+-          ...Map<String, Object?>.from(burst),
+-          'pingConfig': <String, Object?>{
+-            ...Map<String, Object?>.from(ping),
+-            'destination': probeUrl,
+-            if (probeInterval != null)
+-              'interval': '${probeInterval.inSeconds}s',
+-          },
+-        };
+-      }
+-    }
+-    return const JsonEncoder.withIndent(' ').convert(document);
+-  }
+   final outbounds = <Map<String, Object?>>[];
+   final seen = <String, int>{};
+   for (var index = 0; index < servers.length; index++) {
+@@ -268,31 +207,7 @@ String _nativePortalChildDocument(
+       outbounds.add({...node, 'tag': portalSelectedTag});
+     }
+   }
+-  // A selected name that is not in the list (a stale pick) falls back to the first node: the
+-  // portal must come up on something rather than refuse.
+-  if (!outbounds.any((item) => item['tag'] == portalSelectedTag) &&
+-      outbounds.isNotEmpty) {
+-    final first = outbounds.first;
+-    outbounds.add({...first, 'tag': portalSelectedTag});
+-  }
+-  outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
+-  outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
+-
+-  final document = <String, Object?>{
+-    'log': {'loglevel': 'warning'},
+-    'outbounds': outbounds,
+-    // The tunnel's traffic goes to the node the owner picked; the observatory does the rest.
+-    'routing': {
+-      'domainStrategy': 'AsIs',
+-      'rules': [
+-        {
+-          'type': 'field',
+-          'network': 'tcp,udp',
+-          'outboundTag': portalSelectedTag,
+-        },
+-      ],
+-    },
+-  };
++  final document = _selectedDocument(outbounds);
+   if (probeInterval != null) {
+     // The core times every node itself, on this period, and keeps the results. Nothing of the
+     // app runs for this: no sweep, no second core, no map to fill.
+diff --git a/lib/core/subscription_health.dart b/lib/core/subscription_health.dart
+index 87e0d3a2..f12d3a8e 100644
+--- a/lib/core/subscription_health.dart
++++ b/lib/core/subscription_health.dart
+@@ -120,7 +120,10 @@ bool _xrayConfigReady(Map config) {
+       if (settings is! Map || !_filled(settings['inboundTag'])) return false;
+       continue;
+     }
+-    if (const {'freedom', 'blackhole', 'dns'}.contains(protocol)) continue;
++    if (const {'direct', 'freedom', 'block', 'blackhole', 'dns'}
++        .contains(protocol)) {
++      continue;
++    }
+     final settings = outbound['settings'];
+     if (settings is! Map) return false;
+     if (protocol == 'hysteria') {
+diff --git a/lib/core/xray_measure.dart b/lib/core/xray_measure.dart
+index ac6858f6..4dfa14f0 100644
+--- a/lib/core/xray_measure.dart
++++ b/lib/core/xray_measure.dart
+@@ -128,14 +128,7 @@ Map<String, Object?>? _nodeOutbound(Object? config) {
+   final outbounds = document['outbounds'];
+   if (outbounds is! List) return null;
+   for (final item in outbounds) {
+-    if (item is! Map) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+-    // A blackhole, a freedom outbound or a balancer is not a node; the first real proxy is.
+-    if (protocol.isEmpty ||
+-        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
+-      continue;
+-    }
+-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
++    if (item is! Map || !xrayProxyOutbound(item)) continue;
+     return Map<String, Object?>.from(item);
+   }
+   return null;
+diff --git a/lib/core/xray_subscription.dart b/lib/core/xray_subscription.dart
+index efea73a8..01b16301 100644
+--- a/lib/core/xray_subscription.dart
++++ b/lib/core/xray_subscription.dart
+@@ -447,18 +447,8 @@ List<XrayServerConfig> _vlessLinkConfigs(String body) {
+ (String, int) _endpointOf(Map<String, dynamic> config) {
+   final outbounds = config['outbounds'];
+   if (outbounds is! List) return ('', 0);
+-  const routers = {
+-    'freedom',
+-    'blackhole',
+-    'dns',
+-    'selector',
+-    'urltest',
+-    'fallback',
+-  };
+   for (final item in outbounds) {
+-    if (item is! Map) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+-    if (protocol.isEmpty || routers.contains(protocol)) continue;
++    if (item is! Map || !xrayProxyOutbound(item)) continue;
+     final settings = item['settings'];
+     if (settings is! Map) continue;
+     final vnext = settings['vnext'];
+@@ -493,25 +483,96 @@ bool _isFullConfig(Map item) =>
+ String? _firstProxyTag(Map<String, dynamic> config) {
+   final outbounds = config['outbounds'];
+   if (outbounds is! List) return null;
+-  const routers = {
+-    'freedom',
+-    'blackhole',
+-    'dns',
+-    'selector',
+-    'urltest',
+-    'fallback',
+-  };
+   for (final item in outbounds) {
+-    if (item is! Map) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
++    if (item is! Map || !xrayProxyOutbound(item)) continue;
+     final tag = '${item['tag'] ?? ''}'.trim();
+     if (tag.isEmpty) continue;
+-    if (routers.contains(protocol)) continue;
+     return tag;
+   }
+   return null;
+ }
+ 
++/// Non-transport helpers must not become the implicit route or a generated node.
++bool xrayProxyOutbound(Map item) {
++  final protocol = '${item['protocol'] ?? ''}'.trim().toLowerCase();
++  return !const {
++        '',
++        'blackhole',
++        'block',
++        'direct',
++        'freedom',
++        'dns',
++        'loopback',
++        'selector',
++        'urltest',
++        'fallback',
++      }.contains(protocol) &&
++      !item.containsKey('balancers') &&
++      !item.containsKey('selector');
++}
++
++/// The user-traffic listener replaced by the app. Do not copy a DNS/API
++/// listener's sniffing or accidentally route app traffic as a reserve loop.
++/// Keep the same preference in Android's XrayTunDocument.
++Map? xrayTrafficInbound(Map config) {
++  final inbounds = config['inbounds'];
++  if (inbounds is! List) return null;
++  for (final protocol in const ['tun', 'socks', 'mixed', 'http']) {
++    for (final inbound in inbounds.whereType<Map>()) {
++      if ('${inbound['protocol']}'.toLowerCase() == protocol) return inbound;
++    }
++  }
++  return null;
++}
++
++/// The default is the first unrestricted route, not necessarily the last rule.
++/// If no rule matches, Xray uses the first outbound. A bare share-link node has
++/// no panel policy and still needs Portal's generated selector and probe tags.
++bool xrayHasPanelRoute(Map<String, dynamic> config) {
++  final outbounds = config['outbounds'];
++  if (outbounds is! List || outbounds.isEmpty) return false;
++  final routing = config['routing'];
++  final rules = routing is Map ? routing['rules'] : null;
++  if (!(routing is Map && routing.isNotEmpty ||
++      config['dns'] is Map ||
++      config['inbounds'] is List)) {
++    return false;
++  }
++
++  final inlet = xrayTrafficInbound(config)?['tag'];
++  // Some panels spell the default as separate TCP and UDP rules. Keep an
++  // intentional UDP block, but never let unmatched traffic escape via freedom.
++  var hasProxy = false;
++  for (final network in const ['tcp', 'udp']) {
++    Object? target = outbounds.first;
++    if (rules is List) {
++      for (final rule in rules.whereType<Map>()) {
++        if (!_isDefaultTrafficRule(rule, inlet: inlet, transport: network)) {
++          continue;
++        }
++        final tag = rule['outboundTag'];
++        final balancer = rule['balancerTag'];
++        if (tag is String && tag.isNotEmpty) {
++          target = outbounds
++              .whereType<Map>()
++              .where((node) => node['tag'] == tag)
++              .firstOrNull;
++        } else if (balancer is String && balancer.isNotEmpty) {
++          target = balancerMembers(config, balancer).firstOrNull;
++        } else {
++          return false;
++        }
++        break;
++      }
++    }
++    if (target is! Map) return false;
++    if (const {'block', 'blackhole'}.contains(target['protocol'])) continue;
++    if (!xrayProxyOutbound(target)) return false;
++    hasProxy = true;
++  }
++  return hasProxy;
++}
++
+ /// Whether the selected document owns a working fallback route. This is separate
+ /// from classifying a multi-member default balancer: a single primary may still
+ /// fall through the panel's own loopback and reserve tiers.
+@@ -610,7 +671,7 @@ String? xrayBalancerTag(Map<String, dynamic> config) {
+   return null;
+ }
+ 
+-bool _isDefaultTrafficRule(Map rule) {
++bool _isDefaultTrafficRule(Map rule, {Object? inlet, String? transport}) {
+   const routingFields = {
+     'type',
+     'ruleTag',
+@@ -622,6 +683,15 @@ bool _isDefaultTrafficRule(Map rule) {
+   for (final entry in rule.entries) {
+     if (routingFields.contains(entry.key)) continue;
+     final value = entry.value;
++    if (entry.key == 'port' && const {'1-65535', '0-65535'}.contains(value)) {
++      continue;
++    }
++    if (entry.key == 'inboundTag' &&
++        inlet is String &&
++        inlet.isNotEmpty &&
++        (value == inlet || (value is List && value.contains(inlet)))) {
++      continue;
++    }
+     if (value == null ||
+         value == '' ||
+         (value is List && value.isEmpty) ||
+@@ -634,8 +704,10 @@ bool _isDefaultTrafficRule(Map rule) {
+   }
+   final network = rule['network'];
+   if (network == null || network == '') return true;
+-  if (network is! String) return false;
+-  final networks = network.split(',').map((value) => value.trim()).toSet();
++  final parts = network is String ? network.split(',') : network;
++  if (parts is! List) return false;
++  final networks = parts.map((value) => '$value'.trim().toLowerCase()).toSet();
++  if (transport != null) return networks.contains(transport);
+   return networks.length == 2 && networks.containsAll({'tcp', 'udp'});
+ }
+ 
+@@ -671,12 +743,7 @@ List<Map<String, Object?>> balancerMembers(
+     final tag = '${item['tag'] ?? ''}';
+     if (tag.isEmpty) continue;
+     if (!selectors.any(tag.startsWith)) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+-    if (protocol.isEmpty ||
+-        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
+-      continue;
+-    }
+-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
++    if (!xrayProxyOutbound(item)) continue;
+     members.add(Map<String, Object?>.from(item));
+   }
+   return members;
+@@ -707,18 +774,9 @@ XrayServerConfig? xrayServerFor(
+ String _protocolOf(Map<String, dynamic> config) {
+   final outbounds = config['outbounds'];
+   if (outbounds is! List) return 'xray';
+-  const routers = {
+-    'freedom',
+-    'blackhole',
+-    'dns',
+-    'selector',
+-    'urltest',
+-    'fallback',
+-  };
+   for (final item in outbounds) {
+-    if (item is! Map) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+-    if (protocol.isEmpty || routers.contains(protocol)) continue;
++    if (item is! Map || !xrayProxyOutbound(item)) continue;
++    final protocol = '${item['protocol']}'.toLowerCase();
+     final stream = item['streamSettings'];
+     final network = stream is Map
+         ? '${stream['network'] ?? ''}'.trim().toLowerCase()
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 439577ed..b9bdad0c 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -223,6 +223,7 @@ class SubscriptionVariant {
+     required this.format,
+     required this.userAgent,
+     required this.serverCount,
++    this.hasPanelRouting = false,
+   });
+ 
+   /// Stable within one profile; the primary xray variant is
+@@ -238,11 +239,36 @@ class SubscriptionVariant {
+   /// How many runnable servers this variant carries, for default selection.
+   final int serverCount;
+ 
++  /// Measured from the answer, not guessed from its user agent. Old records
++  /// acquire this bit the next time their pinned body refreshes successfully.
++  final bool hasPanelRouting;
++
++  int get _clientPreference =>
++      switch (userAgent.split('/').first.toLowerCase()) {
++        'happ' => 3,
++        'incy' => 2,
++        'renoar' => 1,
++        _ => 0,
++      };
++
++  bool _preferredTo(SubscriptionVariant other) {
++    if (format == SimplePortalFormat.xray &&
++        serverCount > 0 &&
++        other.serverCount > 0) {
++      if (hasPanelRouting != other.hasPanelRouting) return hasPanelRouting;
++      if (_clientPreference != other._clientPreference) {
++        return _clientPreference > other._clientPreference;
++      }
++    }
++    return serverCount > other.serverCount;
++  }
++
+   Map<String, Object?> toJson() => {
+     'id': id,
+     'format': format.name,
+     'userAgent': userAgent,
+     'serverCount': serverCount,
++    if (hasPanelRouting) 'hasPanelRouting': true,
+   };
+ 
+   /// Json serialization entry point; throws on a record this build cannot read.
+@@ -267,6 +293,7 @@ class SubscriptionVariant {
+       format: format,
+       userAgent: userAgent is String ? userAgent : '',
+       serverCount: (json['serverCount'] as num?)?.toInt() ?? 0,
++      hasPanelRouting: json['hasPanelRouting'] == true,
+     );
+   }
+ 
+@@ -276,18 +303,22 @@ class SubscriptionVariant {
+       other.id == id &&
+       other.format == format &&
+       other.userAgent == userAgent &&
+-      other.serverCount == serverCount;
++      other.serverCount == serverCount &&
++      other.hasPanelRouting == hasPanelRouting;
+ 
+   /// The same variant with a freshly counted [count] of runnable servers.
+-  SubscriptionVariant copyWithServerCount(int count) => SubscriptionVariant(
+-    id: id,
+-    format: format,
+-    userAgent: userAgent,
+-    serverCount: count,
+-  );
++  SubscriptionVariant copyWithServerCount(int count, {bool? hasPanelRouting}) =>
++      SubscriptionVariant(
++        id: id,
++        format: format,
++        userAgent: userAgent,
++        serverCount: count,
++        hasPanelRouting: hasPanelRouting ?? this.hasPanelRouting,
++      );
+ 
+   @override
+-  int get hashCode => Object.hash(id, format, userAgent, serverCount);
++  int get hashCode =>
++      Object.hash(id, format, userAgent, serverCount, hasPanelRouting);
+ 
+   @override
+   String toString() =>
+@@ -638,7 +669,12 @@ extension ProfileExtension on Profile {
+     final statusOk = status >= 200 && status < 300;
+     final xrayOnly =
+         xrayHealth(utf8.decode(mainBody, allowMalformed: true)).usable &&
+-        (_primaryXrayBody(variants) != null || legacyXray != null);
++        (legacyXray != null ||
++            variants.any(
++              (item) =>
++                  item.variant.format == SimplePortalFormat.xray &&
++                  item.body != null,
++            ));
+     // An Xray-only answer is a valid Simple subscription, not a malformed
+     // Mihomo document. Preserve a previously usable Network body on refresh.
+     var retainedMihomo = false;
+@@ -768,16 +804,20 @@ extension ProfileExtension on Profile {
+       }
+       final changed = mainChanged || xrayChanged || variantWrites.isNotEmpty;
+       final now = DateTime.now();
+-      savedProfile = changed
+-          ? copyWith(
+-              lastUpdateDate: now == lastUpdateDate
++      // An unchanged body can still teach an older record which UA serves
++      // the routing policy. This is metadata, not a new file generation.
++      savedProfile = !changed && variants.isEmpty
++          ? this
++          : copyWith(
++              lastUpdateDate: !changed
++                  ? lastUpdateDate
++                  : now == lastUpdateDate
+                   ? now.add(const Duration(microseconds: 1))
+                   : now,
+               subscriptionVariants: [
+                 for (final (variant, _) in variants) variant,
+               ],
+-            )
+-          : this;
++            );
+       Future<void> backupDownload() async {
+         final savedVariants = await liveRollbackVariants(target.path);
+         for (final (variant, body) in variants) {
+@@ -812,7 +852,7 @@ extension ProfileExtension on Profile {
+         await backupDownload();
+         await _quarantine(staging);
+         onUnchanged?.call();
+-        return this;
++        return savedProfile;
+       }
+       final endpoints = parseProxyEndpoints(
+         utf8.decode(accepted, allowMalformed: true),
+@@ -1047,8 +1087,8 @@ extension ProfileExtension on Profile {
+     return file.readAsString();
+   }
+ 
+-  /// The Simple (xray) variant a chosen [variantId] names, or the most
+-  /// runnable variant when there is no explicit choice ([variantId] null).
++  /// The chosen variant, or prefer routing policy, then the reference client,
++  /// then node count for Xray when there is no explicit choice.
+   ///
+   /// A manually chosen id that no longer exists resolves to null — the choice
+   /// is never silently replaced by another variant. Resolving always stays
+@@ -1069,7 +1109,7 @@ extension ProfileExtension on Profile {
+     }
+     var best = candidates.first;
+     for (final variant in candidates.skip(1)) {
+-      if (variant.serverCount > best.serverCount) best = variant;
++      if (variant._preferredTo(best)) best = variant;
+     }
+     return best;
+   }
+@@ -1086,7 +1126,11 @@ extension ProfileExtension on Profile {
+         best = variant;
+       }
+     }
+-    return best;
++    // Retain the existing cross-protocol choice. Within Xray a larger list
++    // of bare links must not displace the panel's split-routing document.
++    return best?.format == SimplePortalFormat.xray
++        ? simpleVariantFor(null)
++        : best;
+   }
+ 
+   /// Asks the same link for every Simple-mode variant it serves.
+@@ -1139,7 +1183,8 @@ extension ProfileExtension on Profile {
+     _SubscriptionMetadata metadata,
+   ) async {
+     var note = 'no client name was answered';
+-    Uint8List? withoutNotes;
++    Uint8List? fallback;
++    String? notesAgent;
+     final host = Uri.tryParse(url)?.host ?? '';
+     final remembered = _legacyNotesAgents[host];
+     final agents = [
+@@ -1180,21 +1225,28 @@ extension ProfileExtension on Profile {
+         );
+         if (body != null && format == SubscriptionFormat.xray && servers > 0) {
+           metadata.read(response.headers, body);
+-          if (parseXraySubscription(text).any((server) => server.described)) {
++          final configs = parseXraySubscription(text);
++          if (configs.any(_hasPanelRouting)) {
+             _legacyNotesAgents[host] = agent;
+             portalFeeds.note(PortalFeed.xray, ok: true);
+             return body;
+           }
+-          withoutNotes ??= body;
++          // Descriptions are useful, but never at the cost of a panel route.
++          if (notesAgent == null && configs.any((server) => server.described)) {
++            notesAgent = agent;
++            fallback = body;
++          }
++          fallback ??= body;
+         }
+       } catch (error) {
+         note = _attemptReason(error);
+         commonPrint.log('xray probe [$agent]: ${compactError(error)}');
+       }
+     }
+-    if (withoutNotes != null) {
++    if (fallback != null) {
++      if (notesAgent != null) _legacyNotesAgents[host] = notesAgent;
+       portalFeeds.note(PortalFeed.xray, ok: true);
+-      return withoutNotes;
++      return fallback;
+     }
+     portalFeeds.note(PortalFeed.xray, ok: false, reason: note);
+     return null;
+@@ -1243,6 +1295,7 @@ extension ProfileExtension on Profile {
+           format: answer.format,
+           userAgent: agent,
+           serverCount: answer.serverCount,
++          hasPanelRouting: answer.hasPanelRouting,
+         ),
+         body: answer.body,
+       );
+@@ -1262,6 +1315,7 @@ extension ProfileExtension on Profile {
+             format: item.variant.format,
+             userAgent: item.variant.userAgent,
+             serverCount: item.variant.serverCount,
++            hasPanelRouting: item.variant.hasPanelRouting,
+           ),
+           body: item.body,
+         ),
+@@ -1291,7 +1345,10 @@ extension ProfileExtension on Profile {
+         answer == null || answer.format != variant.format
+             ? _SimpleVariantBody(variant: variant)
+             : _SimpleVariantBody(
+-                variant: variant.copyWithServerCount(answer.serverCount),
++                variant: variant.copyWithServerCount(
++                  answer.serverCount,
++                  hasPanelRouting: answer.hasPanelRouting,
++                ),
+                 body: answer.body,
+               ),
+       );
+@@ -1339,11 +1396,27 @@ extension ProfileExtension on Profile {
+     return null;
+   }
+ 
++  // An implicit first proxy is enough to run a complete JSON document, but
++  // just having a listener does not give it priority over actual panel rules.
++  static bool _hasPanelRouting(XrayServerConfig server) {
++    final routing = server.config['routing'];
++    final rules = routing is Map ? routing['rules'] : null;
++    return rules is List && rules.isNotEmpty && xrayHasPanelRoute(server.config);
++  }
++
+   static _ParsedSimpleBody? _parseSimpleBody(Uint8List body, String text) {
+     if (detectFormat(text) == SubscriptionFormat.xray) {
+-      final count = _xrayServerCount(body);
++      final servers = parseXraySubscription(text);
++      final count = servers.isEmpty
++          ? parseShareLinks(text).length
++          : servers.length;
+       if (count > 0) {
+-        return _ParsedSimpleBody(SimplePortalFormat.xray, body, count);
++        return _ParsedSimpleBody(
++          SimplePortalFormat.xray,
++          body,
++          count,
++          hasPanelRouting: servers.any(_hasPanelRouting),
++        );
+       }
+     }
+     try {
+@@ -1369,9 +1442,9 @@ extension ProfileExtension on Profile {
+   /// The body of the first xray variant, the one `.xray.txt` stores.
+   static Uint8List? _primaryXrayBody(List<_SimpleVariantBody> variants) {
+     for (final item in variants) {
+-      if (item.variant.format == SimplePortalFormat.xray && item.body != null) {
+-        return item.body;
+-      }
++      // A failed refresh must keep this UA's last good routing document.
++      // Alternates have their own files and never own the primary sibling.
++      if (item.variant.id == primaryXrayVariantId) return item.body;
+     }
+     return null;
+   }
+@@ -1466,6 +1539,7 @@ extension ProfileExtension on Profile {
+         userAgent: owner.body != null
+             ? owner.variant.userAgent
+             : a.variant.userAgent,
++        hasPanelRouting: owner.variant.hasPanelRouting,
+         serverCount: owner.body != null
+             ? owner.variant.serverCount
+             : a.variant.serverCount,
+@@ -1538,7 +1612,14 @@ class _SimpleVariantBody {
+ }
+ 
+ class _ParsedSimpleBody {
+-  const _ParsedSimpleBody(this.format, this.body, this.serverCount);
++  const _ParsedSimpleBody(
++    this.format,
++    this.body,
++    this.serverCount, {
++    this.hasPanelRouting = false,
++  });
++
++  final bool hasPanelRouting;
+ 
+   final SimplePortalFormat format;
+   final Uint8List body;
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 1e608d5c..58e02675 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -289,8 +289,8 @@ class ProfilesAction extends _$ProfilesAction {
+     ref.read(currentProfileIdProvider.notifier).value = profile.id;
+   }
+ 
+-  /// First import of a URL subscription: the valid Simple variant with the
+-  /// most runnable servers becomes the default. A manual choice already made
++  /// First import prefers the panel's routing document within Xray, not
++  /// simply the longest list. A manual choice already made
+   /// (for this or another subscription) is never overridden, and a legacy
+   /// profile without discovered variants is left on its historical path.
+   void _selectDefaultSimpleVariant(Profile profile) {
+@@ -302,7 +302,7 @@ class ProfilesAction extends _$ProfilesAction {
+         .selectSimple(profile.id, variant.format, variantId: variant.id);
+   }
+ 
+-  /// A test seam for the first-import default: [profile]'s most-runnable
++  /// A test seam for the first-import default: [profile]'s preferred
+   /// Simple variant becomes the slot choice unless a manual one exists.
+   @visibleForTesting
+   void selectDefaultSimpleVariantForTesting(Profile profile) =>
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index c966c8ab..9644db98 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -773,7 +773,7 @@ class SetupAction extends _$SetupAction {
+       );
+       return null;
+     }
+-    // A selected panel reserve config stays intact. The notification's separate
++    // A selected panel routing policy stays intact. The notification's separate
+     // catalog holds the full list and shares the dashboard's member probes.
+     // Ordinary nodes without that policy retain Portal's own multi-node document.
+     // Off is no app schedule at all, independent of any panel-owned clock.
+diff --git a/test/core/desktop_xray_live_test.dart b/test/core/desktop_xray_live_test.dart
+index 0bfd5f4b..cbfff909 100644
+--- a/test/core/desktop_xray_live_test.dart
++++ b/test/core/desktop_xray_live_test.dart
+@@ -4,6 +4,8 @@ import 'dart:io';
+ import '../helpers/scratch_temp.dart';
+ 
+ import 'package:fl_clash/core/desktop/xray_child.dart';
++import 'package:fl_clash/core/portal_document.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+@@ -17,8 +19,82 @@ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+   final binary = Platform.environment['PORTAL_XRAY_BIN'];
+ 
++  test('IP-only SOCKS traffic follows the sniffed panel domain rule', () async {
++    final home = scratchTempDir('portal-xray-routing-').absolute;
++    await useAppPaths(home);
++    await File(binary!).copy('${home.path}/xray');
++    await Process.run('chmod', ['+x', '${home.path}/xray']);
++    final direct = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
++    final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
++    final hosts = <String>[];
++    var proxyConnections = 0;
++    direct.listen((request) async {
++      hosts.add(request.headers.host!);
++      request.response.write('direct');
++      await request.response.close();
++    });
++    // Record attempts at the selected SOCKS outbound, without going online.
++    proxy.listen((socket) {
++      proxyConnections++;
++      socket.destroy();
++    });
++    try {
++      final servers = parseXraySubscription(jsonEncode({
++        'remarks': 'Estonia',
++        'inbounds': [
++          {'protocol': 'socks', 'tag': 'panel-in'},
++        ],
++        'outbounds': [
++          {
++            'protocol': 'socks',
++            'tag': 'proxy',
++            'settings': {
++              'servers': [
++                {'address': '127.0.0.1', 'port': proxy.port},
++              ],
++            },
++          },
++          {'protocol': 'freedom', 'tag': 'direct'},
++        ],
++        'routing': {
++          'domainStrategy': 'AsIs',
++          'rules': [
++            {
++              'inboundTag': ['panel-in'],
++              'domain': ['domain:ru', 'domain:vk.com'],
++              'outboundTag': 'direct',
++            },
++            {'network': 'tcp,udp', 'outboundTag': 'proxy'},
++          ],
++        },
++      }));
++      final document = portalChildDocument(servers, selected: 'Estonia');
++      expect(await DesktopXrayChild.start(document), isTrue);
++      // SOCKS only reports the loopback IP; only HTTP sniffing sees this Host.
++      Future<ProcessResult> request(String host) => Process.run('curl', [
++        '--noproxy', '', '--socks5', '127.0.0.1:${DesktopXrayChild.port}',
++        '--max-time', '4', '-sS', '-H', 'Host: $host',
++        'http://127.0.0.1:${direct.port}/',
++      ]);
++      for (final host in ['gosuslugi.ru', 'vk.com']) {
++        final result = await request(host);
++        expect(result.exitCode, 0, reason: result.stderr.toString());
++        expect(result.stdout, 'direct');
++      }
++      expect(proxyConnections, 0);
++      expect((await request('other.example')).exitCode, isNot(0));
++      expect(proxyConnections, greaterThan(0));
++      expect(hosts, ['gosuslugi.ru', 'vk.com']);
++    } finally {
++      await DesktopXrayChild.stop();
++      await direct.close(force: true);
++      await proxy.close();
++      await trashDir(home);
++    }
++  }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
++
+   test('desktop proxy follows a real child becoming ready and stopping', () async {
+-    final home = scratchTempDir('portal-xray-live-');
++    final home = scratchTempDir('portal-xray-live-').absolute;
+     await useAppPaths(home);
+     await File(binary!).copy('${home.path}/xray');
+     await Process.run('chmod', ['+x', '${home.path}/xray']);
+@@ -51,7 +127,7 @@ void main() {
+     }
+   }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
+   test('real child traffic reaches the tray as bytes per second', () async {
+-    final home = scratchTempDir('portal-xray-traffic-');
++    final home = scratchTempDir('portal-xray-traffic-').absolute;
+     await useAppPaths(home);
+     await File(binary!).copy('${home.path}/xray');
+     await Process.run('chmod', ['+x', '${home.path}/xray']);
+diff --git a/test/core/xray_panel_preservation_test.dart b/test/core/xray_panel_preservation_test.dart
+index 2f7bf9bf..21aee0bf 100644
+--- a/test/core/xray_panel_preservation_test.dart
++++ b/test/core/xray_panel_preservation_test.dart
+@@ -1,7 +1,9 @@
+ import 'dart:convert';
+ import 'dart:io';
+ 
++import 'package:fl_clash/core/desktop/xray_child.dart';
+ import 'package:fl_clash/core/portal_document.dart';
++import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/core/xray_measure.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -43,48 +45,278 @@ void main() {
+     ]);
+   });
+ 
++  test('ordinary panel JSON keeps direct, block, proxy and DNS policy', () {
++    final proxy = {
++      ...(server.config['outbounds'] as List).first as Map,
++      'mux': {'enabled': true, 'concurrency': 4},
++    };
++    final panel = {
++      'remarks': 'Estonia',
++      'inbounds': server.config['inbounds'],
++      'dns': {
++        'hosts': {'resolver.example': '192.0.2.1'},
++        'servers': ['https://resolver.example/dns-query'],
++      },
++      'outbounds': [
++        {'tag': 'direct', 'protocol': 'freedom'},
++        proxy,
++        {'tag': 'block', 'protocol': 'blackhole'},
++      ],
++      'routing': {
++        'domainStrategy': 'IPIfNonMatch',
++        'domainMatcher': 'mph',
++        'rules': [
++          {
++            'domain': ['full:claude.ai', 'domain:anthropic.com'],
++            'outboundTag': 'proxy',
++          },
++          {
++            'domain': ['geosite:category-ru', 'domain:vk.com'],
++            'outboundTag': 'direct',
++          },
++          {
++            'domain': ['full:ads.example'],
++            'outboundTag': 'block',
++          },
++          {'network': 'tcp,udp', 'outboundTag': 'proxy'},
++        ],
++      },
++    };
++    final servers = parseXraySubscription(jsonEncode([server.config, panel]));
++    for (final algorithm in PingAlgorithm.values) {
++      final child = portalRestartChildDocument(
++        servers,
++        selected: 'Estonia',
++        probeUrl: 'https://probe.example',
++        pingAlgorithm: algorithm,
++        probeInterval: const Duration(minutes: 5),
++      );
++      expect(jsonDecode(child), panel);
++    }
++  });
++
++  test('implicit first proxy carries split routes, not an implicit DIRECT', () {
++    final proxy = (server.config['outbounds'] as List).first;
++    final direct = {'tag': 'direct', 'protocol': 'freedom'};
++    final rules = [
++      {
++        'domain': ['domain:ru'],
++        'outboundTag': 'direct',
++      },
++    ];
++    Map build(List outbounds, [List? defaults]) {
++      final servers = parseXraySubscription(
++        jsonEncode({
++          'outbounds': outbounds,
++          'routing': {
++            'rules': [...rules, ...?defaults],
++          },
++        }),
++      );
++      return jsonDecode(portalChildDocument(servers, selected: 'stale')) as Map;
++    }
++
++    expect(build([proxy, direct])['routing']['rules'], rules);
++    for (final config in [
++      build([direct, proxy]),
++      build(
++        [proxy, direct],
++        [
++          {'network': 'tcp,udp', 'outboundTag': 'direct'},
++          {'network': 'tcp,udp', 'outboundTag': 'proxy'},
++        ],
++      ),
++      build(
++        [proxy, direct],
++        [
++          {'network': 'tcp,udp', 'balancerTag': 'missing'},
++        ],
++      ),
++      build([
++        {'protocol': 'dns'},
++        {'protocol': 'loopback'},
++        proxy,
++      ]),
++    ]) {
++      expect(
++        config['routing']['rules'].single['outboundTag'],
++        portalSelectedTag,
++      );
++      expect((config['outbounds'] as List).first['protocol'], 'vless');
++    }
++  });
++
++  test('a single-member default balancer needs no fallback to own routing', () {
++    final config =
++        jsonDecode(jsonEncode(server.config)) as Map<String, dynamic>;
++    final routing = config['routing'] as Map;
++    (routing['balancers'] as List).first.remove('fallbackTag');
++    final plain = XrayServerConfig(
++      name: server.name,
++      config: config,
++      protocol: server.protocol,
++    );
++    expect(xrayHasPanelFallback(config), isFalse);
++    expect(xrayPanelReserveBalancerTag(config), isNull);
++
++    final child =
++        jsonDecode(
++              portalChildDocument(
++                [plain],
++                selected: plain.name,
++                probeInterval: const Duration(seconds: 600),
++              ),
++            )
++            as Map;
++    expect(child, config);
++    expect(measureConfig([plain]).entries.length, 1);
++  });
++
++  test('a default route scoped to the replaced user inlet stays effective', () {
++    final proxy = (server.config['outbounds'] as List).first;
++    final config = {
++      'inbounds': server.config['inbounds'],
++      'outbounds': [
++        {'tag': 'direct', 'protocol': 'freedom'},
++        proxy,
++      ],
++      'routing': {
++        'rules': [
++          {
++            'inboundTag': ['socks-in'],
++            'network': 'tcp,udp',
++            'outboundTag': 'proxy',
++          },
++        ],
++      },
++    };
++    final servers = parseXraySubscription(jsonEncode(config));
++    expect(jsonDecode(portalChildDocument(servers, selected: 'proxy')), config);
++  });
++
+   test(
+-    'a config without a real fallback keeps the app-owned AUTO document',
++    'split networks, array syntax and full port ranges cover both transports',
+     () {
+-      final config =
+-          jsonDecode(jsonEncode(server.config)) as Map<String, dynamic>;
+-      final routing = config['routing'] as Map;
+-      (routing['balancers'] as List).first.remove('fallbackTag');
+-      final plain = XrayServerConfig(
+-        name: server.name,
+-        config: config,
+-        protocol: server.protocol,
+-      );
+-      expect(xrayHasPanelFallback(config), isFalse);
+-      expect(xrayPanelReserveBalancerTag(config), isNull);
++      for (final defaults in [
++        [
++          {
++            'network': ['udp', 'tcp'],
++            'outboundTag': 'proxy',
++          },
++        ],
++        [
++          {'port': '1-65535', 'outboundTag': 'proxy'},
++        ],
++        [
++          {'network': 'tcp', 'outboundTag': 'proxy'},
++          {'network': 'udp', 'outboundTag': 'proxy'},
++        ],
++      ]) {
++        final panel = {
++          'outbounds': [
++            {'protocol': 'freedom', 'tag': 'direct'},
++            server.config['outbounds'].first,
++          ],
++          'routing': {'rules': defaults},
++        };
++        final servers = parseXraySubscription(jsonEncode(panel));
++        expect(
++          jsonDecode(portalChildDocument(servers, selected: 'proxy')),
++          panel,
++        );
++      }
++    },
++  );
+ 
+-      final child =
+-          jsonDecode(
+-                portalChildDocument(
+-                  [plain],
+-                  selected: plain.name,
+-                  probeInterval: const Duration(seconds: 600),
+-                ),
+-              )
+-              as Map;
+-      expect(child['routing']['balancers'], isNull);
+-      expect(child['burstObservatory']['pingConfig']['interval'], '600s');
+-      expect(measureConfig([plain]).entries.length, 1);
++  test('helper aliases never become an implicit proxy or selected node', () {
++    final servers = parseXraySubscription(
++      jsonEncode({
++        'outbounds': [
++          {'protocol': 'direct', 'tag': 'bypass'},
++          {'protocol': 'block', 'tag': 'discard'},
++          server.config['outbounds'].first,
++        ],
++        'routing': {'domainStrategy': 'AsIs'},
++      }),
++    );
++    expect(xrayHealth(jsonEncode(servers.single.config)).usable, isTrue);
++    expect(
++      (jsonDecode(measureConfig(servers).config)['outbounds'] as List)
++          .first['protocol'],
++      'vless',
++    );
++    expect(servers.single.name, 'proxy');
++    final child = jsonDecode(portalChildDocument(servers, selected: 'proxy'));
++    expect(child['routing']['rules'].single['outboundTag'], portalSelectedTag);
++    expect(child['outbounds'].first['protocol'], 'vless');
++  });
++
++  test('desktop replaces listeners but keeps routing, policy and sniffing', () {
++    final config = jsonDecode(fixture) as Map<String, dynamic>;
++    final inlet = config['inbounds'].first as Map;
++    inlet['sniffing'] = {
++      'enabled': true,
++      'routeOnly': false,
++      'destOverride': ['tls', 'http'],
++      'domainsExcluded': ['full:private.example'],
++    };
++    config['inbounds'].insert(0, {
++      'tag': 'dns-in',
++      'protocol': 'dokodemo-door',
++      'sniffing': {'enabled': false},
++    });
++    config['routing']['rules'].insert(0, {
++      'inboundTag': ['socks-in'],
++      'domain': ['domain:ru'],
++      'outboundTag': 'direct',
++    });
++    config['policy'] = {
++      'system': {'statsOutboundUplink': false, 'custom': 1},
++      'levels': {
++        '1': {'connIdle': 30},
++      },
++    };
++    config['dns'] = {
++      'servers': ['https://resolver.example/dns-query'],
++    };
++    final child = DesktopXrayChild.withSocksInbound(
++      jsonEncode(config),
++      1234,
++      5678,
++    )!;
++    final socks = (child['inbounds'] as List).single as Map;
++    expect(socks['protocol'], 'socks');
++    expect(socks['listen'], '127.0.0.1');
++    expect(socks['port'], 1234);
++    expect(socks['sniffing'], inlet['sniffing']);
++    expect(child['dns'], config['dns']);
++    final rules = (child['routing'] as Map)['rules'] as List;
++    expect(rules.first['inboundTag'], [socks['tag']]);
++    expect(rules.sublist(1), server.config['routing']['rules']);
++    final policy = child['policy'] as Map;
++    expect(policy['levels'], config['policy']['levels']);
++    expect(policy['system']['custom'], 1);
++    expect(policy['system']['statsOutboundUplink'], isTrue);
++  });
++
++  test(
++    'missing sniffing gets safe domain routing without changing dial IP',
++    () {
++      final child = DesktopXrayChild.withSocksInbound(fixture, 1234, 5678)!;
++      expect((child['inbounds'] as List).single['sniffing'], {
++        'enabled': true,
++        'destOverride': ['http', 'tls', 'quic'],
++        'routeOnly': true,
++      });
+     },
+   );
+ 
+-  test('Android tunnel adapter keeps panel-owned IP routes', () {
++  test('Android adapter does not force public DNS or a DIRECT exception', () {
+     final source = File(
+       'android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt',
+     ).readAsStringSync();
+-    final detector = source.split('private fun isDirectDnsRule(').last
+-        .split('private fun isTunnelDnsRule(').first;
+-    // A broad IP-only shortcut erased tier1 balancer routing and direct geo-IP
+-    // exclusions in every panel document. Only Portal's exact DNS rule may go.
+-    expect(
+-      detector,
+-      isNot(contains('rule.optJSONArray("inboundTag") == null &&')),
+-    );
++    expect(source.contains('FALLBACK_DNS_1'), isFalse);
++    expect(source.contains('prepareObservatory(root)'), isFalse);
+   });
+ 
+   final privateFixture = Platform.environment['PORTAL_PRIVATE_XRAY_FIXTURE'];
+diff --git a/test/models/simple_variant_selection_test.dart b/test/models/simple_variant_selection_test.dart
+index 88659895..85e54e33 100644
+--- a/test/models/simple_variant_selection_test.dart
++++ b/test/models/simple_variant_selection_test.dart
+@@ -26,6 +26,38 @@ void main() {
+     expect(profile.simpleVariantFor(null)?.id, 'xray-1');
+   });
+ 
++  test('prefer a runnable Happ answer over a larger generic Xray list', () {
++    final profile = Profile.normal(url: 'https://example.invalid/sub').copyWith(
++      subscriptionVariants: [
++        _variant('xray-0', 42),
++        const SubscriptionVariant(
++          id: 'xray-1',
++          format: SimplePortalFormat.xray,
++          userAgent: 'Incy/3.9.9',
++          serverCount: 6,
++        ),
++        const SubscriptionVariant(
++          id: 'xray-2',
++          format: SimplePortalFormat.xray,
++          userAgent: 'Happ/2.9.1',
++          serverCount: 2,
++        ),
++      ],
++    );
++    expect(profile.bestSimpleVariant()?.id, 'xray-2');
++    expect(profile.simpleVariantFor(null)?.id, 'xray-2');
++    expect(profile.simpleVariantFor('xray-0')?.id, 'xray-0');
++    expect(
++      profile
++          .copyWith(
++            subscriptionVariants: profile.subscriptionVariants.take(2).toList(),
++          )
++          .simpleVariantFor(null)
++          ?.id,
++      'xray-1',
++    );
++  });
++
+   test('a chosen variant id resolves to that variant', () {
+     final profile = Profile.normal(url: 'https://example.invalid/sub').copyWith(
+       subscriptionVariants: [_variant('xray-0', 3), _variant('xray-1', 9)],
+diff --git a/test/models/subscription_variants_test.dart b/test/models/subscription_variants_test.dart
+index 383ebbd9..8ff7253d 100644
+--- a/test/models/subscription_variants_test.dart
++++ b/test/models/subscription_variants_test.dart
+@@ -256,6 +256,99 @@ void main() {
+     expect(fresh.subscriptionInfo?.expireDate, isNull);
+   });
+ 
++  test('a SOCKS listener alone does not outrank a routed answer', () async {
++    final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
++    final plain = jsonDecode(routed) as Map
++      ..remove('routing')
++      ..remove('burstObservatory');
++    final fetch = _Fetcher(
++      simple: {'Incy/3.9.9': routed, 'Happ/3.9.9': jsonEncode(plain)},
++    );
++    final saved = await profile().update(validate: _ok, fetch: fetch.call);
++    expect(saved.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
++  });
++
++  test('an unchanged refresh backfills routing for older profiles', () async {
++    final fetch = _Fetcher(
++      simple: {
++        'Incy/3.9.9': File('test/fixtures/xray_happ.json').readAsStringSync(),
++        'Happ/3.9.9': _vless('b.example', 'B'),
++      },
++    );
++    final saved = await profile().update(validate: _ok, fetch: fetch.call);
++    final old = saved.copyWith(
++      subscriptionVariants: [
++        for (final item in saved.subscriptionVariants)
++          item.copyWithServerCount(item.serverCount, hasPanelRouting: false),
++      ],
++    );
++    final updated = await old.update(validate: _ok, fetch: fetch.call);
++    expect(updated.lastUpdateDate, old.lastUpdateDate);
++    expect(updated.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
++  });
++
++  test('legacy refresh prefers routing over the first raw list', () async {
++    final legacy = profile().copyWith(lastUpdateDate: DateTime.now());
++    final body = File('test/fixtures/xray_happ.json').readAsStringSync();
++    final routed = jsonEncode((jsonDecode(body) as Map)..remove('meta'));
++    final fetch = _Fetcher(
++      simple: {'Incy/3.9.9': _vless('b.example', 'B'), 'Happ/3.9.9': routed},
++    );
++    final updated = await legacy.update(validate: _ok, fetch: fetch.call);
++    expect(updated.subscriptionVariants, isEmpty);
++    expect(await updated.readXrayFormat(), routed);
++  });
++
++  test('a failed primary refresh keeps its own policy', () async {
++    final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
++    final links = _vless('b.example', 'B');
++    final first = _Fetcher(simple: {'Incy/3.9.9': routed, 'Happ/3.9.9': links});
++    final saved = await profile().update(validate: _ok, fetch: first.call);
++    expect(await saved.readXrayFormat(), routed);
++    final refresh = _Fetcher(simple: {'Happ/3.9.9': links});
++    final refreshed = await saved.update(validate: _ok, fetch: refresh.call);
++    expect(await refreshed.readXrayFormat(), routed);
++    expect(refreshed.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
++  });
++
++  test(
++    'a routed response outranks a longer share-link list after reload',
++    () async {
++      final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
++      final links = _vless('a.example', 'A') + _vless('b.example', 'B');
++      final fetch = _Fetcher(
++        simple: {
++          'Happ/3.9.9': links,
++          'Incy/3.9.9': routed,
++          'v2rayNG/1.8.5': links + _vless('c.example', 'C'),
++        },
++      );
++      final saved = await profile().update(validate: _ok, fetch: fetch.call);
++      final reloaded = saved.copyWith(
++        subscriptionVariants: [
++          for (final item in saved.subscriptionVariants)
++            SubscriptionVariant.fromJson(
++              jsonDecode(jsonEncode(item)) as Map<String, dynamic>,
++            ),
++        ],
++      );
++      final selected = reloaded.bestSimpleVariant()!;
++      expect(selected.userAgent, 'Incy/3.9.9');
++      expect(reloaded.simpleVariantFor(null), selected);
++      expect(await reloaded.readVariantFormat(selected), routed);
++      final refresh = _Fetcher(
++        simple: {'Happ/3.9.9': routed, 'Incy/3.9.9': links},
++      );
++      final refreshed = await reloaded.update(
++        validate: _ok,
++        fetch: refresh.call,
++      );
++      expect(refreshed.bestSimpleVariant()?.userAgent, 'Happ/3.9.9');
++      expect(refreshed.simpleVariantFor(selected.id)?.userAgent, 'Incy/3.9.9');
++      expect(await refreshed.readVariantFormat(selected), links);
++    },
++  );
++
+   test(
+     'first import discovers two distinct simple variants, each pinned to its agent',
+     () async {

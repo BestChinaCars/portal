@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "af869b33e910f7f46c0ac78850ececfec04c6da3",
+ "product_tree": "4f09f0fb38c7a103dc56bbf3a808263849ec01b2",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4463,6 +4463,33 @@
    ],
    "sha256": "0d2456c6a2934d560f12d1376105cda2fc5c8beb4fdb39ad0db093e868ac05ec",
    "bytes": 9134
+  },
+  {
+   "id": "simple-xray-routing",
+   "file": "206-simple-xray-routing.patch",
+   "title": "Simple/Xray routing parity with Happ/Incy: keep the panel routing, DNS, hosts, domainStrategy, matcher, balancers and observatories; inherit sniffing into the app TUN inbound, remap inbound-scoped rules, drop forced public DNS and DIRECT exceptions; prefer routed subscription variants over longer raw lists; red/green regression tests",
+   "requirement": "R-MAIN-192: owner 29 Dec 02:29-02:32 — Simple mode routing must be identical to Happ/Incy/Renoar.",
+   "paths": [
+    "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
+    "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayTunDocument.kt",
+    "android/service/src/main/java/com/follow/clashx/service/VpnService.kt",
+    "android/tests/app/ServiceStateMachineTest.kt",
+    "android/tests/app/XrayPanelRoutePreservationTest.kt",
+    "lib/core/desktop/xray_child.dart",
+    "lib/core/portal_document.dart",
+    "lib/core/subscription_health.dart",
+    "lib/core/xray_measure.dart",
+    "lib/core/xray_subscription.dart",
+    "lib/models/profile.dart",
+    "lib/providers/actions/profiles.dart",
+    "lib/providers/actions/setup.dart",
+    "test/core/desktop_xray_live_test.dart",
+    "test/core/xray_panel_preservation_test.dart",
+    "test/models/simple_variant_selection_test.dart",
+    "test/models/subscription_variants_test.dart"
+   ],
+   "sha256": "62a3c51ae837791c0e3df43c6fcc242700abc849c11d0a87d5aa92a5dc233d06",
+   "bytes": 91356
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

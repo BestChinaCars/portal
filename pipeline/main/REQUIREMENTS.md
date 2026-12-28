@@ -1002,3 +1002,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-191: Advance the release driver to patch 367
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-192: Simple/Xray routing parity with Happ/Incy: keep the panel routing, DNS, hosts, domainStrategy, matcher, balancers and observatories; inherit sniffing into the app TUN inbound, remap inbound-scoped rules, drop forced public DNS and DIRECT exceptions; prefer routed subscription variants over longer raw lists; red/green regression tests
+
+- Source: owner 29 Dec 02:29-02:32 — Simple mode routing must be identical to Happ/Incy/Renoar.
+- Status: patch 206; merge f5c37ed4.
+
+## R-MAIN-193: Advance the release driver to patch 368
+
+- Status: pipeline-only; VERSION 0.8.03.

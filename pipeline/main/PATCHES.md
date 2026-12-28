@@ -970,3 +970,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 367 (pipeline-only)
 
 - Requirement: R-MAIN-191. PATCH 366 -> 367; VERSION 0.8.03.
+
+## 206-simple-xray-routing.patch
+
+- Requirement: R-MAIN-192 — owner 29 Dec 02:29-02:32 — Simple mode routing must be identical to Happ/Incy/Renoar.
+- Title: Simple/Xray routing parity with Happ/Incy: keep the panel routing, DNS, hosts, domainStrategy, matcher, balancers and observatories; inherit sniffing into the app TUN inbound, remap inbound-scoped rules, drop forced public DNS and DIRECT exceptions; prefer routed subscription variants over longer raw lists; red/green regression tests.
+
+## Release driver patch 368 (pipeline-only)
+
+- Requirement: R-MAIN-193. PATCH 367 -> 368; VERSION 0.8.03.
