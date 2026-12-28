@@ -998,7 +998,7 @@ class _FloatingPortalToggle extends ConsumerWidget {
         label: running ? strings.closePortal : strings.openPortal,
         value: status,
         excludeSemantics: true,
-        child: FadeTransition(
+        child: LiquidGlassFade(
           opacity: progress,
           child: ScaleTransition(
             scale: progress.drive(Tween(begin: .8, end: 1.0)),
@@ -1031,65 +1031,73 @@ class _MiniPortal extends StatelessWidget {
     };
     final transition = (phase == PortalPowerPhase.starting ||
         phase == PortalPowerPhase.stopping) && PortalVisualFocusScope.isActiveOf(context);
+    // A floating control follows the dock tier, even while the portal is off.
+    final glass = LiquidGlassScope.dockOf(context);
+    final shadows = [
+      const BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3)),
+      if (clock != null)
+        BoxShadow(color: accent.withValues(alpha: .32), blurRadius: 12),
+    ];
+    final disc = DecoratedBox(
+      key: const ValueKey('portal-power-disc'),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: glass
+            ? Colors.transparent
+            : phase == PortalPowerPhase.off
+                ? const Color(0xFF171329)
+                : colors.surfaceContainerHigh,
+        border: Border.all(color: accent.withValues(alpha: .65), width: 1.5),
+        boxShadow: glass ? null : shadows,
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (transition)
+            Positioned.fill(
+              child: CommonCircleLoading(
+                key: ValueKey(phase),
+                size: _scrollToggleHeight,
+                color: accent,
+              ),
+            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlyphIcon(
+                switch (phase) {
+                  PortalPowerPhase.failed => AppGlyphs.warning,
+                  PortalPowerPhase.suspended => AppGlyphs.wifiOff,
+                  _ => AppGlyphs.power,
+                },
+                size: clock == null ? 24 : 18,
+                color: accent,
+              ),
+              if (clock case final time?)
+                SizedBox(
+                  width: 34,
+                  height: 12,
+                  child: FittedBox(
+                    child: Text(time, style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(color: colors.onSurface,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
     return SizedBox.square(
       dimension: _scrollToggleHeight,
-      child: DecoratedBox(
-        key: const ValueKey('portal-power-disc'),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: phase == PortalPowerPhase.off
-              ? const Color(0xFF171329)
-              : colors.surfaceContainerHigh,
-          border: Border.all(color: accent.withValues(alpha: .65), width: 1.5),
-          boxShadow: [
-            const BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3)),
-            if (clock != null)
-              BoxShadow(color: accent.withValues(alpha: .32), blurRadius: 12),
-          ],
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (LiquidGlassScope.of(context) && phase != PortalPowerPhase.off)
-              Positioned.fill(
-                child: LiquidGlass(style: LiquidGlassStyle.regular(colors)),
-              ),
-            if (transition)
-              Positioned.fill(
-                child: CommonCircleLoading(
-                  key: ValueKey(phase),
-                  size: _scrollToggleHeight,
-                  color: accent,
-                ),
-              ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GlyphIcon(
-                  switch (phase) {
-                    PortalPowerPhase.failed => AppGlyphs.warning,
-                    PortalPowerPhase.suspended => AppGlyphs.wifiOff,
-                    _ => AppGlyphs.power,
-                  },
-                  size: clock == null ? 24 : 18,
-                  color: accent,
-                ),
-                if (clock case final time?)
-                  SizedBox(
-                    width: 34,
-                    height: 12,
-                    child: FittedBox(
-                      child: Text(time, style: AppTextStyle.footnote
-                          .of(context, emphasized: true)
-                          .copyWith(color: colors.onSurface,
-                              fontFeatures: const [FontFeature.tabularFigures()])),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      child: glass
+          ? LiquidGlass(
+              style: LiquidGlassStyle.regular(colors),
+              shadows: shadows,
+              child: disc,
+            )
+          : disc,
     );
   }
 }

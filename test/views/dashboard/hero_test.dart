@@ -2188,6 +2188,7 @@ void main() {
     bool reducedMotion = false,
     bool suspended = false,
     String locale = 'en',
+    LiquidGlassQuality? glassQuality,
   }) async {
     setUp_(
       profiles: [_profile()],
@@ -2202,7 +2203,13 @@ void main() {
         .update((s) => s.copyWith(mode: Mode.rule));
     await pump(
       tester,
-      child: spaceDashboard,
+      child: glassQuality == null
+          ? spaceDashboard
+          : LiquidGlassScope(
+              enabled: true,
+              quality: glassQuality,
+              child: spaceDashboard,
+            ),
       locale: locale,
       reducedMotion: reducedMotion,
     );
@@ -2346,8 +2353,8 @@ void main() {
     final fab = await pumpScrollToggle(tester);
     await tester.pump(const Duration(milliseconds: 60));
     final fade = tester
-        .widget<FadeTransition>(
-          find.descendant(of: fab, matching: find.byType(FadeTransition)).first,
+        .widget<LiquidGlassFade>(
+          find.descendant(of: fab, matching: find.byType(LiquidGlassFade)).first,
         )
         .opacity;
     expect(fade.value, inExclusiveRange(0.0, 1.0));
@@ -2442,7 +2449,10 @@ void main() {
   testWidgets(
     'scroll toggle follows the native transition, not the optimistic clock',
     (tester) async {
-      final fab = await pumpScrollToggle(tester);
+      final fab = await pumpScrollToggle(
+          tester, glassQuality: LiquidGlassQuality.standard);
+      final glass = find.descendant(of: fab, matching: find.byType(LiquidGlass));
+      expect(glass, findsOneWidget);
       final spinner = find.descendant(
         of: fab,
         matching: find.byType(CommonCircleLoading),
@@ -2458,6 +2468,7 @@ void main() {
       }
 
       await publish('Starting');
+      expect(glass, findsOneWidget);
       expect(spinner, findsOneWidget);
       expect(
         find.descendant(of: fab, matching: find.byType(Text)),
@@ -2474,6 +2485,7 @@ void main() {
       container.read(runTimeProvider.notifier).value = null;
       await tester.pump();
       await publish('Stopping');
+      expect(glass, findsOneWidget);
       expect(spinner, findsOneWidget);
       expect(
         find.descendant(of: fab, matching: find.byType(Text)),
@@ -2488,6 +2500,7 @@ void main() {
         findsOneWidget,
       );
       await publish('Failed');
+      expect(glass, findsOneWidget);
       expect(spinner, findsNothing);
       expect(tester.getSemantics(fab).value, 'Portal not responding');
       expect(tester.getSemantics(fab).label, 'Open portal');
@@ -2510,7 +2523,10 @@ void main() {
       tester,
       locale: 'ru',
       reducedMotion: true,
+      glassQuality: LiquidGlassQuality.standard,
     );
+    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)),
+        findsOneWidget);
     final window = container.read(portalWindowVisualProvider.notifier);
     final previous = portalRuntime.status.value;
     addTearDown(() => portalRuntime.status.value = previous);
@@ -2569,7 +2585,10 @@ void main() {
   testWidgets('scroll toggle does not claim traffic while suspended', (
     tester,
   ) async {
-    final fab = await pumpScrollToggle(tester, suspended: true);
+    final fab = await pumpScrollToggle(
+        tester, suspended: true, glassQuality: LiquidGlassQuality.standard);
+    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)),
+        findsOneWidget);
     expect(tester.getSemantics(fab).value, 'Suspended…');
     expect(
       find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.wifiOff)),
@@ -2599,24 +2618,92 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('scroll toggle uses liquid glass only when enabled', (tester) async {
-    setUp_(profiles: [_profile()], running: true, groups: [
+  testWidgets('off scroll power is glass without an opaque disc', (tester) async {
+    setUp_(profiles: [_profile()], groups: [
       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
     ]);
     container.read(patchClashConfigProvider.notifier)
         .update((s) => s.copyWith(mode: Mode.rule));
-    await pump(tester, child: spaceDashboard);
-    heroScroll.jumpTo(650);
-    await tester.pump(const Duration(milliseconds: 400));
-    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
-    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsNothing);
     await pump(tester, child: const LiquidGlassScope(
       enabled: true,
       child: PortalVisualFocusScope(child: Scaffold(body: HeroDashboard(space: true))),
     ));
     heroScroll.jumpTo(650);
     await tester.pump(const Duration(milliseconds: 400));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    final disc = find.byKey(const ValueKey('portal-power-disc'));
     expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsOneWidget);
+    final decoration = tester.widget<DecoratedBox>(disc).decoration as BoxDecoration;
+    expect(decoration.color, Colors.transparent);
+    expect(decoration.border!.top.color,
+        const Color(0xFFFF7889).withValues(alpha: .65));
+    expect(tester.getSize(fab), const Size.square(48));
+    expect(tester.getSemantics(fab).label, 'Open portal');
+    expect(find.descendant(of: fab, matching: find.byGlyph(AppGlyphs.power)),
+        findsOneWidget);
+    await tester.tap(fab);
+    await tester.pump();
+    expect(tester.getSemantics(fab).label, 'Close portal');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  for (final quality in LiquidGlassQuality.values) {
+    for (final running in [false, true]) {
+      testWidgets('scroll power uses $quality glass while running: $running',
+          (tester) async {
+        setUp_(profiles: [_profile()], running: running, groups: [
+          _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'],
+              now: 'Node 0'),
+        ]);
+        container.read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith(mode: Mode.rule));
+        await pump(tester, child: LiquidGlassScope(
+          enabled: true,
+          quality: quality,
+          child: spaceDashboard,
+        ));
+        heroScroll.jumpTo(650);
+        await tester.pump(const Duration(milliseconds: 400));
+        final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+        final glass = find.descendant(of: fab, matching: find.byType(LiquidGlass));
+        expect(glass, findsOneWidget);
+        expect(tester.widget<LiquidGlass>(glass).style,
+            LiquidGlassStyle.regular(Theme.of(tester.element(fab)).colorScheme));
+        final disc = tester.widget<DecoratedBox>(
+            find.byKey(const ValueKey('portal-power-disc')));
+        final decoration = disc.decoration as BoxDecoration;
+        expect(decoration.shape, BoxShape.circle);
+        expect(decoration.color, Colors.transparent);
+        expect(decoration.boxShadow, isNull,
+            reason: 'glass owns the shadow outside its refracting pane');
+        expect(tester.getSemantics(fab).label,
+            running ? 'Close portal' : 'Open portal');
+        expect(tester.getSize(fab), const Size.square(48));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 500));
+      });
+    }
+  }
+
+  testWidgets('scroll power keeps its non-glass surface when disabled',
+      (tester) async {
+    setUp_(profiles: [_profile()], groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, child: const LiquidGlassScope(
+      enabled: false,
+      child: PortalVisualFocusScope(child: Scaffold(body: HeroDashboard(space: true))),
+    ));
+    heroScroll.jumpTo(650);
+    await tester.pump(const Duration(milliseconds: 400));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(find.descendant(of: fab, matching: find.byType(LiquidGlass)), findsNothing);
+    final disc = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('portal-power-disc')));
+    expect((disc.decoration as BoxDecoration).color, const Color(0xFF171329));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 500));
   });
