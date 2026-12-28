@@ -419,25 +419,94 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Agent access"),
     "agentActive": MessageLookupByLibrary.simpleMessage(
-      "Active while enabled, even when minimized",
+      "Access stays on while Portal is running, even if you close this window. Turn it off here when you’re done.",
     ),
+    "agentAll": MessageLookupByLibrary.simpleMessage("All"),
+    "agentAllowed": MessageLookupByLibrary.simpleMessage("Allowed actions"),
     "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
-      "On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.",
+      "Connect this phone by USB to a trusted computer. Use your agent and the Portal tools there, then approve on this phone.",
+    ),
+    "agentAndroidPrompt": MessageLookupByLibrary.simpleMessage(
+      "I’m connecting an Android phone over USB. First guide me through this step on my trusted computer:",
+    ),
+    "agentBasicOnly": MessageLookupByLibrary.simpleMessage(
+      "Only basic access requested",
+    ),
+    "agentChanges": MessageLookupByLibrary.simpleMessage(
+      "Portal will ask before each VPN change.",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.",
+      "Check that this code matches the one in your terminal. If it matches, choose what to allow.",
     ),
-    "agentEnable": MessageLookupByLibrary.simpleMessage("Pair on this device"),
+    "agentCopyLine": MessageLookupByLibrary.simpleMessage("Copy pairing line"),
+    "agentCopyPin": MessageLookupByLibrary.simpleMessage("Copy PIN"),
+    "agentCopyScopes": MessageLookupByLibrary.simpleMessage(
+      "Copy permission list",
+    ),
+    "agentDecline": MessageLookupByLibrary.simpleMessage(
+      "Decline and turn off",
+    ),
+    "agentDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Diagnose connection problems",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("Enable access"),
+    "agentGrant": MessageLookupByLibrary.simpleMessage("Allow selected"),
+    "agentGranted": MessageLookupByLibrary.simpleMessage("Access granted"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
       "Changing routes or stopping the VPN may interrupt access or expose traffic. Allow this action once?",
     ),
-    "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.",
+    "agentIntro": MessageLookupByLibrary.simpleMessage(
+      "Your AI assistant can check why your VPN isn’t working and suggest a fix. You choose what it can do.",
     ),
-    "agentShare": MessageLookupByLibrary.simpleMessage("Share"),
-    "agentStop": MessageLookupByLibrary.simpleMessage("Stop agent access"),
+    "agentLocal": MessageLookupByLibrary.simpleMessage(
+      "Use an agent on this computer with Portal tools and a terminal. A web chat alone can’t connect.",
+    ),
+    "agentLogs": MessageLookupByLibrary.simpleMessage("Read logs"),
+    "agentMode": MessageLookupByLibrary.simpleMessage("Change VPN mode"),
+    "agentObserve": MessageLookupByLibrary.simpleMessage(
+      "View VPN status, portals and traffic totals (required)",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "Copy the instructions and paste them into your agent’s chat. Then come back here to choose permissions.",
+    ),
+    "agentPermissions": MessageLookupByLibrary.simpleMessage(
+      "Choose permissions",
+    ),
+    "agentPinHint": MessageLookupByLibrary.simpleMessage(
+      "Enter the PIN only in the terminal, never in chat. It’s not in the copied instructions.",
+    ),
+    "agentProbe": MessageLookupByLibrary.simpleMessage(
+      "Test portal response times",
+    ),
+    "agentProfiles": MessageLookupByLibrary.simpleMessage(
+      "View subscription details",
+    ),
+    "agentPrompt": MessageLookupByLibrary.simpleMessage(
+      "Help me check my VPN in Portal without changing settings. Call portal_pair with no arguments via portalctl mcp, or help me set it up. Guide me through “Terminal setup” in Portal using the pairing line below. I’ll enter the PIN privately in the terminal, never in chat. Wait for my approval before checking the connection.",
+    ),
+    "agentRefresh": MessageLookupByLibrary.simpleMessage(
+      "PIN and instructions valid until",
+    ),
+    "agentRoute": MessageLookupByLibrary.simpleMessage("Switch portals"),
+    "agentShare": MessageLookupByLibrary.simpleMessage("Copy instructions"),
+    "agentStartVpn": MessageLookupByLibrary.simpleMessage("Turn on the VPN"),
+    "agentStarting": MessageLookupByLibrary.simpleMessage(
+      "Preparing to connect…",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("Turn off access"),
+    "agentStopVpn": MessageLookupByLibrary.simpleMessage("Turn off the VPN"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
-      "Agent access stopped. Check portalctl and port 19444.",
+      "Couldn’t start agent access. Close any other copy of Portal and try again.",
+    ),
+    "agentSummary": MessageLookupByLibrary.simpleMessage(
+      "Get help with your VPN from an AI assistant",
+    ),
+    "agentTerminal": MessageLookupByLibrary.simpleMessage("Terminal setup"),
+    "agentTerminalHint": MessageLookupByLibrary.simpleMessage(
+      "In portalctl, paste the pairing line when asked. At “Optional scopes”, press Enter for basic access or paste the list to choose permissions in Portal. Then enter the PIN.",
+    ),
+    "agentWaiting": MessageLookupByLibrary.simpleMessage(
+      "Waiting for your agent",
     ),
     "agree": MessageLookupByLibrary.simpleMessage("I agree"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(

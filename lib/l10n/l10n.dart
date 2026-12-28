@@ -185,51 +185,376 @@ class AppLocalizations {
     );
   }
 
-  /// `Active while enabled, even when minimized`
-  String get agentActive {
+  /// `Get help with your VPN from an AI assistant`
+  String get agentSummary {
     return Intl.message(
-      'Active while enabled, even when minimized',
-      name: 'agentActive',
+      'Get help with your VPN from an AI assistant',
+      name: 'agentSummary',
       desc: '',
       args: [],
     );
   }
 
-  /// `Pair on this device`
-  String get agentEnable {
+  /// `Your AI assistant can check why your VPN isn’t working and suggest a fix. You choose what it can do.`
+  String get agentIntro {
     return Intl.message(
-      'Pair on this device',
-      name: 'agentEnable',
+      'Your AI assistant can check why your VPN isn’t working and suggest a fix. You choose what it can do.',
+      name: 'agentIntro',
       desc: '',
       args: [],
     );
   }
 
-  /// `On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.`
+  /// `Use an agent on this computer with Portal tools and a terminal. A web chat alone can’t connect.`
+  String get agentLocal {
+    return Intl.message(
+      'Use an agent on this computer with Portal tools and a terminal. A web chat alone can’t connect.',
+      name: 'agentLocal',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connect this phone by USB to a trusted computer. Use your agent and the Portal tools there, then approve on this phone.`
   String get agentAndroidPairHint {
     return Intl.message(
-      'On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.',
+      'Connect this phone by USB to a trusted computer. Use your agent and the Portal tools there, then approve on this phone.',
       name: 'agentAndroidPairHint',
       desc: '',
       args: [],
     );
   }
 
-  /// `Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.`
+  /// `Access stays on while Portal is running, even if you close this window. Turn it off here when you’re done.`
+  String get agentActive {
+    return Intl.message(
+      'Access stays on while Portal is running, even if you close this window. Turn it off here when you’re done.',
+      name: 'agentActive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enable access`
+  String get agentEnable {
+    return Intl.message(
+      'Enable access',
+      name: 'agentEnable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Preparing to connect…`
+  String get agentStarting {
+    return Intl.message(
+      'Preparing to connect…',
+      name: 'agentStarting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn’t start agent access. Close any other copy of Portal and try again.`
+  String get agentStopped {
+    return Intl.message(
+      'Couldn’t start agent access. Close any other copy of Portal and try again.',
+      name: 'agentStopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn off access`
+  String get agentStop {
+    return Intl.message(
+      'Turn off access',
+      name: 'agentStop',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Waiting for your agent`
+  String get agentWaiting {
+    return Intl.message(
+      'Waiting for your agent',
+      name: 'agentWaiting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy the instructions and paste them into your agent’s chat. Then come back here to choose permissions.`
   String get agentPairHint {
     return Intl.message(
-      'Agent access stays active while this setting is on, even when Portal is minimized. Enter the PIN in portalctl, never in chat.',
+      'Copy the instructions and paste them into your agent’s chat. Then come back here to choose permissions.',
       name: 'agentPairHint',
       desc: '',
       args: [],
     );
   }
 
-  /// `Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.`
+  /// `Copy instructions`
+  String get agentShare {
+    return Intl.message(
+      'Copy instructions',
+      name: 'agentShare',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Help me check my VPN in Portal without changing settings. Call portal_pair with no arguments via portalctl mcp, or help me set it up. Guide me through “Terminal setup” in Portal using the pairing line below. I’ll enter the PIN privately in the terminal, never in chat. Wait for my approval before checking the connection.`
+  String get agentPrompt {
+    return Intl.message(
+      'Help me check my VPN in Portal without changing settings. Call portal_pair with no arguments via portalctl mcp, or help me set it up. Guide me through “Terminal setup” in Portal using the pairing line below. I’ll enter the PIN privately in the terminal, never in chat. Wait for my approval before checking the connection.',
+      name: 'agentPrompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `I’m connecting an Android phone over USB. First guide me through this step on my trusted computer:`
+  String get agentAndroidPrompt {
+    return Intl.message(
+      'I’m connecting an Android phone over USB. First guide me through this step on my trusted computer:',
+      name: 'agentAndroidPrompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter the PIN only in the terminal, never in chat. It’s not in the copied instructions.`
+  String get agentPinHint {
+    return Intl.message(
+      'Enter the PIN only in the terminal, never in chat. It’s not in the copied instructions.',
+      name: 'agentPinHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy PIN`
+  String get agentCopyPin {
+    return Intl.message('Copy PIN', name: 'agentCopyPin', desc: '', args: []);
+  }
+
+  /// `PIN and instructions valid until`
+  String get agentRefresh {
+    return Intl.message(
+      'PIN and instructions valid until',
+      name: 'agentRefresh',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Terminal setup`
+  String get agentTerminal {
+    return Intl.message(
+      'Terminal setup',
+      name: 'agentTerminal',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `In portalctl, paste the pairing line when asked. At “Optional scopes”, press Enter for basic access or paste the list to choose permissions in Portal. Then enter the PIN.`
+  String get agentTerminalHint {
+    return Intl.message(
+      'In portalctl, paste the pairing line when asked. At “Optional scopes”, press Enter for basic access or paste the list to choose permissions in Portal. Then enter the PIN.',
+      name: 'agentTerminalHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy pairing line`
+  String get agentCopyLine {
+    return Intl.message(
+      'Copy pairing line',
+      name: 'agentCopyLine',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy permission list`
+  String get agentCopyScopes {
+    return Intl.message(
+      'Copy permission list',
+      name: 'agentCopyScopes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose permissions`
+  String get agentPermissions {
+    return Intl.message(
+      'Choose permissions',
+      name: 'agentPermissions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check that this code matches the one in your terminal. If it matches, choose what to allow.`
   String get agentConsent {
     return Intl.message(
-      'Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.',
+      'Check that this code matches the one in your terminal. If it matches, choose what to allow.',
       name: 'agentConsent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All`
+  String get agentAll {
+    return Intl.message('All', name: 'agentAll', desc: '', args: []);
+  }
+
+  /// `Only basic access requested`
+  String get agentBasicOnly {
+    return Intl.message(
+      'Only basic access requested',
+      name: 'agentBasicOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View VPN status, portals and traffic totals (required)`
+  String get agentObserve {
+    return Intl.message(
+      'View VPN status, portals and traffic totals (required)',
+      name: 'agentObserve',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read logs`
+  String get agentLogs {
+    return Intl.message('Read logs', name: 'agentLogs', desc: '', args: []);
+  }
+
+  /// `View subscription details`
+  String get agentProfiles {
+    return Intl.message(
+      'View subscription details',
+      name: 'agentProfiles',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Diagnose connection problems`
+  String get agentDiagnostics {
+    return Intl.message(
+      'Diagnose connection problems',
+      name: 'agentDiagnostics',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test portal response times`
+  String get agentProbe {
+    return Intl.message(
+      'Test portal response times',
+      name: 'agentProbe',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switch portals`
+  String get agentRoute {
+    return Intl.message(
+      'Switch portals',
+      name: 'agentRoute',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Change VPN mode`
+  String get agentMode {
+    return Intl.message(
+      'Change VPN mode',
+      name: 'agentMode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn on the VPN`
+  String get agentStartVpn {
+    return Intl.message(
+      'Turn on the VPN',
+      name: 'agentStartVpn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn off the VPN`
+  String get agentStopVpn {
+    return Intl.message(
+      'Turn off the VPN',
+      name: 'agentStopVpn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allow selected`
+  String get agentGrant {
+    return Intl.message(
+      'Allow selected',
+      name: 'agentGrant',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Decline and turn off`
+  String get agentDecline {
+    return Intl.message(
+      'Decline and turn off',
+      name: 'agentDecline',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Access granted`
+  String get agentGranted {
+    return Intl.message(
+      'Access granted',
+      name: 'agentGranted',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allowed actions`
+  String get agentAllowed {
+    return Intl.message(
+      'Allowed actions',
+      name: 'agentAllowed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Portal will ask before each VPN change.`
+  String get agentChanges {
+    return Intl.message(
+      'Portal will ask before each VPN change.',
+      name: 'agentChanges',
       desc: '',
       args: [],
     );
@@ -243,31 +568,6 @@ class AppLocalizations {
       desc: '',
       args: [],
     );
-  }
-
-  /// `Agent access stopped. Check portalctl and port 19444.`
-  String get agentStopped {
-    return Intl.message(
-      'Agent access stopped. Check portalctl and port 19444.',
-      name: 'agentStopped',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Stop agent access`
-  String get agentStop {
-    return Intl.message(
-      'Stop agent access',
-      name: 'agentStop',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Share`
-  String get agentShare {
-    return Intl.message('Share', name: 'agentShare', desc: '', args: []);
   }
 
   /// `Rule`

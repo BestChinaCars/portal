@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/agent/access.dart';
+import 'package:fl_clash/agent/gateway.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -170,23 +171,34 @@ class _AgentAccessItem extends ConsumerWidget {
     );
     void toggle(bool? value) {
       if (value == null || value == enabled) return;
-      ref.read(appSettingProvider.notifier).update(
-        (s) => s.copyWith(agentAccessEnabled: value),
-      );
+      ref
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(agentAccessEnabled: value));
       if (value) open();
     }
 
+    final gateway = ref.watch(agentGatewayProvider);
     return ListItem(
       leading: const GlyphIcon(AppGlyphs.cpu),
       title: Text(l.agentAccess),
-      subtitle: enabled ? Text(l.agentActive) : null,
+      subtitle: ListenableBuilder(
+        listenable: gateway,
+        builder: (_, _) => Text(switch (gateway.phase) {
+          AgentPhase.off => l.agentSummary,
+          AgentPhase.starting => l.agentStarting,
+          AgentPhase.waiting => l.agentWaiting,
+          AgentPhase.pending => l.agentPermissions,
+          AgentPhase.approved => l.agentGranted,
+          AgentPhase.stopped => l.agentStopped,
+        }),
+      ),
       trailing: Checkbox(
         key: const Key('agent-access-checkbox'),
         semanticLabel: l.agentAccess,
         value: enabled,
         onChanged: toggle,
       ),
-      onTap: enabled ? open : () => toggle(true),
+      onTap: open,
     );
   }
 }

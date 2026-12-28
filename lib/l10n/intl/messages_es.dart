@@ -435,27 +435,98 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Acceso del agente"),
     "agentActive": MessageLookupByLibrary.simpleMessage(
-      "Activo mientras esté habilitado, incluso minimizado",
+      "El acceso sigue activo mientras Portal esté abierto, aunque cierres esta ventana. Desactívalo aquí cuando termines.",
     ),
+    "agentAll": MessageLookupByLibrary.simpleMessage("Todo"),
+    "agentAllowed": MessageLookupByLibrary.simpleMessage("Acciones permitidas"),
     "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
-      "En un ordenador de confianza, ejecuta adb forward tcp:19444 tcp:19444 y después portalctl pair. Introduce el PIN solo en portalctl. Confirma en este teléfono.",
+      "Conecta el teléfono por USB a un ordenador de confianza. Usa allí el agente y las herramientas de Portal y autoriza el acceso en el teléfono.",
+    ),
+    "agentAndroidPrompt": MessageLookupByLibrary.simpleMessage(
+      "Voy a conectar un teléfono Android por USB. Primero guíame para ejecutar este comando en mi ordenador de confianza:",
+    ),
+    "agentBasicOnly": MessageLookupByLibrary.simpleMessage(
+      "Solo se ha solicitado acceso básico",
+    ),
+    "agentChanges": MessageLookupByLibrary.simpleMessage(
+      "Portal te pedirá confirmación antes de cada cambio en la VPN.",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Comprueba la huella del cliente. Concede solo los permisos necesarios. El acceso sigue activo mientras esta opción esté activada y Portal se ejecute.",
+      "Comprueba que este código coincide con el del terminal. Si coincide, elige qué permitir.",
     ),
-    "agentEnable": MessageLookupByLibrary.simpleMessage(
-      "Vincular en este dispositivo",
+    "agentCopyLine": MessageLookupByLibrary.simpleMessage(
+      "Copiar línea de vinculación",
     ),
+    "agentCopyPin": MessageLookupByLibrary.simpleMessage("Copiar PIN"),
+    "agentCopyScopes": MessageLookupByLibrary.simpleMessage(
+      "Copiar lista de permisos",
+    ),
+    "agentDecline": MessageLookupByLibrary.simpleMessage(
+      "Rechazar y desactivar",
+    ),
+    "agentDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Diagnosticar problemas de conexión",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("Activar acceso"),
+    "agentGrant": MessageLookupByLibrary.simpleMessage("Permitir selección"),
+    "agentGranted": MessageLookupByLibrary.simpleMessage("Acceso concedido"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
       "Cambiar rutas o detener la VPN puede interrumpir el acceso o exponer tráfico. ¿Permitir una vez?",
     ),
-    "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "El acceso del agente sigue activo mientras este ajuste esté habilitado, incluso si Portal está minimizado. Introduce el PIN en portalctl, nunca en el chat.",
+    "agentIntro": MessageLookupByLibrary.simpleMessage(
+      "Tu asistente de IA puede averiguar por qué no funciona la VPN y sugerir una solución. Tú eliges qué puede hacer.",
     ),
-    "agentShare": MessageLookupByLibrary.simpleMessage("Compartir"),
-    "agentStop": MessageLookupByLibrary.simpleMessage("Desconectar al agente"),
+    "agentLocal": MessageLookupByLibrary.simpleMessage(
+      "Necesitas un agente con las herramientas de Portal y un terminal en este ordenador. Un chat web no basta.",
+    ),
+    "agentLogs": MessageLookupByLibrary.simpleMessage("Leer registros"),
+    "agentMode": MessageLookupByLibrary.simpleMessage("Cambiar el modo de VPN"),
+    "agentObserve": MessageLookupByLibrary.simpleMessage(
+      "Ver el estado de la VPN, los portales y el tráfico total (obligatorio)",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "Copia las instrucciones y pégalas en el chat de tu agente. Luego vuelve aquí para elegir los permisos.",
+    ),
+    "agentPermissions": MessageLookupByLibrary.simpleMessage(
+      "Elige los permisos",
+    ),
+    "agentPinHint": MessageLookupByLibrary.simpleMessage(
+      "Introduce el PIN solo en el terminal, nunca en el chat. No se copia con las instrucciones.",
+    ),
+    "agentProbe": MessageLookupByLibrary.simpleMessage(
+      "Medir la latencia de los portales",
+    ),
+    "agentProfiles": MessageLookupByLibrary.simpleMessage(
+      "Ver detalles de suscripciones",
+    ),
+    "agentPrompt": MessageLookupByLibrary.simpleMessage(
+      "Ayúdame a comprobar la VPN en Portal sin cambiar los ajustes. Llama a portal_pair sin argumentos mediante portalctl mcp o ayúdame a configurarlo. Guíame por «Conexión en el terminal» de Portal con la línea de abajo. Introduciré el PIN en privado en el terminal, nunca en el chat. Espera mi aprobación antes de comprobar la conexión.",
+    ),
+    "agentRefresh": MessageLookupByLibrary.simpleMessage(
+      "PIN e instrucciones válidos hasta las",
+    ),
+    "agentRoute": MessageLookupByLibrary.simpleMessage("Cambiar de portal"),
+    "agentShare": MessageLookupByLibrary.simpleMessage("Copiar instrucciones"),
+    "agentStartVpn": MessageLookupByLibrary.simpleMessage("Activar la VPN"),
+    "agentStarting": MessageLookupByLibrary.simpleMessage(
+      "Preparando la conexión…",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("Desactivar acceso"),
+    "agentStopVpn": MessageLookupByLibrary.simpleMessage("Desactivar la VPN"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
-      "Acceso detenido. Comprueba portalctl y el puerto 19444.",
+      "No se pudo activar el acceso. Cierra las demás instancias de Portal e inténtalo de nuevo.",
+    ),
+    "agentSummary": MessageLookupByLibrary.simpleMessage(
+      "Recibe ayuda con tu VPN de un asistente de IA",
+    ),
+    "agentTerminal": MessageLookupByLibrary.simpleMessage(
+      "Conexión en el terminal",
+    ),
+    "agentTerminalHint": MessageLookupByLibrary.simpleMessage(
+      "Pega la línea de vinculación cuando portalctl la pida. En «Optional scopes», pulsa Intro para acceso básico o pega la lista para elegir permisos en Portal. Luego introduce el PIN.",
+    ),
+    "agentWaiting": MessageLookupByLibrary.simpleMessage(
+      "Esperando a tu agente",
     ),
     "agree": MessageLookupByLibrary.simpleMessage("Acepto"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(

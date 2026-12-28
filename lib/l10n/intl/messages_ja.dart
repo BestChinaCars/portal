@@ -364,25 +364,76 @@ class MessageLookup extends MessageLookupByLibrary {
       "このプロファイルは age で暗号化されており、復号には age 秘密鍵が必要です",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("エージェントのアクセス"),
-    "agentActive": MessageLookupByLibrary.simpleMessage("設定がオンの間は最小化しても有効"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "この画面を閉じても、Portal の実行中はアクセスが有効です。使い終わったらここでオフにしてください。",
+    ),
+    "agentAll": MessageLookupByLibrary.simpleMessage("すべて"),
+    "agentAllowed": MessageLookupByLibrary.simpleMessage("許可した操作"),
     "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
-      "信頼できるパソコンで adb forward tcp:19444 tcp:19444 を実行し、次に portalctl pair を実行します。PIN は portalctl にのみ入力し、このスマートフォンで承認してください。",
+      "信頼できるパソコンにスマートフォンを USB で接続します。パソコンでエージェントと Portal のツールを使い、このスマートフォンで承認します。",
+    ),
+    "agentAndroidPrompt": MessageLookupByLibrary.simpleMessage(
+      "Android スマートフォンを USB で接続します。まず信頼できるパソコンで次のコマンドを実行する手順を教えてください：",
+    ),
+    "agentBasicOnly": MessageLookupByLibrary.simpleMessage("基本アクセスのみが要求されています"),
+    "agentChanges": MessageLookupByLibrary.simpleMessage(
+      "VPN の変更前に毎回 Portal が確認します。",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "クライアントの指紋を確認し、必要な権限だけを許可してください。アクセスは設定がオンで Portal が起動している間、有効です。",
+      "このコードがターミナルのコードと一致することを確認し、許可する操作を選んでください。",
     ),
-    "agentEnable": MessageLookupByLibrary.simpleMessage("この端末でペアリング"),
+    "agentCopyLine": MessageLookupByLibrary.simpleMessage("ペアリング行をコピー"),
+    "agentCopyPin": MessageLookupByLibrary.simpleMessage("PIN をコピー"),
+    "agentCopyScopes": MessageLookupByLibrary.simpleMessage("権限の一覧をコピー"),
+    "agentDecline": MessageLookupByLibrary.simpleMessage("拒否してオフにする"),
+    "agentDiagnostics": MessageLookupByLibrary.simpleMessage("接続の問題を診断"),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("アクセスを有効にする"),
+    "agentGrant": MessageLookupByLibrary.simpleMessage("選択した権限を許可"),
+    "agentGranted": MessageLookupByLibrary.simpleMessage("アクセスを許可しました"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
       "経路の変更や VPN の停止で接続が切れたり、通信が公開されたりする場合があります。今回だけ許可しますか？",
     ),
+    "agentIntro": MessageLookupByLibrary.simpleMessage(
+      "AI アシスタントが VPN の不具合の原因を調べ、解決策を提案します。何を許可するかは自分で選べます。",
+    ),
+    "agentLocal": MessageLookupByLibrary.simpleMessage(
+      "このパソコンで Portal のツールとターミナルを使えるエージェントが必要です。ウェブチャットだけでは接続できません。",
+    ),
+    "agentLogs": MessageLookupByLibrary.simpleMessage("ログを読む"),
+    "agentMode": MessageLookupByLibrary.simpleMessage("VPN モードを変更"),
+    "agentObserve": MessageLookupByLibrary.simpleMessage(
+      "VPN の状態、ポータル、通信量を表示（必須）",
+    ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "この設定がオンの間は、Portal を最小化してもエージェントのアクセスは有効です。PIN はチャットではなく portalctl に入力してください。",
+      "手順をコピーしてエージェントとのチャットに貼り付けてください。その後、ここに戻って権限を選びます。",
     ),
-    "agentShare": MessageLookupByLibrary.simpleMessage("共有"),
-    "agentStop": MessageLookupByLibrary.simpleMessage("エージェントのアクセスを停止"),
+    "agentPermissions": MessageLookupByLibrary.simpleMessage("権限を選択"),
+    "agentPinHint": MessageLookupByLibrary.simpleMessage(
+      "PIN はチャットではなくターミナルにのみ入力してください。コピーした手順に PIN は含まれません。",
+    ),
+    "agentProbe": MessageLookupByLibrary.simpleMessage("ポータルの応答時間を測定"),
+    "agentProfiles": MessageLookupByLibrary.simpleMessage("サブスクリプションの詳細を表示"),
+    "agentPrompt": MessageLookupByLibrary.simpleMessage(
+      "設定を変更せずに Portal で VPN の状態を確認したいです。portalctl mcp で portal_pair を引数なしで呼び出すか、設定方法を教えてください。下のペアリング行を使って Portal の「ターミナルでの接続」の手順を案内してください。PIN はチャットではなく私がターミナルに入力します。私の承認後に接続を確認してください。",
+    ),
+    "agentRefresh": MessageLookupByLibrary.simpleMessage("PIN と手順の有効期限："),
+    "agentRoute": MessageLookupByLibrary.simpleMessage("ポータルを切り替える"),
+    "agentShare": MessageLookupByLibrary.simpleMessage("手順をコピー"),
+    "agentStartVpn": MessageLookupByLibrary.simpleMessage("VPN をオンにする"),
+    "agentStarting": MessageLookupByLibrary.simpleMessage("接続を準備中…"),
+    "agentStop": MessageLookupByLibrary.simpleMessage("アクセスをオフにする"),
+    "agentStopVpn": MessageLookupByLibrary.simpleMessage("VPN をオフにする"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
-      "アクセスが停止しました。portalctl とポート 19444 を確認してください。",
+      "アクセスを有効にできませんでした。ほかの Portal を閉じてもう一度お試しください。",
     ),
+    "agentSummary": MessageLookupByLibrary.simpleMessage(
+      "AI アシスタントに VPN の問題を相談",
+    ),
+    "agentTerminal": MessageLookupByLibrary.simpleMessage("ターミナルでの接続"),
+    "agentTerminalHint": MessageLookupByLibrary.simpleMessage(
+      "portalctl で求められたらペアリング行を貼り付けます。「Optional scopes」で基本アクセスなら Enter を押し、Portal で権限を選ぶなら一覧を貼り付けます。最後に PIN を入力します。",
+    ),
+    "agentWaiting": MessageLookupByLibrary.simpleMessage("エージェントの接続待ち"),
     "agree": MessageLookupByLibrary.simpleMessage("同意する"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(
       "参照されているすべてのプロキシ",

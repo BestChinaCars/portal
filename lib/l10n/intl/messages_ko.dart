@@ -366,26 +366,75 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("에이전트 접근"),
     "agentActive": MessageLookupByLibrary.simpleMessage(
-      "설정이 켜져 있으면 최소화해도 활성 상태 유지",
+      "이 창을 닫아도 Portal이 실행되는 동안 접근이 유지됩니다. 작업을 마치면 여기서 꺼 주세요.",
     ),
+    "agentAll": MessageLookupByLibrary.simpleMessage("모두"),
+    "agentAllowed": MessageLookupByLibrary.simpleMessage("허용된 작업"),
     "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
-      "신뢰할 수 있는 컴퓨터에서 adb forward tcp:19444 tcp:19444 실행 후 portalctl pair를 실행하세요. PIN은 portalctl에만 입력하고 이 휴대전화에서 승인하세요.",
+      "이 휴대전화를 신뢰하는 컴퓨터에 USB로 연결하세요. 컴퓨터에서 에이전트와 Portal 도구를 사용하고 휴대전화에서 승인하세요.",
+    ),
+    "agentAndroidPrompt": MessageLookupByLibrary.simpleMessage(
+      "Android 휴대전화를 USB로 연결합니다. 신뢰하는 컴퓨터에서 먼저 이 명령을 실행하도록 안내해 주세요:",
+    ),
+    "agentBasicOnly": MessageLookupByLibrary.simpleMessage("기본 접근만 요청됨"),
+    "agentChanges": MessageLookupByLibrary.simpleMessage(
+      "VPN을 변경할 때마다 Portal에서 확인을 요청합니다.",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "클라이언트 지문을 확인하고 필요한 권한만 허용하세요. 이 설정이 켜져 있고 Portal이 실행되는 동안 접근이 유지됩니다.",
+      "이 코드가 터미널의 코드와 일치하는지 확인하고 일치하면 허용할 작업을 선택하세요.",
     ),
-    "agentEnable": MessageLookupByLibrary.simpleMessage("이 기기에서 페어링"),
+    "agentCopyLine": MessageLookupByLibrary.simpleMessage("연결 정보 복사"),
+    "agentCopyPin": MessageLookupByLibrary.simpleMessage("PIN 복사"),
+    "agentCopyScopes": MessageLookupByLibrary.simpleMessage("권한 목록 복사"),
+    "agentDecline": MessageLookupByLibrary.simpleMessage("거절하고 끄기"),
+    "agentDiagnostics": MessageLookupByLibrary.simpleMessage("연결 문제 진단"),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("접근 켜기"),
+    "agentGrant": MessageLookupByLibrary.simpleMessage("선택한 권한 허용"),
+    "agentGranted": MessageLookupByLibrary.simpleMessage("접근 허용됨"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
       "경로를 변경하거나 VPN을 중지하면 연결이 끊기거나 트래픽이 노출될 수 있습니다. 한 번만 허용할까요?",
     ),
+    "agentIntro": MessageLookupByLibrary.simpleMessage(
+      "AI 도우미가 VPN이 작동하지 않는 이유를 찾아 해결 방법을 제안합니다. 허용할 작업은 직접 선택하세요.",
+    ),
+    "agentLocal": MessageLookupByLibrary.simpleMessage(
+      "이 컴퓨터에서 Portal 도구와 터미널을 사용할 수 있는 에이전트가 필요합니다. 웹 채팅만으로는 연결할 수 없습니다.",
+    ),
+    "agentLogs": MessageLookupByLibrary.simpleMessage("로그 읽기"),
+    "agentMode": MessageLookupByLibrary.simpleMessage("VPN 모드 변경"),
+    "agentObserve": MessageLookupByLibrary.simpleMessage(
+      "VPN 상태, 포털 및 트래픽 사용량 보기(필수)",
+    ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "이 설정이 켜져 있는 동안에는 Portal을 최소화해도 에이전트 접근이 유지됩니다. PIN은 채팅이 아닌 portalctl에 입력하세요.",
+      "안내문을 복사해 에이전트와의 채팅에 붙여넣으세요. 그런 다음 여기로 돌아와 권한을 선택하세요.",
     ),
-    "agentShare": MessageLookupByLibrary.simpleMessage("공유"),
-    "agentStop": MessageLookupByLibrary.simpleMessage("에이전트 접근 중지"),
+    "agentPermissions": MessageLookupByLibrary.simpleMessage("권한 선택"),
+    "agentPinHint": MessageLookupByLibrary.simpleMessage(
+      "PIN은 채팅이 아닌 터미널에만 입력하세요. 복사한 안내문에는 PIN이 없습니다.",
+    ),
+    "agentProbe": MessageLookupByLibrary.simpleMessage("포털 응답 시간 측정"),
+    "agentProfiles": MessageLookupByLibrary.simpleMessage("구독 정보 보기"),
+    "agentPrompt": MessageLookupByLibrary.simpleMessage(
+      "설정을 변경하지 않고 Portal에서 VPN을 확인하도록 도와주세요. portalctl mcp에서 인수 없이 portal_pair를 호출하거나 설정을 도와주세요. 아래 연결 정보로 Portal의 “터미널 연결 방법” 단계를 안내해 주세요. PIN은 채팅이 아닌 비공개 터미널에 직접 입력하겠습니다. 제가 승인한 후 연결을 확인하세요.",
+    ),
+    "agentRefresh": MessageLookupByLibrary.simpleMessage("PIN 및 안내문 만료 시각:"),
+    "agentRoute": MessageLookupByLibrary.simpleMessage("포털 전환"),
+    "agentShare": MessageLookupByLibrary.simpleMessage("안내문 복사"),
+    "agentStartVpn": MessageLookupByLibrary.simpleMessage("VPN 켜기"),
+    "agentStarting": MessageLookupByLibrary.simpleMessage("연결 준비 중…"),
+    "agentStop": MessageLookupByLibrary.simpleMessage("접근 끄기"),
+    "agentStopVpn": MessageLookupByLibrary.simpleMessage("VPN 끄기"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
-      "접근이 중지되었습니다. portalctl과 포트 19444를 확인하세요.",
+      "접근을 켤 수 없습니다. 다른 Portal 창을 종료하고 다시 시도하세요.",
     ),
+    "agentSummary": MessageLookupByLibrary.simpleMessage(
+      "AI 도우미에게 VPN 문제 해결 요청",
+    ),
+    "agentTerminal": MessageLookupByLibrary.simpleMessage("터미널 연결 방법"),
+    "agentTerminalHint": MessageLookupByLibrary.simpleMessage(
+      "portalctl의 요청에 따라 연결 정보를 붙여넣으세요. “Optional scopes”에서 기본 접근은 Enter를 누르고, Portal에서 권한을 선택하려면 목록을 붙여넣으세요. 그런 다음 PIN을 입력하세요.",
+    ),
+    "agentWaiting": MessageLookupByLibrary.simpleMessage("에이전트 연결 대기 중"),
     "agree": MessageLookupByLibrary.simpleMessage("동의합니다"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage("참조된 모든 프록시"),
     "allReferencedProxyProviders": MessageLookupByLibrary.simpleMessage(
