@@ -18,7 +18,6 @@ import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:fl_clash/ui/icons/glyph.dart';
-import 'package:fl_clash/ui/icons/glyph_icon.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
@@ -33,6 +32,7 @@ import 'package:fl_clash/views/proxies/list.dart' show ListHeader;
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+import 'package:flutter/material.dart' as material show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -431,7 +431,7 @@ Rect _rectOfKey(WidgetTester tester, GlobalKey key) {
   Rect hole,
 ) {
   for (final iconElement in find.byWidgetPredicate(
-    (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.power,
+    (widget) => widget is Icon && widget.icon == material.Icons.power_settings_new,
   ).evaluate()) {
     final iconFinder = find.byElementPredicate(
       (candidate) => candidate == iconElement,
@@ -727,6 +727,9 @@ void main() {
   for (final viewMode in [ViewMode.mobile, ViewMode.desktop]) {
     for (final initiallyOff in [false, true]) {
       testWidgets('stage 5 enables the first usable filter and leaves it ON ($viewMode, initiallyOff=$initiallyOff)', (tester) async {
+        final home = scratchTempDir('tutorial-filter-power');
+        addTearDown(() => trashDir(home));
+        await useAppPaths(home);
         system.setAndroidForTesting(viewMode == ViewMode.mobile);
         const inert = Group(
           type: GroupType.Selector, name: 'Inert', hidden: false,
