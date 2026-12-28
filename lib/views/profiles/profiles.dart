@@ -6,7 +6,9 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/dashboard/widgets/profile_detail.dart'
     show showProfileDetailSheet;
 import 'package:fl_clash/views/profiles/custom/custom.dart';
@@ -53,7 +55,7 @@ class ProfilesView extends ConsumerStatefulWidget {
   /// The format lights' reader, injectable so a test can show them without files.
   final SubscriptionHealthReader readHealth;
 
-  /// Test seam for the same forced apply used after leaving a changed profile.
+  /// Test seam for installing the selected profile after resolving its assignment.
   final Future<bool> Function()? onApplyActiveProfile;
 
   @override
@@ -63,19 +65,23 @@ class ProfilesView extends ConsumerStatefulWidget {
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
   bool _isUpdating = false;
   bool _isApplying = false;
-  bool _revertingFailedApply = false;
-  late final Map<int, Profile> _openedProfiles;
+  bool _queued = false;
+  ({Object? intent})? _resume;
+  bool _writingSelection = false;
+  Object? _checkingFile;
+  ({Mode mode, int id})? _localChoice;
+  Timer? _quiet;
+  VoidCallback? _pendingExit;
+  late final CurrentPageLabel _navigation;
+  final _openedProfiles = <int, Profile>{};
   late PortalProfileSlots _openedSlots;
+  late ({Mode mode, int? id}) _applied;
   late Map<int, int> _openedDocumentChanges;
 
   @override
   void initState() {
     super.initState();
-    _openedProfiles = {
-      for (final profile in ref.read(profilesProvider)) profile.id: profile,
-    };
-    _openedSlots = ref.read(portalProfileSlotsProvider);
-    _openedDocumentChanges = ref.read(profileDocumentChangesProvider);
+    _resetBaseline();
     // The database can finish loading after the page mounts. Its first row is
     // the baseline, not a user edit.
     ref.listenManual(profilesProvider, (_, next) {
@@ -83,66 +89,185 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         _openedProfiles.putIfAbsent(profile.id, () => profile);
       }
     });
-    // Sidebar/root switches replace the destination without popping a route.
-    ref.listenManual(currentPageLabelProvider, (previous, next) {
-      if (previous == PageLabel.profiles && next != PageLabel.profiles) {
-        unawaited(_applyOnRootExit());
-      } else if (next == PageLabel.profiles && previous != PageLabel.profiles) {
-        if (_revertingFailedApply) {
-          _revertingFailedApply = false;
-        } else if (!_isApplying) {
+    _navigation = ref.read(currentPageLabelProvider.notifier);
+    if (!widget.picker) {
+      _navigation.deferProfilesExit = _applyOnRootExit;
+      ref.listenManual(currentPageLabelProvider, (previous, next) {
+        if (next == PageLabel.profiles && !_isApplying && !_queued) {
           _resetBaseline();
         }
-      }
-    });
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _quiet?.cancel();
+    if (_navigation.deferProfilesExit == _applyOnRootExit) {
+      _navigation.deferProfilesExit = null;
+    }
+    super.dispose();
   }
 
   void _resetBaseline() {
+    _localChoice = null;
     _openedProfiles
       ..clear()
       ..addEntries(ref.read(profilesProvider).map((p) => MapEntry(p.id, p)));
     _openedSlots = ref.read(portalProfileSlotsProvider);
-    _openedDocumentChanges = ref.read(profileDocumentChangesProvider);
+    _applied = (
+      mode: ref.read(patchClashConfigProvider).mode,
+      id: ref.read(currentProfileIdProvider),
+    );
+    _openedDocumentChanges = {...ref.read(profileDocumentChangesProvider)};
   }
 
-  Future<void> _applyOnRootExit() async {
-    if (_isApplying || !_needsApply()) return;
-    setState(() => _isApplying = true);
+  // Local/custom cards have no format checkboxes. Resolve a file's engine
+  // before assigning it; a slower read must never overtake a later choice.
+  Future<void> _selectLocal(Profile profile) async {
+    unawaited(AppHaptics.tap());
+    final current = ref.read(portalProfileSlotsProvider);
+    if (current.networkProfileId == null && current.simpleProfileId == null) {
+      // A legacy library with no mode assignments uses the selected file
+      // directly. Do not invent a slot or wait for disk I/O to make the pick.
+      _localChoice = (
+        mode: ref.read(patchClashConfigProvider).mode,
+        id: profile.id,
+      );
+      _selectionChanged(local: true);
+      return;
+    }
+    final request = Object();
+    setState(() => _checkingFile = request);
+    final health = profile.type == ProfileType.file
+        ? await globalState.safeRun(() => widget.readHealth(profile))
+        : null;
+    if (!mounted || _checkingFile != request) return;
+    setState(() => _checkingFile = null);
+    if (ref.read(profilesProvider).getProfile(profile.id) == null) {
+      unawaited(_drain());
+      return;
+    }
+    final slots = ref.read(portalProfileSlotsProvider.notifier);
+    _writingSelection = true;
     try {
-      final applied = await globalState.safeRun(_applyActiveProfile);
-      if (!mounted) return;
-      if (applied == true) {
-        _resetBaseline();
-      } else if (ref.read(currentPageLabelProvider) != PageLabel.profiles) {
-        _revertingFailedApply = true;
-        ref.read(currentPageLabelProvider.notifier).toProfiles();
+      if (health != null && health.wireguard.usable) {
+        _localChoice = (mode: Mode.global, id: profile.id);
+        slots.selectSimple(
+          profile.id,
+          health.amnezia
+              ? SimplePortalFormat.amneziawg
+              : SimplePortalFormat.wireguard,
+        );
+      } else {
+        _localChoice = (mode: Mode.rule, id: profile.id);
+        slots.selectNetwork(profile.id);
       }
     } finally {
-      if (mounted) setState(() => _isApplying = false);
+      _writingSelection = false;
     }
+    _selectionChanged(local: true);
   }
+
+  // One leading apply and one replaceable trailing choice. The timer belongs
+  // to the selection, not the progress animation or the duration of a fetch.
+  void _selectionChanged({bool local = false}) {
+    if (_writingSelection) return;
+    _checkingFile = null;
+    if (!local) _localChoice = null;
+    final leading = _quiet == null && !_isApplying;
+    if (leading && !_needsApply() && _pendingExit == null) return;
+    _quiet?.cancel();
+    _quiet = Timer(const Duration(seconds: 2), () {
+      _quiet = null;
+      if (_queued) unawaited(_drain());
+    });
+    _queued = true;
+    unawaited(_drain(leading: leading));
+  }
+
+  Future<void> _drain({bool leading = false}) async {
+    if (_isApplying || _checkingFile != null) return;
+    while (_needsApply()) {
+      if (_queued && !leading && _quiet != null) return;
+      leading = false;
+      _queued = false;
+      setState(() => _isApplying = true);
+      final applied = await globalState.safeRun(
+        _needsInstall() ? _applyActiveProfile : _resumeTunnel,
+      );
+      if (!mounted) return;
+      setState(() => _isApplying = false);
+      if (_checkingFile != null) return;
+      if (applied != true && !_queued) {
+        // A refusal is not an applied baseline. Stay here until the user
+        // retries or chooses a different configuration.
+        _pendingExit = null;
+        return;
+      }
+      if (!_queued && _pendingExit == null && _resume == null) return;
+    }
+    _queued = false;
+    final exit = _pendingExit;
+    if (exit == null) return;
+    _pendingExit = null;
+    _endBurst();
+    exit();
+  }
+
+  void _endBurst() {
+    _quiet?.cancel();
+    _quiet = null;
+  }
+
+  bool _applyOnRootExit(PageLabel destination) {
+    if (!_isApplying && _checkingFile == null && !_needsApply()) {
+      _endBurst();
+      return false;
+    }
+    _pendingExit = () => _navigation.toPage(destination);
+    unawaited(_drain());
+    return true;
+  }
+
+  void _leave() {
+    _pendingExit ??= closeRootDestination(context, ref, PageLabel.profiles);
+    unawaited(_drain());
+  }
+
+  // Only the active mode's assignment identifies a runtime configuration.
+  // Changing the other checkbox must not supersede a valid pending fetch.
+  bool _sameAssignment(Mode mode, PortalProfileSlots a, PortalProfileSlots b) =>
+      mode == Mode.rule
+      ? a.networkProfileId == b.networkProfileId
+      : a.simpleProfileId == b.simpleProfileId &&
+            a.simpleProfileFormat == b.simpleProfileFormat &&
+            a.simpleProfileVariantId == b.simpleProfileVariantId;
 
   ({Mode mode, int? id, bool reload}) _selection() {
     final slots = ref.read(portalProfileSlotsProvider);
     final configured = ref.read(patchClashConfigProvider).mode;
     final active = ref.read(currentProfileIdProvider);
     final selected = portalSelection(
-      configured,
+      _localChoice?.mode ?? configured,
       slots,
       ref.read(profilesProvider).map((p) => p.id),
     );
     // Legacy profiles have no assignment until the first explicit choice.
-    final id = selected.id ?? (slots == _openedSlots ? active : null);
-    final changed = selected.mode == Mode.rule
-        ? slots.networkProfileId != _openedSlots.networkProfileId
-        : slots.simpleProfileId != _openedSlots.simpleProfileId ||
-              slots.simpleProfileFormat != _openedSlots.simpleProfileFormat ||
-              slots.simpleProfileVariantId !=
-                  _openedSlots.simpleProfileVariantId;
+    final id =
+        selected.id ??
+        _localChoice?.id ??
+        (slots == _openedSlots ? active : null);
+    final changed = !_sameAssignment(selected.mode, slots, _openedSlots);
     return (
       mode: selected.mode,
       id: id,
-      reload: changed || selected.mode != configured || id != active,
+      reload:
+          changed ||
+          selected.mode != configured ||
+          selected.mode != _applied.mode ||
+          (_localChoice != null && id != _applied.id) ||
+          id != active,
     );
   }
 
@@ -150,7 +275,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       ref.read(profileDocumentChangesProvider)[id] !=
       _openedDocumentChanges[id];
 
-  bool _needsApply() {
+  bool _needsApply() => _resume != null || _needsInstall();
+
+  bool _needsInstall() {
     final selection = _selection();
     if (selection.reload) return true;
     final id = selection.id;
@@ -160,9 +287,29 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         (opened != null && opened != ref.read(profilesProvider).getProfile(id));
   }
 
+  // A later tap may supersede an apply after it stopped the old core. Keep
+  // the stop intent until the queue settles, even if the user toggled back.
+  Future<bool> _resumeTunnel() async {
+    final setup = ref.read(setupActionProvider.notifier);
+    final resume = _resume!;
+    if (!identical(resume.intent, setup.runIntent) ||
+        ref.read(currentProfileIdProvider) == null) {
+      _resume = null;
+      return true;
+    }
+    var started = false;
+    try {
+      started = await setup.setRunning(true);
+      return started;
+    } finally {
+      // Retry the start, not the download. Never override a manual stop.
+      _resume = !started && setup.requestedRunning != false
+          ? (intent: setup.runIntent)
+          : null;
+    }
+  }
+
   Future<bool> _applyActiveProfile() async {
-    if (widget.onApplyActiveProfile case final apply?) return apply();
-    // A sidebar transition can dispose the view while the download is pending.
     final container = ProviderScope.containerOf(context, listen: false);
     final selection = _selection();
     final id = selection.id;
@@ -171,11 +318,21 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     final previous = container.read(currentProfileIdProvider);
     final profile = container.read(profilesProvider).getProfile(id);
     final setup = container.read(setupActionProvider.notifier);
-    bool stillSelected() =>
-        container.read(portalProfileSlotsProvider) == slots &&
-        container.read(patchClashConfigProvider).mode == mode &&
-        container.read(currentProfileIdProvider) == previous &&
-        (id == null || container.read(profilesProvider).getProfile(id) != null);
+    bool stillSelected() {
+      if (!mounted) return false;
+      final latest = _selection();
+      return latest.id == id &&
+          latest.mode == selection.mode &&
+          _sameAssignment(
+            selection.mode,
+            slots,
+            container.read(portalProfileSlotsProvider),
+          ) &&
+          container.read(patchClashConfigProvider).mode == mode &&
+          container.read(currentProfileIdProvider) == previous &&
+          (id == null ||
+              container.read(profilesProvider).getProfile(id) != null);
+    }
 
     // A restore/edit is already the requested document. Never overwrite it
     // with an immediate automatic download on the way out of the editor.
@@ -186,9 +343,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       await container.read(profilesActionProvider.notifier).refreshForApply(id);
       if (!stillSelected()) return false;
     }
-    final running = container.read(isStartProvider);
+    final running = _resume == null && container.read(isStartProvider);
     final wasChild =
-        mode == Mode.global &&
+        _applied.mode == Mode.global &&
         (_openedSlots.simpleProfileFormat ?? SimplePortalFormat.xray) ==
             SimplePortalFormat.xray;
     final child =
@@ -196,15 +353,24 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         (slots.simpleProfileFormat ?? SimplePortalFormat.xray) ==
             SimplePortalFormat.xray;
     final restart =
-        running && (wasChild != child || mode != selection.mode || id == null);
-    if (restart && (!await setup.setRunning(false) || !stillSelected())) {
-      return false;
+        running &&
+        (wasChild != child || _applied.mode != selection.mode || id == null);
+    if (restart) {
+      final stopped = setup.setRunning(false);
+      final intent = setup.runIntent;
+      if (!await stopped) return false;
+      _resume = (intent: intent);
+      if (!stillSelected()) return false;
     }
-    final intent = setup.runIntent;
     if (selection.mode != mode) {
-      container
-          .read(patchClashConfigProvider.notifier)
-          .update((config) => config.copyWith(mode: selection.mode));
+      _writingSelection = true;
+      try {
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update((config) => config.copyWith(mode: selection.mode));
+      } finally {
+        _writingSelection = false;
+      }
     }
     if (id != previous) {
       container.read(currentProfileIdProvider.notifier).selectForApply(id);
@@ -217,34 +383,35 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     if (running && !restart && child && !await setup.reapplyPortalDocument()) {
       return false;
     }
-    final applied = id != previous
+    // Commit the snapshot that actually entered setup, never a later tap
+    // (including a different variant of the very same profile).
+    final document = container.read(profileDocumentChangesProvider)[id];
+    final installed = container.read(profilesProvider).getProfile(id);
+    final apply = widget.onApplyActiveProfile;
+    final applied = apply != null
+        ? await apply()
+        : id != previous
         ? await setup.fullSetup()
         : await setup.applyProfile(force: true, silence: true);
     if (!applied ||
-        container.read(portalProfileSlotsProvider) != slots ||
         container.read(currentProfileIdProvider) != id ||
         container.read(patchClashConfigProvider).mode != selection.mode) {
       return false;
     }
-    if (restart && id != null && identical(intent, setup.runIntent)) {
-      return setup.setRunning(true);
+    _openedSlots = slots;
+    _applied = (mode: selection.mode, id: id);
+    if (_localChoice == (mode: selection.mode, id: id)) {
+      _localChoice = null;
     }
-    return true;
-  }
-
-  Future<void> _leave() async {
-    if (_isApplying) return;
-    if (_needsApply()) {
-      setState(() => _isApplying = true);
-      try {
-        final applied = await globalState.safeRun(_applyActiveProfile);
-        if (applied != true || !mounted) return;
-        _resetBaseline();
-      } finally {
-        if (mounted) setState(() => _isApplying = false);
+    if (id != null && installed != null) {
+      _openedProfiles[id] = installed;
+      if (document == null) {
+        _openedDocumentChanges.remove(id);
+      } else {
+        _openedDocumentChanges[id] = document;
       }
     }
-    if (mounted) closeRootDestination(context, ref, PageLabel.profiles)();
+    return true;
   }
 
   Future<void> _updateProfiles(List<Profile> profiles) async {
@@ -309,10 +476,24 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
         final picker = widget.picker;
         ref.watch(portalProfileSlotsProvider);
+        if (PageActivityScope.isActiveOf(context)) {
+          void onChoice() {
+            if (ModalRoute.isCurrentOf(context) ?? true) _selectionChanged();
+          }
+
+          ref.listen(portalProfileSlotsProvider, (_, _) => onChoice());
+          ref.listen(
+            patchClashConfigProvider.select((c) => c.mode),
+            (_, _) => onChoice(),
+          );
+        }
         ref.watch(profileDocumentChangesProvider);
         ref.watch(patchClashConfigProvider.select((config) => config.mode));
+        final needsApply = _needsApply();
+        final busy =
+            _isApplying || _checkingFile != null || (_queued && needsApply);
         final interceptBack =
-            _needsApply() || isRootDestination(ref, PageLabel.profiles);
+            busy || needsApply || isRootDestination(ref, PageLabel.profiles);
         final list = NullStatusSwitcher(
           isEmpty: state.profiles.isEmpty,
           nullStatus: NullStatus(
@@ -334,18 +515,22 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
             spacing: spacing,
             revealsSelected: !picker,
             readHealth: widget.readHealth,
+            onSelect: _selectLocal,
           ),
         );
         return CommonPopScope(
           onPop: interceptBack
-              ? (_) async {
-                  await _leave();
+              ? (_) {
+                  _leave();
                   return false;
                 }
               : null,
           child: CommonScaffold(
-            isLoading: isLoading || _isApplying,
-            backAction: interceptBack ? () => unawaited(_leave()) : null,
+            isLoading: isLoading || busy,
+            loadingIndicator: const PortalVisualFocusScope(
+              child: _ApplyProgress(),
+            ),
+            backAction: interceptBack ? _leave : null,
             title: appLocalizations.profiles,
             backgroundColor: picker
                 ? null
@@ -372,6 +557,18 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
   }
 }
 
+/// Only the bar's animation follows visual focus. A hidden window must not
+/// pause the selection queue, or prevent the last apply from completing.
+class _ApplyProgress extends StatelessWidget {
+  const _ApplyProgress();
+
+  @override
+  Widget build(BuildContext context) => TickerMode(
+    enabled: PortalVisualFocusScope.isActiveOf(context),
+    child: const LinearProgressIndicator(),
+  );
+}
+
 class _ProfilesGrid extends ConsumerStatefulWidget {
   const _ProfilesGrid({
     required this.profiles,
@@ -379,6 +576,7 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
     required this.spacing,
     required this.revealsSelected,
     required this.readHealth,
+    required this.onSelect,
   });
 
   final List<Profile> profiles;
@@ -386,6 +584,7 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
   final double spacing;
   final bool revealsSelected;
   final SubscriptionHealthReader readHealth;
+  final ValueChanged<Profile> onSelect;
 
   @override
   ConsumerState<_ProfilesGrid> createState() => _ProfilesGridState();
@@ -506,7 +705,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
       profile: profiles[index],
       groupValue: widget.currentProfileId,
       readHealth: widget.readHealth,
-      onChanged: (id) => ref.read(currentProfileIdProvider.notifier).value = id,
+      onChanged: (_) => widget.onSelect(profiles[index]),
     );
     final padding = _padding;
     // Reuse the ticket subtree as the viewport clips the header. Rebuilding
@@ -1440,8 +1639,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
       child: CommonCard(
         enterActionsOnRight: true,
         radius: AppCorner.xl,
-        // URL subscriptions choose a future mode through their format indicators. A tap on
-        // the card must not reassign the active core or bypass format validation.
+        // URL subscriptions are selected through the format controls only.
+        // A whole-card tap must not bypass format validation.
         onPressed: profile.type == ProfileType.url
             ? null
             : () => onChanged(profile.id),
