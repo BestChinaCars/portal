@@ -19,7 +19,13 @@ void main() {
 
   setUp(() {
     container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        // Card-edit fixtures do not create profile files; let the readiness
+        // gate receive completed (empty) projections for their fake profile.
+        profilePortalRowsProvider.overrideWith((ref) async => const []),
+        profilePortalGroupsProvider.overrideWith((ref) async => const []),
+      ],
     );
     globalState.container = container;
   });

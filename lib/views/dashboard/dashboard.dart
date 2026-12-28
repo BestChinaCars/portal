@@ -31,6 +31,54 @@ class DashboardView extends ConsumerWidget {
     final style = ref.watch(
       themeSettingProvider.select((state) => state.style),
     );
+    // Import publishes profile metadata before the file-backed projections have
+    // finished parsing. Do not mount either working dashboard with empty rows.
+    // A failed/empty parse completes the futures too, so the normal empty/error
+    // UI remains reachable; a slow parse has no arbitrary timeout.
+    final profile = ref.watch(currentProfileProvider);
+    if (profile != null) {
+      final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+      final slots = ref.watch(portalProfileSlotsProvider);
+      final xray = mode == Mode.global &&
+          slots.simpleProfileId == profile.id &&
+          slots.simpleProfileFormat == SimplePortalFormat.xray;
+      final rows = xray
+          ? ref.watch(xrayServersProvider)
+          : ref.watch(profilePortalRowsProvider);
+      final groups = mode == Mode.rule
+          ? ref.watch(profilePortalGroupsProvider)
+          : null;
+      // Cold start primes these projections from the accepted on-disk
+      // generation before showing the window. They already belong to this
+      // profile and selection, so another asynchronous read need not hold up
+      // the first frame or a later refresh.
+      final savedRows = xray
+          ? ref.watch(portalChildRowsProvider)[
+              portalChildRowsKey(profile.id, slots)
+            ]
+          : mode == Mode.rule
+          ? ref.watch(portalSavedRowsProvider)[
+              '${profile.id}:${ref.watch(portalActiveGroupProvider)}'
+            ]
+          : null;
+      final hasSavedRows = savedRows?.isNotEmpty ?? false;
+      // Riverpod retries a failed future as AsyncLoading(error: ...). Once
+      // the first attempt has answered with an error, reveal the normal empty
+      // state instead of leaving the person on a spinner through retries.
+      if (!hasSavedRows &&
+          ((rows.isLoading && !rows.hasValue && !rows.hasError) ||
+              (groups != null &&
+                  groups.isLoading &&
+                  !groups.hasValue &&
+                  !groups.hasError))) {
+        return Material(
+          color: style == ThemeStyle.space
+              ? PortalPalette.page
+              : DashboardColors.of(context).page,
+          child: const Center(child: CommonCircleLoading.page()),
+        );
+      }
+    }
     if (style == ThemeStyle.original) {
       return _DashboardCards(platform: platform);
     }

@@ -275,6 +275,11 @@ void main() {
         initProvider.overrideWithBuild((_, _) => true),
         panelLogoPathProvider.overrideWith((_, _) async => null),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
+        // The screenshot fixture supplies live groups, not a file on disk.
+        profilePortalRowsProvider.overrideWith((ref) async => const []),
+        profilePortalGroupsProvider.overrideWith(
+          (ref) async => [_group('Media'), _group('Chat')],
+        ),
         outboundIpProbeProvider.overrideWith(_Ips.new),
         ipQualityProvider.overrideWith(
           (_, ip) async => IpQuality(

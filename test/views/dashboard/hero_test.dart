@@ -155,6 +155,7 @@ void main() {
     String? logoPath,
     DateTime Function()? clock,
     FakeTransport? pairing,
+    bool projectionReady = false,
     Size size = const Size(450, 900),
   }) {
     container = ProviderContainer(
@@ -163,6 +164,12 @@ void main() {
         if (pairing != null) pairingTransportProvider.overrideWithValue(pairing),
         panelLogoPathProvider.overrideWith((_, _) async => logoPath),
         profilesProvider.overrideWith(() => TestProfiles(profiles)),
+        // Only DashboardView tests need the file-backed readiness projections;
+        // the other Hero fixtures exercise the live view directly.
+        if (projectionReady) ...[
+          profilePortalRowsProvider.overrideWith((ref) async => const []),
+          profilePortalGroupsProvider.overrideWith((ref) async => groups),
+        ],
         if (xrayServers != null)
           xrayServersProvider.overrideWith((ref) async => xrayServers),
         outboundIpProbeProvider.overrideWith(_Ips.new),
@@ -3083,7 +3090,7 @@ void main() {
   testWidgets(
     'switching Portal Classic to Space and back keeps a live session',
     (tester) async {
-      setUp_(profiles: [_profile()], running: true);
+      setUp_(profiles: [_profile()], running: true, projectionReady: true);
       container.listen(themeSettingProvider, (_, _) {});
       void select(ThemeStyle style) => container
           .read(themeSettingProvider.notifier)
@@ -3134,7 +3141,7 @@ void main() {
   testWidgets('the dashboard swaps its grid for the hero in enhanced style', (
     tester,
   ) async {
-    setUp_(profiles: [_profile()]);
+    setUp_(profiles: [_profile()], projectionReady: true);
     container.listen(themeSettingProvider, (_, _) {});
     container
         .read(themeSettingProvider.notifier)

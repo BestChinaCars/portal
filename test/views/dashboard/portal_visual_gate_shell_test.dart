@@ -163,6 +163,10 @@ class _ShellHarness {
         initProvider.overrideWithBuild((_, _) => true),
         panelLogoPathProvider.overrideWith((_, _) async => null),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
+        // This lifecycle fixture seeds live groups without a profile file. The
+        // dashboard readiness gate needs the corresponding completed projections.
+        profilePortalRowsProvider.overrideWith((ref) async => const []),
+        profilePortalGroupsProvider.overrideWith((ref) async => groups),
         outboundIpProbeProvider.overrideWith(_Ips.new),
         ipQualityProvider.overrideWith(
           (_, ip) async => IpQuality(
