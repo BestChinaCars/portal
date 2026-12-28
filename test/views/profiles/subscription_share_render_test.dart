@@ -65,10 +65,23 @@ void main() {
         final qr = find.byKey(const ValueKey('receive-subscription-qr'));
         final scan = find.byKey(const ValueKey('scan-subscription-qr'));
         expect(qr.hitTestable(), findsOneWidget);
-        expect(scan.hitTestable(), findsOneWidget);
+        if (tv) {
+          expect(scan, findsNothing);
+        } else {
+          expect(scan.hitTestable(), findsOneWidget);
+          expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
+          expect(
+            tester.getRect(scan).top,
+            greaterThan(tester.getRect(qr).bottom),
+          );
+        }
         expect(
-          tester.getRect(scan).top,
-          greaterThan(tester.getRect(qr).bottom),
+          tester.getRect(qr).top,
+          greaterThan(
+            tester
+                .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
+                .bottom,
+          ),
         );
         final boundary =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

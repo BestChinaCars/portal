@@ -19,7 +19,9 @@ final pairingTransportProvider = Provider<PairingTransport>(
 /// Desktop platforms without camera support use the existing image QR decoder.
 final subscriptionScannerProvider =
     Provider<Future<String?> Function(BuildContext)>((ref) {
-      return (context) => system.isWindows || system.isLinux
+      return (context) => system.isTV
+          ? Future<String?>.value()
+          : system.isWindows || system.isLinux
           ? globalState.safeRun<String?>(
               () => picker.pickerConfigQRCode(acceptPairing: true),
             )
@@ -278,16 +280,20 @@ class _ReceiveSubscriptionPanelState
                 textAlign: TextAlign.center,
                 style: AppTextStyle.footnote.of(context),
               ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const ValueKey('scan-subscription-qr'),
-                onPressed: _scanning || _importing ? null : _scan,
-                icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
-                label: Text(l10n.pairingScan),
+            if (!system.isTV) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: FilledButton.icon(
+                    key: const ValueKey('scan-subscription-qr'),
+                    onPressed: _scanning || _importing ? null : _scan,
+                    icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
+                    label: Text(l10n.pairingScan),
+                  ),
+                ),
               ),
-            ),
+            ],
             if (session != null && _received == null) ...[
               const SizedBox(height: 8),
               Text(
@@ -305,37 +311,61 @@ class _ReceiveSubscriptionPanelState
   }
 }
 
-/// Keep the QR visible while the ticket list scrolls. A narrow or heavily
-/// scaled viewport can scroll the QR region independently, without clipping.
+/// The same brand mark used on About, without the About screen's tap actions.
+class SubscriptionBrandMark extends StatelessWidget {
+  const SubscriptionBrandMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ClipRSuperellipse(
+        borderRadius: AppRadius.all(22),
+        child: Image.asset(
+          'assets/images/icon.png',
+          key: const ValueKey('subscriptions-brand-mark'),
+          width: 92,
+          height: 92,
+          fit: BoxFit.cover,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        appName,
+        textAlign: TextAlign.center,
+        style: AppTextStyle.title2.of(context, emphasized: true),
+      ),
+    ],
+  );
+}
+
+/// Keep the brand above the list and the receiving card below it. On short
+/// viewports the bottom card scrolls inside its own bounded region.
 class SubscriptionShareLayout extends StatelessWidget {
   const SubscriptionShareLayout({super.key, required this.child});
   final Widget child;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, size) {
-      final panel = Padding(
-        padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 8),
-        child: const ReceiveSubscriptionPanel(),
-      );
-      if (system.isTV && size.maxWidth >= 760) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 360, child: SingleChildScrollView(child: panel)),
-            Expanded(child: child),
-          ],
-        );
-      }
-      return Column(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: size.maxHeight * 0.65),
-            child: SingleChildScrollView(child: panel),
+    builder: (context, size) => Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Center(child: SubscriptionBrandMark()),
+        ),
+        Expanded(child: child),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: size.maxHeight * (size.maxHeight < 700 ? 0.35 : 0.45),
           ),
-          Expanded(child: child),
-        ],
-      );
-    },
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + context.bottomInset),
+              child: const ReceiveSubscriptionPanel(),
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 

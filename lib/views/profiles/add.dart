@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
@@ -12,12 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Adding a subscription: one sheet, every way in visible at once.
-///
-/// The menu used to hide the link field, the file picker and the scanner behind three
-/// taps on a popup. A person adding a subscription knows what they have — a link, a file
-/// or a code — so the field, the paste key, the file key, the scanner and the Add button
-/// all sit on the same screen and cost exactly one tap.
+/// Adding a subscription: one sheet for a link, paste, file or custom profile.
+/// The receive QR and camera scan action belong to the subscriptions list and
+/// empty start screen, not to this sheet over the list.
 class AddProfileMenu extends ConsumerWidget {
   const AddProfileMenu({super.key, required this.builder});
 
@@ -61,7 +57,7 @@ class _AddProfileSheet extends ConsumerWidget {
   }
 }
 
-/// The subscription form itself: link field, paste, file, scanner, Add underneath.
+/// The subscription form itself: link field, paste, file and Add underneath.
 ///
 /// It lives on the empty start screen as well as in a sheet, because a person who has
 /// just installed the app should not have to press "Add profile" to discover that there
@@ -115,15 +111,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
       setState(() => _busy = false);
       (widget.onDone ?? () => Navigator.of(context).pop())();
     }
-  }
-
-  Future<void> _scan() async {
-    await scanSubscription(
-      context,
-      ref,
-      link: _controller.text,
-      onImported: _finish,
-    );
   }
 
   Future<void> _submit() async {
@@ -207,8 +194,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
             ),
             const SizedBox(height: 14),
           ],
-          ReceiveSubscriptionPanel(onImported: _finish, onScan: _scan),
-          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -241,6 +241,29 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         ref.watch(patchClashConfigProvider.select((config) => config.mode));
         final interceptBack =
             _needsApply() || isRootDestination(ref, PageLabel.profiles);
+        final list = NullStatusSwitcher(
+          isEmpty: state.profiles.isEmpty,
+          nullStatus: NullStatus(
+            label: appLocalizations.nullTip(appLocalizations.profiles),
+            description: appLocalizations.nullProfileDesc,
+            illustration: NullStatusIllustration.profile,
+            action: AddProfileMenu(
+              builder: (open) => TonalButton(
+                size: TonalButtonSize.bar,
+                glyph: AppGlyphs.addCircle,
+                label: appLocalizations.addProfile,
+                onPressed: open,
+              ),
+            ),
+          ),
+          child: _ProfilesGrid(
+            profiles: state.profiles,
+            currentProfileId: state.currentProfileId,
+            spacing: spacing,
+            revealsSelected: !picker,
+            readHealth: widget.readHealth,
+          ),
+        );
         return CommonPopScope(
           onPop: interceptBack
               ? (_) async {
@@ -264,31 +287,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                       ),
                     ),
                   ],
-            body: SubscriptionShareLayout(
-              child: NullStatusSwitcher(
-                isEmpty: state.profiles.isEmpty,
-                nullStatus: NullStatus(
-                  label: appLocalizations.nullTip(appLocalizations.profiles),
-                  description: appLocalizations.nullProfileDesc,
-                  illustration: NullStatusIllustration.profile,
-                  action: AddProfileMenu(
-                    builder: (open) => TonalButton(
-                      size: TonalButtonSize.bar,
-                      glyph: AppGlyphs.addCircle,
-                      label: appLocalizations.addProfile,
-                      onPressed: open,
-                    ),
-                  ),
-                ),
-                child: _ProfilesGrid(
-                  profiles: state.profiles,
-                  currentProfileId: state.currentProfileId,
-                  spacing: spacing,
-                  revealsSelected: !picker,
-                  readHealth: widget.readHealth,
-                ),
-              ),
-            ),
+            body: picker ? list : SubscriptionShareLayout(child: list),
           ),
         );
       },
@@ -349,7 +348,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   EdgeInsets get _padding => EdgeInsets.only(
     left: _horizontalPadding,
     right: _horizontalPadding,
-    top: context.contentTopPadding,
+    top: widget.revealsSelected ? 8 : context.contentTopPadding,
     bottom: 16 + context.bottomInset,
   );
 
@@ -1397,26 +1396,24 @@ class _ReorderableProfilesSheetState
         onPressed: _handleSave,
         tooltip: context.appLocalizations.save,
       ),
-      body: SubscriptionShareLayout(
-        child: ReorderableListView.builder(
-          buildDefaultDragHandles: false,
-          padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-            top: context.contentTopPadding,
-            bottom: 32 + context.bottomInset,
-          ),
-          proxyDecorator: (child, index, animation) {
-            return commonProxyDecorator(_buildItem(index), index, animation);
-          },
-          onReorderItem: (oldIndex, newIndex) {
-            setState(() {
-              profiles = profiles.copyAndReorder(oldIndex, newIndex);
-            });
-          },
-          itemBuilder: (_, index) {
-            return _buildItem(index);
-          },
-          itemCount: profiles.length,
+      body: ReorderableListView.builder(
+        buildDefaultDragHandles: false,
+        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+          top: context.contentTopPadding,
+          bottom: 32 + context.bottomInset,
         ),
+        proxyDecorator: (child, index, animation) {
+          return commonProxyDecorator(_buildItem(index), index, animation);
+        },
+        onReorderItem: (oldIndex, newIndex) {
+          setState(() {
+            profiles = profiles.copyAndReorder(oldIndex, newIndex);
+          });
+        },
+        itemBuilder: (_, index) {
+          return _buildItem(index);
+        },
+        itemCount: profiles.length,
       ),
       title: appLocalizations.profilesSort,
     );

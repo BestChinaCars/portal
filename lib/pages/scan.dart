@@ -106,6 +106,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
   // The permission dialog makes Android report `inactive` then `resumed` while
   // the first start is still pending, and a second `start` would throw.
   Future<void> _start() async {
+    if (system.isTV) return;
     final state = _controller.value;
     if (_leaving || !routeSettled || state.isStarting || state.isRunning) {
       return;
@@ -251,6 +252,15 @@ class _ScanPageState extends ConsumerState<ScanPage>
 
   @override
   Widget build(BuildContext context) {
+    if (system.isTV) {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.appLocalizations.pairingScan)),
+        body: NullStatus(
+          label: context.appLocalizations.cameraUnavailable,
+          illustration: NullStatusIllustration.camera,
+        ),
+      );
+    }
     final theme = watchAppTheme(ref, Brightness.dark);
     final appLocalizations = context.appLocalizations;
     final glass = LiquidGlassScope.of(context);
