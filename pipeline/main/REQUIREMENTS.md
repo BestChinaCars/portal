@@ -796,3 +796,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-146: Advance the release driver to patch 348
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127348.
+
+## R-MAIN-147: Follow the rolled-back Material power icon in default_direct_activation_test (finder by Icon(Icons.power_settings_new) instead of the glyph)
+
+- Source: internal — keep the full 0.8.03 test suite green after the power icon rollback.
+- Status: patch 180; merge f175ada7b560007883573791ec29046f8b06aa7b.
+
+## R-MAIN-148: Advance the release driver to patch 349
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127349.

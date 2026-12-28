@@ -764,3 +764,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 348 (pipeline-only)
 
 - Requirement: R-MAIN-146. PATCH 347 -> 348; VERSION 0.8.03; Android versionCode 2026127348.
+
+## 180-tests-after-348-merges.patch
+
+- Requirement: R-MAIN-147 — internal — keep the full 0.8.03 test suite green after the power icon rollback.
+- Title: Follow the rolled-back Material power icon in default_direct_activation_test (finder by Icon(Icons.power_settings_new) instead of the glyph).
+
+## Release driver patch 349 (pipeline-only)
+
+- Requirement: R-MAIN-148. PATCH 348 -> 349; VERSION 0.8.03; Android versionCode 2026127349.
