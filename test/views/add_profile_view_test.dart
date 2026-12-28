@@ -4,6 +4,7 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/surface.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,11 +57,16 @@ ProviderContainer _containerFor(
   return container;
 }
 
-Future<void> _openMenu(WidgetTester tester, ProviderContainer container) async {
+Future<void> _openMenu(
+  WidgetTester tester,
+  ProviderContainer container, {
+  ThemeData? theme,
+}) async {
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: TestApp(
+        theme: theme,
         child: Scaffold(
           body: Center(
             child: AddProfileMenu(
@@ -84,22 +90,64 @@ Future<void> _submitLink(WidgetTester tester, String link) async {
 }
 
 void main() {
-  testWidgets('add sheet offers link, paste, file and custom without receive QR', (tester) async {
-    final container = _containerFor(tester);
-    await _openMenu(tester, container);
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'add sheet uses the raised theme surface instead of the page in $brightness',
+      (tester) async {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: Colors.deepPurple,
+          brightness: brightness,
+        ).copyWith(surface: Colors.black);
+        final theme = ThemeData(colorScheme: scheme).withAppSurfaces;
+        await _openMenu(tester, _containerFor(tester), theme: theme);
+        final sheet = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(sheet.color, SurfaceLevel.floatingOf(scheme).colorOf(scheme));
+        expect(sheet.color, isNot(Colors.black));
+      },
+    );
+  }
 
-    final l10n = currentAppLocalizations;
-    expect(find.byType(TextField), findsOneWidget);
-    expect(find.byTooltip(l10n.paste), findsOne);
-    expect(find.byTooltip(l10n.file), findsOne);
-    expect(find.text(l10n.pairingScan), findsNothing);
-    expect(find.text(l10n.getSubscriptionHere), findsNothing);
-    expect(find.byTooltip(l10n.aboutSubscribe), findsNothing);
-    expect(find.byKey(const ValueKey('receive-subscription-qr')), findsNothing);
-    expect(find.text(l10n.add), findsOne);
-    expect(find.text(l10n.customProfile), findsOne);
-    expect(tester.takeException(), null);
-  });
+  testWidgets(
+    'add sheet offers link, paste, file and custom without receive QR',
+    (tester) async {
+      final container = _containerFor(tester);
+      await _openMenu(tester, container);
+
+      final l10n = currentAppLocalizations;
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byTooltip(l10n.paste), findsOne);
+      expect(find.byTooltip(l10n.file), findsOne);
+      expect(find.text(l10n.pairingScan), findsNothing);
+      expect(find.text(l10n.getSubscriptionHere), findsNothing);
+      expect(find.byTooltip(l10n.aboutSubscribe), findsNothing);
+      expect(
+        find.byKey(const ValueKey('receive-subscription-qr')),
+        findsNothing,
+      );
+      expect(find.text(l10n.add), findsOne);
+      expect(find.text(l10n.customProfile), findsOne);
+      expect(tester.takeException(), null);
+    },
+  );
+
+  testWidgets(
+    'the link field imports a Happ add URL without altering its token',
+    (tester) async {
+      final action = _RecordingProfilesAction();
+      final container = _containerFor(tester, profilesAction: action);
+      await _openMenu(tester, container);
+      const link = 'https://example.net/sub?x=a%2Bb&sig=c+d';
+      await _submitLink(tester, 'happ://add/${Uri.encodeComponent(link)}');
+      expect(action.singles, [link]);
+    },
+  );
 
   testWidgets('the link field takes a proxy share link', (tester) async {
     final action = _RecordingProfilesAction();

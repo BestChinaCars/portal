@@ -128,35 +128,3 @@ abstract final class PortalPalette {
         outlineVariant: const Color(0xff614385),
       );
 }
-
-/// The ticket has its own paper, tear-off band and two state surfaces. Its
-/// accents are inks on light paper, not the luminous dark-theme swatches.
-class TicketPalette {
-  const TicketPalette._(this._dark);
-
-  factory TicketPalette.of(BuildContext context) =>
-      TicketPalette._(Theme.of(context).brightness == Brightness.dark);
-
-  final bool _dark;
-  Color get base => _dark ? const Color(0xff10102e) : const Color(0xfff3f5fc);
-  Color get card => _dark ? const Color(0xff1c2045) : Colors.white;
-  Color get band => _dark ? const Color(0xff252954) : const Color(0xffedf0fa);
-  Color get line => _dark ? const Color(0xff393d65) : const Color(0xffced6ea);
-  Color get tear => _dark ? const Color(0xff677099) : const Color(0xff929ebc);
-  Color get ink => _dark ? const Color(0xfff7f8ff) : const Color(0xff1c2045);
-  Color get muted => _dark ? const Color(0xffa9b5d8) : const Color(0xff526182);
-  Color get cyan => _dark ? const Color(0xff57ddff) : const Color(0xff00647b);
-  Color get violet => _dark ? const Color(0xffba9aff) : const Color(0xff6343a6);
-  Color get green => _dark ? const Color(0xff62e5bb) : const Color(0xff08775e);
-  Color get coral => _dark ? const Color(0xffff9f93) : const Color(0xffac3934);
-  Color get traffic =>
-      _dark ? const Color(0xff121735) : const Color(0xffeff3fc);
-  Color get track => _dark ? const Color(0xff353959) : const Color(0xffd5ddf0);
-  Color get expiry => _dark ? const Color(0xff302b57) : const Color(0xfff1edfc);
-  Color get active => _dark ? const Color(0xff213d60) : const Color(0xffe1f4fb);
-  Color get activeLine =>
-      _dark ? const Color(0xff398baa) : const Color(0xff4492a9);
-  Color get quiet => _dark ? const Color(0xff171c3d) : const Color(0xfff4f6fb);
-  LinearGradient get usage =>
-      LinearGradient(colors: [const Color(0xff846aff), cyan]);
-}

@@ -70,10 +70,10 @@ Future<void> scanSubscription(
     );
     return;
   }
-  final profile = await ref
+  final imported = await ref
       .read(profilesActionProvider.notifier)
-      .addProfileFromLink(code.link!, navigateToProfiles: false);
-  if (context.mounted && profile != null) {
+      .addProfilesFromLinks(code.links, navigateToProfiles: false);
+  if (context.mounted && imported) {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(l10n.pairingReceived)));
@@ -284,17 +284,26 @@ class _ReceiveSubscriptionPanelState
     // Reserve the QR and countdown while binding. Otherwise scrolling back
     // to a folded header could immediately clip its shorter loading state.
     final pending = _active && _available && session == null;
-    // Leave room for a full ticket on short displays without shrinking the
-    // scan target (in particular the 280 dp TV code) or its quiet zone.
-    final compact = MediaQuery.sizeOf(context).height < 800;
-    final size = system.isTV ? 280.0 : widget.qrSize;
+    final viewport = MediaQuery.sizeOf(context);
+    final phone = !system.isTV && viewport.shortestSide < 600;
+    final compact = phone || viewport.height < 800;
+    // Shrink the phone panel, not the quiet zone or TV scan target.
+    final size = system.isTV
+        ? 280.0
+        : phone
+        ? widget.qrSize.clamp(0.0, 132.0)
+        : widget.qrSize;
     return Card(
       margin: EdgeInsets.zero,
       shape: AppShape.lg,
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: system.isTV ? (compact ? 4 : 8) : (compact ? 12 : 16),
+          horizontal: phone ? 8 : 16,
+          vertical: system.isTV
+              ? (compact ? 4 : 8)
+              : phone
+              ? 6
+              : (compact ? 12 : 16),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -302,10 +311,12 @@ class _ReceiveSubscriptionPanelState
           children: [
             Text(
               l10n.pairingReceiveHint,
-              style: AppTextStyle.headline.of(context),
+              style: phone
+                  ? AppTextStyle.footnote.of(context, emphasized: true)
+                  : AppTextStyle.headline.of(context),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: compact ? (system.isTV ? 4 : 8) : 12),
+            SizedBox(height: compact ? 4 : 12),
             if (pending)
               SizedBox(height: size + 8)
             else if (session != null && _received == null)
@@ -378,7 +389,7 @@ class _ReceiveSubscriptionPanelState
                 },
               ),
             if (!system.isTV) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: phone ? 4 : 12),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 320),
@@ -406,10 +417,49 @@ class _ReceiveSubscriptionPanelState
   }
 }
 
+/// Shrink the available space, never keep an outgoing credential, socket or
+/// countdown alive just for the animation.
+class SubscriptionReceiver extends StatelessWidget {
+  const SubscriptionReceiver({
+    super.key,
+    required this.expanded,
+    required this.qrSize,
+    this.onEnd,
+  });
+
+  final bool expanded;
+  final double qrSize;
+  final VoidCallback? onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = expanded
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: ReceiveSubscriptionPanel(qrSize: qrSize),
+          )
+        : const SizedBox(width: double.infinity, height: 0);
+    if (MediaQuery.disableAnimationsOf(context)) return content;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOut,
+      alignment: Alignment.topCenter,
+      onEnd: onEnd,
+      child: content,
+    );
+  }
+}
+
 /// The empty-library layout has no ticket list to host the receiver sliver.
 /// Keep it scrollable on short screens or with enlarged text.
 class SubscriptionShareLayout extends StatelessWidget {
-  const SubscriptionShareLayout({super.key, required this.child});
+  const SubscriptionShareLayout({
+    super.key,
+    required this.child,
+    this.expanded = true,
+  });
+
+  final bool expanded;
 
   final Widget child;
 
@@ -424,8 +474,8 @@ class SubscriptionShareLayout extends StatelessWidget {
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxPanelHeight),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: ReceiveSubscriptionPanel(
+                child: SubscriptionReceiver(
+                  expanded: expanded,
                   // Leave room for the scan action and the Wi-Fi note on
                   // shorter phones without shrinking the TV code.
                   qrSize: (maxPanelHeight - 224).clamp(144.0, 200.0),

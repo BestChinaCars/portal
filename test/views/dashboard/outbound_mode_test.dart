@@ -76,8 +76,8 @@ void main() {
     await pump(tester, const OutboundModeCard());
 
     for (final (mode, glyph) in [
-      (Mode.rule, AppGlyphs.rules),
-      (Mode.global, AppGlyphs.proxies),
+      (Mode.rule, AppGlyphs.portalLetter),
+      (Mode.global, AppGlyphs.globe),
     ]) {
       expect(
         find.descendant(of: buttonOf(mode), matching: find.byGlyph(glyph)),

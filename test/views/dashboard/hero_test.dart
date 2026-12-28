@@ -281,8 +281,9 @@ void main() {
     child: Scaffold(body: HeroDashboard(space: true)),
   );
 
-  testWidgets('first phone screen keeps logo at top and receive QR after form', (tester) async {
-    setUp_(pairing: FakeTransport());
+  testWidgets('first phone screen keeps vanilla order and unfolds a compact QR below the form', (tester) async {
+    final transport = FakeTransport();
+    setUp_(pairing: transport);
     await pump(tester, child: spaceDashboard, size: const Size(360, 640));
     await tester.pump();
     await tester.pump();
@@ -290,9 +291,15 @@ void main() {
     final form = find.byType(AddProfileForm);
     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+    final toggle = find.byKey(const Key('receive-qr-toggle'));
+    final getLink = find.text('No subscription? Get one here');
     expect(brand, findsOneWidget);
-    expect(qr, findsOneWidget);
-    expect(scan, findsOneWidget);
+    expect(toggle.hitTestable(), findsOneWidget);
+    expect(qr, findsNothing);
+    expect(scan, findsNothing);
+    expect(transport.session, isNull);
+    expect(tester.getRect(form).contains(tester.getCenter(toggle)), isTrue);
+    expect(tester.getRect(getLink).top - tester.getRect(form).bottom, inInclusiveRange(40, 75));
     final portal = tester.widget<PortalGatewayCore>(brand);
     expect(portal.isStart, isFalse);
     expect(portal.suspended, isFalse);
@@ -307,7 +314,17 @@ void main() {
     expect(wall.right, closeTo(360, .01));
     final name = tester.getRect(find.text(appName));
     expect(tester.getRect(brand).bottom, lessThan(name.top));
-    expect(name.bottom, lessThan(tester.getRect(form).top));
+    expect(tester.getRect(form).top - name.bottom, closeTo(24, .5));
+    final anchor = tester.getRect(form).bottom;
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final opening = tester.getSize(find.byType(SubscriptionReceiver)).height;
+    expect(tester.getRect(form).bottom, closeTo(anchor, .5));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(form).bottom, closeTo(anchor, .5));
+    expect(opening, inExclusiveRange(0, tester.getSize(find.byType(SubscriptionReceiver)).height));
+    expect(tester.getSize(qr).width, lessThanOrEqualTo(144));
     expect(tester.getRect(form).bottom, lessThan(tester.getRect(qr).top));
     expect(tester.getRect(qr).bottom, lessThan(tester.getRect(scan).top));
     final panel = tester.getRect(find.byType(ReceiveSubscriptionPanel));
@@ -321,6 +338,12 @@ void main() {
     await tester.ensureVisible(scan);
     await tester.pumpAndSettle();
     expect(scan.hitTestable(), findsOneWidget);
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(qr, findsNothing);
+    expect(transport.session!.closed, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
@@ -354,7 +377,9 @@ void main() {
     expect(tester.getSize(brand).width, 300);
     final link = find.text('Если подписки нет — можно взять тут');
     expect(link.hitTestable(), findsOneWidget);
-    expect(tester.getRect(link).bottom, greaterThan(1100));
+    expect(tester.getRect(link).top - tester.getRect(form).bottom, inInclusiveRange(40, 75));
+    expect(tester.getRect(brand).top, greaterThan(150));
+    expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
@@ -402,7 +427,8 @@ void main() {
       expect(find.text(appName), findsOneWidget);
       expect(find.byTooltip('Open portal'), findsNothing);
       expect(find.byType(PortalGatewayCore), findsOneWidget);
-      expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
+      expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
+      expect(find.byKey(const Key('receive-qr-toggle')).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));

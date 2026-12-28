@@ -467,7 +467,16 @@ abstract final class AppGlyphs {
 
   static const stop = Glyph([GlyphBox(6, 6, 18, 18, 2.5)]);
 
-  /// A headset: the band, two cups and a mic boom.
+  /// Portal Network: the Cyrillic capital Pe, open at the bottom like the tile.
+  static const portalLetter = Glyph([
+    GlyphPolyline([
+      GlyphVertex(5, 20),
+      GlyphVertex(5, 4),
+      GlyphVertex(19, 4),
+      GlyphVertex(19, 20),
+    ], role: GlyphRole.line),
+  ]);
+
   static const globe = Glyph([
     GlyphCircle(12, 12, 8.8),
     GlyphOval(8.4, 3.2, 15.6, 20.8, role: GlyphRole.detail),

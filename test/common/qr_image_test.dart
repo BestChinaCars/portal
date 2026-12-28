@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import '../helpers/scratch_temp.dart';
@@ -6,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/qr_image.dart';
+import 'package:fl_clash/common/subscription_pairing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr/qr.dart';
 
@@ -42,6 +44,18 @@ RgbaImage _render(
 }
 
 void main() {
+  test('Happ subscription and node bundle survive QR image decoding', () {
+    const links =
+        'https://example.net/sub?x=a%2Fb&y=c+d\n'
+        'vless://11111111-2222-4333-8444-555555555555@example.org:443#Москва';
+    final data = base64.encode(utf8.encode(links));
+    for (final payload in ['happ://add/$data', 'base64:$data']) {
+      final codes = qrCodesInRgba(_render(payload));
+      expect(codes, [payload]);
+      expect(SubscriptionQr.first(codes, acceptPairing: false), links);
+    }
+  });
+
   test('reads a QR code from raw pixels', () {
     expect(qrCodesInRgba(_render(_link)), [_link]);
   });

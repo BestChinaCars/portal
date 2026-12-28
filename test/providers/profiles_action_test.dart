@@ -843,7 +843,7 @@ void main() {
       verify(() => core.decodeShareLinks(links)).called(1);
     });
 
-    testWidgets('names the link no proxy can be read from and adds nothing', (
+    testWidgets('names an unreadable node by index without leaking its credentials', (
       tester,
     ) async {
       when(() => core.decodeShareLinks(links)).thenAnswer(
@@ -868,7 +868,7 @@ void main() {
       final l10n = currentAppLocalizations;
       expect(
         find.text(
-          l10n.failedItem(links.first, l10n.shareLinkUnreadable(links[1])),
+          l10n.failedItem(l10n.link, l10n.shareLinkUnreadable('#2')),
         ),
         findsOne,
       );

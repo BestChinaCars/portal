@@ -99,6 +99,10 @@ void main() {
         await tester.pump();
         final qr = find.byKey(const ValueKey('receive-subscription-qr'));
         final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+        expect(qr, findsNothing);
+        expect(transport.session, isNull);
+        await tester.tap(find.byKey(const Key('receive-qr-toggle')));
+        await tester.pumpAndSettle();
         expect(qr.hitTestable(), findsOneWidget);
         if (tv) {
           expect(scan, findsNothing);
@@ -112,6 +116,10 @@ void main() {
         }
         expect(find.text(appName), findsNothing);
         final panel = tester.getRect(find.byType(ReceiveSubscriptionPanel));
+        if (!tv) {
+          expect(tester.getSize(qr).width, lessThanOrEqualTo(144));
+          expect(panel.height, lessThanOrEqualTo(320));
+        }
         expect(
           panel.top,
           greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),

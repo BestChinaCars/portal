@@ -64,6 +64,7 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
+  bool? _receiverExpanded;
   bool _isUpdating = false;
   bool _isApplying = false;
   bool _queued = false;
@@ -476,6 +477,12 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final state = ref.watch(profilesStateProvider);
         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
         final picker = widget.picker;
+        // A first import or removal of the last profile changes the default;
+        // refreshes, route changes and edits must not override a manual toggle.
+        ref.listen(profilesProvider.select((items) => items.isEmpty), (_, _) {
+          _receiverExpanded = null;
+        });
+        final expanded = _receiverExpanded ?? state.profiles.isEmpty;
         ref.watch(portalProfileSlotsProvider);
         if (PageActivityScope.isActiveOf(context)) {
           void onChoice() {
@@ -515,6 +522,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
             currentProfileId: state.currentProfileId,
             spacing: spacing,
             revealsSelected: !picker,
+            receiverExpanded: expanded,
             readHealth: widget.readHealth,
             onSelect: _selectLocal,
           ),
@@ -537,20 +545,35 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                 ? null
                 : SurfaceLevel.page.colorOf(context.colorScheme),
             iconActions: picker ? const [] : _buildActions(state.profiles),
-            actions: state.profiles.isEmpty || picker
+            actions: picker
                 ? null
                 : [
-                    AddProfileMenu(
-                      builder: (open) => IconButton(
-                        tooltip: appLocalizations.addProfile,
-                        onPressed: open,
-                        icon: const GlyphIcon(AppGlyphs.addCircle),
+                    Semantics(
+                      expanded: expanded,
+                      child: IconButton(
+                        key: const Key('receive-qr-toggle'),
+                        tooltip: expanded
+                            ? '${appLocalizations.close} ${appLocalizations.qrcode}'
+                            : appLocalizations.pairingReceive,
+                        isSelected: expanded,
+                        color: expanded ? context.colorScheme.primary : null,
+                        icon: const GlyphIcon(AppGlyphs.qrCode),
+                        onPressed: () =>
+                            setState(() => _receiverExpanded = !expanded),
                       ),
                     ),
+                    if (state.profiles.isNotEmpty)
+                      AddProfileMenu(
+                        builder: (open) => IconButton(
+                          tooltip: appLocalizations.addProfile,
+                          onPressed: open,
+                          icon: const GlyphIcon(AppGlyphs.addCircle),
+                        ),
+                      ),
                   ],
             body: picker || state.profiles.isNotEmpty
                 ? list
-                : SubscriptionShareLayout(child: list),
+                : SubscriptionShareLayout(expanded: expanded, child: list),
           ),
         );
       },
@@ -576,6 +599,7 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
     required this.currentProfileId,
     required this.spacing,
     required this.revealsSelected,
+    required this.receiverExpanded,
     required this.readHealth,
     required this.onSelect,
   });
@@ -584,6 +608,7 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
   final int? currentProfileId;
   final double spacing;
   final bool revealsSelected;
+  final bool receiverExpanded;
   final SubscriptionHealthReader readHealth;
   final ValueChanged<Profile> onSelect;
 
@@ -603,6 +628,16 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   void initState() {
     super.initState();
     _controller = sheetScrollController(context);
+  }
+
+  @override
+  void didUpdateWidget(_ProfilesGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.receiverExpanded &&
+        !oldWidget.receiverExpanded &&
+        _controller.hasClients) {
+      _controller.jumpTo(0);
+    }
   }
 
   @override
@@ -755,9 +790,8 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
             spacing: widget.spacing,
             children: [for (var i = 0; i < rowCount; i++) row(i)],
           );
-    // One scroll position clips the receiver progressively with the drag and
-    // reveals it on the return trip. No independent animation or snap (also
-    // safe with reduced motion), and no permanently reserved QR height.
+    // The toolbar toggles the invitation. While open it scrolls with the
+    // tickets and releases the session once fully clipped.
     return Padding(
       padding: EdgeInsets.only(
         top: widget.revealsSelected ? context.contentTopPadding : 0,
@@ -778,7 +812,8 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
                 final extent = receiver is RenderSliver
                     ? receiver.geometry?.scrollExtent
                     : null;
-                if (extent != null &&
+                if (widget.receiverExpanded &&
+                    extent != null &&
                     extent > 0 &&
                     constraints.scrollOffset >= extent) {
                   return SliverToBoxAdapter(
@@ -788,11 +823,9 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
                 }
                 return SliverToBoxAdapter(
                   key: _receiverKey,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: ReceiveSubscriptionPanel(
-                      qrSize: (height * .65 - 224).clamp(144.0, 200.0),
-                    ),
+                  child: SubscriptionReceiver(
+                    expanded: widget.receiverExpanded,
+                    qrSize: (height * .65 - 224).clamp(144.0, 200.0),
                   ),
                 );
               },
@@ -1175,64 +1208,31 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
       showProfileDetailSheet(context);
       return;
     }
-    final l10n = context.appLocalizations;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(profile.headers.displayName ?? profile.realLabel),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final line in _subtitle(dialogContext)) Text(line),
-            if (profile.lastUpdateDate case final date?)
-              Text(
-                '${l10n.lastUpdated}: '
-                '${MaterialLocalizations.of(dialogContext).formatMediumDate(date.toLocal())} '
-                '${TimeOfDay.fromDateTime(date.toLocal()).format(dialogContext)}',
-              ),
-          ],
-        ),
-        actions: [
-          TextButton.icon(
-            key: Key('profile-extend-${profile.id}'),
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              _handlePushGenProfilePage(context, profile.id);
-            },
-            icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
-            label: Text(l10n.extend),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.confirm),
-          ),
-        ],
-      ),
-    );
+    _passport(context, allowExtend: true);
   }
 
-  void _passport(BuildContext context) {
+  void _passport(BuildContext context, {bool allowExtend = false}) {
     final strings = context.appLocalizations;
+    final identity = SubscriptionIdentity.of(profile);
     showDialog<void>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(profile.headers.subscriptionName ?? profile.realLabel),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(profile.realLabel),
-              for (final line in _subtitle(dialog)) Text(line),
-              _ticketAccount(dialog),
-            ],
-          ),
-        ),
+        title: Text(identity.title),
+        content: SingleChildScrollView(child: _ticketAccount(dialog, identity)),
         actions: [
+          if (allowExtend)
+            TextButton.icon(
+              key: Key('profile-extend-${profile.id}'),
+              onPressed: () {
+                Navigator.pop(dialog);
+                _handlePushGenProfilePage(context, profile.id);
+              },
+              icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
+              label: Text(strings.extend),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: Text(strings.close),
+            child: Text(allowExtend ? strings.confirm : strings.close),
           ),
         ],
       ),
@@ -1241,7 +1241,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
 
   Widget _ticketQr(BuildContext context, double side, bool busy) {
     final strings = context.appLocalizations;
-    final colors = TicketPalette.of(context);
+    final colors = context.colorScheme;
     final visible = _qrVisible && !busy;
     final tooLong = visible && !QrCodeView.fits(profile.url);
     return InkWell(
@@ -1267,32 +1267,42 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
                     strings.qrcodeTooLongTip,
                     style: AppTextStyle.footnote
                         .of(context)
-                        .copyWith(color: colors.ink),
+                        .copyWith(color: colors.onSurface),
                   )
                 else if (visible)
                   QrCodeView(data: profile.url, size: side - 8)
                 else
-                  GlyphIcon(
-                    AppGlyphs.qrCode,
-                    size: side * .68,
-                    color: busy ? colors.muted : colors.cyan,
+                  LayoutBuilder(
+                    builder: (_, box) => GlyphIcon(
+                      AppGlyphs.qrCode,
+                      size: box.maxWidth * .72,
+                      color: busy ? colors.onSurfaceVariant : colors.primary,
+                    ),
                   ),
                 const SizedBox(height: 4),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 3,
-                  children: [
-                    if (!visible)
-                      GlyphIcon(AppGlyphs.lock, size: 13, color: colors.muted),
-                    Text(
-                      visible ? strings.close : strings.qrcode,
-                      style: AppTextStyle.caption2
-                          .of(context)
-                          .copyWith(color: colors.ink),
-                      textAlign: TextAlign.center,
+                if (tooLong) Text(strings.close),
+                SizedBox.square(
+                  key: const Key('profile-qr-toggle'),
+                  dimension: visible ? 24 : 48,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: visible
+                          ? Colors.transparent
+                          : colors.primaryContainer,
                     ),
-                  ],
+                    child: Center(
+                      child: GlyphIcon(
+                        visible ? AppGlyphs.eyeOff : AppGlyphs.eye,
+                        size: visible ? 18 : 26,
+                        color: busy
+                            ? Theme.of(context).disabledColor
+                            : visible
+                            ? colors.primary
+                            : colors.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1306,7 +1316,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
 
   Widget _ticketActions(BuildContext context, bool busy) {
     final strings = context.appLocalizations;
-    final colors = TicketPalette.of(context);
+    final colors = context.colorScheme;
     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
       final restoring = name == 'restore' && _restoreMode;
       return IconButton(
@@ -1319,12 +1329,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
         visualDensity: VisualDensity.standard,
         style: IconButton.styleFrom(
           foregroundColor: restoring
-              ? colors.cyan
+              ? colors.primary
               : name == 'delete'
-              ? colors.coral
-              : colors.muted,
-          backgroundColor: restoring ? colors.active : null,
-          disabledForegroundColor: colors.muted.withValues(alpha: .5),
+              ? colors.error
+              : colors.onSurfaceVariant,
+          backgroundColor: restoring ? colors.primaryContainer : null,
+          disabledForegroundColor: colors.onSurfaceVariant.withValues(
+            alpha: .5,
+          ),
         ),
         onPressed: busy
             ? null
@@ -1378,15 +1390,13 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
 
   Widget _ticket(BuildContext context, bool busy, bool failed) {
     final strings = context.appLocalizations;
-    final colors = TicketPalette.of(context);
+    final colors = context.colorScheme;
     final headers = profile.headers;
     final facts = SubscriptionFacts.of(profile);
     final info = profile.subscriptionInfo;
-    final title =
-        headers.subscriptionName ?? headers.displayName ?? profile.realLabel;
-    final provider = headers.serviceName;
-    final service = headers.displayName;
-    final contact = headers.email ?? headers.username;
+    final identity = SubscriptionIdentity.of(profile);
+    final title = identity.title;
+    final contact = identity.email ?? identity.username;
     final account = Uri.tryParse(headers.webPageUrl ?? '');
     final showAccount =
         account != null &&
@@ -1400,10 +1410,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
     final expired = info?.expireDate?.isBefore(DateTime.now()) ?? false;
     final meta = AppTextStyle.caption2
         .of(context)
-        .copyWith(color: colors.muted);
+        .copyWith(color: colors.onSurfaceVariant);
     final strong = AppTextStyle.footnote
         .of(context, emphasized: true)
-        .copyWith(color: colors.ink);
+        .copyWith(color: colors.onSurface);
     int? count(String key) {
       final n = int.tryParse(headers.text(key) ?? '');
       return n != null && n >= 0 ? n : null;
@@ -1432,7 +1442,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
     );
     final traffic = cell(
       'summary',
-      colors.traffic,
+      SurfaceLevel.block.colorOf(colors),
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1447,7 +1457,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
               if (ratio != null)
                 Text(
                   '${(ratio * 100).round()}%',
-                  style: meta.copyWith(color: colors.cyan),
+                  style: meta.copyWith(color: colors.primary),
                 ),
             ],
           ),
@@ -1458,7 +1468,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
               child: Container(
                 height: 5,
                 decoration: ShapeDecoration(
-                  color: colors.track,
+                  color: colors.outlineVariant,
                   shape: AppShape.full,
                 ),
                 child: FractionallySizedBox(
@@ -1466,7 +1476,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
                   widthFactor: ratio,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      gradient: colors.usage,
+                      gradient: LinearGradient(
+                        colors: [colors.secondary, colors.primary],
+                      ),
                       shape: AppShape.full,
                     ),
                   ),
@@ -1479,7 +1491,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
     );
     final expiry = cell(
       'expiry',
-      colors.expiry,
+      colors.secondary.withValues(alpha: .10),
       Column(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
@@ -1489,7 +1501,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
             expired
                 ? strings.profileExpired
                 : strings.expiresUntil('').trim().toUpperCase(),
-            style: meta.copyWith(color: expired ? colors.coral : colors.violet),
+            style: meta.copyWith(
+              color: expired ? colors.error : colors.secondary,
+            ),
           ),
           Text(facts.expiry, style: strong),
         ],
@@ -1520,10 +1534,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: expired || failed
-                            ? colors.coral
+                            ? colors.error
                             : info?.expireDate == null
-                            ? colors.muted
-                            : colors.green,
+                            ? colors.onSurfaceVariant
+                            : const Color(0xFF00CFA8),
                       ),
                     ),
                   ),
@@ -1533,14 +1547,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
                       title,
                       style: AppTextStyle.headline
                           .of(context)
-                          .copyWith(color: colors.ink),
+                          .copyWith(color: colors.onSurface),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
-              if (contact != null && contact != title)
+              if (contact != null)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1551,9 +1565,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
                         contact,
                         style: AppTextStyle.caption1
                             .of(context)
-                            .copyWith(color: colors.muted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                            .copyWith(color: colors.onSurfaceVariant),
                       ),
                     ),
                   ],
@@ -1578,7 +1590,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
         child: failed
             ? Text(
                 strings.subscriptionUpdateFailed,
-                style: meta.copyWith(color: colors.coral),
+                style: meta.copyWith(color: colors.error),
               )
             : profile.lastUpdateDate == null
             ? Text(strings.sync, style: meta)
@@ -1607,355 +1619,387 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
         final expanded = _qrVisible && !busy;
         // On compact phones put a revealed code above the selectors rather
         // than squeezing them into a sliver. Keep the same subtree and focus.
-        final stacked = expanded && width < 324 * math.max(1.0, scale);
-        final side = expanded
-            ? (stacked ? math.min(200.0, width) : math.min(192.0, width - 170))
-            : (width * .235).clamp(68.0, 100.0);
-        final bodyWidth = stacked ? width : width - side;
-        final room = bodyWidth - 16;
-        final stub = Column(
-          key: Key('profile-stub-${profile.id}'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!expanded &&
-                ((provider != null && provider != title) ||
-                    (service != null && service != title)))
-              InkWell(
-                mouseCursor: clickableCursor,
-                onTap: details,
-                customBorder: AppShape.sm,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 6,
-                    horizontal: 3,
+        final narrow = width < 324 * math.max(1.0, scale);
+        final closedSide = (width * .235).clamp(68.0, 100.0);
+        final openSide = narrow
+            ? math.min(200.0, width)
+            : math.min(192.0, width - 170);
+        final duration = MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220);
+        // Animate the band, not the credential. Encode once per reveal and
+        // remove immediately on close, even while the paper is shrinking.
+        Widget layout(BuildContext context, double progress, Widget? qr) {
+          final side = closedSide + (openSide - closedSide) * progress;
+          final stacked = narrow && progress > 0;
+          final bodyWidth = stacked ? width : width - side;
+          final room = bodyWidth - 16;
+          final stub = Column(
+            key: Key('profile-stub-${profile.id}'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!expanded && identity.providers.isNotEmpty)
+                InkWell(
+                  mouseCursor: clickableCursor,
+                  onTap: details,
+                  customBorder: AppShape.sm,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 3,
+                    ),
+                    child: Column(
+                      children: [
+                        for (final service in identity.providers)
+                          Text(
+                            service,
+                            style: meta,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    children: [
-                      if (provider != null && provider != title)
-                        Text(
-                          provider,
-                          style: strong.copyWith(color: colors.cyan),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                ),
+              Center(
+                child: SizedBox(width: side, child: qr),
+              ),
+              if (!expanded && (used != null || limit != null))
+                InkWell(
+                  mouseCursor: clickableCursor,
+                  onTap: details,
+                  customBorder: AppShape.sm,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      children: [
+                        Divider(height: 12, color: colors.outlineVariant),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 3,
+                          children: [
+                            GlyphIcon(
+                              AppGlyphs.devices,
+                              size: 17,
+                              color: colors.primary,
+                            ),
+                            Text(
+                              [
+                                if (used != null) '$used',
+                                if (limit != null) '$limit',
+                              ].join(' / '),
+                              style: strong,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
-                      if (service != null &&
-                          service != title &&
-                          service != provider)
                         Text(
-                          service,
+                          used == null
+                              ? strings.ticketDeviceLimit
+                              : strings.ticketDevices,
                           style: meta,
                           textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            _ticketQr(context, side, busy),
-            if (!expanded && (used != null || limit != null))
-              InkWell(
-                mouseCursor: clickableCursor,
-                onTap: details,
-                customBorder: AppShape.sm,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
-                  ),
-                  child: Column(
+            ],
+          );
+          final compact = room < 216 * scale;
+          final main = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (contact == null) header,
+              if (compact && (ratio != null || info?.expireDate != null)) ...[
+                traffic,
+                const SizedBox(height: 4),
+                expiry,
+              ] else
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Divider(height: 12, color: colors.line),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 3,
-                        children: [
-                          GlyphIcon(
-                            AppGlyphs.devices,
-                            size: 17,
-                            color: colors.cyan,
-                          ),
-                          Text(
-                            [
-                              if (used != null) '$used',
-                              if (limit != null) '$limit',
-                            ].join(' / '),
-                            style: strong,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                      Text(
-                        used == null
-                            ? strings.ticketDeviceLimit
-                            : strings.ticketDevices,
-                        style: meta,
-                        textAlign: TextAlign.center,
-                      ),
+                      Expanded(flex: 63, child: traffic),
+                      const SizedBox(width: 5),
+                      Expanded(flex: 37, child: expiry),
                     ],
                   ),
                 ),
-              ),
-          ],
-        );
-        final compact = room < 216 * scale;
-        final main = Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            if (compact && (ratio != null || info?.expireDate != null)) ...[
-              traffic,
-              const SizedBox(height: 4),
-              expiry,
-            ] else
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 63, child: traffic),
-                    const SizedBox(width: 5),
-                    Expanded(flex: 37, child: expiry),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 3),
-            modes,
-            Row(
-              children: [
-                Expanded(child: updated),
-                if (showAccount)
-                  if (compact)
-                    IconButton(
-                      key: Key('profile-account-${profile.id}'),
-                      onPressed: () => dialogs.openUrl(account.toString()),
-                      tooltip: strings.account,
-                      color: colors.cyan,
-                      icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
-                    )
-                  else
-                    TextButton.icon(
-                      key: Key('profile-account-${profile.id}'),
-                      onPressed: () => dialogs.openUrl(account.toString()),
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.cyan,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+              const SizedBox(height: 3),
+              modes,
+              Row(
+                children: [
+                  Expanded(child: updated),
+                  if (showAccount)
+                    if (compact)
+                      IconButton(
+                        key: Key('profile-account-${profile.id}'),
+                        onPressed: () => dialogs.openUrl(account.toString()),
+                        tooltip: strings.account,
+                        color: colors.primary,
+                        icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
+                      )
+                    else
+                      TextButton.icon(
+                        key: Key('profile-account-${profile.id}'),
+                        onPressed: () => dialogs.openUrl(account.toString()),
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                        ),
+                        iconAlignment: IconAlignment.end,
+                        icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
+                        label: Text(
+                          strings.account,
+                          style: strong.copyWith(color: colors.primary),
+                        ),
                       ),
-                      iconAlignment: IconAlignment.end,
-                      icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
-                      label: Text(
-                        strings.account,
-                        style: strong.copyWith(color: colors.cyan),
-                      ),
-                    ),
-              ],
-            ),
-          ],
-        );
-        return TapRegion(
-          onTapOutside: _restoreMode || expanded
-              ? (_) => _dismissTicket()
-              : null,
-          child: Material(
-            color: colors.card,
-            shape: AppShape.xl.copyWith(side: BorderSide(color: colors.line)),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                if (!stacked)
+                ],
+              ),
+            ],
+          );
+          return TapRegion(
+            onTapOutside: _restoreMode || expanded
+                ? (_) => _dismissTicket()
+                : null,
+            child: Material(
+              color: SurfaceLevel.card.colorOf(colors),
+              shape: AppShape.xl.copyWith(
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
                   Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: side,
-                    child: CustomPaint(
-                      painter: _StubPaint(
-                        colors.band,
-                        colors.tear,
-                        colors.base,
-                      ),
-                    ),
+                    right: _actionSize,
+                    top: 12,
+                    bottom: 12,
+                    width: 1,
+                    child: ColoredBox(color: colors.outlineVariant),
                   ),
-                Positioned(
-                  right: _actionSize,
-                  top: 12,
-                  bottom: 12,
-                  width: 1,
-                  child: ColoredBox(color: colors.line),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(width: stacked ? width : side, child: stub),
-                          SizedBox(
-                            width: bodyWidth,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // An account gets the entire top line, not just
+                            // the gap between the QR and the action rail.
+                            if (contact != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: header,
                               ),
-                              child: main,
+                            Stack(
+                              children: [
+                                if (!stacked)
+                                  Positioned(
+                                    left: 0,
+                                    top: 0,
+                                    bottom: 0,
+                                    width: side,
+                                    child: CustomPaint(
+                                      painter: _StubPaint(
+                                        colors.primary.withValues(alpha: .08),
+                                        colors.outline,
+                                        SurfaceLevel.page.colorOf(colors),
+                                      ),
+                                    ),
+                                  ),
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: stacked ? width : side,
+                                      child: ClipRect(
+                                        child: Align(
+                                          heightFactor: stacked ? progress : 1,
+                                          child: stub,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: bodyWidth,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        child: main,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    _ticketActions(context, busy),
-                  ],
-                ),
-              ],
+                      _ticketActions(context, busy),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
+          );
+        }
+
+        final qr = _ticketQr(context, openSide, busy);
+        final target = expanded ? 1.0 : 0.0;
+        if (duration == Duration.zero) return layout(context, target, qr);
+        return TweenAnimationBuilder<double>(
+          duration: duration,
+          curve: Curves.easeInOut,
+          tween: Tween(end: target),
+          builder: layout,
+          child: qr,
         );
       },
     );
   }
 
-  Widget _ticketAccount(BuildContext context) {
+  Widget _ticketAccount(BuildContext context, SubscriptionIdentity identity) {
     final l10n = context.appLocalizations;
     final headers = profile.headers;
     final info = profile.subscriptionInfo;
-    final seen = {profile.realLabel, headers.title, profile.defaultLabel};
-    final fields = <String>[];
-    void identity(String caption, String? value) {
-      if (value == null ||
-          value.trim().isEmpty ||
-          value.contains('://') ||
-          !seen.add(value.trim())) {
-        return;
-      }
-      fields.add('$caption: ${value.trim()}');
-    }
-
-    identity(l10n.name, profile.label);
-    identity(l10n.ticketPlan, headers.subscriptionName);
-    identity(l10n.account, headers.username);
-    identity(l10n.ticketEmail, headers.email);
-    identity(l10n.status, headers.accountStatus);
-    identity(l10n.ticketProvider, headers.serviceName);
+    final facts = SubscriptionFacts.of(profile);
+    final dates = MaterialLocalizations.of(context);
     int? count(String name) {
       final value = int.tryParse(headers.text(name) ?? '');
       return value != null && value >= 0 ? value : null;
     }
 
-    final devices = count('subscription-devices');
-    final limit =
-        count('subscription-device-limit') ?? count('x-hwid-device-limit');
-    if (devices != null) {
-      fields.add(
-        '${l10n.ticketDevices}: $devices${limit == null ? '' : ' / $limit'}',
-      );
-    } else if (limit != null) {
-      fields.add('${l10n.ticketDeviceLimit}: $limit');
-    }
-    if (headers.deviceLimitReached) fields.add(l10n.deviceLimitReached);
-    if (headers.deviceIdUnsupported) fields.add(l10n.deviceIdUnsupported);
-    // A single aggregate is already on the main traffic line. Do not label
-    // a panel's combined counter as a download or invent a zero upload.
-    if (info != null &&
-        (info.upload > 0 && info.download > 0 ||
-            headers.text('subscription-directional-usage') == 'true')) {
-      fields.add('${l10n.upload}: ${info.upload.traffic.show}');
-      fields.add('${l10n.download}: ${info.download.traffic.show}');
-    }
-    if (headers.text('subscription-unlimited-traffic') == 'true') {
-      fields.add(l10n.trafficLine(l10n.profileTrafficUnlimited));
-    }
-    if (count('subscription-lifetime-used') case final used?) {
-      fields.add('${l10n.ticketLifetimeTraffic}: ${used.traffic.show}');
-    }
-    if (headers.updateInterval case final interval?) {
-      fields.add(
-        '${l10n.autoUpdateInterval}: ${l10n.profileHoursFigure(interval.inHours)}',
-      );
-    }
-    identity(l10n.filterTrafficReset, headers.text('subscription-reset'));
-    for (final (label, key) in [
-      (l10n.filterTrafficReset, 'subscription-reset-at'),
-      (l10n.ticketLastReset, 'subscription-last-reset'),
-      (l10n.ticketCreated, 'subscription-created'),
-    ]) {
+    String? dateOf(String key) {
       final raw = headers.text(key);
-      if (raw == null) continue;
+      if (raw == null) return null;
       final number = int.tryParse(raw);
       final date = number == null
           ? DateTime.tryParse(raw)
           : SubscriptionInfo.fromJson({'expire': number}).expireDate;
-      if (date != null) {
-        fields.add(
-          '$label: ${MaterialLocalizations.of(context).formatMediumDate(date.toLocal())}',
-        );
-      }
+      return date == null ? null : dates.formatMediumDate(date.toLocal());
     }
+
+    final devices = count('subscription-devices');
+    final limit =
+        count('subscription-device-limit') ?? count('x-hwid-device-limit');
+    final account = [
+      if (identity.alias case final alias?) '${l10n.name}: $alias',
+      if (identity.providers.isNotEmpty)
+        '${l10n.ticketProvider}: ${identity.providers.join(' · ')}',
+      if (identity.email case final email?) '${l10n.ticketEmail}: $email',
+      if (identity.username case final username?) '${l10n.account}: $username',
+      if (headers.accountStatus case final status? when !status.contains('://'))
+        '${l10n.status}: $status',
+      if (devices != null)
+        '${l10n.ticketDevices}: $devices${limit == null ? '' : ' / $limit'}'
+      else if (limit != null)
+        '${l10n.ticketDeviceLimit}: $limit',
+      if (headers.deviceLimitReached) l10n.deviceLimitReached,
+      if (headers.deviceIdUnsupported) l10n.deviceIdUnsupported,
+    ];
+    final unlimited = headers.text('subscription-unlimited-traffic') == 'true';
+    final reset = [
+      if (headers.text('subscription-reset') case final policy?
+          when !policy.contains('://'))
+        policy,
+      ?dateOf('subscription-reset-at'),
+    ];
+    final usage = [
+      if (profile.subscriptionTrafficText case final traffic?)
+        l10n.trafficLine(
+          unlimited ? '$traffic / ${l10n.profileTrafficUnlimited}' : traffic,
+        )
+      else if (unlimited)
+        l10n.trafficLine(l10n.profileTrafficUnlimited),
+      // A combined counter is not evidence of separate transfers.
+      if (info != null &&
+          (info.upload > 0 && info.download > 0 ||
+              headers.text('subscription-directional-usage') == 'true')) ...[
+        '${l10n.upload}: ${info.upload.traffic.show}',
+        '${l10n.download}: ${info.download.traffic.show}',
+      ],
+      if (count('subscription-lifetime-used') case final used?)
+        '${l10n.ticketLifetimeTraffic}: ${used.traffic.show}',
+      if (reset.isNotEmpty) '${l10n.filterTrafficReset}: ${reset.join(' · ')}',
+      if (dateOf('subscription-last-reset') case final date?)
+        '${l10n.ticketLastReset}: $date',
+    ];
+    final updated = profile.lastUpdateDate?.toLocal();
+    final schedule = [
+      if (dateOf('subscription-created') case final date?)
+        '${l10n.ticketCreated}: $date',
+      if (info?.expireDate != null) l10n.expiresLine(facts.expiry),
+      if (updated != null)
+        '${l10n.lastUpdated}: ${dates.formatMediumDate(updated)} ${TimeOfDay.fromDateTime(updated).format(context)}',
+      if (headers.updateInterval case final interval?)
+        '${l10n.autoUpdateInterval}: ${l10n.profileHoursFigure(interval.inHours)}',
+    ];
+
+    // Prefer named actions. Strip URLs from the news instead of printing
+    // the same host in the announcement and again on a link button.
     final links = <Widget>[];
-    final seenUrls = <String>{};
-    final announcement = headers.fullAnnouncement?.replaceAllMapped(
-      RegExp(r'[a-zA-Z][a-zA-Z0-9+.-]*://\S+'),
-      (match) {
-        final url = match[0]!;
-        final uri = Uri.tryParse(url);
-        if (uri == null ||
-            !uri.isScheme('https') ||
-            uri.host.isEmpty ||
-            uri.userInfo.isNotEmpty ||
-            url == profile.url) {
-          return '…';
-        }
-        if (seenUrls.add(url)) {
-          links.add(
-            TextButton(
-              onPressed: () => dialogs.openUrl(url),
-              child: Text(uri.host),
-            ),
-          );
-        }
-        return uri.host;
-      },
-    );
-    for (final (label, url) in [
-      (l10n.website, headers.webPageUrl),
-      (l10n.support, headers.supportUrl),
-      (l10n.buyPlan, headers.buyPlan?.url),
-      (l10n.buyTraffic, headers.buyTraffic?.url),
-    ]) {
-      if (url == null) continue;
+    final seen = {Uri.tryParse(profile.url)};
+    void addLink(String? url, {String? label}) {
+      if (url == null) return;
       final uri = Uri.tryParse(url);
       if (uri == null ||
           !uri.isScheme('https') ||
           uri.host.isEmpty ||
-          uri.userInfo.isNotEmpty) {
-        continue;
+          uri.userInfo.isNotEmpty ||
+          !seen.add(uri)) {
+        return;
       }
       links.add(
-        TextButton(onPressed: () => dialogs.openUrl(url), child: Text(label)),
+        TextButton(
+          onPressed: () => dialogs.openUrl(url),
+          child: Text(label ?? uri.host),
+        ),
       );
     }
-    if (fields.isEmpty && links.isEmpty && announcement == null) {
-      return const SizedBox.shrink();
-    }
+
+    addLink(headers.webPageUrl, label: l10n.website);
+    addLink(headers.supportUrl, label: l10n.support);
+    addLink(headers.buyPlan?.url, label: l10n.buyPlan);
+    addLink(headers.buyTraffic?.url, label: l10n.buyTraffic);
+    final announcement = headers.fullAnnouncement?.replaceAllMapped(
+      RegExp(r'[a-zA-Z][a-zA-Z0-9+.-]*://\S+'),
+      (match) {
+        addLink(match[0]);
+        return '';
+      },
+    ).trim();
     final style = AppTextStyle.footnote.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 4,
-        children: [
-          if (fields.isNotEmpty)
-            Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              children: [for (final field in fields) Text(field, style: style)],
-            ),
-          if (announcement != null) Text(announcement, style: style.toLighter),
-          if (links.isNotEmpty) Wrap(children: links),
+    final sections = [
+      for (final fields in [account, usage, schedule])
+        if (fields.isNotEmpty)
+          [for (final field in fields) Text(field, style: style)],
+      if (announcement != null &&
+          announcement.isNotEmpty &&
+          announcement.toLowerCase() != identity.title.toLowerCase())
+        [Text(announcement, style: style.toLighter)],
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        for (final (index, section) in sections.indexed) ...[
+          if (index > 0) const Divider(height: 16),
+          ...section,
         ],
-      ),
+        if (links.isNotEmpty) Wrap(children: links),
+      ],
     );
   }
 

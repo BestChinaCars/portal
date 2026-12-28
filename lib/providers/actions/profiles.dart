@@ -949,7 +949,17 @@ class ProfilesAction extends _$ProfilesAction {
 
   /// Ids are taken up front so the list keeps the order of [links]; the share
   /// links among them make up one profile, in the place of the first.
-  Future<void> addProfilesFromLinks(List<String> links) async {
+  Future<bool> addProfilesFromLinks(
+    List<String> links, {
+    bool navigateToProfiles = true,
+  }) async {
+    if (links.length == 1) {
+      final profile = await addProfileFromLink(
+        links.single,
+        navigateToProfiles: navigateToProfiles,
+      );
+      return profile != null;
+    }
     final known = {
       for (final profile in ref.read(profilesProvider))
         if (profile.type == ProfileType.url) _subscriptionUrlKey(profile.url),
@@ -958,8 +968,9 @@ class ProfilesAction extends _$ProfilesAction {
       for (final link in links)
         if (link.isShareLink || known.add(_subscriptionUrlKey(link))) link,
     ];
-    if (uniqueLinks.isEmpty) return;
-    _showProfiles();
+    if (uniqueLinks.isEmpty) return false;
+    if (navigateToProfiles) _showProfiles();
+    var imported = false;
     // Read before any of the batch is put: only a batch imported into an empty
     // library may claim the free Network slot.
     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
@@ -980,6 +991,7 @@ class ProfilesAction extends _$ProfilesAction {
             ? download(item.profile)
             : _fromShareLinks(item.profile, item.shareLinks));
         putProfile(profile);
+        imported = true;
         _selectDefaultSimpleVariant(profile);
         if (item.shareLinks.isEmpty) {
           await _selectDefaultNetworkProfile(
@@ -988,10 +1000,12 @@ class ProfilesAction extends _$ProfilesAction {
           );
         }
       },
-      label: (item) => item.shareLinks.firstOrNull ?? item.profile.url,
+      // Batch errors also appear in logs. Never include a scanned credential.
+      label: (item) => item.profile.url.webUri?.host ?? currentAppLocalizations.link,
       concurrency: maxConcurrentImports,
       tag: LoadingTag.profiles,
     );
+    return imported;
   }
 
   @protected
@@ -1165,7 +1179,7 @@ class ProfilesAction extends _$ProfilesAction {
         throw MessageException(
           links.length == 1
               ? appLocalizations.shareLinksInvalid
-              : appLocalizations.shareLinkUnreadable(links[index]),
+              : appLocalizations.shareLinkUnreadable('#${index + 1}'),
         );
       }
       for (final definition in definitions) {
@@ -1189,7 +1203,7 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> addProfileFormQrCode() async {
     final url = await globalState.safeRun(picker.pickerConfigQRCode);
     if (url == null) return;
-    unawaited(addProfileFromLink(url));
+    await addProfilesFromLinks(url.split('\n'));
   }
 
   /// Restores the stored previous version of [id] — files and metadata as one
