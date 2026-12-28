@@ -1252,7 +1252,7 @@
     }
   },
   "subscriptionNodeConversionWarning": "サーバーノードのみ変換します。Xray のルーティング、予備経路、監視設定はシンプルモードに残り、Mihomo へ移行できません。",
-  "getSubscriptionHere": "ここでサブスクリプションを入手",
+  "getSubscriptionHere": "サブスクリプションをお持ちでない方はこちら",
   "inPortal": "ポータル内",
   "insertSubscriptionLink": "サブスクリプションのリンクを貼り付け",
   "networkSubscriptionNeeded": "スプリットトンネリングにはポータルネットワーク対応のサブスクリプションが必要です。当社で入手できます。",

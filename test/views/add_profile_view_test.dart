@@ -93,6 +93,8 @@ void main() {
     expect(find.byTooltip(l10n.paste), findsOne);
     expect(find.byTooltip(l10n.file), findsOne);
     expect(find.text(l10n.pairingScan), findsNothing);
+    expect(find.text(l10n.getSubscriptionHere), findsNothing);
+    expect(find.byTooltip(l10n.aboutSubscribe), findsNothing);
     expect(find.byKey(const ValueKey('receive-subscription-qr')), findsNothing);
     expect(find.text(l10n.add), findsOne);
     expect(find.text(l10n.customProfile), findsOne);

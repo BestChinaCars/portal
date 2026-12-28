@@ -1180,7 +1180,7 @@
   "aboutContributors": "Contributors",
   "aboutBuiltOn": "Built on",
   "insertSubscriptionLink": "Paste your subscription link",
-  "getSubscriptionHere": "Get a subscription here",
+  "getSubscriptionHere": "No subscription? Get one here",
   "portalSwitchFailed": "Could not switch the portal: {reason}",
   "portalStartFailed": "Could not open the portal: {reason}",
   "engineFormatUnusable": "The subscription could not be downloaded: {reason}",

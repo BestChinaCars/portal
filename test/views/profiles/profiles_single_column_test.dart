@@ -165,6 +165,7 @@ void main() {
     );
     final list = tester.getRect(find.byKey(profilesStoreKey));
     final card = _cardRects(tester, [profile]).single;
+    expect(list.bottom, 900);
     expect(card.bottom, closeTo(list.bottom - 16, 1));
     expect(tester.takeException(), isNull);
   });
@@ -182,6 +183,7 @@ void main() {
     );
     final list = tester.getRect(find.byKey(profilesStoreKey));
     final last = _cardRects(tester, [profiles.last]).single;
+    expect(list.bottom, 1600);
     expect(last.bottom, closeTo(list.bottom - 16, 1));
     expect(tester.takeException(), isNull);
   });
@@ -343,7 +345,7 @@ void main() {
       await _pumpProfiles(
         tester,
         profiles: profiles,
-        // The receive panel is below the list; keep enough height to
+        // The receive panel is above the list; keep enough height to
         // compare both complete ticket rails in the same viewport.
         size: const Size(411, 1400),
       );

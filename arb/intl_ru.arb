@@ -1207,7 +1207,7 @@
     }
   },
   "insertSubscriptionLink": "Вставьте свою ссылку подписки",
-  "getSubscriptionHere": "Оформить подписку можно здесь",
+  "getSubscriptionHere": "Если подписки нет — можно взять тут",
   "portalSwitchFailed": "Не удалось переключить портал: {reason}",
   "portalStartFailed": "Не удалось открыть портал: {reason}",
   "engineFormatUnusable": "Не удалось скачать подписку: {reason}",

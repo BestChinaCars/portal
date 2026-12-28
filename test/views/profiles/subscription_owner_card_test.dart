@@ -45,6 +45,7 @@ Future<ProviderContainer> _pumpCard(
   bool disableAnimations = false,
   Locale locale = const Locale('en'),
   Profile? profile,
+  SubscriptionHealthReader readHealth = _dual,
   VariantBodyReader readVariantBody = readProfileVariantBody,
 }) async {
   await tester.binding.setSurfaceSize(Size(width, 900));
@@ -68,7 +69,7 @@ Future<ProviderContainer> _pumpCard(
                   profile: profile ?? _profile(),
                   groupValue: null,
                   onChanged: (_) {},
-                  readHealth: _dual,
+                  readHealth: readHealth,
                   readVariantBody: readVariantBody,
                 ),
               ),
@@ -118,6 +119,61 @@ void main() {
       }
     },
   );
+
+  for (final width in [320.0, 411.0, 1200.0]) {
+    testWidgets('ticket title and action glyphs share an axis at $width', (
+      tester,
+    ) async {
+      await _pumpCard(
+        tester,
+        width,
+        profile: _profile().copyWith(label: 'portal-connect'),
+      );
+      final title = tester.getRect(find.text('portal-connect'));
+      for (final name in ['edit', 'details']) {
+        final button = find.byKey(Key('profile-$name-42'));
+        final glyph = find.descendant(
+          of: button,
+          matching: find.byType(GlyphIcon),
+        );
+        expect(tester.getCenter(glyph).dy, closeTo(title.center.dy, .5));
+        expect(tester.getRect(button).left, greaterThanOrEqualTo(title.right));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('last update centers in the remaining ticket space at $width', (
+      tester,
+    ) async {
+      await _pumpCard(
+        tester,
+        width,
+        locale: const Locale('ru'),
+        profile: _profile().copyWith(lastUpdateDate: DateTime.now()),
+        // A single format on desktop leaves extra room under the selectors:
+        // the QR and the rail determine the ticket's minimum height.
+        readHealth: width < 1000
+            ? _dual
+            : (_) async => (
+                mihomo: const FormatHealth(4, null),
+                xray: const FormatHealth(0, FormatProblem.missing),
+                wireguard: const FormatHealth(0, FormatProblem.missing),
+                amnezia: false,
+              ),
+      );
+      final qr = tester.getRect(find.byKey(const Key('profile-qr-42')));
+      final rail = tester.getRect(find.byKey(const Key('profile-rail-42')));
+      final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
+      final time = tester.getRect(find.text('Только что'));
+      expect(time.left - qr.right, closeTo(rail.left - time.right, .5));
+      expect(time.top - formats.bottom, closeTo(rail.bottom - time.bottom, .5));
+      expect(time.top, greaterThan(formats.bottom));
+      if (width >= 1000) {
+        expect(time.top - formats.bottom, greaterThan(time.height));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   const names = ['Details', 'Delete', 'Restore', 'Sync'];
 

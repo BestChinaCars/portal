@@ -275,6 +275,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
             isLoading: isLoading || _isApplying,
             backAction: interceptBack ? () => unawaited(_leave()) : null,
             title: appLocalizations.profiles,
+            backgroundColor: picker
+                ? null
+                : SurfaceLevel.page.colorOf(context.colorScheme),
             iconActions: picker ? const [] : _buildActions(state.profiles),
             actions: state.profiles.isEmpty || picker
                 ? null
@@ -808,7 +811,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
   static const _railWidth = 52.0;
   static const _buttonSize = 48.0;
 
-  Widget _ticketActions(BuildContext context, bool busy) {
+  Widget _ticketActions(BuildContext context, bool busy, double headerHeight) {
     final l10n = context.appLocalizations;
     final colors = context.colorScheme;
     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
@@ -847,7 +850,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               },
       );
       return SizedBox(
-        height: _buttonSize,
+        height: name == 'details' ? headerHeight : _buttonSize,
         child: Align(
           alignment: Alignment.centerRight,
           child: _TicketAction(button: button, expanded: _labelsExpanded),
@@ -891,11 +894,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           ],
         ),
         Positioned(
-          top: 0,
+          top: (headerHeight - _buttonSize) / 2,
           right: _railWidth,
           child: IconButton(
             key: Key('profile-edit-${profile.id}'),
             tooltip: l10n.edit,
+            visualDensity: VisualDensity.standard,
             constraints: const BoxConstraints.tightFor(
               width: _buttonSize,
               height: _buttonSize,
@@ -922,41 +926,76 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final side = (width * .385).clamp(128.0, 184.0);
-        final compact =
-            width < 368 || MediaQuery.textScalerOf(context).scale(14) > 16;
+        final scaler = MediaQuery.textScalerOf(context);
+        final compact = width < 368 || scaler.scale(14) > 16;
         final dismissible = _restoreMode || _labelsExpanded;
+        const inset = 6.0;
+        final left = (_restoreMode ? 0 : side) + inset;
+        final titleRoom = width - left - _railWidth - _buttonSize;
+        final titleStyle = titleRoom < scaler.scale(140)
+            ? AppTextStyle.subheadline
+            : AppTextStyle.headline;
+        // A two-line name and both action glyphs share the same center, even
+        // when larger text needs more height than a standard touch target.
+        final headerHeight = math.max(
+          _buttonSize,
+          scaler.scale(titleStyle.leading) * 2,
+        );
+        final showUpdate =
+            !_restoreMode && !busy && profile.lastUpdateDate != null;
+        // On the narrowest phones the status would leave only a few letters
+        // beside the pencil. Keep it with the plan facts instead.
+        final statusBelow = titleRoom < scaler.scale(80);
+        final status = [
+          Text(facts.mark, style: meta),
+          if (failed)
+            Tooltip(
+              message: l10n.subscriptionUpdateFailed,
+              child: GlyphIcon(
+                AppGlyphs.warning,
+                size: 16,
+                color: context.colorScheme.error,
+              ),
+            ),
+        ];
+        final summary = Text(
+          '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
+          key: Key('profile-summary-${profile.id}'),
+          style: meta,
+        );
         final details = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(right: _buttonSize),
+            SizedBox(
+              height: headerHeight,
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       profile.headers.displayName ?? profile.realLabel,
-                      style: AppTextStyle.headline.of(context),
+                      style: titleStyle.of(
+                        context,
+                        emphasized: titleStyle == AppTextStyle.subheadline,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Text(facts.mark, style: meta),
-                  if (failed)
-                    Tooltip(
-                      message: l10n.subscriptionUpdateFailed,
-                      child: GlyphIcon(
-                        AppGlyphs.warning,
-                        size: 16,
-                        color: context.colorScheme.error,
-                      ),
-                    ),
+                  if (!statusBelow) ...status,
+                  const SizedBox(width: _buttonSize - inset),
                 ],
               ),
             ),
-            Text(
-              '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
-              key: Key('profile-summary-${profile.id}'),
-              style: meta,
-            ),
+            if (statusBelow)
+              Row(
+                children: [
+                  Expanded(child: summary),
+                  ...status,
+                ],
+              )
+            else
+              summary,
             SubscriptionFormatsLights(
               profile: profile,
               readHealth: readHealth,
@@ -964,11 +1003,6 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               ticketMode: true,
               restoreMode: _restoreMode,
             ),
-            if (!_restoreMode && !busy && profile.lastUpdateDate != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _buildTrailing(context, isUpdating: false),
-              ),
           ],
         );
         return TapRegion(
@@ -990,20 +1024,40 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               child: Stack(
                 children: [
                   ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: 4 * _buttonSize,
+                    constraints: BoxConstraints(
+                      minHeight: math.max(
+                        headerHeight + 3 * _buttonSize,
+                        side + _qrCaption,
+                      ),
                     ),
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        (_restoreMode ? 0 : side) + 8,
-                        8,
-                        _railWidth + 4,
-                        8,
+                      padding: EdgeInsets.only(
+                        left: left,
+                        right: _railWidth + inset,
                       ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        heightFactor: 1,
-                        child: details,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          details,
+                          if (showUpdate)
+                            Padding(
+                              padding: const EdgeInsets.only(top: inset),
+                              child: Center(
+                                child: DefaultTextStyle.merge(
+                                  textAlign: TextAlign.center,
+                                  child: _buildTrailing(
+                                    context,
+                                    isUpdating: false,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          // Split any extra height from the QR/rail equally
+                          // above and below the update, not above the title.
+                          const SizedBox(height: inset),
+                        ],
                       ),
                     ),
                   ),
@@ -1027,7 +1081,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                     ),
                   Positioned.fill(
                     key: const ValueKey('actions'),
-                    child: _ticketActions(context, busy),
+                    child: _ticketActions(context, busy, headerHeight),
                   ),
                 ],
               ),

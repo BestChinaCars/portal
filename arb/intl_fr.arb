@@ -1252,7 +1252,7 @@
     }
   },
   "subscriptionNodeConversionWarning": "Seuls les serveurs sont convertis. Le routage, la réserve et les sondes Xray restent en mode simple ; ils ne sont pas transférables vers Mihomo.",
-  "getSubscriptionHere": "Obtenez un abonnement ici",
+  "getSubscriptionHere": "Pas d’abonnement ? Abonnez-vous ici",
   "inPortal": "Dans le portail",
   "insertSubscriptionLink": "Collez le lien de votre abonnement",
   "networkSubscriptionNeeded": "Le split tunneling nécessite un abonnement compatible avec le Réseau des portails. Vous pouvez en obtenir un chez nous.",

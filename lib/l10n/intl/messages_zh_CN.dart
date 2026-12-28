@@ -835,7 +835,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "geoSkipped": m33,
     "geoUpdated": m34,
     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo低内存模式"),
-    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("在此获取订阅"),
+    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("还没有订阅？点此获取"),
     "global": MessageLookupByLibrary.simpleMessage("简单门户"),
     "go": MessageLookupByLibrary.simpleMessage("前往"),
     "goDownload": MessageLookupByLibrary.simpleMessage("前往下载"),

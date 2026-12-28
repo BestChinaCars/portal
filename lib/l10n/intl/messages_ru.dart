@@ -1118,7 +1118,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Geo: экономия памяти",
     ),
     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
-      "Оформить подписку можно здесь",
+      "Если подписки нет — можно взять тут",
     ),
     "global": MessageLookupByLibrary.simpleMessage("Простой портал"),
     "go": MessageLookupByLibrary.simpleMessage("Перейти"),

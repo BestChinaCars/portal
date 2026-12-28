@@ -1076,7 +1076,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Geo low-memory mode",
     ),
     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
-      "Get a subscription here",
+      "No subscription? Get one here",
     ),
     "global": MessageLookupByLibrary.simpleMessage("Simple portal"),
     "go": MessageLookupByLibrary.simpleMessage("Go"),

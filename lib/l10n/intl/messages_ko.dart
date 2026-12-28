@@ -896,7 +896,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "geoSkipped": m33,
     "geoUpdated": m34,
     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo 저메모리 모드"),
-    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("여기에서 구독 받기"),
+    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+      "구독이 없으신가요? 여기에서 구독하세요",
+    ),
     "global": MessageLookupByLibrary.simpleMessage("전역"),
     "go": MessageLookupByLibrary.simpleMessage("이동"),
     "goDownload": MessageLookupByLibrary.simpleMessage("다운로드"),
