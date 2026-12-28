@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "dea2340e2efec41f87962d971ed27e8790204eee",
+ "product_tree": "32b3ec23e90d30095e4a5786d41ffcc9820c611d",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -3994,6 +3994,28 @@
    ],
    "sha256": "b7a391bb33b5ee9c0ab7be345b1c35b8385ce1a1754faf47a89ff3d31f245d3c",
    "bytes": 40749
+  },
+  {
+   "id": "qr-placement",
+   "file": "187-qr-placement.patch",
+   "title": "Receive QR only on the Subscriptions list and the first/empty start screen, at the bottom with the logo on top; the scan button is narrowed and hidden on TV; receive panels removed from the add sheet, editor and pickers",
+   "requirement": "R-MAIN-156: owner 28 Dec 17:17 — QR must not duplicate: only subscriptions list and first screen at the bottom (logo on top), scan button not full width, no scan button on TV without camera.",
+   "paths": [
+    "lib/pages/scan.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/profiles/add.dart",
+    "lib/views/profiles/edit.dart",
+    "lib/views/profiles/profiles.dart",
+    "lib/views/profiles/subscription_share.dart",
+    "test/pages/scan_test.dart",
+    "test/views/add_profile_view_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/profiles/profiles_single_column_test.dart",
+    "test/views/profiles/subscription_share_render_test.dart",
+    "test/views/profiles/subscription_share_test.dart"
+   ],
+   "sha256": "ac29eef9efe3e790a1a783e48b5d924c9d83ad0790a0e1fb37427ffa069187b3",
+   "bytes": 32898
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

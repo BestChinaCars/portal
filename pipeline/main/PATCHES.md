@@ -807,3 +807,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 350 (pipeline-only)
 
 - Requirement: R-MAIN-155. PATCH 349 -> 350; VERSION 0.8.03; Android versionCode 2026127350.
+
+## 187-qr-placement.patch
+
+- Requirement: R-MAIN-156 — owner 28 Dec 17:17 — QR must not duplicate: only subscriptions list and first screen at the bottom (logo on top), scan button not full width, no scan button on TV without camera.
+- Title: Receive QR only on the Subscriptions list and the first/empty start screen, at the bottom with the logo on top; the scan button is narrowed and hidden on TV; receive panels removed from the add sheet, editor and pickers.
+
+## Release driver patch 351 (pipeline-only)
+
+- Requirement: R-MAIN-157. PATCH 350 -> 351; VERSION 0.8.03.

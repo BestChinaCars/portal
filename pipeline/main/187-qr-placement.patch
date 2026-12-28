@@ -1,0 +1,806 @@
+diff --git a/lib/pages/scan.dart b/lib/pages/scan.dart
+index af7a5fbb..f034479a 100644
+--- a/lib/pages/scan.dart
++++ b/lib/pages/scan.dart
+@@ -106,6 +106,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
+   // The permission dialog makes Android report `inactive` then `resumed` while
+   // the first start is still pending, and a second `start` would throw.
+   Future<void> _start() async {
++    if (system.isTV) return;
+     final state = _controller.value;
+     if (_leaving || !routeSettled || state.isStarting || state.isRunning) {
+       return;
+@@ -251,6 +252,15 @@ class _ScanPageState extends ConsumerState<ScanPage>
+ 
+   @override
+   Widget build(BuildContext context) {
++    if (system.isTV) {
++      return Scaffold(
++        appBar: AppBar(title: Text(context.appLocalizations.pairingScan)),
++        body: NullStatus(
++          label: context.appLocalizations.cameraUnavailable,
++          illustration: NullStatusIllustration.camera,
++        ),
++      );
++    }
+     final theme = watchAppTheme(ref, Brightness.dark);
+     final appLocalizations = context.appLocalizations;
+     final glass = LiquidGlassScope.of(context);
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 6796f050..4f4b2a68 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -17,6 +17,7 @@ import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
++import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:fl_clash/views/tools.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/connection/connection_feeds.dart';
+@@ -1098,40 +1099,18 @@ class _EmptyHero extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return Column(
++    return const Column(
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+-        // Receiving is the first action, including on short TV/phone screens.
+-        const AddProfileForm(),
+-        const SizedBox(height: 24),
+-        const _GetSubscriptionLink(),
+-        const SizedBox(height: 24),
+-        // The same portal the working screen draws, in its closed state: the start screen
+-        // is the product's face, not a stretched logo strip.
+-        LayoutBuilder(
+-          builder: (context, constraints) {
+-            final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
+-            final space = PortalSpaceScope.of(context);
+-            return Center(
+-              child: PortalGatewayCore(
+-                isStart: false,
+-                suspended: false,
+-                runTime: null,
+-                size: side,
+-                wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
+-                spaceHeight: space ? side : null,
+-              ),
+-            );
+-          },
+-        ),
+-        const SizedBox(height: 18),
+-        Text(
+-          appName,
+-          textAlign: TextAlign.center,
+-          style: AppTextStyle.title2.of(context, emphasized: true),
+-        ),
+-        const SizedBox(height: 24),
++        Center(child: SubscriptionBrandMark()),
++        SizedBox(height: 24),
++        AddProfileForm(),
++        SizedBox(height: 24),
++        _GetSubscriptionLink(),
++        SizedBox(height: 24),
++        ReceiveSubscriptionPanel(),
++        SizedBox(height: 24),
+       ],
+     );
+   }
+diff --git a/lib/views/profiles/add.dart b/lib/views/profiles/add.dart
+index cd6a5cfb..77a1621c 100644
+--- a/lib/views/profiles/add.dart
++++ b/lib/views/profiles/add.dart
+@@ -3,7 +3,6 @@ import 'dart:async';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/core/wireguard_import.dart';
+ import 'package:fl_clash/enum/enum.dart';
+-import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/profiles/custom/custom.dart';
+@@ -12,12 +11,9 @@ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+-/// Adding a subscription: one sheet, every way in visible at once.
+-///
+-/// The menu used to hide the link field, the file picker and the scanner behind three
+-/// taps on a popup. A person adding a subscription knows what they have — a link, a file
+-/// or a code — so the field, the paste key, the file key, the scanner and the Add button
+-/// all sit on the same screen and cost exactly one tap.
++/// Adding a subscription: one sheet for a link, paste, file or custom profile.
++/// The receive QR and camera scan action belong to the subscriptions list and
++/// empty start screen, not to this sheet over the list.
+ class AddProfileMenu extends ConsumerWidget {
+   const AddProfileMenu({super.key, required this.builder});
+ 
+@@ -61,7 +57,7 @@ class _AddProfileSheet extends ConsumerWidget {
+   }
+ }
+ 
+-/// The subscription form itself: link field, paste, file, scanner, Add underneath.
++/// The subscription form itself: link field, paste, file and Add underneath.
+ ///
+ /// It lives on the empty start screen as well as in a sheet, because a person who has
+ /// just installed the app should not have to press "Add profile" to discover that there
+@@ -117,15 +113,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+     }
+   }
+ 
+-  Future<void> _scan() async {
+-    await scanSubscription(
+-      context,
+-      ref,
+-      link: _controller.text,
+-      onImported: _finish,
+-    );
+-  }
+-
+   Future<void> _submit() async {
+     final appLocalizations = context.appLocalizations;
+     final value = _controller.text.trim();
+@@ -207,8 +194,6 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+             ),
+             const SizedBox(height: 14),
+           ],
+-          ReceiveSubscriptionPanel(onImported: _finish, onScan: _scan),
+-          const SizedBox(height: 16),
+           Row(
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
+diff --git a/lib/views/profiles/edit.dart b/lib/views/profiles/edit.dart
+index 2c5f9f83..a463c41f 100644
+--- a/lib/views/profiles/edit.dart
++++ b/lib/views/profiles/edit.dart
+@@ -11,7 +11,6 @@ import 'package:fl_clash/providers/action.dart';
+ import 'package:fl_clash/providers/core.dart';
+ import 'package:fl_clash/providers/database.dart';
+ import 'package:fl_clash/state.dart';
+-import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -424,8 +423,6 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
+                             bottom: context.bottomInset + 16,
+                           ),
+                       children: [
+-                        const ReceiveSubscriptionPanel(),
+-                        const SizedBox(height: 16),
+                         ErrorBanner(message: issue?.message),
+                         ...sections,
+                       ],
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index f42b433d..50c5e840 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -241,6 +241,29 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+         ref.watch(patchClashConfigProvider.select((config) => config.mode));
+         final interceptBack =
+             _needsApply() || isRootDestination(ref, PageLabel.profiles);
++        final list = NullStatusSwitcher(
++          isEmpty: state.profiles.isEmpty,
++          nullStatus: NullStatus(
++            label: appLocalizations.nullTip(appLocalizations.profiles),
++            description: appLocalizations.nullProfileDesc,
++            illustration: NullStatusIllustration.profile,
++            action: AddProfileMenu(
++              builder: (open) => TonalButton(
++                size: TonalButtonSize.bar,
++                glyph: AppGlyphs.addCircle,
++                label: appLocalizations.addProfile,
++                onPressed: open,
++              ),
++            ),
++          ),
++          child: _ProfilesGrid(
++            profiles: state.profiles,
++            currentProfileId: state.currentProfileId,
++            spacing: spacing,
++            revealsSelected: !picker,
++            readHealth: widget.readHealth,
++          ),
++        );
+         return CommonPopScope(
+           onPop: interceptBack
+               ? (_) async {
+@@ -264,31 +287,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+                       ),
+                     ),
+                   ],
+-            body: SubscriptionShareLayout(
+-              child: NullStatusSwitcher(
+-                isEmpty: state.profiles.isEmpty,
+-                nullStatus: NullStatus(
+-                  label: appLocalizations.nullTip(appLocalizations.profiles),
+-                  description: appLocalizations.nullProfileDesc,
+-                  illustration: NullStatusIllustration.profile,
+-                  action: AddProfileMenu(
+-                    builder: (open) => TonalButton(
+-                      size: TonalButtonSize.bar,
+-                      glyph: AppGlyphs.addCircle,
+-                      label: appLocalizations.addProfile,
+-                      onPressed: open,
+-                    ),
+-                  ),
+-                ),
+-                child: _ProfilesGrid(
+-                  profiles: state.profiles,
+-                  currentProfileId: state.currentProfileId,
+-                  spacing: spacing,
+-                  revealsSelected: !picker,
+-                  readHealth: widget.readHealth,
+-                ),
+-              ),
+-            ),
++            body: picker ? list : SubscriptionShareLayout(child: list),
+           ),
+         );
+       },
+@@ -349,7 +348,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+   EdgeInsets get _padding => EdgeInsets.only(
+     left: _horizontalPadding,
+     right: _horizontalPadding,
+-    top: context.contentTopPadding,
++    top: widget.revealsSelected ? 8 : context.contentTopPadding,
+     bottom: 16 + context.bottomInset,
+   );
+ 
+@@ -1397,26 +1396,24 @@ class _ReorderableProfilesSheetState
+         onPressed: _handleSave,
+         tooltip: context.appLocalizations.save,
+       ),
+-      body: SubscriptionShareLayout(
+-        child: ReorderableListView.builder(
+-          buildDefaultDragHandles: false,
+-          padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+-            top: context.contentTopPadding,
+-            bottom: 32 + context.bottomInset,
+-          ),
+-          proxyDecorator: (child, index, animation) {
+-            return commonProxyDecorator(_buildItem(index), index, animation);
+-          },
+-          onReorderItem: (oldIndex, newIndex) {
+-            setState(() {
+-              profiles = profiles.copyAndReorder(oldIndex, newIndex);
+-            });
+-          },
+-          itemBuilder: (_, index) {
+-            return _buildItem(index);
+-          },
+-          itemCount: profiles.length,
++      body: ReorderableListView.builder(
++        buildDefaultDragHandles: false,
++        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
++          top: context.contentTopPadding,
++          bottom: 32 + context.bottomInset,
+         ),
++        proxyDecorator: (child, index, animation) {
++          return commonProxyDecorator(_buildItem(index), index, animation);
++        },
++        onReorderItem: (oldIndex, newIndex) {
++          setState(() {
++            profiles = profiles.copyAndReorder(oldIndex, newIndex);
++          });
++        },
++        itemBuilder: (_, index) {
++          return _buildItem(index);
++        },
++        itemCount: profiles.length,
+       ),
+       title: appLocalizations.profilesSort,
+     );
+diff --git a/lib/views/profiles/subscription_share.dart b/lib/views/profiles/subscription_share.dart
+index 5ddd09bf..9d865c77 100644
+--- a/lib/views/profiles/subscription_share.dart
++++ b/lib/views/profiles/subscription_share.dart
+@@ -19,7 +19,9 @@ final pairingTransportProvider = Provider<PairingTransport>(
+ /// Desktop platforms without camera support use the existing image QR decoder.
+ final subscriptionScannerProvider =
+     Provider<Future<String?> Function(BuildContext)>((ref) {
+-      return (context) => system.isWindows || system.isLinux
++      return (context) => system.isTV
++          ? Future<String?>.value()
++          : system.isWindows || system.isLinux
+           ? globalState.safeRun<String?>(
+               () => picker.pickerConfigQRCode(acceptPairing: true),
+             )
+@@ -278,16 +280,20 @@ class _ReceiveSubscriptionPanelState
+                 textAlign: TextAlign.center,
+                 style: AppTextStyle.footnote.of(context),
+               ),
+-            const SizedBox(height: 12),
+-            SizedBox(
+-              width: double.infinity,
+-              child: FilledButton.icon(
+-                key: const ValueKey('scan-subscription-qr'),
+-                onPressed: _scanning || _importing ? null : _scan,
+-                icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
+-                label: Text(l10n.pairingScan),
++            if (!system.isTV) ...[
++              const SizedBox(height: 12),
++              Center(
++                child: ConstrainedBox(
++                  constraints: const BoxConstraints(maxWidth: 320),
++                  child: FilledButton.icon(
++                    key: const ValueKey('scan-subscription-qr'),
++                    onPressed: _scanning || _importing ? null : _scan,
++                    icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
++                    label: Text(l10n.pairingScan),
++                  ),
++                ),
+               ),
+-            ),
++            ],
+             if (session != null && _received == null) ...[
+               const SizedBox(height: 8),
+               Text(
+@@ -305,37 +311,61 @@ class _ReceiveSubscriptionPanelState
+   }
+ }
+ 
+-/// Keep the QR visible while the ticket list scrolls. A narrow or heavily
+-/// scaled viewport can scroll the QR region independently, without clipping.
++/// The same brand mark used on About, without the About screen's tap actions.
++class SubscriptionBrandMark extends StatelessWidget {
++  const SubscriptionBrandMark({super.key});
++
++  @override
++  Widget build(BuildContext context) => Column(
++    mainAxisSize: MainAxisSize.min,
++    children: [
++      ClipRSuperellipse(
++        borderRadius: AppRadius.all(22),
++        child: Image.asset(
++          'assets/images/icon.png',
++          key: const ValueKey('subscriptions-brand-mark'),
++          width: 92,
++          height: 92,
++          fit: BoxFit.cover,
++        ),
++      ),
++      const SizedBox(height: 8),
++      Text(
++        appName,
++        textAlign: TextAlign.center,
++        style: AppTextStyle.title2.of(context, emphasized: true),
++      ),
++    ],
++  );
++}
++
++/// Keep the brand above the list and the receiving card below it. On short
++/// viewports the bottom card scrolls inside its own bounded region.
+ class SubscriptionShareLayout extends StatelessWidget {
+   const SubscriptionShareLayout({super.key, required this.child});
+   final Widget child;
+   @override
+   Widget build(BuildContext context) => LayoutBuilder(
+-    builder: (context, size) {
+-      final panel = Padding(
+-        padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 8),
+-        child: const ReceiveSubscriptionPanel(),
+-      );
+-      if (system.isTV && size.maxWidth >= 760) {
+-        return Row(
+-          crossAxisAlignment: CrossAxisAlignment.start,
+-          children: [
+-            SizedBox(width: 360, child: SingleChildScrollView(child: panel)),
+-            Expanded(child: child),
+-          ],
+-        );
+-      }
+-      return Column(
+-        children: [
+-          ConstrainedBox(
+-            constraints: BoxConstraints(maxHeight: size.maxHeight * 0.65),
+-            child: SingleChildScrollView(child: panel),
++    builder: (context, size) => Column(
++      children: [
++        const Padding(
++          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
++          child: Center(child: SubscriptionBrandMark()),
++        ),
++        Expanded(child: child),
++        ConstrainedBox(
++          constraints: BoxConstraints(
++            maxHeight: size.maxHeight * (size.maxHeight < 700 ? 0.35 : 0.45),
+           ),
+-          Expanded(child: child),
+-        ],
+-      );
+-    },
++          child: SingleChildScrollView(
++            child: Padding(
++              padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + context.bottomInset),
++              child: const ReceiveSubscriptionPanel(),
++            ),
++          ),
++        ),
++      ],
++    ),
+   );
+ }
+ 
+diff --git a/test/pages/scan_test.dart b/test/pages/scan_test.dart
+index 4a5ffacd..2652d7dc 100644
+--- a/test/pages/scan_test.dart
++++ b/test/pages/scan_test.dart
+@@ -1,6 +1,7 @@
+ import 'dart:async';
+ 
+ import 'package:fl_clash/common/app_localizations.dart';
++import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/pages/scan.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/ui/activate_box.dart';
+@@ -195,6 +196,17 @@ void main() {
+     );
+   }
+ 
++  testWidgets('TV scanner route shows unavailable instead of starting a camera', (tester) async {
++    system.setTVForTesting(true);
++    addTearDown(() => system.setTVForTesting(false));
++    await pumpScanPage(tester, onPopped: (_) {});
++    expect(platform.startCalls, 0);
++    expect(find.text(currentAppLocalizations.cameraUnavailable), findsOneWidget);
++    expect(find.byType(MobileScanner), findsNothing);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   group('ScanPage lifecycle', () {
+     testWidgets('disposing the page does not break the dispose contract', (
+       tester,
+diff --git a/test/views/add_profile_view_test.dart b/test/views/add_profile_view_test.dart
+index 8cff7b65..3e9630ae 100644
+--- a/test/views/add_profile_view_test.dart
++++ b/test/views/add_profile_view_test.dart
+@@ -84,7 +84,7 @@ Future<void> _submitLink(WidgetTester tester, String link) async {
+ }
+ 
+ void main() {
+-  testWidgets('offers the paste, file, QR, and custom entries', (tester) async {
++  testWidgets('add sheet offers link, paste, file and custom without receive QR', (tester) async {
+     final container = _containerFor(tester);
+     await _openMenu(tester, container);
+ 
+@@ -92,7 +92,8 @@ void main() {
+     expect(find.byType(TextField), findsOneWidget);
+     expect(find.byTooltip(l10n.paste), findsOne);
+     expect(find.byTooltip(l10n.file), findsOne);
+-    expect(find.text(l10n.pairingScan), findsOne);
++    expect(find.text(l10n.pairingScan), findsNothing);
++    expect(find.byKey(const ValueKey('receive-subscription-qr')), findsNothing);
+     expect(find.text(l10n.add), findsOne);
+     expect(find.text(l10n.customProfile), findsOne);
+     expect(tester.takeException(), null);
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 811a4220..14889657 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -34,7 +34,6 @@ import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+-import 'package:fl_clash/views/dashboard/portal_stage.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+@@ -281,38 +280,52 @@ void main() {
+     child: Scaffold(body: HeroDashboard(space: true)),
+   );
+ 
+-  testWidgets('first phone screen shows receive QR and scan without scrolling', (tester) async {
++  testWidgets('first phone screen keeps logo at top and receive QR after form', (tester) async {
+     setUp_(pairing: FakeTransport());
+     await pump(tester, child: spaceDashboard, size: const Size(360, 640));
+     await tester.pump(); await tester.pump();
++    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++    final form = find.byType(AddProfileForm);
+     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+-    expect(qr.hitTestable(), findsOneWidget);
++    expect(brand, findsOneWidget);
++    expect(qr, findsOneWidget);
++    expect(scan, findsOneWidget);
++    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(form).top));
++    expect(tester.getRect(form).bottom, lessThan(tester.getRect(qr).top));
++    expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
++    await tester.ensureVisible(scan);
++    await tester.pumpAndSettle();
+     expect(scan.hitTestable(), findsOneWidget);
+-    expect(tester.getRect(scan).bottom, lessThanOrEqualTo(640));
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
+-  testWidgets('empty portal wall reaches the viewport edges', (tester) async {
++  testWidgets('first TV screen receives below logo without a scan action', (tester) async {
++    system.setTVForTesting(true);
++    addTearDown(() => system.setTVForTesting(false));
++    setUp_(pairing: FakeTransport());
++    await pump(tester, child: spaceDashboard, size: const Size(1280, 720));
++    await tester.pump();
++    await tester.pump();
++    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++    final qr = find.byKey(const ValueKey('receive-subscription-qr'));
++    expect(brand, findsOneWidget);
++    expect(qr, findsOneWidget);
++    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(qr).top));
++    expect(find.byKey(const ValueKey('scan-subscription-qr')), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('empty screen presents brand before the subscription form', (tester) async {
+     setUp_();
+     await pump(tester, child: spaceDashboard, size: const Size(800, 900));
+-    final gate = find.byType(PortalGatewayCore);
+-    final stage = tester.widget<PortalStage>(find.descendant(
+-      of: gate,
+-      matching: find.byType(PortalStage),
+-    ));
+-    expect(stage.wallInset, greaterThan(0));
+-    final wall = find.descendant(
+-      of: find.byType(PortalStage),
+-      matching: find.byWidgetPredicate(
+-        (widget) => widget is CustomPaint && widget.painter is PortalWallPainter,
+-      ),
+-    );
+-    expect(wall, findsOneWidget);
+-    expect(tester.getSize(wall).width, greaterThan(stage.gateSize.width));
+-    expect(tester.getRect(wall).left, closeTo(0, 1));
+-    expect(tester.getRect(wall).right, closeTo(800, 1));
++    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++    final form = find.byType(AddProfileForm);
++    expect(brand, findsOneWidget);
++    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(form).top));
++    expect(find.byType(PortalGatewayCore), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+@@ -357,7 +370,9 @@ void main() {
+       expect(find.byGlyph(AppGlyphs.settings), findsNothing);
+       expect(find.text(appName), findsOneWidget);
+       expect(find.byTooltip('Open portal'), findsNothing);
+-      expect(find.byType(PortalGatewayCore), findsOneWidget);
++      expect(find.byType(PortalGatewayCore), findsNothing);
++      expect(find.byKey(const ValueKey('subscriptions-brand-mark')), findsOneWidget);
++      expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
+       expect(tester.takeException(), isNull);
+       await tester.pumpWidget(const SizedBox.shrink());
+       await tester.pump(const Duration(milliseconds: 1));
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index c7bebc0b..65781d96 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -343,7 +343,7 @@ void main() {
+       await _pumpProfiles(
+         tester,
+         profiles: profiles,
+-        // The receive panel is now above the list; keep enough height to
++        // The receive panel is below the list; keep enough height to
+         // compare both complete ticket rails in the same viewport.
+         size: const Size(411, 1400),
+       );
+diff --git a/test/views/profiles/subscription_share_render_test.dart b/test/views/profiles/subscription_share_render_test.dart
+index 9e49525b..07a35ad1 100644
+--- a/test/views/profiles/subscription_share_render_test.dart
++++ b/test/views/profiles/subscription_share_render_test.dart
+@@ -65,10 +65,23 @@ void main() {
+         final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+         final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+         expect(qr.hitTestable(), findsOneWidget);
+-        expect(scan.hitTestable(), findsOneWidget);
++        if (tv) {
++          expect(scan, findsNothing);
++        } else {
++          expect(scan.hitTestable(), findsOneWidget);
++          expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
++          expect(
++            tester.getRect(scan).top,
++            greaterThan(tester.getRect(qr).bottom),
++          );
++        }
+         expect(
+-          tester.getRect(scan).top,
+-          greaterThan(tester.getRect(qr).bottom),
++          tester.getRect(qr).top,
++          greaterThan(
++            tester
++                .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
++                .bottom,
++          ),
+         );
+         final boundary =
+             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+diff --git a/test/views/profiles/subscription_share_test.dart b/test/views/profiles/subscription_share_test.dart
+index dbc69f8b..ef561e8e 100644
+--- a/test/views/profiles/subscription_share_test.dart
++++ b/test/views/profiles/subscription_share_test.dart
+@@ -8,7 +8,6 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/profiles/add.dart';
+ import 'package:fl_clash/views/profiles/edit.dart';
+ import 'package:fl_clash/ui/ui.dart';
+-import 'package:flutter/services.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -213,7 +212,7 @@ void main() {
+     container.dispose();
+   });
+ 
+-  testWidgets('TV QR is large and D-pad reaches the wide scan action', (
++  testWidgets('TV receive QR is large and has no camera scan action', (
+     tester,
+   ) async {
+     system.setTVForTesting(true);
+@@ -222,15 +221,10 @@ void main() {
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.resetPhysicalSize);
+     addTearDown(tester.view.resetDevicePixelRatio);
+-    var scans = 0;
+     final transport = FakeTransport();
+     final container = ProviderContainer(
+       overrides: [
+         pairingTransportProvider.overrideWithValue(transport),
+-        subscriptionScannerProvider.overrideWithValue((_) async {
+-          scans++;
+-          return null;
+-        }),
+         profilesProvider.overrideWith(TestProfiles.new),
+       ],
+     );
+@@ -246,16 +240,20 @@ void main() {
+     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+     expect(tester.getSize(qr).width, 280);
+-    expect(scan.hitTestable(), findsOneWidget);
+-    final focus = Focus.of(tester.element(qr));
+-    focus.requestFocus();
+-    await tester.pump();
+-    expect(focus.hasFocus, isTrue);
+-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+-    await tester.pump();
+-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+-    await tester.pumpAndSettle();
+-    expect(scans, 1);
++    expect(scan, findsNothing);
++    expect(
++      tester.getRect(qr).top,
++      greaterThan(
++        tester
++            .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
++            .bottom,
++      ),
++    );
++    // Even a direct scanner request must not open the camera on TV.
++    expect(
++      await container.read(subscriptionScannerProvider)(tester.element(qr)),
++      isNull,
++    );
+     await tester.pumpWidget(const SizedBox.shrink());
+     container.dispose();
+   });
+@@ -310,7 +308,7 @@ void main() {
+   });
+ 
+   for (final page in [
+-    'first',
++    'form',
+     'empty',
+     'list',
+     'edit',
+@@ -318,7 +316,7 @@ void main() {
+     'sort',
+     'add',
+   ]) {
+-    testWidgets('$page displays receive QR and wide scan button by default', (
++    testWidgets('$page shows receive QR only on the main subscriptions list', (
+       tester,
+     ) async {
+       final transport = FakeTransport();
+@@ -345,7 +343,7 @@ void main() {
+         UncontrolledProviderScope(
+           container: container,
+           child: TestApp(
+-            child: page == 'first'
++            child: page == 'form'
+                 ? const Scaffold(
+                     body: SingleChildScrollView(child: AddProfileForm()),
+                   )
+@@ -380,20 +378,84 @@ void main() {
+       }
+       final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+       final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+-      expect(qr, findsOneWidget);
+-      expect(scan, findsOneWidget);
+-      expect(tester.getRect(scan).width, greaterThan(tester.getRect(qr).width));
+-      expect(
+-        tester.getRect(scan).top,
+-        greaterThanOrEqualTo(tester.getRect(qr).bottom),
+-      );
++      if (page == 'empty' || page == 'list') {
++        final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++        expect(qr, findsOneWidget);
++        expect(scan, findsOneWidget);
++        expect(brand, findsOneWidget);
++        expect(tester.getRect(brand).bottom, lessThan(tester.getRect(qr).top));
++        if (page == 'list') {
++          expect(
++            tester.getRect(find.text('Saved')).bottom,
++            lessThan(tester.getRect(qr).top),
++          );
++        }
++        expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
++        expect(
++          tester.getRect(scan).width,
++          lessThan(tester.getRect(find.byType(ReceiveSubscriptionPanel)).width),
++        );
++        expect(
++          tester.getRect(scan).top,
++          greaterThan(tester.getRect(qr).bottom),
++        );
++      } else {
++        expect(qr, findsNothing);
++        expect(scan, findsNothing);
++        expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
++        expect(transport.session, isNull);
++      }
+       expect(tester.takeException(), isNull);
+       await tester.pumpWidget(const SizedBox.shrink());
+       container.dispose();
+-      expect(transport.session!.closed, isTrue);
++      if (page == 'empty' || page == 'list') {
++        expect(transport.session!.closed, isTrue);
++      }
+     });
+   }
+ 
++  testWidgets('add sheet over the list does not mount a second receive panel', (
++    tester,
++  ) async {
++    final transport = FakeTransport();
++    final container = ProviderContainer(
++      overrides: [
++        pairingTransportProvider.overrideWithValue(transport),
++        profilesProvider.overrideWith(
++          () => TestProfiles([
++            Profile.normal(label: 'Saved', url: 'https://example.com/sub'),
++          ]),
++        ),
++      ],
++    );
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(child: ProfilesView()),
++      ),
++    );
++    await tester.pump();
++    await tester.pump();
++    expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
++    await tester.tap(find.byTooltip(currentAppLocalizations.addProfile));
++    await tester.pumpAndSettle();
++    expect(find.byType(AddProfileForm), findsOneWidget);
++    expect(
++      find.byType(ReceiveSubscriptionPanel, skipOffstage: false),
++      findsOneWidget,
++    );
++    expect(
++      find.descendant(
++        of: find.byType(AddProfileForm),
++        matching: find.byType(ReceiveSubscriptionPanel),
++      ),
++      findsNothing,
++    );
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++  });
++
+   testWidgets('received link uses silent import and confirms only afterwards', (
+     tester,
+   ) async {

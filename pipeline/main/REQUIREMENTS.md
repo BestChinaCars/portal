@@ -839,3 +839,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-155: Advance the release driver to patch 350
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127350.
+
+## R-MAIN-156: Receive QR only on the Subscriptions list and the first/empty start screen, at the bottom with the logo on top; the scan button is narrowed and hidden on TV; receive panels removed from the add sheet, editor and pickers
+
+- Source: owner 28 Dec 17:17 — QR must not duplicate: only subscriptions list and first screen at the bottom (logo on top), scan button not full width, no scan button on TV without camera.
+- Status: patch 187; merge db87a6f4.
+
+## R-MAIN-157: Advance the release driver to patch 351
+
+- Status: pipeline-only; VERSION 0.8.03.
