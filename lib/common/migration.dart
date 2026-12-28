@@ -126,13 +126,14 @@ class Migration {
 
   /// One-off setting changes for upgrades, apart from [currentVersion], which
   /// backups carry and an older app refuses when it is newer than its own.
-  static const upgradeVersion = 5;
+  static const upgradeVersion = 6;
 
   static const Map<int, Config Function(Config config)> _upgrades = {
     1: _resetThemeColors,
     2: _keepGlassLook,
     3: _followSystemColors,
     4: _turnOffSidebarBlur,
+    6: _selectPortalSpace,
   };
 
   /// The out-of-the-box access control: enabled with the platform's silent
@@ -298,11 +299,17 @@ class Migration {
   }
 }
 
-/// A new install opens on the enhanced dashboard; the model keeps the
-/// standard one, which any stored config without a style was made on. The
-/// access-control preset is seeded at the call site, where the platform is
+/// A new install opens on Portal Space; the model has the same default.
+/// The access-control preset is seeded at the call site, where the platform is
 /// known.
 Config _freshInstall(Config config) => config.copyWith(
+  themeProps: config.themeProps.copyWith(style: ThemeStyle.space),
+);
+
+/// The 0.8.03 upgrade chooses Portal Space regardless of the previous style.
+/// The upgrade marker is committed only after the updated config is saved, so
+/// a later user choice is never overwritten on subsequent launches.
+Config _selectPortalSpace(Config config) => config.copyWith(
   themeProps: config.themeProps.copyWith(style: ThemeStyle.space),
 );
 

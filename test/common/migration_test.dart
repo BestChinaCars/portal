@@ -439,6 +439,56 @@ void main() {
         expect(await upgrade(4), isTrue);
       });
 
+      test('0.8.03 selects Portal Space once over an existing theme', () async {
+        final map = _createConfigMap();
+        final theme = map['themeProps']! as Map<String, Object?>;
+        theme['style'] = 'original';
+        final store = _FakeMigrationStore(
+          configMap: map,
+          version: Migration.currentVersion,
+          upgradeVersion: 5,
+        );
+
+        final first = await Migration(store: store).run();
+        expect(first.themeProps.style, ThemeStyle.space);
+        expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
+        expect(store.upgradeVersion, Migration.upgradeVersion);
+        expect(
+          store.events.where((event) => event == 'saveConfig'),
+          hasLength(1),
+        );
+
+        final changed = first.copyWith.themeProps(style: ThemeStyle.enhanced);
+        final later = _FakeMigrationStore(
+          configMap: jsonDecode(jsonEncode(changed)) as Map<String, Object?>,
+          version: store.version,
+          upgradeVersion: store.upgradeVersion,
+        );
+        final second = await Migration(store: later).run();
+        expect(second.themeProps.style, ThemeStyle.enhanced);
+        expect(later.savedConfig, isNull);
+      });
+
+      test('retries the 0.8.03 theme switch if saving fails', () async {
+        final map = _createConfigMap();
+        (map['themeProps']! as Map<String, Object?>)['style'] = 'enhanced';
+        final store = _FakeMigrationStore(
+          configMap: map,
+          version: Migration.currentVersion,
+          upgradeVersion: 5,
+          configSaveResult: false,
+        );
+
+        final first = await Migration(store: store).run();
+        expect(first.themeProps.style, ThemeStyle.enhanced);
+        expect(store.upgradeVersion, 5);
+
+        store.configSaveResult = true;
+        final second = await Migration(store: store).run();
+        expect(second.themeProps.style, ThemeStyle.space);
+        expect(store.upgradeVersion, Migration.upgradeVersion);
+      });
+
       test('a certificate check turned off before is read back on', () async {
         final configMap = _createConfigMap();
         (configMap['appSettingProps']!
@@ -456,14 +506,9 @@ void main() {
       });
 
       test(
-        'an upgrade preserves Portal Space and old style-less grids',
+        'the 0.8.03 upgrade chooses Portal Space even for old style-less grids',
         () async {
-          for (final (value, style) in const [
-            ('space', ThemeStyle.space),
-            ('enhanced', ThemeStyle.enhanced),
-            ('original', ThemeStyle.original),
-            (null, ThemeStyle.space),
-          ]) {
+          for (final value in const ['space', 'enhanced', 'original', null]) {
             final map = _createConfigMap();
             final theme = map['themeProps']! as Map<String, Object?>;
             if (value == null) {
@@ -477,7 +522,7 @@ void main() {
               upgradeVersion: 1,
             );
             final config = await Migration(store: store).run();
-            expect(config.themeProps.style, style);
+            expect(config.themeProps.style, ThemeStyle.space);
           }
         },
       );
