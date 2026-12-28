@@ -1779,6 +1779,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+      "使用所选配置连接一次，以便系统创建备份。",
+    ),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("上次备份："),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),

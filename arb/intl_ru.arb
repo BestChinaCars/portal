@@ -1218,6 +1218,7 @@
   "subscriptionLastConnected": "последнее время подключения",
   "ticketLastBackup": "Последний бэкап:",
   "ticketNoBackup": "Нет доступной копии",
+  "ticketBackupHint": "Подключитесь один раз с выбранным конфигом, чтобы система сделала бэкап",
   "subscriptionTicketNodes": "{count} нод",
   "@subscriptionTicketNodes": {
     "placeholders": {

@@ -1198,6 +1198,7 @@
   "subscriptionLastConnected": "마지막 연결",
   "ticketLastBackup": "마지막 백업:",
   "ticketNoBackup": "백업 없음",
+  "ticketBackupHint": "시스템에서 백업을 만들 수 있도록 선택한 구성으로 한 번 연결하세요.",
   "subscriptionTicketNodes": "{count}개 노드",
   "@subscriptionTicketNodes": {
     "placeholders": {

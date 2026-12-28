@@ -132,7 +132,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CommonPopupMenu),
-          // URL tickets keep deletion in the gear; the keyboard menu
+          // URL tickets keep deletion on the rail; the keyboard menu
           // still exposes the extension. Local files keep their delete item.
           matching: find.text(
             profiles[profileIndex].url.isNotEmpty
@@ -157,7 +157,7 @@ void main() {
       );
       final container = await pumpProfiles(tester, profiles: [url, file]);
 
-      expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
+      expect(find.byKey(Key('profile-edit-${url.id}')), findsOneWidget);
       expect(find.textContaining('3KB / 4KB'), findsOneWidget);
       expect(
         find.text(currentAppLocalizations.minutesAgoShort(5)),
@@ -324,8 +324,6 @@ void main() {
       overrides: [profilesActionProvider.overrideWith(() => action)],
     );
 
-    await tester.tap(find.byKey(Key('profile-settings-${home.id}')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('profile-delete-${home.id}')));
     await tester.pumpAndSettle();
 

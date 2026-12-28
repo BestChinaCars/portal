@@ -1198,6 +1198,7 @@
   "subscriptionLastConnected": "Última conexión",
   "ticketLastBackup": "Última copia:",
   "ticketNoBackup": "Sin copia disponible",
+  "ticketBackupHint": "Conéctate una vez con la configuración seleccionada para que el sistema cree una copia de seguridad.",
   "subscriptionTicketNodes": "{count} nodos",
   "@subscriptionTicketNodes": {
     "placeholders": {

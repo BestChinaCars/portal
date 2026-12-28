@@ -1190,6 +1190,7 @@
   "subscriptionLastConnected": "Last connected",
   "ticketLastBackup": "Last backup:",
   "ticketNoBackup": "No backup available",
+  "ticketBackupHint": "Connect once with the selected configuration so the system can create a backup.",
   "subscriptionTicketNodes": "{count} nodes",
   "@subscriptionTicketNodes": {
     "placeholders": {

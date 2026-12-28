@@ -2371,6 +2371,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+      "Подключитесь один раз с выбранным конфигом, чтобы система сделала бэкап",
+    ),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
       "Последний бэкап:",
     ),

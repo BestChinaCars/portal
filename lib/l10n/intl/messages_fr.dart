@@ -2441,6 +2441,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+      "Connectez-vous une fois avec la configuration choisie pour que le système crée une sauvegarde.",
+    ),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
       "Dernière sauvegarde :",
     ),

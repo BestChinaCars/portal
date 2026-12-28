@@ -1969,6 +1969,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("FLClashX"),
     "themeStyleSpace": MessageLookupByLibrary.simpleMessage("Portal Space"),
+    "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
+      "システムがバックアップを作成できるように、選択した設定で一度接続してください。",
+    ),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage("前回のバックアップ："),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),

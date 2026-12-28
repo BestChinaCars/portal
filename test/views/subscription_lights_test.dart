@@ -95,8 +95,8 @@ void main() {
     for (final checkbox in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
       expect(checkbox.onChanged, isNull);
     }
-    // Ticket v5 hides per-format actions until the gear opens; only the
-    // selectors remain visible on the closed card, and neither may toggle.
+    // The ticket reveals arrows only in restore mode. Neither the usual
+    // selectors nor the restore actions may run during an update.
     for (final core in ['mihomo', 'xray']) {
       expect(
         tester.widget<InkWell>(find.byKey(Key('format-select-$core'))).onTap,
@@ -115,7 +115,7 @@ void main() {
               child: SubscriptionFormatsLights(
                 profile: profile,
                 ticketMode: true,
-                editing: true,
+                restoreMode: true,
                 readHealth: (_) async => _dual(),
               ),
             ),

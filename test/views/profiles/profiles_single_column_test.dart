@@ -101,6 +101,8 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
 ];
 
 void main() {
+  const names = ['details', 'edit', 'delete', 'extend', 'restore', 'refresh'];
+
   for (final size in const [
     Size(320, 900),
     Size(411, 900),
@@ -236,79 +238,78 @@ void main() {
     final refresh = tester.getRect(
       find.byKey(Key('profile-refresh-${profile.id}')),
     );
-    final gear = tester.getRect(
-      find.byKey(Key('profile-settings-${profile.id}')),
+    final details = tester.getRect(
+      find.byKey(Key('profile-details-${profile.id}')),
     );
     expect(qr.left, greaterThanOrEqualTo(card.left));
     expect(qr.right, lessThan(refresh.left));
-    expect(refresh.top, greaterThanOrEqualTo(gear.bottom));
-    expect(gear.right, lessThanOrEqualTo(card.right));
-    expect(find.byKey(Key('profile-delete-${profile.id}')), findsNothing);
+    expect(refresh.top, greaterThanOrEqualTo(details.bottom));
+    expect(details.right, lessThanOrEqualTo(card.right));
+    expect(find.byKey(Key('profile-delete-${profile.id}')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('gear slides actions from the right and returns the original ticket', (
-    tester,
-  ) async {
-    final profile = _subscription(1);
-    await _pumpProfiles(
-      tester,
-      profiles: [profile],
-      size: const Size(411, 900),
-    );
-    final gear = find.byKey(Key('profile-settings-${profile.id}'));
-    final anchor = tester.getRect(gear);
-    final card = _cardRects(tester, [profile]).single;
-    final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
-    final details = find.byKey(Key('profile-details-${profile.id}'));
-    await tester.tap(gear);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 45));
-    final sliding = tester.getRect(details);
-    await tester.pumpAndSettle();
-    expect(tester.getRect(gear).left, lessThan(anchor.left));
-    expect(tester.getRect(find.byType(SubscriptionFormatsLights)).left, lessThan(formats.left));
-    expect(sliding.left, greaterThan(tester.getRect(details).left));
-    final summary = tester.getRect(
-      find.byKey(Key('profile-summary-${profile.id}')),
-    );
-    final first = tester.getRect(details);
-    expect(first.overlaps(summary), isFalse);
-    expect(first.left, greaterThanOrEqualTo(summary.right));
-    for (final action in ['details', 'extend', 'delete', 'edit']) {
-      final button = find.byKey(Key('profile-$action-${profile.id}'));
-      expect(button.hitTestable(), findsOneWidget);
-      final bounds = tester.getRect(button);
-      expect(bounds.height, greaterThanOrEqualTo(48));
-      expect(bounds.right, closeTo(anchor.right, 8));
-      expect(bounds.bottom, lessThanOrEqualTo(900));
-    }
-    expect(find.byType(Checkbox), findsNothing);
-    await tester.tap(gear);
-    await tester.pumpAndSettle();
-    expect(details, findsNothing);
-    expect(_cardRects(tester, [profile]).single, card);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'compact labels leave a bottom-pinned ticket and selectors in place',
+    (tester) async {
+      final profile = _subscription(1);
+      await _pumpProfiles(
+        tester,
+        profiles: [profile],
+        size: const Size(320, 900),
+        mobile: true,
+      );
+      final card = _cardRects(tester, [profile]).single;
+      final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
+      final summary = tester.getRect(
+        find.byKey(Key('profile-summary-${profile.id}')),
+      );
+      await tester.longPress(find.text(profile.label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 45));
+      expect(_cardRects(tester, [profile]).single, card);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(SubscriptionFormatsLights)), formats);
+      for (final name in names) {
+        final button = find.byKey(Key('profile-$name-${profile.id}'));
+        expect(button.hitTestable(), findsOneWidget);
+        final bounds = tester.getRect(button);
+        expect(bounds.left, greaterThanOrEqualTo(summary.right));
+        expect(bounds.height, greaterThanOrEqualTo(48));
+        expect(bounds.right, closeTo(card.right, 2));
+        expect(bounds.bottom, lessThanOrEqualTo(card.bottom));
+        expect(
+          find.text(tester.widget<IconButton>(button).tooltip!),
+          findsOneWidget,
+        );
+      }
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      await tester.tapAt(card.centerLeft + const Offset(12, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrCodeView), findsNothing);
+      expect(
+        find.text(
+          AppLocalizations.of(tester.element(find.byType(ProfileItem))).edit,
+        ),
+        findsNothing,
+      );
+      expect(_cardRects(tester, [profile]).single, card);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('ticket action glyphs are centered in the colored rail', (
     tester,
   ) async {
     for (final width in [320.0, 411.0, 1200.0]) {
       final profile = _subscription(1);
-      await _pumpProfiles(
-        tester,
-        profiles: [profile],
-        size: Size(width, 900),
-      );
-      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-      await tester.pumpAndSettle();
+      await _pumpProfiles(tester, profiles: [profile], size: Size(width, 900));
       final actions = [
-        for (final name in ['edit', 'details', 'extend', 'delete'])
+        for (final name in names)
           find.byKey(Key('profile-$name-${profile.id}')),
       ];
       final rail = tester.getRect(
-        find.ancestor(of: actions.first, matching: find.byType(ColoredBox)).first,
+        find.byKey(Key('profile-rail-${profile.id}')),
       );
       final glyphs = [
         for (final button in actions)
@@ -317,47 +318,57 @@ void main() {
           ),
       ];
       for (final glyph in glyphs) {
-        expect(glyph.center.dx, closeTo(rail.center.dx, 1), reason: 'width $width');
+        expect(
+          glyph.center.dx,
+          closeTo(rail.center.dx, 1),
+          reason: 'width $width',
+        );
       }
       for (var index = 1; index < glyphs.length; index++) {
-        expect(glyphs[index].center.dy - glyphs[index - 1].center.dy,
-            closeTo(glyphs[1].center.dy - glyphs[0].center.dy, 1));
+        expect(
+          glyphs[index].center.dy - glyphs[index - 1].center.dy,
+          closeTo(glyphs[1].center.dy - glyphs[0].center.dy, 1),
+        );
       }
-      expect(glyphs.first.top - rail.top,
-          closeTo(rail.bottom - glyphs.last.bottom, 1));
+      expect(
+        glyphs.first.top - rail.top,
+        closeTo(rail.bottom - glyphs.last.bottom, 1),
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
 
-  testWidgets('opening another gear dismisses the previous overlay in place', (
-    tester,
-  ) async {
-    final profiles = [_subscription(1), _subscription(2)];
-    await _pumpProfiles(tester, profiles: profiles, size: const Size(320, 900));
-    final cards = _cardRects(tester, profiles);
-    for (final profile in profiles) {
-      await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(Key('profile-qr-${profile.id}')), findsNothing);
-      expect(
-        find.byKey(Key('profile-details-${profile.id}')).hitTestable(),
-        findsOneWidget,
+  testWidgets(
+    'restoring another ticket releases the first without hiding either rail',
+    (tester) async {
+      final profiles = [_subscription(1), _subscription(2)];
+      await _pumpProfiles(
+        tester,
+        profiles: profiles,
+        size: const Size(411, 900),
       );
-      expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
-    }
-    expect(
-      find.byKey(Key('profile-details-${profiles.first.id}')),
-      findsNothing,
-    );
-    await tester.tapAt(const Offset(20, 140));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(Key('profile-details-${profiles.last.id}')),
-      findsNothing,
-    );
-    expect(_cardRects(tester, profiles), cards);
-    expect(tester.takeException(), isNull);
-  });
+      final cards = _cardRects(tester, profiles);
+      for (final profile in profiles) {
+        await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(Key('profile-qr-${profile.id}')), findsNothing);
+        expect(find.byKey(const Key('format-restore-mihomo')), findsOneWidget);
+        for (final item in profiles) {
+          final button = find.byKey(Key('profile-restore-${item.id}'));
+          expect(tester.widget<IconButton>(button).isSelected, item == profile);
+          expect(
+            find.byKey(Key('profile-details-${item.id}')).hitTestable(),
+            findsOneWidget,
+          );
+        }
+      }
+      await tester.tapAt(const Offset(20, 140));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('format-restore-mihomo')), findsNothing);
+      expect(_cardRects(tester, profiles), cards);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('small-screen stub stays scannable and leaves room for actions', (
     tester,
@@ -374,37 +385,35 @@ void main() {
     final qr = tester.getRect(find.byType(QrCodeView));
     expect(qr.width, greaterThanOrEqualTo(128));
     expect(qr.width, greaterThanOrEqualTo(before.height * .38));
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+    await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
     await tester.pumpAndSettle();
     expect(find.byType(QrCodeView), findsNothing);
-    final restore = tester.getRect(find.byKey(const Key('format-restore-xray')));
-    for (final action in ['details', 'extend', 'delete', 'edit']) {
+    final restore = tester.getRect(
+      find.byKey(const Key('format-restore-xray')),
+    );
+    for (final action in names) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(tester.getRect(button).left, greaterThanOrEqualTo(restore.right));
       expect(button.hitTestable(), findsOneWidget);
     }
     expect(find.byType(Checkbox), findsNothing);
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
+    await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
     await tester.pumpAndSettle();
     expect(find.byType(QrCodeView), findsNothing);
     expect(_cardRects(tester, [profile]).single, before);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('open ticket actions become disabled during an update', (
-    tester,
-  ) async {
+  testWidgets('all actions become disabled during an update', (tester) async {
     final profile = _subscription(1);
     final container = await _pumpProfiles(
       tester,
       profiles: [profile],
       size: const Size(411, 900),
     );
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-    await tester.pumpAndSettle();
     container.read(updatingKeysProvider.notifier).start(profile.updatingKey);
     await tester.pump();
-    for (final action in ['details', 'extend', 'delete', 'edit']) {
+    for (final action in names) {
       final button = find.byKey(Key('profile-$action-${profile.id}'));
       expect(
         tester.widget<IconButton>(button).onPressed,
@@ -416,7 +425,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('long press remains a secondary way to open settings', (
+  testWidgets('wide long press retains the secondary context menu', (
     tester,
   ) async {
     final profile = _subscription(1);
@@ -441,7 +450,7 @@ void main() {
       size: const Size(411, 900),
       updating: true,
     );
-    for (final action in ['settings', 'refresh']) {
+    for (final action in names) {
       final button = tester.widget<IconButton>(
         find.byKey(Key('profile-$action-${profile.id}')),
       );
@@ -451,8 +460,18 @@ void main() {
       tester.widget<InkWell>(find.byKey(Key('profile-qr-${profile.id}'))).onTap,
       isNull,
     );
-    expect(find.byKey(Key('profile-delete-${profile.id}')), findsNothing);
-    expect(find.byKey(Key('profile-edit-${profile.id}')), findsNothing);
+    final refresh = find.byKey(Key('profile-refresh-${profile.id}'));
+    expect(
+      find.descendant(
+        of: refresh,
+        matching: find.byKey(const ValueKey('updating')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: refresh, matching: find.byType(GlyphIcon)),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -491,9 +510,6 @@ void main() {
       profiles: [current, other],
       size: const Size(411, 900),
     );
-    await tester.tap(find.byKey(Key('profile-settings-${other.id}')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
     await tester.ensureVisible(find.byKey(Key('profile-details-${other.id}')));
     await tester.pump();
     await tester.tap(find.byKey(Key('profile-details-${other.id}')));
@@ -519,9 +535,6 @@ void main() {
       size: const Size(411, 900),
       mobile: true,
     );
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
     await tester.ensureVisible(find.byKey(Key('profile-extend-${profile.id}')));
     await tester.pump();
     await tester.tap(find.byKey(Key('profile-extend-${profile.id}')));
@@ -539,9 +552,6 @@ void main() {
       profiles: [profile],
       size: const Size(411, 900),
     );
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
     await tester.ensureVisible(find.byKey(Key('profile-delete-${profile.id}')));
     await tester.pump();
     await tester.tap(find.byKey(Key('profile-delete-${profile.id}')));
@@ -567,9 +577,6 @@ void main() {
       mobile: true,
     );
 
-    await tester.tap(find.byKey(Key('profile-settings-${profile.id}')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
     await tester.ensureVisible(find.byKey(Key('profile-edit-${profile.id}')));
     await tester.pump();
     await tester.tap(find.byKey(Key('profile-edit-${profile.id}')));

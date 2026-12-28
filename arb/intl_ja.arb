@@ -1198,6 +1198,7 @@
   "subscriptionLastConnected": "最終接続",
   "ticketLastBackup": "前回のバックアップ：",
   "ticketNoBackup": "バックアップなし",
+  "ticketBackupHint": "システムがバックアップを作成できるように、選択した設定で一度接続してください。",
   "subscriptionTicketNodes": "{count} ノード",
   "@subscriptionTicketNodes": {
     "placeholders": {
