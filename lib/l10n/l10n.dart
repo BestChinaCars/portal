@@ -9606,20 +9606,20 @@ class AppLocalizations {
     );
   }
 
-  /// `The filter list`
+  /// `Filter visibility`
   String get tutorialTitle2 {
     return Intl.message(
-      'The filter list',
+      'Filter visibility',
       name: 'tutorialTitle2',
       desc: '',
       args: [],
     );
   }
 
-  /// `The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.`
+  /// `Hold the globe to edit the filter tiles. You can also tap the eye in Portals. Drag a handle to move a tile or use its switch to hide it.`
   String get tutorialBody2 {
     return Intl.message(
-      'The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.',
+      'Hold the globe to edit the filter tiles. You can also tap the eye in Portals. Drag a handle to move a tile or use its switch to hide it.',
       name: 'tutorialBody2',
       desc: '',
       args: [],
@@ -9676,10 +9676,10 @@ class AppLocalizations {
     );
   }
 
-  /// `All filters can be configured on one screen. Open it and turn on the first filter with its power button.`
+  /// `Now tap the globe to open Portals. Use the power button to turn on the first filter.`
   String get tutorialBody5 {
     return Intl.message(
-      'All filters can be configured on one screen. Open it and turn on the first filter with its power button.',
+      'Now tap the globe to open Portals. Use the power button to turn on the first filter.',
       name: 'tutorialBody5',
       desc: '',
       args: [],
@@ -10261,10 +10261,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Turn off filters you do not need. Try switching off the last filter in the list.`
+  /// `Try hiding the last tile. Hiding a tile doesn’t change how its traffic is routed.`
   String get tutorialBody2Off {
     return Intl.message(
-      'Turn off filters you do not need. Try switching off the last filter in the list.',
+      'Try hiding the last tile. Hiding a tile doesn’t change how its traffic is routed.',
       name: 'tutorialBody2Off',
       desc: '',
       args: [],

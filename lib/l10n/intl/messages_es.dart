@@ -2498,10 +2498,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "El botón con deslizadores abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+      "Mantén pulsado el globo para editar las fichas de los filtros. También puedes pulsar el ojo en Proxies. Arrastra el tirador para mover una ficha o usa el interruptor para ocultarla.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
+      "Prueba a ocultar la última ficha. Esto no cambia la ruta del tráfico.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "Estas fichas se activan con un toque y se desactivan manteniendo el dedo, en el ordenador igual que en el teléfono. Toca una para activar el filtro; mantén pulsado para desactivarlo. En TV se cambian con la tecla de selección, sin mantener pulsado, si también quieres instalar la aplicación en tu tele.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
@@ -2510,7 +2510,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Un doble toque en un mosaico cambia el aspecto de los mosaicos.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Todos los filtros se configuran en una pantalla. Ábrela y activa el primer filtro con su botón de encendido.",
+      "Ahora pulsa el globo para abrir Proxies. Activa el primer filtro con el botón de encendido.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "Toca el portal para empezar la conexión.\n\nSi la aplicación pide permiso para buscar dispositivos cercanos, sirve para pausar la conexión automáticamente al conectarte a la red Wi-Fi elegida.\n\nPortal también funciona en routers compatibles. Los enlaces del proyecto están en la sección «Acerca de».",
@@ -2549,7 +2549,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Añadir excepciones",
     ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage(
-      "La lista de filtros",
+      "Visibilidad de los filtros",
     ),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Toca para activar un filtro",

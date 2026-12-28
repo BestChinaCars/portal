@@ -26,6 +26,7 @@ import 'helpers/scratch_temp.dart';
 
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
@@ -38,7 +39,9 @@ import 'package:material_ui/material_ui.dart';
 /// `tutorialKeys` the real working screen carries, so the tour's focus frame is
 /// measured here rather than guessed from a phone screenshot.
 class _ShotPage extends StatelessWidget {
-  const _ShotPage();
+  const _ShotPage({required this.target});
+
+  final TutorialTarget? target;
 
   static const _servers = [
     ('DE', 'Германия', 96),
@@ -60,11 +63,10 @@ class _ShotPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              const Text(
                 'portal-connect',
-                key: tutorialKeys[TutorialTarget.modeLabel],
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w600,
                 ),
@@ -74,14 +76,21 @@ class _ShotPage extends StatelessWidget {
                 key: tutorialKeys[TutorialTarget.modeSwitch],
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
-                children: const [
-                  Switch(value: true, onChanged: null),
-                  Text('Portal network'),
+                children: [
+                  const Switch(value: true, onChanged: null),
+                  const Text('Portal network'),
+                  // Give both globe lessons a real hitbox, not the mock heading
+                  // or the full strip. Keep unrelated page fixtures unchanged.
+                  if (target == TutorialTarget.globe)
+                    IconButton(
+                      key: tutorialKeys[TutorialTarget.globe],
+                      onPressed: () {},
+                      icon: const GlyphIcon(AppGlyphs.globe, size: 20),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
               SizedBox(
-                key: tutorialKeys[TutorialTarget.filters],
                 height: 36,
                 child: ListView(
                   key: tutorialKeys[TutorialTarget.chipStrip],
@@ -171,6 +180,7 @@ Future<void> _pumpStep(
   WidgetTester tester,
   double scale,
   int stepIndex,
+  TutorialTarget? target,
   ProviderContainer container,
 ) async {
   await tester.pumpWidget(
@@ -192,7 +202,7 @@ Future<void> _pumpStep(
         ),
         home: Stack(
           children: [
-            const _ShotPage(),
+            _ShotPage(target: target),
             PortalTutorial(
               key: ValueKey(stepIndex),
               fromStep: stepIndex,
@@ -243,6 +253,11 @@ void main() {
     ]);
   });
 
+  test('the two Portals lessons share one globe', () {
+    expect(steps[3].target, TutorialTarget.globe);
+    expect(steps[4].target, TutorialTarget.globe);
+  });
+
   for (final scale in [1.0, 2.0, 3.0]) {
     final tag = scale.toStringAsFixed(0);
     testWidgets('tour pages at text scale $scale', (tester) async {
@@ -254,7 +269,7 @@ void main() {
         final page = index + 1;
         final step = steps[index];
         final container = _newContainer();
-        await _pumpStep(tester, scale, index, container);
+        await _pumpStep(tester, scale, index, step.target, container);
 
         // The overlay and its card are really there, not an empty SizedBox.
         expect(

@@ -791,7 +791,7 @@ class PortalFiltersNotifier
     }
     // Turning a tile off must leave at least two tiles visible — except for a subscription
     // whose servers were spread into a single category, where one is the floor. Without the
-    // floor the owner can hide the last tile and lose the strip (and its editor button).
+    // floor the owner can hide the last tile and lose the strip.
     final total = portalGroups(ref.read(groupsProvider)).length;
     final minVisible = total <= 1 ? 1 : 2;
     if (total - hidden.length - 1 < minVisible) return;
@@ -1792,26 +1792,10 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
       if (network) ...[
         const SizedBox(width: _modeActionGap),
         IconButton(
-          key: tutorialKeys[TutorialTarget.modeLabel],
+          key: tutorialKeys[TutorialTarget.globe],
           tooltip: context.appLocalizations.proxies,
-          onPressed: () {
-            if (tourIsShowing && !tutorialMayOpenPortals) return;
-            HapticFeedback.selectionClick();
-            TutorialBus.fire(TutorialEvent.labelTapped);
-            // The tour hides while this screen is up and closes it afterwards,
-            // the same way it does for the filter list. The page owns its exit.
-            tutorialScreenPushed(
-              closeRootDestination(context, ref, PageLabel.proxies),
-            );
-            unawaited(
-              openRootDestination(
-                context,
-                ref,
-                PageLabel.proxies,
-                (_) => const ProxiesView(),
-              ).whenComplete(tutorialScreenPopped),
-            );
-          },
+          onPressed: () => _openPortals(context, ref, filters: false),
+          onLongPress: () => _openPortals(context, ref, filters: true),
           icon: const GlyphIcon(AppGlyphs.globe, size: 20),
         ),
       ] else if (simple) ...[
@@ -1972,7 +1956,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
               rowWidth: constraints.hasBoundedWidth
                   ? constraints.maxWidth
                   : double.infinity,
-              actions: split ? 0 : (network || system.isTV ? 4 : 3),
+              actions: split ? 0 : (system.isTV ? 4 : 3),
             );
             final control = SizedBox(
               width: selector.width,
@@ -1997,7 +1981,6 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
             );
             final actions = <Widget>[
               ...modeActions,
-              if (network && !system.isTV) const _PortalFilterButton(),
               if (!split) const Spacer(),
               const _PortalSortButton(),
               ...delayActions,
@@ -2036,6 +2019,27 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
   }
 }
 
+void _openPortals(BuildContext context, WidgetRef ref, {required bool filters}) {
+  if (tourIsShowing && !tutorialMayOpenPortals(filters: filters)) return;
+  HapticFeedback.selectionClick();
+  ref.read(portalFilterModeProvider.notifier).setEditing(filters);
+  tutorialScreenPushed(closeRootDestination(context, ref, PageLabel.proxies));
+  unawaited(
+    openRootDestination(
+      context,
+      ref,
+      PageLabel.proxies,
+      (_) => const ProxiesView(),
+    ).whenComplete(() {
+      // A pushed Portals route can close without changing the sidebar label.
+      if (context.mounted) {
+        ref.read(portalFilterModeProvider.notifier).setEditing(false);
+      }
+      tutorialScreenPopped();
+    }),
+  );
+}
+
 class _PortalSortButton extends ConsumerWidget {
   const _PortalSortButton();
 
@@ -2055,53 +2059,6 @@ class _PortalSortButton extends ConsumerWidget {
         PortalSort.ping => AppGlyphs.sort,
         PortalSort.alphabet => AppGlyphs.textShort,
       }, size: 18),
-    );
-  }
-}
-
-class _PortalFilterButton extends ConsumerWidget {
-  const _PortalFilterButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Tooltip(
-      message: context.appLocalizations.tutorialTitle2,
-      triggerMode: TooltipTriggerMode.manual,
-      child: InkWell(
-        mouseCursor: clickableCursor,
-        customBorder: const CircleBorder(),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          TutorialBus.fire(TutorialEvent.filtersOpened);
-          // The tour steps off the screen while the list is open, and comes back when it closes.
-          // The list is a route on this page's navigator, not the window's the tour is drawn
-          // in, so the page hands the way out over with the push.
-          tutorialScreenPushed(Navigator.of(context).pop);
-          unawaited(
-            showPortalFilterEditor(context).whenComplete(tutorialScreenPopped),
-          );
-        },
-        onLongPress: () {
-          if (tourIsShowing && !tutorialMayOpenPortals) return;
-          HapticFeedback.mediumImpact();
-          tutorialScreenPushed(
-            closeRootDestination(context, ref, PageLabel.proxies),
-          );
-          unawaited(
-            openRootDestination(
-              context,
-              ref,
-              PageLabel.proxies,
-              (_) => const ProxiesView(),
-            ).whenComplete(tutorialScreenPopped),
-          );
-        },
-        child: SizedBox.square(
-          key: tutorialKeys[TutorialTarget.filters],
-          dimension: kMinInteractiveDimension,
-          child: const Center(child: GlyphIcon(AppGlyphs.sliders, size: 20)),
-        ),
-      ),
     );
   }
 }
@@ -4434,8 +4391,13 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-        // A remote must be able to reach the filter editor from a tile.
-        if (system.isTV) const _PortalFilterButton(),
+        // A remote has no long press. Keep the shortcut beside the TV tiles.
+        if (system.isTV)
+          IconButton(
+            tooltip: context.appLocalizations.filtersTitle,
+            onPressed: () => _openPortals(context, ref, filters: true),
+            icon: const GlyphIcon(AppGlyphs.eye, size: 20),
+          ),
         Expanded(
           child: GestureDetector(
             key: _viewportKey,
@@ -5551,119 +5513,89 @@ class PortalPlanCard extends ConsumerWidget {
   }
 }
 
-/// Reorder and hide the group filters. A full page, like the proxies list it edits: material
-/// chrome with a back button and the modal scrim, not a strip sheet with a drag handle.
-Future<void> showPortalFilterEditor(BuildContext context) {
-  return Navigator.of(
-    context,
-  ).push<void>(MaterialPageRoute(builder: (_) => const _FilterEditorSheet()));
-}
-
-class _FilterEditorSheet extends ConsumerWidget {
-  const _FilterEditorSheet();
+/// The visibility/order mode of Portals. It owns neither a route nor an app bar.
+class PortalFilterList extends ConsumerWidget {
+  const PortalFilterList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final filters = ref.watch(portalFiltersProvider);
-    final groups = portalGroups(ref.watch(groupsProvider));
-    final order = filters.order.isEmpty
-        ? [for (final group in groups) group.name]
-        : [
-            ...filters.order.where((name) => groups.any((g) => g.name == name)),
-            ...groups
-                .map((g) => g.name)
-                .where((name) => !filters.order.contains(name)),
-          ];
-    return LiquidGlassScope(
-      enabled: false,
-      child: CommonScaffold(
-        title: context.appLocalizations.filtersTitle,
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.appLocalizations.filtersHint,
-                style: AppTextStyle.footnote.of(context).copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ReorderableListView(
-                  proxyDecorator: (child, index, animation) =>
-                      commonProxyDecorator(child, index, animation),
-                  // Keep only the explicit leading drag handle on desktop.
-                  buildDefaultDragHandles: false,
-                  // The first row must clear the scaffold's floating header, so the top tile's
-                  // switch stays reachable when the list is scrolled all the way up.
-                  padding: EdgeInsets.only(top: context.contentTopPadding),
-                  onReorderItem: (from, to) {
-                    final next = [...order];
-                    next.insert(to, next.removeAt(from));
-                    ref.read(portalFiltersProvider.notifier).reorder(next);
-                  },
-                  children: [
-                    for (final (index, name) in order.indexed)
-                      ListTile(
-                        key: ValueKey(name),
-                        leading: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // The handle people already know how to drag.
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: const Padding(
-                                padding: EdgeInsets.only(right: 8),
-                                child: GlyphIcon(
-                                  AppGlyphs.dragHandle,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                            SizedBox.square(
-                              dimension: 20,
-                              child: CommonTargetIcon(
-                                src:
-                                    groups
-                                        .where((g) => g.name == name)
-                                        .firstOrNull
-                                        ?.icon ??
-                                    '',
-                                fallback: GroupMonogram(name),
-                              ),
-                            ),
-                          ],
-                        ),
-                        // A tile hidden from the list is shown dimmed: hiding it here is 'off',
-                        // so it reads inactive exactly like an off chip on the dashboard.
-                        title: Opacity(
-                          opacity: filters.hidden.contains(name) ? 0.45 : 1,
-                          child: Text(name),
-                        ),
-                        trailing: _TutorialFilterVisibilitySwitch(
-                          name: name,
-                          // Stage three teaches the tile list: this candle removes a tile from
-                          // the list, or puts it back. It deals in visibility, not tunnelling —
-                          // the power button that (de)activates tunnelling lives on stage four.
-                          value: !filters.hidden.contains(name),
-                          onChanged: (_) {
-                            TutorialBus.fire(TutorialEvent.filterToggled);
-                            ref
-                                .read(portalFiltersProvider.notifier)
-                                .toggle(name);
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+    final groups = {
+      for (final group in portalGroups(ref.watch(groupsProvider)))
+        group.name: group,
+    };
+    // Keep saved order, drop retired groups and append new ones in feed order.
+    final order = {
+      ...filters.order.where(groups.containsKey),
+      ...groups.keys,
+    }.toList();
+    final colors = Theme.of(context).colorScheme;
+    return ReorderableListView(
+      padding: EdgeInsets.fromLTRB(
+        16, context.contentTopPadding, 16, context.bottomInset + 16,
+      ),
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          context.appLocalizations.filtersHint,
+          style: AppTextStyle.footnote.of(context).copyWith(
+            color: colors.onSurfaceVariant,
           ),
         ),
       ),
+      // A dragged ListTile leaves the page's Material for the route overlay.
+      proxyDecorator: (child, index, animation) => commonProxyDecorator(
+        Material(
+          color: colors.surfaceContainerHigh,
+          shape: AppShape.md,
+          child: child,
+        ),
+        index,
+        animation,
+      ),
+      buildDefaultDragHandles: false,
+      onReorderItem: (from, to) {
+        final next = [...order];
+        next.insert(to, next.removeAt(from));
+        ref.read(portalFiltersProvider.notifier).reorder(next);
+      },
+      children: [
+        for (final (index, name) in order.indexed)
+          ListTile(
+            key: ValueKey(name),
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: GlyphIcon(AppGlyphs.dragHandle, size: 20),
+                  ),
+                ),
+                SizedBox.square(
+                  dimension: 20,
+                  child: CommonTargetIcon(
+                    src: groups[name]!.icon,
+                    fallback: GroupMonogram(name),
+                  ),
+                ),
+              ],
+            ),
+            title: Opacity(
+              opacity: filters.hidden.contains(name) ? 0.45 : 1,
+              child: Text(name),
+            ),
+            trailing: _TutorialFilterVisibilitySwitch(
+              name: name,
+              value: !filters.hidden.contains(name),
+              onChanged: (_) {
+                TutorialBus.fire(TutorialEvent.filterToggled);
+                ref.read(portalFiltersProvider.notifier).toggle(name);
+              },
+            ),
+          ),
+      ],
     );
   }
 }

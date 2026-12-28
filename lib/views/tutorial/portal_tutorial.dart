@@ -34,12 +34,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The keys live here, not in the dashboard: a widget attaches its own key, so the tour can
 /// find it wherever the layout put it — one column on a phone, two on a wide window — without
 /// the dashboard knowing that a tour exists.
-enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn, accessControl }
+enum TutorialTarget { modeSwitch, globe, chip, chipStrip, start, autoPing, autoPingColumn, accessControl }
 
 final tutorialKeys = {
   TutorialTarget.modeSwitch: GlobalKey(debugLabel: 'tutorial-mode-switch'),
-  TutorialTarget.modeLabel: GlobalKey(debugLabel: 'tutorial-mode-label'),
-  TutorialTarget.filters: GlobalKey(debugLabel: 'tutorial-filters'),
+  TutorialTarget.globe: GlobalKey(debugLabel: 'tutorial-globe'),
   TutorialTarget.chip: GlobalKey(debugLabel: 'tutorial-chip'),
   TutorialTarget.chipStrip: GlobalKey(debugLabel: 'tutorial-chip-strip'),
   TutorialTarget.start: GlobalKey(debugLabel: 'tutorial-start'),
@@ -203,18 +202,15 @@ const tutorialSteps = <TutorialStep>[
     number: 4,
     done: TutorialEvent.chipDoubleTapped,
   ),
-  // Opening the filter list is a screen, not a card: the tour hides, the real page comes up,
-  // and the next page is about what the owner does there.
+  // Both lessons use the same globe and destination. Hold for tile visibility,
+  // tap for routing. Advance only when the user leaves Portals.
   TutorialStep(
-    target: TutorialTarget.filters,
+    target: TutorialTarget.globe,
     number: 2,
     opensScreen: true,
   ),
-  // The word, not the row: the dashboard opens on the name and nothing else. Like the filter
-  // list, this page is done when the owner closes the screen he opened — not on the tap that
-  // opened it, so the routing-rules hint has time to sit over the list it explains.
   TutorialStep(
-    target: TutorialTarget.modeLabel,
+    target: TutorialTarget.globe,
     number: 5,
     opensScreen: true,
   ),
@@ -524,7 +520,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _index = _steps.isEmpty
         ? 0
         : widget.fromStep.clamp(0, _steps.length - 1);
-    tutorialMayOpenPortals = _steps.isNotEmpty && _steps[_index].number == 5;
+    _tourStepNumber = _steps.isEmpty ? null : _steps[_index].number;
     // A screen left open by a previous run must not count against this one: start from the
     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
@@ -573,9 +569,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
         _served = true;
         _screenBase = previousScreens;
         _screenTargetKeys.clear();
-        // The filter list is a screen the owner works in, and the page after it points at the
-        // first tile: sweep the strip back to its start while the list hides it, and put up the
-        // hint that says what to do there.
+        if (_steps[_index].target == TutorialTarget.globe) {
+          tutorialPortalsLessonActive.value = true;
+        }
         if (_steps[_index].number == 2) {
           tourResetTiles.value++;
           _showFilterHint();
@@ -583,7 +579,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
         // The server list is the routing rules in full; its symbols are worth a word before the
         // owner starts tapping servers.
         if (_steps[_index].number == 5) {
-          tutorialPortalsLessonActive.value = true;
           _showServerListHint();
         }
         // The exceptions lesson is taught on the real Access screen itself: its
@@ -615,8 +610,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     setState(() => _screens = screens);
   }
 
-  /// Draws the hint over the filter list once it opens. The sheet's route is pushed after this
-  /// page learns it opened, so the hint waits a frame and lands on top of the sheet.
+  /// Wait for Portals to lay out its filter rows before measuring the switch.
   void _showFilterHint() {
     _removeFilterHint();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -630,8 +624,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       final overlay = Overlay.of(context, rootOverlay: true);
       late final OverlayEntry entry;
       entry = OverlayEntry(
-        // The filter route can cover the original tour entry. Keep its mask
-        // and arrow with the hint, above that route in the root overlay.
+        // Keep the mask and hint above both nested and root navigators.
         builder: (_) => Stack(
           fit: StackFit.expand,
           children: [
@@ -686,8 +679,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   // Advance only when the route's completion updates the screen counters. Advancing
   // before that notification lets the previous screen's close affect the next step.
   //
-  // The filter list belongs to the page navigator, while the server list is a
-  // root destination. The page that opened either screen must close it.
+  // Both Portals modes use the same exit, whether pushed or a root destination.
   void _closeScreen() {
     if (_closingScreen) return;
     final close = tutorialScreenCloser;
@@ -721,7 +713,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onScreenPointer);
     _spotlightTapStarts.clear();
     tourScrollLocked.value = false;
-    tutorialMayOpenPortals = false;
+    _tourStepNumber = null;
     _removeFilterHint();
     TutorialBus.last.removeListener(_onAction);
     tutorialTilePicked.removeListener(_onTilePicked);
@@ -1362,7 +1354,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       return;
     }
     setState(() => _index += 1);
-    tutorialMayOpenPortals = _steps[_index].number == 5;
+    _tourStepNumber = _steps[_index].number;
     _syncTileLesson();
     _prepareStage5();
     _waitFor(_steps[_index]);
@@ -2214,9 +2206,12 @@ final tutorialRequest = ValueNotifier<int?>(null);
 /// it eats every tap while showing nothing.
 bool tourIsShowing = false;
 
-/// Only the Portals-list lesson may navigate away from the tour dashboard.
-/// The mask is visual; desktop shortcuts can invoke a control without hitting it.
-bool tutorialMayOpenPortals = false;
+// Both lessons use the globe. Only accept the gesture being taught, even
+// when a keyboard shortcut bypasses the mask.
+int? _tourStepNumber;
+
+bool tutorialMayOpenPortals({required bool filters}) =>
+    _tourStepNumber == (filters ? 2 : 5) && !tutorialPortalsLessonActive.value;
 
 OverlayEntry? _tourEntry;
 

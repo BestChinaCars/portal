@@ -2674,7 +2674,7 @@ void main() {
     tester.view.physicalSize = const Size(1280, 800);
     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
     await tester.pump();
-    final globe = find.byKey(tutorialKeys[TutorialTarget.modeLabel]!);
+    final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
     expect(globe, findsOneWidget);
     await tester.tap(globe);
     await tester.pump();

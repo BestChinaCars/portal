@@ -1834,17 +1834,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "滑杆按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+      "长按地球图标可编辑筛选器磁贴。也可以在“门户”中点按眼睛图标。拖动手柄可调整磁贴顺序，关闭开关可隐藏磁贴。",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",
+      "试着隐藏最后一个磁贴。隐藏磁贴不会改变流量路由。",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "这些磁贴可以通过点击开启筛选器、长按关闭筛选器，在电脑上和手机上操作相同。点击即可开启，长按则关闭。在 TV 上用选择键切换，无需长按——如果您也想在电视上安装本应用。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage("双击磁贴可以切换磁贴的外观。"),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "所有过滤器都可以在同一屏幕中设置。打开该屏幕，然后点击电源按钮开启第一个过滤器。",
+      "现在点按地球图标打开“门户”，再点按电源按钮启用第一个筛选器。",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "点按门户即可开始连接。\n\n如果应用请求搜索附近设备的权限，这项权限用于在连接到所选 Wi-Fi 网络时自动暂停连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
@@ -1878,7 +1878,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStepOf": m111,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("添加例外"),
-    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器列表"),
+    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器显示设置"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("点击开启筛选器"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("磁贴样式"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("一次设置全部筛选器"),

@@ -2504,10 +2504,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "Le bouton avec les curseurs ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+      "Maintenez le globe enfoncé pour modifier les tuiles des filtres. Vous pouvez aussi toucher l’œil dans « Proxys ». Faites glisser une poignée pour déplacer une tuile ou utilisez son interrupteur pour la masquer.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",
+      "Essayez de masquer la dernière tuile. Cela ne change pas le routage du trafic.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt, sur ordinateur comme sur téléphone. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Sur TV, elles se commandent avec la touche de sélection, sans appui long, si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
@@ -2516,7 +2516,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Un double appui sur une tuile change l\'aspect des tuiles.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Tous les filtres se configurent sur un seul écran. Ouvrez-le et activez le premier filtre avec son bouton marche/arrêt.",
+      "Touchez maintenant le globe pour ouvrir « Proxys ». Activez le premier filtre avec son bouton marche/arrêt.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "Touchez le portail pour lancer la connexion.\n\nSi l\'application demande l\'autorisation de rechercher des appareils à proximité, elle sert à mettre la connexion en pause automatiquement lorsque vous vous connectez au réseau Wi-Fi choisi.\n\nPortal fonctionne aussi sur les routeurs pris en charge. Les liens du projet se trouvent dans la section « À propos ».",
@@ -2557,7 +2557,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ajouter des exceptions",
     ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage(
-      "La liste des filtres",
+      "Visibilité des filtres",
     ),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Touchez pour activer un filtre",

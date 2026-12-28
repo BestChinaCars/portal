@@ -12,6 +12,7 @@
 
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
@@ -42,11 +43,10 @@ class _ShotPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              const Text(
                 'portal-connect',
-                key: tutorialKeys[TutorialTarget.modeLabel],
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w600,
                 ),
@@ -62,11 +62,15 @@ class _ShotPage extends StatelessWidget {
                     onChanged: null,
                   ),
                   const Text('Portal network'),
+                  IconButton(
+                    key: tutorialKeys[TutorialTarget.globe],
+                    onPressed: () {},
+                    icon: const GlyphIcon(AppGlyphs.globe, size: 20),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
               SizedBox(
-                key: tutorialKeys[TutorialTarget.filters],
                 height: 36,
                 child: ListView(
                   key: tutorialKeys[TutorialTarget.chipStrip],
