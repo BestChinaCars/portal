@@ -1,0 +1,240 @@
+diff --git a/lib/ui/pop_scope.dart b/lib/ui/pop_scope.dart
+index 0bd8611c..b7536b37 100644
+--- a/lib/ui/pop_scope.dart
++++ b/lib/ui/pop_scope.dart
+@@ -61,9 +61,12 @@ class CommonPopScope extends StatelessWidget {
+   Widget build(BuildContext context) {
+     final route = ModalRoute.of(context);
+     final hasBackLayer = route?.willHandlePopInternally == true;
++    // PageView retains visited destinations. Their PopScopes must not veto
++    // Back once another destination (including the dashboard) is active.
++    final onActivePop = PageActivityScope.isActiveOf(context) ? onPop : null;
+     return PopScope(
+-      canPop: onPop == null || hasBackLayer,
+-      onPopInvokedWithResult: onPop == null
++      canPop: onActivePop == null || hasBackLayer,
++      onPopInvokedWithResult: onActivePop == null
+           ? null
+           : (didPop, _) async {
+               if (didPop) {
+diff --git a/test/pages/home_back_test.dart b/test/pages/home_back_test.dart
+index f5e4947c..1ecba477 100644
+--- a/test/pages/home_back_test.dart
++++ b/test/pages/home_back_test.dart
+@@ -1,4 +1,5 @@
+ import 'package:fl_clash/common/app_ports.dart';
++import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -6,11 +7,16 @@ import 'package:fl_clash/pages/home.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:fl_clash/ui/pop_scope.dart';
++import 'package:fl_clash/views/profiles/profiles.dart';
++import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ import '../helpers/test_app.dart';
++import '../helpers/pairing.dart';
++import '../helpers/test_profiles.dart';
+ 
+ class _BackSystemAction extends SystemAction {
+   final List<bool> closeRequests;
+@@ -173,6 +179,85 @@ void main() {
+     expect(closeRequests, [false]);
+   });
+ 
++  testWidgets('Android Back minimizes after Subscriptions and Access root pages', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(true);
++    addTearDown(() => system.setAndroidForTesting(null));
++    tester.view.physicalSize = const Size(450, 900);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    final closeRequests = <bool>[];
++    Widget rootPage(PageLabel label) => Consumer(
++      builder: (context, ref, _) => CommonPopScope(
++        onPop: (_) {
++          ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
++          return false;
++        },
++        child: Scaffold(body: Text(label.name)),
++      ),
++    );
++    final container = ProviderContainer(overrides: [
++      safeModeProvider.overrideWithValue(true),
++      profilesProvider.overrideWith(() => TestProfiles([
++        Profile.normal(label: 'Saved', url: 'https://example.invalid/sub')
++            .copyWith(id: 1),
++      ])),
++      pairingTransportProvider.overrideWithValue(FakeTransport()),
++      systemActionProvider.overrideWith(() => _BackSystemAction(closeRequests)),
++      navigationItemsStateProvider.overrideWithValue(NavigationItemsState(value: [
++        NavigationItem(
++          glyph: AppGlyphs.dashboard,
++          label: PageLabel.dashboard,
++          builder: (_) => const Scaffold(body: Text('dashboard')),
++        ),
++        for (final label in [PageLabel.profiles, PageLabel.access])
++          NavigationItem(
++            glyph: AppGlyphs.profiles,
++            label: label,
++            builder: (_) => label == PageLabel.profiles
++                ? ProfilesView(
++                    key: const GlobalObjectKey(PageLabel.profiles),
++                    readHealth: (_) async => (
++                      mihomo: const FormatHealth(1, null),
++                      xray: const FormatHealth(0, FormatProblem.missing),
++                      wireguard: const FormatHealth(0, FormatProblem.missing),
++                      amnezia: false,
++                    ),
++                  )
++                : rootPage(label),
++          ),
++      ])),
++    ]);
++    addTearDown(container.dispose);
++    globalState.container = container;
++    container.read(viewSizeProvider.notifier).value = const Size(450, 900);
++    await tester.pumpWidget(UncontrolledProviderScope(
++      container: container,
++      child: const TestApp(child: HomePage()),
++    ));
++    await tester.pumpAndSettle();
++
++    for (final label in [PageLabel.profiles, PageLabel.access, PageLabel.profiles]) {
++      container.read(currentPageLabelProvider.notifier).toPage(label);
++      await tester.pumpAndSettle();
++      expect(container.read(shownPageLabelProvider), label);
++      if (label == PageLabel.profiles) {
++        expect(find.byType(ProfilesView), findsOneWidget);
++      }
++      await tester.binding.handlePopRoute();
++      await tester.pumpAndSettle();
++      expect(container.read(shownPageLabelProvider), PageLabel.dashboard);
++      expect(closeRequests, isEmpty);
++
++      await tester.binding.handlePopRoute();
++      await tester.pumpAndSettle();
++      expect(closeRequests, [false]);
++      closeRequests.clear();
++    }
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('one system Back on the desktop dashboard hides only once', (
+     tester,
+   ) async {
+diff --git a/test/views/access_route_test.dart b/test/views/access_route_test.dart
+index a9bf023c..b1941f7d 100644
+--- a/test/views/access_route_test.dart
++++ b/test/views/access_route_test.dart
+@@ -15,6 +15,7 @@ import 'package:fl_clash/providers/outbound_ip.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
+ import 'package:fl_clash/ui/icons/app_glyphs.dart';
+ import 'package:fl_clash/ui/icons/glyph.dart';
+ import 'package:fl_clash/ui/list.dart';
+@@ -65,6 +66,13 @@ class _Ips extends OutboundIpProbe {
+ }
+ 
+ class _TestSystemAction extends SystemAction {
++  final closeRequests = <bool>[];
++
++  @override
++  Future<void> handleClose([bool exit = true]) async {
++    closeRequests.add(exit);
++  }
++
+   @override
+   Future<List<Package>> getPackages() async => ref.read(packagesProvider);
+ 
+@@ -139,6 +147,37 @@ class _RealShell extends ConsumerWidget {
+   }
+ }
+ 
++class _RetainedAccessShell extends ConsumerWidget {
++  const _RetainedAccessShell();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final page = ref.watch(currentPageLabelProvider);
++    return HomeBackScopeContainer(
++      isTV: false,
++      child: Stack(children: [
++        Offstage(
++          offstage: page != PageLabel.dashboard,
++          child: Scaffold(
++            body: TextButton(
++              onPressed: () => ref.read(currentPageLabelProvider.notifier)
++                  .toPage(PageLabel.access),
++              child: const Text('open access'),
++            ),
++          ),
++        ),
++        Offstage(
++          offstage: page != PageLabel.access,
++          child: PageActivityScope(
++            isActive: page == PageLabel.access,
++            child: const AccessView(key: GlobalObjectKey(PageLabel.access)),
++          ),
++        ),
++      ]),
++    );
++  }
++}
++
+ ProviderContainer _container({PageLabel page = PageLabel.tools}) {
+   final container = ProviderContainer(
+     overrides: [
+@@ -358,6 +397,43 @@ void main() {
+     },
+   );
+ 
++  testWidgets(
++    'Android Back minimizes after returning from a retained Access destination',
++    (tester) async {
++      container = _container(page: PageLabel.dashboard);
++      addTearDown(container.dispose);
++      seedSaved(const AccessControlProps(enable: true));
++      system.setAndroidForTesting(true);
++      tester.view.physicalSize = const Size(450, 900);
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.reset);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(locale: Locale('en'), child: _RetainedAccessShell()),
++      ));
++      await tester.pump(const Duration(milliseconds: 350));
++      final systemAction =
++          container.read(systemActionProvider.notifier) as _TestSystemAction;
++
++      await tester.tap(find.text('open access'));
++      await tester.pump();
++      expect(container.read(currentPageLabelProvider), PageLabel.access);
++      expect(find.byType(AccessView), findsOneWidget);
++
++      await back(tester);
++      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++      expect(find.byType(AccessView), findsNothing);
++      expect(find.byType(AccessView, skipOffstage: false), findsOneWidget);
++      expect(systemAction.closeRequests, isEmpty);
++
++      await back(tester);
++      expect(systemAction.closeRequests, [false]);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
+   testWidgets(
+     'Network/rule Access Save applies the selected profile without changing Simple assignment',
+     (tester) async {

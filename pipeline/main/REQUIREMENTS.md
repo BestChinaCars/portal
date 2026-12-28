@@ -921,3 +921,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-173: Advance the release driver to patch 358
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-174: Only the active page intercepts Android Back: after visiting Subscriptions or the Access control app list the back gesture minimizes the app again (PageView keeps inactive pages whose CommonPopScope vetoed Back)
+
+- Source: owner 28 Dec 22:08 — on Android the back gesture stopped minimizing the app after entering the Subscriptions or the app black/white list screen.
+- Status: patch 197; merge 5b1112d1.
+
+## R-MAIN-175: Advance the release driver to patch 359
+
+- Status: pipeline-only; VERSION 0.8.03.

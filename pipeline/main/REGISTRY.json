@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "8dd662abbf3fbb3c1c7044e9c5f622068263ddaf",
+ "product_tree": "56074045a4fc5e6a34e57ee822637e495e249815",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4295,6 +4295,19 @@
    ],
    "sha256": "7af01cb35096be60c69b211821b133babce536f5f86f7b2094cb7b73223759bf",
    "bytes": 146064
+  },
+  {
+   "id": "android-back-minimize-after-screens",
+   "file": "197-android-back-minimize-after-screens.patch",
+   "title": "Only the active page intercepts Android Back: after visiting Subscriptions or the Access control app list the back gesture minimizes the app again (PageView keeps inactive pages whose CommonPopScope vetoed Back)",
+   "requirement": "R-MAIN-174: owner 28 Dec 22:08 — on Android the back gesture stopped minimizing the app after entering the Subscriptions or the app black/white list screen.",
+   "paths": [
+    "lib/ui/pop_scope.dart",
+    "test/pages/home_back_test.dart",
+    "test/views/access_route_test.dart"
+   ],
+   "sha256": "697b173793633f12ae21a3c04a5677b904e0c14bcc3ad7ce44df0266bb7e5a67",
+   "bytes": 9342
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

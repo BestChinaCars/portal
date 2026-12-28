@@ -889,3 +889,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 358 (pipeline-only)
 
 - Requirement: R-MAIN-173. PATCH 357 -> 358; VERSION 0.8.03.
+
+## 197-android-back-minimize-after-screens.patch
+
+- Requirement: R-MAIN-174 — owner 28 Dec 22:08 — on Android the back gesture stopped minimizing the app after entering the Subscriptions or the app black/white list screen.
+- Title: Only the active page intercepts Android Back: after visiting Subscriptions or the Access control app list the back gesture minimizes the app again (PageView keeps inactive pages whose CommonPopScope vetoed Back).
+
+## Release driver patch 359 (pipeline-only)
+
+- Requirement: R-MAIN-175. PATCH 358 -> 359; VERSION 0.8.03.
