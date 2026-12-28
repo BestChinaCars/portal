@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "8885657ed9db2f1ae88384b00c0d2421e325c0d8",
+ "product_tree": "af869b33e910f7f46c0ac78850ececfec04c6da3",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4450,6 +4450,19 @@
    ],
    "sha256": "962cadbeef04000de2a64a1b16aff50e401fde05b96b6b8cc50e5c70a5e250c4",
    "bytes": 18059
+  },
+  {
+   "id": "theme-0803-one-time",
+   "file": "205-theme-0803-one-time.patch",
+   "title": "One-time 0.8.03 theme migration: the first launch of 0.8.03 switches existing installs to Portal Space regardless of the previous theme, a persisted upgrade marker prevents repeats, later user choices stick; fresh installs already default to Portal Space",
+   "requirement": "R-MAIN-190: owner 29 Dec 00:51 — Portal theme becomes the default for everyone: first run of 0.8.03 switches the theme to Portal Space once.",
+   "paths": [
+    "lib/common/migration.dart",
+    "test/common/access_defaults_test.dart",
+    "test/common/migration_test.dart"
+   ],
+   "sha256": "0d2456c6a2934d560f12d1376105cda2fc5c8beb4fdb39ad0db093e868ac05ec",
+   "bytes": 9134
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

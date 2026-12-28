@@ -993,3 +993,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-189: Advance the release driver to patch 366
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-190: One-time 0.8.03 theme migration: the first launch of 0.8.03 switches existing installs to Portal Space regardless of the previous theme, a persisted upgrade marker prevents repeats, later user choices stick; fresh installs already default to Portal Space
+
+- Source: owner 29 Dec 00:51 — Portal theme becomes the default for everyone: first run of 0.8.03 switches the theme to Portal Space once.
+- Status: patch 205; merge 781f06c9.
+
+## R-MAIN-191: Advance the release driver to patch 367
+
+- Status: pipeline-only; VERSION 0.8.03.

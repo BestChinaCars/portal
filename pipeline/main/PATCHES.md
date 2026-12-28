@@ -961,3 +961,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 366 (pipeline-only)
 
 - Requirement: R-MAIN-189. PATCH 365 -> 366; VERSION 0.8.03.
+
+## 205-theme-0803-one-time.patch
+
+- Requirement: R-MAIN-190 — owner 29 Dec 00:51 — Portal theme becomes the default for everyone: first run of 0.8.03 switches the theme to Portal Space once.
+- Title: One-time 0.8.03 theme migration: the first launch of 0.8.03 switches existing installs to Portal Space regardless of the previous theme, a persisted upgrade marker prevents repeats, later user choices stick; fresh installs already default to Portal Space.
+
+## Release driver patch 367 (pipeline-only)
+
+- Requirement: R-MAIN-191. PATCH 366 -> 367; VERSION 0.8.03.

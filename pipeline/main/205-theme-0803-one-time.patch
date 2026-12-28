@@ -1,0 +1,238 @@
+diff --git a/lib/common/migration.dart b/lib/common/migration.dart
+index 7fa4c07e..33218a9c 100644
+--- a/lib/common/migration.dart
++++ b/lib/common/migration.dart
+@@ -126,13 +126,14 @@ class Migration {
+ 
+   /// One-off setting changes for upgrades, apart from [currentVersion], which
+   /// backups carry and an older app refuses when it is newer than its own.
+-  static const upgradeVersion = 5;
++  static const upgradeVersion = 6;
+ 
+   static const Map<int, Config Function(Config config)> _upgrades = {
+     1: _resetThemeColors,
+     2: _keepGlassLook,
+     3: _followSystemColors,
+     4: _turnOffSidebarBlur,
++    6: _selectPortalSpace,
+   };
+ 
+   /// The out-of-the-box access control: enabled with the platform's silent
+@@ -298,14 +299,20 @@ class Migration {
+   }
+ }
+ 
+-/// A new install opens on the enhanced dashboard; the model keeps the
+-/// standard one, which any stored config without a style was made on. The
+-/// access-control preset is seeded at the call site, where the platform is
++/// A new install opens on Portal Space; the model has the same default.
++/// The access-control preset is seeded at the call site, where the platform is
+ /// known.
+ Config _freshInstall(Config config) => config.copyWith(
+   themeProps: config.themeProps.copyWith(style: ThemeStyle.space),
+ );
+ 
++/// The 0.8.03 upgrade chooses Portal Space regardless of the previous style.
++/// The upgrade marker is committed only after the updated config is saved, so
++/// a later user choice is never overwritten on subsequent launches.
++Config _selectPortalSpace(Config config) => config.copyWith(
++  themeProps: config.themeProps.copyWith(style: ThemeStyle.space),
++);
++
+ Config _resetThemeColors(Config config) => config.copyWith(
+   themeProps: config.themeProps.copyWith(
+     primaryColor: defaultPrimaryColor,
+diff --git a/test/common/access_defaults_test.dart b/test/common/access_defaults_test.dart
+index ca22ebe5..81da1c73 100644
+--- a/test/common/access_defaults_test.dart
++++ b/test/common/access_defaults_test.dart
+@@ -50,8 +50,7 @@ void main() {
+ 
+     test('a touched access control survives the upgrade untouched', () async {
+       final configMap = _configMap();
+-      (configMap['vpnProps']! as Map<String, Object?>)[
+-          'accessControlProps'] = {
++      (configMap['vpnProps']! as Map<String, Object?>)['accessControlProps'] = {
+         'enable': false,
+         'mode': 'rejectSelected',
+         'acceptList': <String>[],
+@@ -70,34 +69,45 @@ void main() {
+ 
+       expect(config.vpnProps.accessControlProps.enable, isFalse);
+       expect(config.vpnProps.accessControlProps.rejectList, ['MyApp.exe']);
+-      expect(store.savedConfig, isNull);
+-    });
+-
+-    test('an enabled-but-empty access control is still the user state', () async {
+-      final configMap = _configMap();
+-      (configMap['vpnProps']! as Map<String, Object?>)[
+-          'accessControlProps'] = {
+-        'enable': true,
+-        'mode': 'rejectSelected',
+-        'acceptList': <String>[],
+-        'rejectList': <String>[],
+-      };
+-      final store = _FakeMigrationStore(
+-        configMap: configMap,
+-        version: Migration.currentVersion,
+-        upgradeVersion: 4,
++      expect(
++        store.savedConfig?.vpnProps.accessControlProps,
++        config.vpnProps.accessControlProps,
+       );
+-
+-      final config = await Migration(
+-        store: store,
+-        accessPlatform: AccessPlatform.android,
+-      ).run();
+-
+-      expect(config.vpnProps.accessControlProps.enable, isTrue);
+-      expect(config.vpnProps.accessControlProps.rejectList, isEmpty);
+-      expect(store.savedConfig, isNull);
++      expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
+     });
+ 
++    test(
++      'an enabled-but-empty access control is still the user state',
++      () async {
++        final configMap = _configMap();
++        (configMap['vpnProps']!
++            as Map<String, Object?>)['accessControlProps'] = {
++          'enable': true,
++          'mode': 'rejectSelected',
++          'acceptList': <String>[],
++          'rejectList': <String>[],
++        };
++        final store = _FakeMigrationStore(
++          configMap: configMap,
++          version: Migration.currentVersion,
++          upgradeVersion: 4,
++        );
++
++        final config = await Migration(
++          store: store,
++          accessPlatform: AccessPlatform.android,
++        ).run();
++
++        expect(config.vpnProps.accessControlProps.enable, isTrue);
++        expect(config.vpnProps.accessControlProps.rejectList, isEmpty);
++        expect(
++          store.savedConfig?.vpnProps.accessControlProps,
++          config.vpnProps.accessControlProps,
++        );
++        expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
++      },
++    );
++
+     test('an already-upgraded store is not rewritten', () async {
+       final store = _FakeMigrationStore(
+         configMap: _configMap(),
+@@ -117,9 +127,8 @@ void main() {
+ }
+ 
+ Map<String, Object?> _configMap() {
+-  return jsonDecode(
+-    jsonEncode(const Config(themeProps: defaultThemeProps)),
+-  ) as Map<String, Object?>;
++  return jsonDecode(jsonEncode(const Config(themeProps: defaultThemeProps)))
++      as Map<String, Object?>;
+ }
+ 
+ class _FakeMigrationStore implements MigrationStore {
+@@ -165,8 +174,7 @@ class _FakeMigrationStore implements MigrationStore {
+   Future<int> getUpgradeVersion() async => upgradeVersion;
+ 
+   @override
+-  Future<void> setUpgradeVersion(int version) async =>
+-      upgradeVersion = version;
++  Future<void> setUpgradeVersion(int version) async => upgradeVersion = version;
+ 
+   @override
+   Future<bool> hasProfiles() async => false;
+diff --git a/test/common/migration_test.dart b/test/common/migration_test.dart
+index 5ceebc08..5325992d 100644
+--- a/test/common/migration_test.dart
++++ b/test/common/migration_test.dart
+@@ -439,6 +439,56 @@ void main() {
+         expect(await upgrade(4), isTrue);
+       });
+ 
++      test('0.8.03 selects Portal Space once over an existing theme', () async {
++        final map = _createConfigMap();
++        final theme = map['themeProps']! as Map<String, Object?>;
++        theme['style'] = 'original';
++        final store = _FakeMigrationStore(
++          configMap: map,
++          version: Migration.currentVersion,
++          upgradeVersion: 5,
++        );
++
++        final first = await Migration(store: store).run();
++        expect(first.themeProps.style, ThemeStyle.space);
++        expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
++        expect(store.upgradeVersion, Migration.upgradeVersion);
++        expect(
++          store.events.where((event) => event == 'saveConfig'),
++          hasLength(1),
++        );
++
++        final changed = first.copyWith.themeProps(style: ThemeStyle.enhanced);
++        final later = _FakeMigrationStore(
++          configMap: jsonDecode(jsonEncode(changed)) as Map<String, Object?>,
++          version: store.version,
++          upgradeVersion: store.upgradeVersion,
++        );
++        final second = await Migration(store: later).run();
++        expect(second.themeProps.style, ThemeStyle.enhanced);
++        expect(later.savedConfig, isNull);
++      });
++
++      test('retries the 0.8.03 theme switch if saving fails', () async {
++        final map = _createConfigMap();
++        (map['themeProps']! as Map<String, Object?>)['style'] = 'enhanced';
++        final store = _FakeMigrationStore(
++          configMap: map,
++          version: Migration.currentVersion,
++          upgradeVersion: 5,
++          configSaveResult: false,
++        );
++
++        final first = await Migration(store: store).run();
++        expect(first.themeProps.style, ThemeStyle.enhanced);
++        expect(store.upgradeVersion, 5);
++
++        store.configSaveResult = true;
++        final second = await Migration(store: store).run();
++        expect(second.themeProps.style, ThemeStyle.space);
++        expect(store.upgradeVersion, Migration.upgradeVersion);
++      });
++
+       test('a certificate check turned off before is read back on', () async {
+         final configMap = _createConfigMap();
+         (configMap['appSettingProps']!
+@@ -456,14 +506,9 @@ void main() {
+       });
+ 
+       test(
+-        'an upgrade preserves Portal Space and old style-less grids',
++        'the 0.8.03 upgrade chooses Portal Space even for old style-less grids',
+         () async {
+-          for (final (value, style) in const [
+-            ('space', ThemeStyle.space),
+-            ('enhanced', ThemeStyle.enhanced),
+-            ('original', ThemeStyle.original),
+-            (null, ThemeStyle.space),
+-          ]) {
++          for (final value in const ['space', 'enhanced', 'original', null]) {
+             final map = _createConfigMap();
+             final theme = map['themeProps']! as Map<String, Object?>;
+             if (value == null) {
+@@ -477,7 +522,7 @@ void main() {
+               upgradeVersion: 1,
+             );
+             final config = await Migration(store: store).run();
+-            expect(config.themeProps.style, style);
++            expect(config.themeProps.style, ThemeStyle.space);
+           }
+         },
+       );
