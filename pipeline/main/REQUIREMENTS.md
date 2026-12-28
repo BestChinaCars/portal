@@ -857,3 +857,22 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-159: Advance the release driver to patch 352
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-160: Astra 6.3 patch: the filter list becomes a mode of Portals opened from the globe or a button (eval branch content, now on the common branch)
+
+- Source: owner 28 Dec 18:55 — apply the whole isolated filter-mode branch onto the common branch.
+- Status: patch 189; merge db2cedad.
+
+## R-MAIN-161: Restore the glyph finder imports the filter-mode tests need
+
+- Source: internal — filter-mode branch tests compile.
+- Status: patch 190; merge 9a7a2349.
+
+## R-MAIN-162: Inline eye mode: filters collapse into switches in the server list, off filters hide their servers, tutorial and 7 locales updated
+
+- Source: owner 28 Dec 16:36 — inline eye mode with collapsing cards and hidden servers for off filters.
+- Status: patch 191; merge f16e7dbc.
+
+## R-MAIN-163: Advance the release driver to patch 353
+
+- Status: pipeline-only; VERSION 0.8.03.

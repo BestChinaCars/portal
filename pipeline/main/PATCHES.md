@@ -825,3 +825,22 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 352 (pipeline-only)
 
 - Requirement: R-MAIN-159. PATCH 351 -> 352; VERSION 0.8.03.
+
+## 189-filter-list-as-portals-mode.patch
+
+- Requirement: R-MAIN-160 — owner 28 Dec 18:55 — apply the whole isolated filter-mode branch onto the common branch.
+- Title: Astra 6.3 patch: the filter list becomes a mode of Portals opened from the globe or a button (eval branch content, now on the common branch).
+
+## 190-filter-mode-test-imports.patch
+
+- Requirement: R-MAIN-161 — internal — filter-mode branch tests compile.
+- Title: Restore the glyph finder imports the filter-mode tests need.
+
+## 191-filter-mode-inline.patch
+
+- Requirement: R-MAIN-162 — owner 28 Dec 16:36 — inline eye mode with collapsing cards and hidden servers for off filters.
+- Title: Inline eye mode: filters collapse into switches in the server list, off filters hide their servers, tutorial and 7 locales updated.
+
+## Release driver patch 353 (pipeline-only)
+
+- Requirement: R-MAIN-163. PATCH 352 -> 353; VERSION 0.8.03.
