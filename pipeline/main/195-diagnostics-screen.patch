@@ -1,0 +1,1360 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 35185a0c..84f2f106 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -61,6 +61,8 @@
+   "modeNetwork": "Portal network",
+   "direct": "Direct",
+   "dashboard": "Dashboard",
++  "diagnostics": "Diagnostics",
++  "editDiagnostics": "Edit diagnostics",
+   "proxies": "Portals",
+   "profile": "Subscription",
+   "announcement": "Announcement",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 16b06fa2..a12763e3 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -60,6 +60,8 @@
+   "modeNetwork": "Red de portales",
+   "direct": "Directo",
+   "dashboard": "Panel",
++  "diagnostics": "Diagnóstico",
++  "editDiagnostics": "Editar diagnóstico",
+   "proxies": "Proxies",
+   "profile": "Perfil",
+   "announcement": "Anuncio",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 5b1909cd..c2386f67 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -60,6 +60,8 @@
+   "modeNetwork": "Réseau des portails",
+   "direct": "Direct",
+   "dashboard": "Tableau de bord",
++  "diagnostics": "Diagnostic",
++  "editDiagnostics": "Modifier le diagnostic",
+   "proxies": "Proxys",
+   "profile": "Profil",
+   "announcement": "Annonce",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index b9c8c807..7a361608 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -60,6 +60,8 @@
+   "modeNetwork": "ポータルネットワーク",
+   "direct": "ダイレクト",
+   "dashboard": "ダッシュボード",
++  "diagnostics": "診断",
++  "editDiagnostics": "診断を編集",
+   "proxies": "プロキシ",
+   "profile": "プロファイル",
+   "announcement": "お知らせ",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 8aeb011d..8d5fc373 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -60,6 +60,8 @@
+   "modeNetwork": "포털 네트워크",
+   "direct": "직접",
+   "dashboard": "대시보드",
++  "diagnostics": "진단",
++  "editDiagnostics": "진단 편집",
+   "proxies": "프록시",
+   "profile": "프로필",
+   "announcement": "공지",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index f37b4377..863038b4 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -60,6 +60,8 @@
+   "modeNetwork": "Сеть порталов",
+   "direct": "Прямой",
+   "dashboard": "Панель",
++  "diagnostics": "Диагностика",
++  "editDiagnostics": "Настроить диагностику",
+   "proxies": "Порталы",
+   "profile": "Подписка",
+   "announcement": "Объявление",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 1f7e77cb..f29f8d47 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -60,6 +60,8 @@
+   "modeNetwork": "门户网络",
+   "direct": "直连",
+   "dashboard": "仪表盘",
++  "diagnostics": "诊断",
++  "editDiagnostics": "编辑诊断",
+   "proxies": "门户",
+   "profile": "订阅",
+   "announcement": "公告",
+diff --git a/lib/common/l10n_labels.dart b/lib/common/l10n_labels.dart
+index 9e3f29e6..8c573137 100644
+--- a/lib/common/l10n_labels.dart
++++ b/lib/common/l10n_labels.dart
+@@ -18,6 +18,7 @@ extension PageLabelL10n on PageLabel {
+       PageLabel.access => appLocalizations.accessControl,
+       PageLabel.connections => appLocalizations.connections,
+       PageLabel.dns => appLocalizations.dnsQueries,
++      PageLabel.diagnostics => appLocalizations.diagnostics,
+     };
+   }
+ }
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index 0de016ff..0a527ae0 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -544,6 +544,7 @@ enum PageLabel {
+   access,
+   connections,
+   dns,
++  diagnostics,
+ }
+ 
+ enum RuleAction {
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index b281ba9a..a7e1a1de 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -849,6 +849,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
+       "Device limit reached",
+     ),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("Diagnostics"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage("Dialer proxy"),
+     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
+       "Dialer proxy is the outbound used to reach the NTP server.",
+@@ -922,6 +923,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "duration": MessageLookupByLibrary.simpleMessage("Duration"),
+     "edit": MessageLookupByLibrary.simpleMessage("Edit"),
+     "editDashboard": MessageLookupByLibrary.simpleMessage("Edit dashboard"),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage("Edit diagnostics"),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
+       "Edit global rules",
+     ),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 6e90052b..65eb1125 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -895,6 +895,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
+       "Límite de dispositivos alcanzado",
+     ),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("Diagnóstico"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage("Proxy de marcación"),
+     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
+       "El proxy de marcación es la salida que se usa para llegar al servidor NTP.",
+@@ -968,6 +969,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "duration": MessageLookupByLibrary.simpleMessage("Duración"),
+     "edit": MessageLookupByLibrary.simpleMessage("Editar"),
+     "editDashboard": MessageLookupByLibrary.simpleMessage("Editar panel"),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage(
++      "Editar diagnóstico",
++    ),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
+       "Editar reglas globales",
+     ),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index fb5697b0..2ace4f44 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -903,6 +903,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
+       "Limite d\'appareils atteinte",
+     ),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("Diagnostic"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage("Proxy de connexion"),
+     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
+       "Le proxy de connexion est la sortie utilisée pour joindre le serveur NTP.",
+@@ -978,6 +979,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "editDashboard": MessageLookupByLibrary.simpleMessage(
+       "Modifier le tableau de bord",
+     ),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage(
++      "Modifier le diagnostic",
++    ),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
+       "Modifier les règles globales",
+     ),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 92a3497b..0c7720f9 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -723,6 +723,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
+       "デバイス数の上限に達しました",
+     ),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("診断"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage("ダイヤラープロキシ"),
+     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
+       "ダイヤラープロキシは NTP サーバーへの接続に使用するアウトバウンドです。",
+@@ -786,6 +787,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "duration": MessageLookupByLibrary.simpleMessage("経過時間"),
+     "edit": MessageLookupByLibrary.simpleMessage("編集"),
+     "editDashboard": MessageLookupByLibrary.simpleMessage("ダッシュボードを編集"),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage("診断を編集"),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage("グローバルルールを編集"),
+     "editProxy": MessageLookupByLibrary.simpleMessage("プロキシを編集"),
+     "editProxyGroup": MessageLookupByLibrary.simpleMessage("プロキシグループを編集"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 749debad..c0c4d455 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -710,6 +710,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "HWID 미지원",
+     ),
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage("기기 한도에 도달했습니다"),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("진단"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage("다이얼러 프록시"),
+     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
+       "다이얼러 프록시는 NTP 서버에 연결할 때 사용하는 아웃바운드입니다.",
+@@ -773,6 +774,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "duration": MessageLookupByLibrary.simpleMessage("소요 시간"),
+     "edit": MessageLookupByLibrary.simpleMessage("편집"),
+     "editDashboard": MessageLookupByLibrary.simpleMessage("대시보드 편집"),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage("진단 편집"),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage("전역 규칙 편집"),
+     "editProxy": MessageLookupByLibrary.simpleMessage("프록시 편집"),
+     "editProxyGroup": MessageLookupByLibrary.simpleMessage("프록시 그룹 편집"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 4c39c135..529ae78e 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -879,6 +879,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
+       "Достигнут лимит устройств",
+     ),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("Диагностика"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage(
+       "Прокси для подключения",
+     ),
+@@ -954,6 +955,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "duration": MessageLookupByLibrary.simpleMessage("Длительность"),
+     "edit": MessageLookupByLibrary.simpleMessage("Редактировать"),
+     "editDashboard": MessageLookupByLibrary.simpleMessage("Изменить панель"),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage(
++      "Настроить диагностику",
++    ),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
+       "Редактировать глобальные правила",
+     ),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 02fb083d..988192f3 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -663,6 +663,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "不支持 HWID",
+     ),
+     "deviceLimitReached": MessageLookupByLibrary.simpleMessage("已达到设备数量上限"),
++    "diagnostics": MessageLookupByLibrary.simpleMessage("诊断"),
+     "dialerProxy": MessageLookupByLibrary.simpleMessage("拨号代理"),
+     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
+       "拨号代理为连接 NTP 服务器使用的出站。",
+@@ -720,6 +721,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "duration": MessageLookupByLibrary.simpleMessage("时长"),
+     "edit": MessageLookupByLibrary.simpleMessage("编辑"),
+     "editDashboard": MessageLookupByLibrary.simpleMessage("编辑仪表盘"),
++    "editDiagnostics": MessageLookupByLibrary.simpleMessage("编辑诊断"),
+     "editGlobalRules": MessageLookupByLibrary.simpleMessage("编辑全局规则"),
+     "editProxy": MessageLookupByLibrary.simpleMessage("编辑代理"),
+     "editProxyGroup": MessageLookupByLibrary.simpleMessage("编辑策略组"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 6e9dbd5a..bb171610 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -615,6 +615,21 @@ class AppLocalizations {
+     return Intl.message('Dashboard', name: 'dashboard', desc: '', args: []);
+   }
+ 
++  /// `Diagnostics`
++  String get diagnostics {
++    return Intl.message('Diagnostics', name: 'diagnostics', desc: '', args: []);
++  }
++
++  /// `Edit diagnostics`
++  String get editDiagnostics {
++    return Intl.message(
++      'Edit diagnostics',
++      name: 'editDiagnostics',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Portals`
+   String get proxies {
+     return Intl.message('Portals', name: 'proxies', desc: '', args: []);
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 13397a0b..1353420b 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -109,6 +109,24 @@ const List<DashboardWidget> defaultDashboardWidgets = [
+   DashboardWidget.profiles,
+ ];
+ 
++/// Use the same diagnostic sequence on every platform. Keep adjacent cards
++/// compatible with the wide grid and the expandable connections table last.
++const defaultDiagnosticsWidgets = [
++  DashboardWidget.currentOutbound,
++  DashboardWidget.networkSpeed,
++  DashboardWidget.outboundMode,
++  DashboardWidget.serviceStatus,
++  DashboardWidget.intranetIp,
++  DashboardWidget.memoryInfo,
++  DashboardWidget.connectionStats,
++];
++
++List<DashboardWidget> _diagnosticsWidgetsFromJson(List<dynamic> names) {
++  final cards = dashboardWidgetsNamed(names.whereType<String>())
++    ..remove(DashboardWidget.announcement);
++  return cards.isEmpty ? defaultDiagnosticsWidgets : cards;
++}
++
+ /// A phone starts without the VPN switch and the diagnostic cards, which stay
+ /// addable. The field default keeps the shared list because it must be const.
+ final List<DashboardWidget> platformDefaultDashboardWidgets = system.isAndroid
+@@ -256,6 +274,11 @@ abstract class AppSettingProps with _$AppSettingProps {
+     @Default(false)
+     @JsonKey(readValue: _readDashboardWidgetsChosen)
+     bool dashboardWidgetsChosen,
++
++    /// Separate from the dashboard layout and any provider-supplied cards.
++    @Default(defaultDiagnosticsWidgets)
++    @JsonKey(fromJson: _diagnosticsWidgetsFromJson)
++    List<DashboardWidget> diagnosticsWidgets,
+     @Default(false) bool onlyStatisticsProxy,
+     @Default(true) bool showNotificationStopAction,
+     @Default(false) bool autoLaunch,
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 4614490c..120686a7 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -303,7 +303,8 @@ as String,
+ mixin _$AppSettingProps implements DiagnosticableTreeMixin {
+ 
+  String? get locale;@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> get dashboardWidgets;/// The wide dashboard keeps its full arrangement until this is set.
+-@JsonKey(readValue: _readDashboardWidgetsChosen) bool get dashboardWidgetsChosen; bool get onlyStatisticsProxy; bool get showNotificationStopAction; bool get autoLaunch; bool get silentLaunch; bool get autoRun; bool get openLogs; bool get closeConnections; RequestFeed get requestFeed; String get testUrl; int get delayTestTimeout;/// The server-list order in each mode, stored separately: the rules list and the simple
++@JsonKey(readValue: _readDashboardWidgetsChosen) bool get dashboardWidgetsChosen;/// Separate from the dashboard layout and any provider-supplied cards.
++@JsonKey(fromJson: _diagnosticsWidgetsFromJson) List<DashboardWidget> get diagnosticsWidgets; bool get onlyStatisticsProxy; bool get showNotificationStopAction; bool get autoLaunch; bool get silentLaunch; bool get autoRun; bool get openLogs; bool get closeConnections; RequestFeed get requestFeed; String get testUrl; int get delayTestTimeout;/// The server-list order in each mode, stored separately: the rules list and the simple
+ /// portal show different builds of one subscription and are ordered for different reasons.
+  String get portalSortRules; String get portalSortXray;/// The filters the owner hid and the order he put them in, per mode. A row of chips is a
+ /// workspace, not a session: a filter turned off must stay off after a restart.
+@@ -402,26 +403,26 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+   final _this = this as AppSettingProps;
+   properties
+     ..add(DiagnosticsProperty('type', 'AppSettingProps'))
+-    ..add(DiagnosticsProperty('locale', _this.locale))..add(DiagnosticsProperty('dashboardWidgets', _this.dashboardWidgets))..add(DiagnosticsProperty('dashboardWidgetsChosen', _this.dashboardWidgetsChosen))..add(DiagnosticsProperty('onlyStatisticsProxy', _this.onlyStatisticsProxy))..add(DiagnosticsProperty('showNotificationStopAction', _this.showNotificationStopAction))..add(DiagnosticsProperty('autoLaunch', _this.autoLaunch))..add(DiagnosticsProperty('silentLaunch', _this.silentLaunch))..add(DiagnosticsProperty('autoRun', _this.autoRun))..add(DiagnosticsProperty('openLogs', _this.openLogs))..add(DiagnosticsProperty('closeConnections', _this.closeConnections))..add(DiagnosticsProperty('requestFeed', _this.requestFeed))..add(DiagnosticsProperty('testUrl', _this.testUrl))..add(DiagnosticsProperty('delayTestTimeout', _this.delayTestTimeout))..add(DiagnosticsProperty('portalSortRules', _this.portalSortRules))..add(DiagnosticsProperty('portalSortXray', _this.portalSortXray))..add(DiagnosticsProperty('portalHiddenFiltersRules', _this.portalHiddenFiltersRules))..add(DiagnosticsProperty('portalHiddenFiltersXray', _this.portalHiddenFiltersXray))..add(DiagnosticsProperty('portalFilterOrderRules', _this.portalFilterOrderRules))..add(DiagnosticsProperty('portalFilterOrderXray', _this.portalFilterOrderXray))..add(DiagnosticsProperty('portalAutoExcludedCountries', _this.portalAutoExcludedCountries))..add(DiagnosticsProperty('portalAutoExcludedNodes', _this.portalAutoExcludedNodes))..add(DiagnosticsProperty('portalGroupRules', _this.portalGroupRules))..add(DiagnosticsProperty('portalGroupXray', _this.portalGroupXray))..add(DiagnosticsProperty('portalGroupRulesProfile', _this.portalGroupRulesProfile))..add(DiagnosticsProperty('portalGroupXrayProfile', _this.portalGroupXrayProfile))..add(DiagnosticsProperty('portalDisplay', _this.portalDisplay))..add(DiagnosticsProperty('portalPingXrayAlgorithm', _this.portalPingXrayAlgorithm))..add(DiagnosticsProperty('portalPingRulesEnabled', _this.portalPingRulesEnabled))..add(DiagnosticsProperty('portalPingRulesInterval', _this.portalPingRulesInterval))..add(DiagnosticsProperty('portalPingRulesAsInSubscription', _this.portalPingRulesAsInSubscription))..add(DiagnosticsProperty('portalPingXrayEnabled', _this.portalPingXrayEnabled))..add(DiagnosticsProperty('portalXrayAutoSelectEnabled', _this.portalXrayAutoSelectEnabled))..add(DiagnosticsProperty('portalPingXrayInterval', _this.portalPingXrayInterval))..add(DiagnosticsProperty('portalAutoPingPolicyVersion', _this.portalAutoPingPolicyVersion))..add(DiagnosticsProperty('portalXrayPicks', _this.portalXrayPicks))..add(DiagnosticsProperty('portalXrayManualPicks', _this.portalXrayManualPicks))..add(DiagnosticsProperty('portalRulesPicks', _this.portalRulesPicks))..add(DiagnosticsProperty('portalRuleFallbacks', _this.portalRuleFallbacks))..add(DiagnosticsProperty('portalSelectionRules', _this.portalSelectionRules))..add(DiagnosticsProperty('portalSelectionXray', _this.portalSelectionXray))..add(DiagnosticsProperty('tabAnimation', _this.tabAnimation))..add(DiagnosticsProperty('floatingNavigationBar', _this.floatingNavigationBar))..add(DiagnosticsProperty('autoCheckUpdate', _this.autoCheckUpdate))..add(DiagnosticsProperty('portalCheckIp', _this.portalCheckIp))..add(DiagnosticsProperty('portalTelemetryEnabled', _this.portalTelemetryEnabled))..add(DiagnosticsProperty('hiddenUpdate', _this.hiddenUpdate))..add(DiagnosticsProperty('delayExplained', _this.delayExplained))..add(DiagnosticsProperty('tutorialSeen', _this.tutorialSeen))..add(DiagnosticsProperty('tutorialVersion', _this.tutorialVersion))..add(DiagnosticsProperty('tutorialStep', _this.tutorialStep))..add(DiagnosticsProperty('portalSimpleIntroSeen', _this.portalSimpleIntroSeen))..add(DiagnosticsProperty('sidebarExpanded', _this.sidebarExpanded))..add(DiagnosticsProperty('acceptedDisclaimerVersion', _this.acceptedDisclaimerVersion))..add(DiagnosticsProperty('minimizeOnExit', _this.minimizeOnExit))..add(DiagnosticsProperty('menuBarMode', _this.menuBarMode))..add(DiagnosticsProperty('hidden', _this.hidden))..add(DiagnosticsProperty('developerMode', _this.developerMode))..add(DiagnosticsProperty('agentAccessEnabled', _this.agentAccessEnabled))..add(DiagnosticsProperty('restoreStrategy', _this.restoreStrategy))..add(DiagnosticsProperty('showTrayTitle', _this.showTrayTitle))..add(DiagnosticsProperty('monochromeTrayIcon', _this.monochromeTrayIcon))..add(DiagnosticsProperty('checkCertificate', _this.checkCertificate))..add(DiagnosticsProperty('filters', _this.filters))..add(DiagnosticsProperty('hideIp', _this.hideIp))..add(DiagnosticsProperty('vibration', _this.vibration))..add(DiagnosticsProperty('editorLineWrap', _this.editorLineWrap))..add(DiagnosticsProperty('editorFontSize', _this.editorFontSize))..add(DiagnosticsProperty('serviceOrder', _this.serviceOrder))..add(DiagnosticsProperty('disabledServices', _this.disabledServices))..add(DiagnosticsProperty('tableColumnWidths', _this.tableColumnWidths))..add(DiagnosticsProperty('subscriptionNotices', _this.subscriptionNotices))..add(DiagnosticsProperty('ownedSettings', _this.ownedSettings))..add(DiagnosticsProperty('panelSetSettings', _this.panelSetSettings))..add(DiagnosticsProperty('appliedHeadersUpdate', _this.appliedHeadersUpdate));
++    ..add(DiagnosticsProperty('locale', _this.locale))..add(DiagnosticsProperty('dashboardWidgets', _this.dashboardWidgets))..add(DiagnosticsProperty('dashboardWidgetsChosen', _this.dashboardWidgetsChosen))..add(DiagnosticsProperty('diagnosticsWidgets', _this.diagnosticsWidgets))..add(DiagnosticsProperty('onlyStatisticsProxy', _this.onlyStatisticsProxy))..add(DiagnosticsProperty('showNotificationStopAction', _this.showNotificationStopAction))..add(DiagnosticsProperty('autoLaunch', _this.autoLaunch))..add(DiagnosticsProperty('silentLaunch', _this.silentLaunch))..add(DiagnosticsProperty('autoRun', _this.autoRun))..add(DiagnosticsProperty('openLogs', _this.openLogs))..add(DiagnosticsProperty('closeConnections', _this.closeConnections))..add(DiagnosticsProperty('requestFeed', _this.requestFeed))..add(DiagnosticsProperty('testUrl', _this.testUrl))..add(DiagnosticsProperty('delayTestTimeout', _this.delayTestTimeout))..add(DiagnosticsProperty('portalSortRules', _this.portalSortRules))..add(DiagnosticsProperty('portalSortXray', _this.portalSortXray))..add(DiagnosticsProperty('portalHiddenFiltersRules', _this.portalHiddenFiltersRules))..add(DiagnosticsProperty('portalHiddenFiltersXray', _this.portalHiddenFiltersXray))..add(DiagnosticsProperty('portalFilterOrderRules', _this.portalFilterOrderRules))..add(DiagnosticsProperty('portalFilterOrderXray', _this.portalFilterOrderXray))..add(DiagnosticsProperty('portalAutoExcludedCountries', _this.portalAutoExcludedCountries))..add(DiagnosticsProperty('portalAutoExcludedNodes', _this.portalAutoExcludedNodes))..add(DiagnosticsProperty('portalGroupRules', _this.portalGroupRules))..add(DiagnosticsProperty('portalGroupXray', _this.portalGroupXray))..add(DiagnosticsProperty('portalGroupRulesProfile', _this.portalGroupRulesProfile))..add(DiagnosticsProperty('portalGroupXrayProfile', _this.portalGroupXrayProfile))..add(DiagnosticsProperty('portalDisplay', _this.portalDisplay))..add(DiagnosticsProperty('portalPingXrayAlgorithm', _this.portalPingXrayAlgorithm))..add(DiagnosticsProperty('portalPingRulesEnabled', _this.portalPingRulesEnabled))..add(DiagnosticsProperty('portalPingRulesInterval', _this.portalPingRulesInterval))..add(DiagnosticsProperty('portalPingRulesAsInSubscription', _this.portalPingRulesAsInSubscription))..add(DiagnosticsProperty('portalPingXrayEnabled', _this.portalPingXrayEnabled))..add(DiagnosticsProperty('portalXrayAutoSelectEnabled', _this.portalXrayAutoSelectEnabled))..add(DiagnosticsProperty('portalPingXrayInterval', _this.portalPingXrayInterval))..add(DiagnosticsProperty('portalAutoPingPolicyVersion', _this.portalAutoPingPolicyVersion))..add(DiagnosticsProperty('portalXrayPicks', _this.portalXrayPicks))..add(DiagnosticsProperty('portalXrayManualPicks', _this.portalXrayManualPicks))..add(DiagnosticsProperty('portalRulesPicks', _this.portalRulesPicks))..add(DiagnosticsProperty('portalRuleFallbacks', _this.portalRuleFallbacks))..add(DiagnosticsProperty('portalSelectionRules', _this.portalSelectionRules))..add(DiagnosticsProperty('portalSelectionXray', _this.portalSelectionXray))..add(DiagnosticsProperty('tabAnimation', _this.tabAnimation))..add(DiagnosticsProperty('floatingNavigationBar', _this.floatingNavigationBar))..add(DiagnosticsProperty('autoCheckUpdate', _this.autoCheckUpdate))..add(DiagnosticsProperty('portalCheckIp', _this.portalCheckIp))..add(DiagnosticsProperty('portalTelemetryEnabled', _this.portalTelemetryEnabled))..add(DiagnosticsProperty('hiddenUpdate', _this.hiddenUpdate))..add(DiagnosticsProperty('delayExplained', _this.delayExplained))..add(DiagnosticsProperty('tutorialSeen', _this.tutorialSeen))..add(DiagnosticsProperty('tutorialVersion', _this.tutorialVersion))..add(DiagnosticsProperty('tutorialStep', _this.tutorialStep))..add(DiagnosticsProperty('portalSimpleIntroSeen', _this.portalSimpleIntroSeen))..add(DiagnosticsProperty('sidebarExpanded', _this.sidebarExpanded))..add(DiagnosticsProperty('acceptedDisclaimerVersion', _this.acceptedDisclaimerVersion))..add(DiagnosticsProperty('minimizeOnExit', _this.minimizeOnExit))..add(DiagnosticsProperty('menuBarMode', _this.menuBarMode))..add(DiagnosticsProperty('hidden', _this.hidden))..add(DiagnosticsProperty('developerMode', _this.developerMode))..add(DiagnosticsProperty('agentAccessEnabled', _this.agentAccessEnabled))..add(DiagnosticsProperty('restoreStrategy', _this.restoreStrategy))..add(DiagnosticsProperty('showTrayTitle', _this.showTrayTitle))..add(DiagnosticsProperty('monochromeTrayIcon', _this.monochromeTrayIcon))..add(DiagnosticsProperty('checkCertificate', _this.checkCertificate))..add(DiagnosticsProperty('filters', _this.filters))..add(DiagnosticsProperty('hideIp', _this.hideIp))..add(DiagnosticsProperty('vibration', _this.vibration))..add(DiagnosticsProperty('editorLineWrap', _this.editorLineWrap))..add(DiagnosticsProperty('editorFontSize', _this.editorFontSize))..add(DiagnosticsProperty('serviceOrder', _this.serviceOrder))..add(DiagnosticsProperty('disabledServices', _this.disabledServices))..add(DiagnosticsProperty('tableColumnWidths', _this.tableColumnWidths))..add(DiagnosticsProperty('subscriptionNotices', _this.subscriptionNotices))..add(DiagnosticsProperty('ownedSettings', _this.ownedSettings))..add(DiagnosticsProperty('panelSetSettings', _this.panelSetSettings))..add(DiagnosticsProperty('appliedHeadersUpdate', _this.appliedHeadersUpdate));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+   final _this = this as AppSettingProps;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettingProps&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _this.dashboardWidgets)&&(identical(other.dashboardWidgetsChosen, _this.dashboardWidgetsChosen) || other.dashboardWidgetsChosen == _this.dashboardWidgetsChosen)&&(identical(other.onlyStatisticsProxy, _this.onlyStatisticsProxy) || other.onlyStatisticsProxy == _this.onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, _this.showNotificationStopAction) || other.showNotificationStopAction == _this.showNotificationStopAction)&&(identical(other.autoLaunch, _this.autoLaunch) || other.autoLaunch == _this.autoLaunch)&&(identical(other.silentLaunch, _this.silentLaunch) || other.silentLaunch == _this.silentLaunch)&&(identical(other.autoRun, _this.autoRun) || other.autoRun == _this.autoRun)&&(identical(other.openLogs, _this.openLogs) || other.openLogs == _this.openLogs)&&(identical(other.closeConnections, _this.closeConnections) || other.closeConnections == _this.closeConnections)&&(identical(other.requestFeed, _this.requestFeed) || other.requestFeed == _this.requestFeed)&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.portalSortRules, _this.portalSortRules) || other.portalSortRules == _this.portalSortRules)&&(identical(other.portalSortXray, _this.portalSortXray) || other.portalSortXray == _this.portalSortXray)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersRules, _this.portalHiddenFiltersRules)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersXray, _this.portalHiddenFiltersXray)&&const DeepCollectionEquality().equals(other.portalFilterOrderRules, _this.portalFilterOrderRules)&&const DeepCollectionEquality().equals(other.portalFilterOrderXray, _this.portalFilterOrderXray)&&const DeepCollectionEquality().equals(other.portalAutoExcludedCountries, _this.portalAutoExcludedCountries)&&const DeepCollectionEquality().equals(other.portalAutoExcludedNodes, _this.portalAutoExcludedNodes)&&(identical(other.portalGroupRules, _this.portalGroupRules) || other.portalGroupRules == _this.portalGroupRules)&&(identical(other.portalGroupXray, _this.portalGroupXray) || other.portalGroupXray == _this.portalGroupXray)&&(identical(other.portalGroupRulesProfile, _this.portalGroupRulesProfile) || other.portalGroupRulesProfile == _this.portalGroupRulesProfile)&&(identical(other.portalGroupXrayProfile, _this.portalGroupXrayProfile) || other.portalGroupXrayProfile == _this.portalGroupXrayProfile)&&(identical(other.portalDisplay, _this.portalDisplay) || other.portalDisplay == _this.portalDisplay)&&(identical(other.portalPingXrayAlgorithm, _this.portalPingXrayAlgorithm) || other.portalPingXrayAlgorithm == _this.portalPingXrayAlgorithm)&&(identical(other.portalPingRulesEnabled, _this.portalPingRulesEnabled) || other.portalPingRulesEnabled == _this.portalPingRulesEnabled)&&(identical(other.portalPingRulesInterval, _this.portalPingRulesInterval) || other.portalPingRulesInterval == _this.portalPingRulesInterval)&&(identical(other.portalPingRulesAsInSubscription, _this.portalPingRulesAsInSubscription) || other.portalPingRulesAsInSubscription == _this.portalPingRulesAsInSubscription)&&(identical(other.portalPingXrayEnabled, _this.portalPingXrayEnabled) || other.portalPingXrayEnabled == _this.portalPingXrayEnabled)&&(identical(other.portalXrayAutoSelectEnabled, _this.portalXrayAutoSelectEnabled) || other.portalXrayAutoSelectEnabled == _this.portalXrayAutoSelectEnabled)&&(identical(other.portalPingXrayInterval, _this.portalPingXrayInterval) || other.portalPingXrayInterval == _this.portalPingXrayInterval)&&(identical(other.portalAutoPingPolicyVersion, _this.portalAutoPingPolicyVersion) || other.portalAutoPingPolicyVersion == _this.portalAutoPingPolicyVersion)&&const DeepCollectionEquality().equals(other.portalXrayPicks, _this.portalXrayPicks)&&const DeepCollectionEquality().equals(other.portalXrayManualPicks, _this.portalXrayManualPicks)&&const DeepCollectionEquality().equals(other.portalRulesPicks, _this.portalRulesPicks)&&const DeepCollectionEquality().equals(other.portalRuleFallbacks, _this.portalRuleFallbacks)&&const DeepCollectionEquality().equals(other.portalSelectionRules, _this.portalSelectionRules)&&(identical(other.portalSelectionXray, _this.portalSelectionXray) || other.portalSelectionXray == _this.portalSelectionXray)&&(identical(other.tabAnimation, _this.tabAnimation) || other.tabAnimation == _this.tabAnimation)&&(identical(other.floatingNavigationBar, _this.floatingNavigationBar) || other.floatingNavigationBar == _this.floatingNavigationBar)&&(identical(other.autoCheckUpdate, _this.autoCheckUpdate) || other.autoCheckUpdate == _this.autoCheckUpdate)&&(identical(other.portalCheckIp, _this.portalCheckIp) || other.portalCheckIp == _this.portalCheckIp)&&(identical(other.portalTelemetryEnabled, _this.portalTelemetryEnabled) || other.portalTelemetryEnabled == _this.portalTelemetryEnabled)&&(identical(other.hiddenUpdate, _this.hiddenUpdate) || other.hiddenUpdate == _this.hiddenUpdate)&&(identical(other.delayExplained, _this.delayExplained) || other.delayExplained == _this.delayExplained)&&(identical(other.tutorialSeen, _this.tutorialSeen) || other.tutorialSeen == _this.tutorialSeen)&&(identical(other.tutorialVersion, _this.tutorialVersion) || other.tutorialVersion == _this.tutorialVersion)&&(identical(other.tutorialStep, _this.tutorialStep) || other.tutorialStep == _this.tutorialStep)&&(identical(other.portalSimpleIntroSeen, _this.portalSimpleIntroSeen) || other.portalSimpleIntroSeen == _this.portalSimpleIntroSeen)&&(identical(other.sidebarExpanded, _this.sidebarExpanded) || other.sidebarExpanded == _this.sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, _this.acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == _this.acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, _this.minimizeOnExit) || other.minimizeOnExit == _this.minimizeOnExit)&&(identical(other.menuBarMode, _this.menuBarMode) || other.menuBarMode == _this.menuBarMode)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.developerMode, _this.developerMode) || other.developerMode == _this.developerMode)&&(identical(other.agentAccessEnabled, _this.agentAccessEnabled) || other.agentAccessEnabled == _this.agentAccessEnabled)&&(identical(other.restoreStrategy, _this.restoreStrategy) || other.restoreStrategy == _this.restoreStrategy)&&(identical(other.showTrayTitle, _this.showTrayTitle) || other.showTrayTitle == _this.showTrayTitle)&&(identical(other.monochromeTrayIcon, _this.monochromeTrayIcon) || other.monochromeTrayIcon == _this.monochromeTrayIcon)&&(identical(other.checkCertificate, _this.checkCertificate) || other.checkCertificate == _this.checkCertificate)&&const DeepCollectionEquality().equals(other.filters, _this.filters)&&(identical(other.hideIp, _this.hideIp) || other.hideIp == _this.hideIp)&&(identical(other.vibration, _this.vibration) || other.vibration == _this.vibration)&&(identical(other.editorLineWrap, _this.editorLineWrap) || other.editorLineWrap == _this.editorLineWrap)&&(identical(other.editorFontSize, _this.editorFontSize) || other.editorFontSize == _this.editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _this.serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _this.disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _this.tableColumnWidths)&&const DeepCollectionEquality().equals(other.subscriptionNotices, _this.subscriptionNotices)&&const DeepCollectionEquality().equals(other.ownedSettings, _this.ownedSettings)&&const DeepCollectionEquality().equals(other.panelSetSettings, _this.panelSetSettings)&&(identical(other.appliedHeadersUpdate, _this.appliedHeadersUpdate) || other.appliedHeadersUpdate == _this.appliedHeadersUpdate));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettingProps&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _this.dashboardWidgets)&&(identical(other.dashboardWidgetsChosen, _this.dashboardWidgetsChosen) || other.dashboardWidgetsChosen == _this.dashboardWidgetsChosen)&&const DeepCollectionEquality().equals(other.diagnosticsWidgets, _this.diagnosticsWidgets)&&(identical(other.onlyStatisticsProxy, _this.onlyStatisticsProxy) || other.onlyStatisticsProxy == _this.onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, _this.showNotificationStopAction) || other.showNotificationStopAction == _this.showNotificationStopAction)&&(identical(other.autoLaunch, _this.autoLaunch) || other.autoLaunch == _this.autoLaunch)&&(identical(other.silentLaunch, _this.silentLaunch) || other.silentLaunch == _this.silentLaunch)&&(identical(other.autoRun, _this.autoRun) || other.autoRun == _this.autoRun)&&(identical(other.openLogs, _this.openLogs) || other.openLogs == _this.openLogs)&&(identical(other.closeConnections, _this.closeConnections) || other.closeConnections == _this.closeConnections)&&(identical(other.requestFeed, _this.requestFeed) || other.requestFeed == _this.requestFeed)&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.portalSortRules, _this.portalSortRules) || other.portalSortRules == _this.portalSortRules)&&(identical(other.portalSortXray, _this.portalSortXray) || other.portalSortXray == _this.portalSortXray)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersRules, _this.portalHiddenFiltersRules)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersXray, _this.portalHiddenFiltersXray)&&const DeepCollectionEquality().equals(other.portalFilterOrderRules, _this.portalFilterOrderRules)&&const DeepCollectionEquality().equals(other.portalFilterOrderXray, _this.portalFilterOrderXray)&&const DeepCollectionEquality().equals(other.portalAutoExcludedCountries, _this.portalAutoExcludedCountries)&&const DeepCollectionEquality().equals(other.portalAutoExcludedNodes, _this.portalAutoExcludedNodes)&&(identical(other.portalGroupRules, _this.portalGroupRules) || other.portalGroupRules == _this.portalGroupRules)&&(identical(other.portalGroupXray, _this.portalGroupXray) || other.portalGroupXray == _this.portalGroupXray)&&(identical(other.portalGroupRulesProfile, _this.portalGroupRulesProfile) || other.portalGroupRulesProfile == _this.portalGroupRulesProfile)&&(identical(other.portalGroupXrayProfile, _this.portalGroupXrayProfile) || other.portalGroupXrayProfile == _this.portalGroupXrayProfile)&&(identical(other.portalDisplay, _this.portalDisplay) || other.portalDisplay == _this.portalDisplay)&&(identical(other.portalPingXrayAlgorithm, _this.portalPingXrayAlgorithm) || other.portalPingXrayAlgorithm == _this.portalPingXrayAlgorithm)&&(identical(other.portalPingRulesEnabled, _this.portalPingRulesEnabled) || other.portalPingRulesEnabled == _this.portalPingRulesEnabled)&&(identical(other.portalPingRulesInterval, _this.portalPingRulesInterval) || other.portalPingRulesInterval == _this.portalPingRulesInterval)&&(identical(other.portalPingRulesAsInSubscription, _this.portalPingRulesAsInSubscription) || other.portalPingRulesAsInSubscription == _this.portalPingRulesAsInSubscription)&&(identical(other.portalPingXrayEnabled, _this.portalPingXrayEnabled) || other.portalPingXrayEnabled == _this.portalPingXrayEnabled)&&(identical(other.portalXrayAutoSelectEnabled, _this.portalXrayAutoSelectEnabled) || other.portalXrayAutoSelectEnabled == _this.portalXrayAutoSelectEnabled)&&(identical(other.portalPingXrayInterval, _this.portalPingXrayInterval) || other.portalPingXrayInterval == _this.portalPingXrayInterval)&&(identical(other.portalAutoPingPolicyVersion, _this.portalAutoPingPolicyVersion) || other.portalAutoPingPolicyVersion == _this.portalAutoPingPolicyVersion)&&const DeepCollectionEquality().equals(other.portalXrayPicks, _this.portalXrayPicks)&&const DeepCollectionEquality().equals(other.portalXrayManualPicks, _this.portalXrayManualPicks)&&const DeepCollectionEquality().equals(other.portalRulesPicks, _this.portalRulesPicks)&&const DeepCollectionEquality().equals(other.portalRuleFallbacks, _this.portalRuleFallbacks)&&const DeepCollectionEquality().equals(other.portalSelectionRules, _this.portalSelectionRules)&&(identical(other.portalSelectionXray, _this.portalSelectionXray) || other.portalSelectionXray == _this.portalSelectionXray)&&(identical(other.tabAnimation, _this.tabAnimation) || other.tabAnimation == _this.tabAnimation)&&(identical(other.floatingNavigationBar, _this.floatingNavigationBar) || other.floatingNavigationBar == _this.floatingNavigationBar)&&(identical(other.autoCheckUpdate, _this.autoCheckUpdate) || other.autoCheckUpdate == _this.autoCheckUpdate)&&(identical(other.portalCheckIp, _this.portalCheckIp) || other.portalCheckIp == _this.portalCheckIp)&&(identical(other.portalTelemetryEnabled, _this.portalTelemetryEnabled) || other.portalTelemetryEnabled == _this.portalTelemetryEnabled)&&(identical(other.hiddenUpdate, _this.hiddenUpdate) || other.hiddenUpdate == _this.hiddenUpdate)&&(identical(other.delayExplained, _this.delayExplained) || other.delayExplained == _this.delayExplained)&&(identical(other.tutorialSeen, _this.tutorialSeen) || other.tutorialSeen == _this.tutorialSeen)&&(identical(other.tutorialVersion, _this.tutorialVersion) || other.tutorialVersion == _this.tutorialVersion)&&(identical(other.tutorialStep, _this.tutorialStep) || other.tutorialStep == _this.tutorialStep)&&(identical(other.portalSimpleIntroSeen, _this.portalSimpleIntroSeen) || other.portalSimpleIntroSeen == _this.portalSimpleIntroSeen)&&(identical(other.sidebarExpanded, _this.sidebarExpanded) || other.sidebarExpanded == _this.sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, _this.acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == _this.acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, _this.minimizeOnExit) || other.minimizeOnExit == _this.minimizeOnExit)&&(identical(other.menuBarMode, _this.menuBarMode) || other.menuBarMode == _this.menuBarMode)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.developerMode, _this.developerMode) || other.developerMode == _this.developerMode)&&(identical(other.agentAccessEnabled, _this.agentAccessEnabled) || other.agentAccessEnabled == _this.agentAccessEnabled)&&(identical(other.restoreStrategy, _this.restoreStrategy) || other.restoreStrategy == _this.restoreStrategy)&&(identical(other.showTrayTitle, _this.showTrayTitle) || other.showTrayTitle == _this.showTrayTitle)&&(identical(other.monochromeTrayIcon, _this.monochromeTrayIcon) || other.monochromeTrayIcon == _this.monochromeTrayIcon)&&(identical(other.checkCertificate, _this.checkCertificate) || other.checkCertificate == _this.checkCertificate)&&const DeepCollectionEquality().equals(other.filters, _this.filters)&&(identical(other.hideIp, _this.hideIp) || other.hideIp == _this.hideIp)&&(identical(other.vibration, _this.vibration) || other.vibration == _this.vibration)&&(identical(other.editorLineWrap, _this.editorLineWrap) || other.editorLineWrap == _this.editorLineWrap)&&(identical(other.editorFontSize, _this.editorFontSize) || other.editorFontSize == _this.editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _this.serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _this.disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _this.tableColumnWidths)&&const DeepCollectionEquality().equals(other.subscriptionNotices, _this.subscriptionNotices)&&const DeepCollectionEquality().equals(other.ownedSettings, _this.ownedSettings)&&const DeepCollectionEquality().equals(other.panelSetSettings, _this.panelSetSettings)&&(identical(other.appliedHeadersUpdate, _this.appliedHeadersUpdate) || other.appliedHeadersUpdate == _this.appliedHeadersUpdate));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as AppSettingProps;
+-  return Object.hashAll([runtimeType,_this.locale,const DeepCollectionEquality().hash(_this.dashboardWidgets),_this.dashboardWidgetsChosen,_this.onlyStatisticsProxy,_this.showNotificationStopAction,_this.autoLaunch,_this.silentLaunch,_this.autoRun,_this.openLogs,_this.closeConnections,_this.requestFeed,_this.testUrl,_this.delayTestTimeout,_this.portalSortRules,_this.portalSortXray,const DeepCollectionEquality().hash(_this.portalHiddenFiltersRules),const DeepCollectionEquality().hash(_this.portalHiddenFiltersXray),const DeepCollectionEquality().hash(_this.portalFilterOrderRules),const DeepCollectionEquality().hash(_this.portalFilterOrderXray),const DeepCollectionEquality().hash(_this.portalAutoExcludedCountries),const DeepCollectionEquality().hash(_this.portalAutoExcludedNodes),_this.portalGroupRules,_this.portalGroupXray,_this.portalGroupRulesProfile,_this.portalGroupXrayProfile,_this.portalDisplay,_this.portalPingXrayAlgorithm,_this.portalPingRulesEnabled,_this.portalPingRulesInterval,_this.portalPingRulesAsInSubscription,_this.portalPingXrayEnabled,_this.portalXrayAutoSelectEnabled,_this.portalPingXrayInterval,_this.portalAutoPingPolicyVersion,const DeepCollectionEquality().hash(_this.portalXrayPicks),const DeepCollectionEquality().hash(_this.portalXrayManualPicks),const DeepCollectionEquality().hash(_this.portalRulesPicks),const DeepCollectionEquality().hash(_this.portalRuleFallbacks),const DeepCollectionEquality().hash(_this.portalSelectionRules),_this.portalSelectionXray,_this.tabAnimation,_this.floatingNavigationBar,_this.autoCheckUpdate,_this.portalCheckIp,_this.portalTelemetryEnabled,_this.hiddenUpdate,_this.delayExplained,_this.tutorialSeen,_this.tutorialVersion,_this.tutorialStep,_this.portalSimpleIntroSeen,_this.sidebarExpanded,_this.acceptedDisclaimerVersion,_this.minimizeOnExit,_this.menuBarMode,_this.hidden,_this.developerMode,_this.agentAccessEnabled,_this.restoreStrategy,_this.showTrayTitle,_this.monochromeTrayIcon,_this.checkCertificate,const DeepCollectionEquality().hash(_this.filters),_this.hideIp,_this.vibration,_this.editorLineWrap,_this.editorFontSize,const DeepCollectionEquality().hash(_this.serviceOrder),const DeepCollectionEquality().hash(_this.disabledServices),const DeepCollectionEquality().hash(_this.tableColumnWidths),const DeepCollectionEquality().hash(_this.subscriptionNotices),const DeepCollectionEquality().hash(_this.ownedSettings),const DeepCollectionEquality().hash(_this.panelSetSettings),_this.appliedHeadersUpdate]);
++  return Object.hashAll([runtimeType,_this.locale,const DeepCollectionEquality().hash(_this.dashboardWidgets),_this.dashboardWidgetsChosen,const DeepCollectionEquality().hash(_this.diagnosticsWidgets),_this.onlyStatisticsProxy,_this.showNotificationStopAction,_this.autoLaunch,_this.silentLaunch,_this.autoRun,_this.openLogs,_this.closeConnections,_this.requestFeed,_this.testUrl,_this.delayTestTimeout,_this.portalSortRules,_this.portalSortXray,const DeepCollectionEquality().hash(_this.portalHiddenFiltersRules),const DeepCollectionEquality().hash(_this.portalHiddenFiltersXray),const DeepCollectionEquality().hash(_this.portalFilterOrderRules),const DeepCollectionEquality().hash(_this.portalFilterOrderXray),const DeepCollectionEquality().hash(_this.portalAutoExcludedCountries),const DeepCollectionEquality().hash(_this.portalAutoExcludedNodes),_this.portalGroupRules,_this.portalGroupXray,_this.portalGroupRulesProfile,_this.portalGroupXrayProfile,_this.portalDisplay,_this.portalPingXrayAlgorithm,_this.portalPingRulesEnabled,_this.portalPingRulesInterval,_this.portalPingRulesAsInSubscription,_this.portalPingXrayEnabled,_this.portalXrayAutoSelectEnabled,_this.portalPingXrayInterval,_this.portalAutoPingPolicyVersion,const DeepCollectionEquality().hash(_this.portalXrayPicks),const DeepCollectionEquality().hash(_this.portalXrayManualPicks),const DeepCollectionEquality().hash(_this.portalRulesPicks),const DeepCollectionEquality().hash(_this.portalRuleFallbacks),const DeepCollectionEquality().hash(_this.portalSelectionRules),_this.portalSelectionXray,_this.tabAnimation,_this.floatingNavigationBar,_this.autoCheckUpdate,_this.portalCheckIp,_this.portalTelemetryEnabled,_this.hiddenUpdate,_this.delayExplained,_this.tutorialSeen,_this.tutorialVersion,_this.tutorialStep,_this.portalSimpleIntroSeen,_this.sidebarExpanded,_this.acceptedDisclaimerVersion,_this.minimizeOnExit,_this.menuBarMode,_this.hidden,_this.developerMode,_this.agentAccessEnabled,_this.restoreStrategy,_this.showTrayTitle,_this.monochromeTrayIcon,_this.checkCertificate,const DeepCollectionEquality().hash(_this.filters),_this.hideIp,_this.vibration,_this.editorLineWrap,_this.editorFontSize,const DeepCollectionEquality().hash(_this.serviceOrder),const DeepCollectionEquality().hash(_this.disabledServices),const DeepCollectionEquality().hash(_this.tableColumnWidths),const DeepCollectionEquality().hash(_this.subscriptionNotices),const DeepCollectionEquality().hash(_this.ownedSettings),const DeepCollectionEquality().hash(_this.panelSetSettings),_this.appliedHeadersUpdate]);
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+   final _this = this as AppSettingProps;
+-  return 'AppSettingProps(locale: ${_this.locale}, dashboardWidgets: ${_this.dashboardWidgets}, dashboardWidgetsChosen: ${_this.dashboardWidgetsChosen}, onlyStatisticsProxy: ${_this.onlyStatisticsProxy}, showNotificationStopAction: ${_this.showNotificationStopAction}, autoLaunch: ${_this.autoLaunch}, silentLaunch: ${_this.silentLaunch}, autoRun: ${_this.autoRun}, openLogs: ${_this.openLogs}, closeConnections: ${_this.closeConnections}, requestFeed: ${_this.requestFeed}, testUrl: ${_this.testUrl}, delayTestTimeout: ${_this.delayTestTimeout}, portalSortRules: ${_this.portalSortRules}, portalSortXray: ${_this.portalSortXray}, portalHiddenFiltersRules: ${_this.portalHiddenFiltersRules}, portalHiddenFiltersXray: ${_this.portalHiddenFiltersXray}, portalFilterOrderRules: ${_this.portalFilterOrderRules}, portalFilterOrderXray: ${_this.portalFilterOrderXray}, portalAutoExcludedCountries: ${_this.portalAutoExcludedCountries}, portalAutoExcludedNodes: ${_this.portalAutoExcludedNodes}, portalGroupRules: ${_this.portalGroupRules}, portalGroupXray: ${_this.portalGroupXray}, portalGroupRulesProfile: ${_this.portalGroupRulesProfile}, portalGroupXrayProfile: ${_this.portalGroupXrayProfile}, portalDisplay: ${_this.portalDisplay}, portalPingXrayAlgorithm: ${_this.portalPingXrayAlgorithm}, portalPingRulesEnabled: ${_this.portalPingRulesEnabled}, portalPingRulesInterval: ${_this.portalPingRulesInterval}, portalPingRulesAsInSubscription: ${_this.portalPingRulesAsInSubscription}, portalPingXrayEnabled: ${_this.portalPingXrayEnabled}, portalXrayAutoSelectEnabled: ${_this.portalXrayAutoSelectEnabled}, portalPingXrayInterval: ${_this.portalPingXrayInterval}, portalAutoPingPolicyVersion: ${_this.portalAutoPingPolicyVersion}, portalXrayPicks: ${_this.portalXrayPicks}, portalXrayManualPicks: ${_this.portalXrayManualPicks}, portalRulesPicks: ${_this.portalRulesPicks}, portalRuleFallbacks: ${_this.portalRuleFallbacks}, portalSelectionRules: ${_this.portalSelectionRules}, portalSelectionXray: ${_this.portalSelectionXray}, tabAnimation: ${_this.tabAnimation}, floatingNavigationBar: ${_this.floatingNavigationBar}, autoCheckUpdate: ${_this.autoCheckUpdate}, portalCheckIp: ${_this.portalCheckIp}, portalTelemetryEnabled: ${_this.portalTelemetryEnabled}, hiddenUpdate: ${_this.hiddenUpdate}, delayExplained: ${_this.delayExplained}, tutorialSeen: ${_this.tutorialSeen}, tutorialVersion: ${_this.tutorialVersion}, tutorialStep: ${_this.tutorialStep}, portalSimpleIntroSeen: ${_this.portalSimpleIntroSeen}, sidebarExpanded: ${_this.sidebarExpanded}, acceptedDisclaimerVersion: ${_this.acceptedDisclaimerVersion}, minimizeOnExit: ${_this.minimizeOnExit}, menuBarMode: ${_this.menuBarMode}, hidden: ${_this.hidden}, developerMode: ${_this.developerMode}, agentAccessEnabled: ${_this.agentAccessEnabled}, restoreStrategy: ${_this.restoreStrategy}, showTrayTitle: ${_this.showTrayTitle}, monochromeTrayIcon: ${_this.monochromeTrayIcon}, checkCertificate: ${_this.checkCertificate}, filters: ${_this.filters}, hideIp: ${_this.hideIp}, vibration: ${_this.vibration}, editorLineWrap: ${_this.editorLineWrap}, editorFontSize: ${_this.editorFontSize}, serviceOrder: ${_this.serviceOrder}, disabledServices: ${_this.disabledServices}, tableColumnWidths: ${_this.tableColumnWidths}, subscriptionNotices: ${_this.subscriptionNotices}, ownedSettings: ${_this.ownedSettings}, panelSetSettings: ${_this.panelSetSettings}, appliedHeadersUpdate: ${_this.appliedHeadersUpdate})';
++  return 'AppSettingProps(locale: ${_this.locale}, dashboardWidgets: ${_this.dashboardWidgets}, dashboardWidgetsChosen: ${_this.dashboardWidgetsChosen}, diagnosticsWidgets: ${_this.diagnosticsWidgets}, onlyStatisticsProxy: ${_this.onlyStatisticsProxy}, showNotificationStopAction: ${_this.showNotificationStopAction}, autoLaunch: ${_this.autoLaunch}, silentLaunch: ${_this.silentLaunch}, autoRun: ${_this.autoRun}, openLogs: ${_this.openLogs}, closeConnections: ${_this.closeConnections}, requestFeed: ${_this.requestFeed}, testUrl: ${_this.testUrl}, delayTestTimeout: ${_this.delayTestTimeout}, portalSortRules: ${_this.portalSortRules}, portalSortXray: ${_this.portalSortXray}, portalHiddenFiltersRules: ${_this.portalHiddenFiltersRules}, portalHiddenFiltersXray: ${_this.portalHiddenFiltersXray}, portalFilterOrderRules: ${_this.portalFilterOrderRules}, portalFilterOrderXray: ${_this.portalFilterOrderXray}, portalAutoExcludedCountries: ${_this.portalAutoExcludedCountries}, portalAutoExcludedNodes: ${_this.portalAutoExcludedNodes}, portalGroupRules: ${_this.portalGroupRules}, portalGroupXray: ${_this.portalGroupXray}, portalGroupRulesProfile: ${_this.portalGroupRulesProfile}, portalGroupXrayProfile: ${_this.portalGroupXrayProfile}, portalDisplay: ${_this.portalDisplay}, portalPingXrayAlgorithm: ${_this.portalPingXrayAlgorithm}, portalPingRulesEnabled: ${_this.portalPingRulesEnabled}, portalPingRulesInterval: ${_this.portalPingRulesInterval}, portalPingRulesAsInSubscription: ${_this.portalPingRulesAsInSubscription}, portalPingXrayEnabled: ${_this.portalPingXrayEnabled}, portalXrayAutoSelectEnabled: ${_this.portalXrayAutoSelectEnabled}, portalPingXrayInterval: ${_this.portalPingXrayInterval}, portalAutoPingPolicyVersion: ${_this.portalAutoPingPolicyVersion}, portalXrayPicks: ${_this.portalXrayPicks}, portalXrayManualPicks: ${_this.portalXrayManualPicks}, portalRulesPicks: ${_this.portalRulesPicks}, portalRuleFallbacks: ${_this.portalRuleFallbacks}, portalSelectionRules: ${_this.portalSelectionRules}, portalSelectionXray: ${_this.portalSelectionXray}, tabAnimation: ${_this.tabAnimation}, floatingNavigationBar: ${_this.floatingNavigationBar}, autoCheckUpdate: ${_this.autoCheckUpdate}, portalCheckIp: ${_this.portalCheckIp}, portalTelemetryEnabled: ${_this.portalTelemetryEnabled}, hiddenUpdate: ${_this.hiddenUpdate}, delayExplained: ${_this.delayExplained}, tutorialSeen: ${_this.tutorialSeen}, tutorialVersion: ${_this.tutorialVersion}, tutorialStep: ${_this.tutorialStep}, portalSimpleIntroSeen: ${_this.portalSimpleIntroSeen}, sidebarExpanded: ${_this.sidebarExpanded}, acceptedDisclaimerVersion: ${_this.acceptedDisclaimerVersion}, minimizeOnExit: ${_this.minimizeOnExit}, menuBarMode: ${_this.menuBarMode}, hidden: ${_this.hidden}, developerMode: ${_this.developerMode}, agentAccessEnabled: ${_this.agentAccessEnabled}, restoreStrategy: ${_this.restoreStrategy}, showTrayTitle: ${_this.showTrayTitle}, monochromeTrayIcon: ${_this.monochromeTrayIcon}, checkCertificate: ${_this.checkCertificate}, filters: ${_this.filters}, hideIp: ${_this.hideIp}, vibration: ${_this.vibration}, editorLineWrap: ${_this.editorLineWrap}, editorFontSize: ${_this.editorFontSize}, serviceOrder: ${_this.serviceOrder}, disabledServices: ${_this.disabledServices}, tableColumnWidths: ${_this.tableColumnWidths}, subscriptionNotices: ${_this.subscriptionNotices}, ownedSettings: ${_this.ownedSettings}, panelSetSettings: ${_this.panelSetSettings}, appliedHeadersUpdate: ${_this.appliedHeadersUpdate})';
+ }
+ 
+ 
+@@ -432,7 +433,7 @@ abstract mixin class $AppSettingPropsCopyWith<$Res>  {
+   factory $AppSettingPropsCopyWith(AppSettingProps value, $Res Function(AppSettingProps) _then) = _$AppSettingPropsCopyWithImpl;
+ @useResult
+ $Res call({
+- String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets,@JsonKey(readValue: _readDashboardWidgetsChosen) bool dashboardWidgetsChosen, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, RequestFeed requestFeed, String testUrl, int delayTestTimeout, String portalSortRules, String portalSortXray, List<String> portalHiddenFiltersRules, List<String> portalHiddenFiltersXray, List<String> portalFilterOrderRules, List<String> portalFilterOrderXray, List<String> portalAutoExcludedCountries, Map<String, List<String>> portalAutoExcludedNodes, String portalGroupRules, String portalGroupXray, String portalGroupRulesProfile, String portalGroupXrayProfile, int portalDisplay,@JsonKey(unknownEnumValue: PingAlgorithm.native) PingAlgorithm portalPingXrayAlgorithm, bool portalPingRulesEnabled, int portalPingRulesInterval, bool portalPingRulesAsInSubscription, bool portalPingXrayEnabled, bool portalXrayAutoSelectEnabled, int portalPingXrayInterval, int portalAutoPingPolicyVersion, Map<String, String> portalXrayPicks, Map<String, String> portalXrayManualPicks, Map<String, Map<String, String>> portalRulesPicks, Map<String, Map<String, String>> portalRuleFallbacks, Map<String, String> portalSelectionRules, String portalSelectionXray,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation,@JsonKey(includeFromJson: false, includeToJson: false) bool floatingNavigationBar, bool autoCheckUpdate, bool portalCheckIp, bool portalTelemetryEnabled, String? hiddenUpdate, bool delayExplained, bool tutorialSeen, int tutorialVersion, int tutorialStep, bool portalSimpleIntroSeen,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool menuBarMode, bool hidden, bool developerMode, bool agentAccessEnabled, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon,@JsonKey(includeFromJson: false, includeToJson: false) bool checkCertificate, List<Filter> filters, bool hideIp, bool vibration, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, Map<String, int> subscriptionNotices, Set<String> ownedSettings, Set<String> panelSetSettings, String? appliedHeadersUpdate
++ String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets,@JsonKey(readValue: _readDashboardWidgetsChosen) bool dashboardWidgetsChosen,@JsonKey(fromJson: _diagnosticsWidgetsFromJson) List<DashboardWidget> diagnosticsWidgets, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, RequestFeed requestFeed, String testUrl, int delayTestTimeout, String portalSortRules, String portalSortXray, List<String> portalHiddenFiltersRules, List<String> portalHiddenFiltersXray, List<String> portalFilterOrderRules, List<String> portalFilterOrderXray, List<String> portalAutoExcludedCountries, Map<String, List<String>> portalAutoExcludedNodes, String portalGroupRules, String portalGroupXray, String portalGroupRulesProfile, String portalGroupXrayProfile, int portalDisplay,@JsonKey(unknownEnumValue: PingAlgorithm.native) PingAlgorithm portalPingXrayAlgorithm, bool portalPingRulesEnabled, int portalPingRulesInterval, bool portalPingRulesAsInSubscription, bool portalPingXrayEnabled, bool portalXrayAutoSelectEnabled, int portalPingXrayInterval, int portalAutoPingPolicyVersion, Map<String, String> portalXrayPicks, Map<String, String> portalXrayManualPicks, Map<String, Map<String, String>> portalRulesPicks, Map<String, Map<String, String>> portalRuleFallbacks, Map<String, String> portalSelectionRules, String portalSelectionXray,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation,@JsonKey(includeFromJson: false, includeToJson: false) bool floatingNavigationBar, bool autoCheckUpdate, bool portalCheckIp, bool portalTelemetryEnabled, String? hiddenUpdate, bool delayExplained, bool tutorialSeen, int tutorialVersion, int tutorialStep, bool portalSimpleIntroSeen,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool menuBarMode, bool hidden, bool developerMode, bool agentAccessEnabled, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon,@JsonKey(includeFromJson: false, includeToJson: false) bool checkCertificate, List<Filter> filters, bool hideIp, bool vibration, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, Map<String, int> subscriptionNotices, Set<String> ownedSettings, Set<String> panelSetSettings, String? appliedHeadersUpdate
+ });
+ 
+ 
+@@ -449,12 +450,13 @@ class _$AppSettingPropsCopyWithImpl<$Res>
+ 
+ /// Create a copy of AppSettingProps
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardWidgetsChosen = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? requestFeed = null,Object? testUrl = null,Object? delayTestTimeout = null,Object? portalSortRules = null,Object? portalSortXray = null,Object? portalHiddenFiltersRules = null,Object? portalHiddenFiltersXray = null,Object? portalFilterOrderRules = null,Object? portalFilterOrderXray = null,Object? portalAutoExcludedCountries = null,Object? portalAutoExcludedNodes = null,Object? portalGroupRules = null,Object? portalGroupXray = null,Object? portalGroupRulesProfile = null,Object? portalGroupXrayProfile = null,Object? portalDisplay = null,Object? portalPingXrayAlgorithm = null,Object? portalPingRulesEnabled = null,Object? portalPingRulesInterval = null,Object? portalPingRulesAsInSubscription = null,Object? portalPingXrayEnabled = null,Object? portalXrayAutoSelectEnabled = null,Object? portalPingXrayInterval = null,Object? portalAutoPingPolicyVersion = null,Object? portalXrayPicks = null,Object? portalXrayManualPicks = null,Object? portalRulesPicks = null,Object? portalRuleFallbacks = null,Object? portalSelectionRules = null,Object? portalSelectionXray = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? portalCheckIp = null,Object? portalTelemetryEnabled = null,Object? hiddenUpdate = freezed,Object? delayExplained = null,Object? tutorialSeen = null,Object? tutorialVersion = null,Object? tutorialStep = null,Object? portalSimpleIntroSeen = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? menuBarMode = null,Object? hidden = null,Object? developerMode = null,Object? agentAccessEnabled = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? filters = null,Object? hideIp = null,Object? vibration = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? subscriptionNotices = null,Object? ownedSettings = null,Object? panelSetSettings = null,Object? appliedHeadersUpdate = freezed,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardWidgetsChosen = null,Object? diagnosticsWidgets = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? requestFeed = null,Object? testUrl = null,Object? delayTestTimeout = null,Object? portalSortRules = null,Object? portalSortXray = null,Object? portalHiddenFiltersRules = null,Object? portalHiddenFiltersXray = null,Object? portalFilterOrderRules = null,Object? portalFilterOrderXray = null,Object? portalAutoExcludedCountries = null,Object? portalAutoExcludedNodes = null,Object? portalGroupRules = null,Object? portalGroupXray = null,Object? portalGroupRulesProfile = null,Object? portalGroupXrayProfile = null,Object? portalDisplay = null,Object? portalPingXrayAlgorithm = null,Object? portalPingRulesEnabled = null,Object? portalPingRulesInterval = null,Object? portalPingRulesAsInSubscription = null,Object? portalPingXrayEnabled = null,Object? portalXrayAutoSelectEnabled = null,Object? portalPingXrayInterval = null,Object? portalAutoPingPolicyVersion = null,Object? portalXrayPicks = null,Object? portalXrayManualPicks = null,Object? portalRulesPicks = null,Object? portalRuleFallbacks = null,Object? portalSelectionRules = null,Object? portalSelectionXray = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? portalCheckIp = null,Object? portalTelemetryEnabled = null,Object? hiddenUpdate = freezed,Object? delayExplained = null,Object? tutorialSeen = null,Object? tutorialVersion = null,Object? tutorialStep = null,Object? portalSimpleIntroSeen = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? menuBarMode = null,Object? hidden = null,Object? developerMode = null,Object? agentAccessEnabled = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? filters = null,Object? hideIp = null,Object? vibration = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? subscriptionNotices = null,Object? ownedSettings = null,Object? panelSetSettings = null,Object? appliedHeadersUpdate = freezed,}) {
+   return _then(AppSettingProps(
+ locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+ as String?,dashboardWidgets: null == dashboardWidgets ? _self.dashboardWidgets : dashboardWidgets // ignore: cast_nullable_to_non_nullable
+ as List<DashboardWidget>,dashboardWidgetsChosen: null == dashboardWidgetsChosen ? _self.dashboardWidgetsChosen : dashboardWidgetsChosen // ignore: cast_nullable_to_non_nullable
+-as bool,onlyStatisticsProxy: null == onlyStatisticsProxy ? _self.onlyStatisticsProxy : onlyStatisticsProxy // ignore: cast_nullable_to_non_nullable
++as bool,diagnosticsWidgets: null == diagnosticsWidgets ? _self.diagnosticsWidgets : diagnosticsWidgets // ignore: cast_nullable_to_non_nullable
++as List<DashboardWidget>,onlyStatisticsProxy: null == onlyStatisticsProxy ? _self.onlyStatisticsProxy : onlyStatisticsProxy // ignore: cast_nullable_to_non_nullable
+ as bool,showNotificationStopAction: null == showNotificationStopAction ? _self.showNotificationStopAction : showNotificationStopAction // ignore: cast_nullable_to_non_nullable
+ as bool,autoLaunch: null == autoLaunch ? _self.autoLaunch : autoLaunch // ignore: cast_nullable_to_non_nullable
+ as bool,silentLaunch: null == silentLaunch ? _self.silentLaunch : silentLaunch // ignore: cast_nullable_to_non_nullable
+@@ -610,10 +612,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen)  bool dashboardWidgetsChosen,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  RequestFeed requestFeed,  String testUrl,  int delayTestTimeout,  String portalSortRules,  String portalSortXray,  List<String> portalHiddenFiltersRules,  List<String> portalHiddenFiltersXray,  List<String> portalFilterOrderRules,  List<String> portalFilterOrderXray,  List<String> portalAutoExcludedCountries,  Map<String, List<String>> portalAutoExcludedNodes,  String portalGroupRules,  String portalGroupXray,  String portalGroupRulesProfile,  String portalGroupXrayProfile,  int portalDisplay, @JsonKey(unknownEnumValue: PingAlgorithm.native)  PingAlgorithm portalPingXrayAlgorithm,  bool portalPingRulesEnabled,  int portalPingRulesInterval,  bool portalPingRulesAsInSubscription,  bool portalPingXrayEnabled,  bool portalXrayAutoSelectEnabled,  int portalPingXrayInterval,  int portalAutoPingPolicyVersion,  Map<String, String> portalXrayPicks,  Map<String, String> portalXrayManualPicks,  Map<String, Map<String, String>> portalRulesPicks,  Map<String, Map<String, String>> portalRuleFallbacks,  Map<String, String> portalSelectionRules,  String portalSelectionXray, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation, @JsonKey(includeFromJson: false, includeToJson: false)  bool floatingNavigationBar,  bool autoCheckUpdate,  bool portalCheckIp,  bool portalTelemetryEnabled,  String? hiddenUpdate,  bool delayExplained,  bool tutorialSeen,  int tutorialVersion,  int tutorialStep,  bool portalSimpleIntroSeen, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool menuBarMode,  bool hidden,  bool developerMode,  bool agentAccessEnabled,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon, @JsonKey(includeFromJson: false, includeToJson: false)  bool checkCertificate,  List<Filter> filters,  bool hideIp,  bool vibration,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  Map<String, int> subscriptionNotices,  Set<String> ownedSettings,  Set<String> panelSetSettings,  String? appliedHeadersUpdate)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen)  bool dashboardWidgetsChosen, @JsonKey(fromJson: _diagnosticsWidgetsFromJson)  List<DashboardWidget> diagnosticsWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  RequestFeed requestFeed,  String testUrl,  int delayTestTimeout,  String portalSortRules,  String portalSortXray,  List<String> portalHiddenFiltersRules,  List<String> portalHiddenFiltersXray,  List<String> portalFilterOrderRules,  List<String> portalFilterOrderXray,  List<String> portalAutoExcludedCountries,  Map<String, List<String>> portalAutoExcludedNodes,  String portalGroupRules,  String portalGroupXray,  String portalGroupRulesProfile,  String portalGroupXrayProfile,  int portalDisplay, @JsonKey(unknownEnumValue: PingAlgorithm.native)  PingAlgorithm portalPingXrayAlgorithm,  bool portalPingRulesEnabled,  int portalPingRulesInterval,  bool portalPingRulesAsInSubscription,  bool portalPingXrayEnabled,  bool portalXrayAutoSelectEnabled,  int portalPingXrayInterval,  int portalAutoPingPolicyVersion,  Map<String, String> portalXrayPicks,  Map<String, String> portalXrayManualPicks,  Map<String, Map<String, String>> portalRulesPicks,  Map<String, Map<String, String>> portalRuleFallbacks,  Map<String, String> portalSelectionRules,  String portalSelectionXray, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation, @JsonKey(includeFromJson: false, includeToJson: false)  bool floatingNavigationBar,  bool autoCheckUpdate,  bool portalCheckIp,  bool portalTelemetryEnabled,  String? hiddenUpdate,  bool delayExplained,  bool tutorialSeen,  int tutorialVersion,  int tutorialStep,  bool portalSimpleIntroSeen, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool menuBarMode,  bool hidden,  bool developerMode,  bool agentAccessEnabled,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon, @JsonKey(includeFromJson: false, includeToJson: false)  bool checkCertificate,  List<Filter> filters,  bool hideIp,  bool vibration,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  Map<String, int> subscriptionNotices,  Set<String> ownedSettings,  Set<String> panelSetSettings,  String? appliedHeadersUpdate)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _AppSettingProps() when $default != null:
+-return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.requestFeed,_that.testUrl,_that.delayTestTimeout,_that.portalSortRules,_that.portalSortXray,_that.portalHiddenFiltersRules,_that.portalHiddenFiltersXray,_that.portalFilterOrderRules,_that.portalFilterOrderXray,_that.portalAutoExcludedCountries,_that.portalAutoExcludedNodes,_that.portalGroupRules,_that.portalGroupXray,_that.portalGroupRulesProfile,_that.portalGroupXrayProfile,_that.portalDisplay,_that.portalPingXrayAlgorithm,_that.portalPingRulesEnabled,_that.portalPingRulesInterval,_that.portalPingRulesAsInSubscription,_that.portalPingXrayEnabled,_that.portalXrayAutoSelectEnabled,_that.portalPingXrayInterval,_that.portalAutoPingPolicyVersion,_that.portalXrayPicks,_that.portalXrayManualPicks,_that.portalRulesPicks,_that.portalRuleFallbacks,_that.portalSelectionRules,_that.portalSelectionXray,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.portalCheckIp,_that.portalTelemetryEnabled,_that.hiddenUpdate,_that.delayExplained,_that.tutorialSeen,_that.tutorialVersion,_that.tutorialStep,_that.portalSimpleIntroSeen,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.menuBarMode,_that.hidden,_that.developerMode,_that.agentAccessEnabled,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.filters,_that.hideIp,_that.vibration,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.subscriptionNotices,_that.ownedSettings,_that.panelSetSettings,_that.appliedHeadersUpdate);case _:
++return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen,_that.diagnosticsWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.requestFeed,_that.testUrl,_that.delayTestTimeout,_that.portalSortRules,_that.portalSortXray,_that.portalHiddenFiltersRules,_that.portalHiddenFiltersXray,_that.portalFilterOrderRules,_that.portalFilterOrderXray,_that.portalAutoExcludedCountries,_that.portalAutoExcludedNodes,_that.portalGroupRules,_that.portalGroupXray,_that.portalGroupRulesProfile,_that.portalGroupXrayProfile,_that.portalDisplay,_that.portalPingXrayAlgorithm,_that.portalPingRulesEnabled,_that.portalPingRulesInterval,_that.portalPingRulesAsInSubscription,_that.portalPingXrayEnabled,_that.portalXrayAutoSelectEnabled,_that.portalPingXrayInterval,_that.portalAutoPingPolicyVersion,_that.portalXrayPicks,_that.portalXrayManualPicks,_that.portalRulesPicks,_that.portalRuleFallbacks,_that.portalSelectionRules,_that.portalSelectionXray,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.portalCheckIp,_that.portalTelemetryEnabled,_that.hiddenUpdate,_that.delayExplained,_that.tutorialSeen,_that.tutorialVersion,_that.tutorialStep,_that.portalSimpleIntroSeen,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.menuBarMode,_that.hidden,_that.developerMode,_that.agentAccessEnabled,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.filters,_that.hideIp,_that.vibration,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.subscriptionNotices,_that.ownedSettings,_that.panelSetSettings,_that.appliedHeadersUpdate);case _:
+   return orElse();
+ 
+ }
+@@ -631,10 +633,10 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen)  bool dashboardWidgetsChosen,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  RequestFeed requestFeed,  String testUrl,  int delayTestTimeout,  String portalSortRules,  String portalSortXray,  List<String> portalHiddenFiltersRules,  List<String> portalHiddenFiltersXray,  List<String> portalFilterOrderRules,  List<String> portalFilterOrderXray,  List<String> portalAutoExcludedCountries,  Map<String, List<String>> portalAutoExcludedNodes,  String portalGroupRules,  String portalGroupXray,  String portalGroupRulesProfile,  String portalGroupXrayProfile,  int portalDisplay, @JsonKey(unknownEnumValue: PingAlgorithm.native)  PingAlgorithm portalPingXrayAlgorithm,  bool portalPingRulesEnabled,  int portalPingRulesInterval,  bool portalPingRulesAsInSubscription,  bool portalPingXrayEnabled,  bool portalXrayAutoSelectEnabled,  int portalPingXrayInterval,  int portalAutoPingPolicyVersion,  Map<String, String> portalXrayPicks,  Map<String, String> portalXrayManualPicks,  Map<String, Map<String, String>> portalRulesPicks,  Map<String, Map<String, String>> portalRuleFallbacks,  Map<String, String> portalSelectionRules,  String portalSelectionXray, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation, @JsonKey(includeFromJson: false, includeToJson: false)  bool floatingNavigationBar,  bool autoCheckUpdate,  bool portalCheckIp,  bool portalTelemetryEnabled,  String? hiddenUpdate,  bool delayExplained,  bool tutorialSeen,  int tutorialVersion,  int tutorialStep,  bool portalSimpleIntroSeen, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool menuBarMode,  bool hidden,  bool developerMode,  bool agentAccessEnabled,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon, @JsonKey(includeFromJson: false, includeToJson: false)  bool checkCertificate,  List<Filter> filters,  bool hideIp,  bool vibration,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  Map<String, int> subscriptionNotices,  Set<String> ownedSettings,  Set<String> panelSetSettings,  String? appliedHeadersUpdate)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen)  bool dashboardWidgetsChosen, @JsonKey(fromJson: _diagnosticsWidgetsFromJson)  List<DashboardWidget> diagnosticsWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  RequestFeed requestFeed,  String testUrl,  int delayTestTimeout,  String portalSortRules,  String portalSortXray,  List<String> portalHiddenFiltersRules,  List<String> portalHiddenFiltersXray,  List<String> portalFilterOrderRules,  List<String> portalFilterOrderXray,  List<String> portalAutoExcludedCountries,  Map<String, List<String>> portalAutoExcludedNodes,  String portalGroupRules,  String portalGroupXray,  String portalGroupRulesProfile,  String portalGroupXrayProfile,  int portalDisplay, @JsonKey(unknownEnumValue: PingAlgorithm.native)  PingAlgorithm portalPingXrayAlgorithm,  bool portalPingRulesEnabled,  int portalPingRulesInterval,  bool portalPingRulesAsInSubscription,  bool portalPingXrayEnabled,  bool portalXrayAutoSelectEnabled,  int portalPingXrayInterval,  int portalAutoPingPolicyVersion,  Map<String, String> portalXrayPicks,  Map<String, String> portalXrayManualPicks,  Map<String, Map<String, String>> portalRulesPicks,  Map<String, Map<String, String>> portalRuleFallbacks,  Map<String, String> portalSelectionRules,  String portalSelectionXray, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation, @JsonKey(includeFromJson: false, includeToJson: false)  bool floatingNavigationBar,  bool autoCheckUpdate,  bool portalCheckIp,  bool portalTelemetryEnabled,  String? hiddenUpdate,  bool delayExplained,  bool tutorialSeen,  int tutorialVersion,  int tutorialStep,  bool portalSimpleIntroSeen, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool menuBarMode,  bool hidden,  bool developerMode,  bool agentAccessEnabled,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon, @JsonKey(includeFromJson: false, includeToJson: false)  bool checkCertificate,  List<Filter> filters,  bool hideIp,  bool vibration,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  Map<String, int> subscriptionNotices,  Set<String> ownedSettings,  Set<String> panelSetSettings,  String? appliedHeadersUpdate)  $default,) {final _that = this;
+ switch (_that) {
+ case _AppSettingProps():
+-return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.requestFeed,_that.testUrl,_that.delayTestTimeout,_that.portalSortRules,_that.portalSortXray,_that.portalHiddenFiltersRules,_that.portalHiddenFiltersXray,_that.portalFilterOrderRules,_that.portalFilterOrderXray,_that.portalAutoExcludedCountries,_that.portalAutoExcludedNodes,_that.portalGroupRules,_that.portalGroupXray,_that.portalGroupRulesProfile,_that.portalGroupXrayProfile,_that.portalDisplay,_that.portalPingXrayAlgorithm,_that.portalPingRulesEnabled,_that.portalPingRulesInterval,_that.portalPingRulesAsInSubscription,_that.portalPingXrayEnabled,_that.portalXrayAutoSelectEnabled,_that.portalPingXrayInterval,_that.portalAutoPingPolicyVersion,_that.portalXrayPicks,_that.portalXrayManualPicks,_that.portalRulesPicks,_that.portalRuleFallbacks,_that.portalSelectionRules,_that.portalSelectionXray,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.portalCheckIp,_that.portalTelemetryEnabled,_that.hiddenUpdate,_that.delayExplained,_that.tutorialSeen,_that.tutorialVersion,_that.tutorialStep,_that.portalSimpleIntroSeen,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.menuBarMode,_that.hidden,_that.developerMode,_that.agentAccessEnabled,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.filters,_that.hideIp,_that.vibration,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.subscriptionNotices,_that.ownedSettings,_that.panelSetSettings,_that.appliedHeadersUpdate);case _:
++return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen,_that.diagnosticsWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.requestFeed,_that.testUrl,_that.delayTestTimeout,_that.portalSortRules,_that.portalSortXray,_that.portalHiddenFiltersRules,_that.portalHiddenFiltersXray,_that.portalFilterOrderRules,_that.portalFilterOrderXray,_that.portalAutoExcludedCountries,_that.portalAutoExcludedNodes,_that.portalGroupRules,_that.portalGroupXray,_that.portalGroupRulesProfile,_that.portalGroupXrayProfile,_that.portalDisplay,_that.portalPingXrayAlgorithm,_that.portalPingRulesEnabled,_that.portalPingRulesInterval,_that.portalPingRulesAsInSubscription,_that.portalPingXrayEnabled,_that.portalXrayAutoSelectEnabled,_that.portalPingXrayInterval,_that.portalAutoPingPolicyVersion,_that.portalXrayPicks,_that.portalXrayManualPicks,_that.portalRulesPicks,_that.portalRuleFallbacks,_that.portalSelectionRules,_that.portalSelectionXray,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.portalCheckIp,_that.portalTelemetryEnabled,_that.hiddenUpdate,_that.delayExplained,_that.tutorialSeen,_that.tutorialVersion,_that.tutorialStep,_that.portalSimpleIntroSeen,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.menuBarMode,_that.hidden,_that.developerMode,_that.agentAccessEnabled,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.filters,_that.hideIp,_that.vibration,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.subscriptionNotices,_that.ownedSettings,_that.panelSetSettings,_that.appliedHeadersUpdate);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -651,10 +653,10 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen)  bool dashboardWidgetsChosen,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  RequestFeed requestFeed,  String testUrl,  int delayTestTimeout,  String portalSortRules,  String portalSortXray,  List<String> portalHiddenFiltersRules,  List<String> portalHiddenFiltersXray,  List<String> portalFilterOrderRules,  List<String> portalFilterOrderXray,  List<String> portalAutoExcludedCountries,  Map<String, List<String>> portalAutoExcludedNodes,  String portalGroupRules,  String portalGroupXray,  String portalGroupRulesProfile,  String portalGroupXrayProfile,  int portalDisplay, @JsonKey(unknownEnumValue: PingAlgorithm.native)  PingAlgorithm portalPingXrayAlgorithm,  bool portalPingRulesEnabled,  int portalPingRulesInterval,  bool portalPingRulesAsInSubscription,  bool portalPingXrayEnabled,  bool portalXrayAutoSelectEnabled,  int portalPingXrayInterval,  int portalAutoPingPolicyVersion,  Map<String, String> portalXrayPicks,  Map<String, String> portalXrayManualPicks,  Map<String, Map<String, String>> portalRulesPicks,  Map<String, Map<String, String>> portalRuleFallbacks,  Map<String, String> portalSelectionRules,  String portalSelectionXray, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation, @JsonKey(includeFromJson: false, includeToJson: false)  bool floatingNavigationBar,  bool autoCheckUpdate,  bool portalCheckIp,  bool portalTelemetryEnabled,  String? hiddenUpdate,  bool delayExplained,  bool tutorialSeen,  int tutorialVersion,  int tutorialStep,  bool portalSimpleIntroSeen, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool menuBarMode,  bool hidden,  bool developerMode,  bool agentAccessEnabled,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon, @JsonKey(includeFromJson: false, includeToJson: false)  bool checkCertificate,  List<Filter> filters,  bool hideIp,  bool vibration,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  Map<String, int> subscriptionNotices,  Set<String> ownedSettings,  Set<String> panelSetSettings,  String? appliedHeadersUpdate)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen)  bool dashboardWidgetsChosen, @JsonKey(fromJson: _diagnosticsWidgetsFromJson)  List<DashboardWidget> diagnosticsWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  RequestFeed requestFeed,  String testUrl,  int delayTestTimeout,  String portalSortRules,  String portalSortXray,  List<String> portalHiddenFiltersRules,  List<String> portalHiddenFiltersXray,  List<String> portalFilterOrderRules,  List<String> portalFilterOrderXray,  List<String> portalAutoExcludedCountries,  Map<String, List<String>> portalAutoExcludedNodes,  String portalGroupRules,  String portalGroupXray,  String portalGroupRulesProfile,  String portalGroupXrayProfile,  int portalDisplay, @JsonKey(unknownEnumValue: PingAlgorithm.native)  PingAlgorithm portalPingXrayAlgorithm,  bool portalPingRulesEnabled,  int portalPingRulesInterval,  bool portalPingRulesAsInSubscription,  bool portalPingXrayEnabled,  bool portalXrayAutoSelectEnabled,  int portalPingXrayInterval,  int portalAutoPingPolicyVersion,  Map<String, String> portalXrayPicks,  Map<String, String> portalXrayManualPicks,  Map<String, Map<String, String>> portalRulesPicks,  Map<String, Map<String, String>> portalRuleFallbacks,  Map<String, String> portalSelectionRules,  String portalSelectionXray, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation, @JsonKey(includeFromJson: false, includeToJson: false)  bool floatingNavigationBar,  bool autoCheckUpdate,  bool portalCheckIp,  bool portalTelemetryEnabled,  String? hiddenUpdate,  bool delayExplained,  bool tutorialSeen,  int tutorialVersion,  int tutorialStep,  bool portalSimpleIntroSeen, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool menuBarMode,  bool hidden,  bool developerMode,  bool agentAccessEnabled,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon, @JsonKey(includeFromJson: false, includeToJson: false)  bool checkCertificate,  List<Filter> filters,  bool hideIp,  bool vibration,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths,  Map<String, int> subscriptionNotices,  Set<String> ownedSettings,  Set<String> panelSetSettings,  String? appliedHeadersUpdate)?  $default,) {final _that = this;
+ switch (_that) {
+ case _AppSettingProps() when $default != null:
+-return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.requestFeed,_that.testUrl,_that.delayTestTimeout,_that.portalSortRules,_that.portalSortXray,_that.portalHiddenFiltersRules,_that.portalHiddenFiltersXray,_that.portalFilterOrderRules,_that.portalFilterOrderXray,_that.portalAutoExcludedCountries,_that.portalAutoExcludedNodes,_that.portalGroupRules,_that.portalGroupXray,_that.portalGroupRulesProfile,_that.portalGroupXrayProfile,_that.portalDisplay,_that.portalPingXrayAlgorithm,_that.portalPingRulesEnabled,_that.portalPingRulesInterval,_that.portalPingRulesAsInSubscription,_that.portalPingXrayEnabled,_that.portalXrayAutoSelectEnabled,_that.portalPingXrayInterval,_that.portalAutoPingPolicyVersion,_that.portalXrayPicks,_that.portalXrayManualPicks,_that.portalRulesPicks,_that.portalRuleFallbacks,_that.portalSelectionRules,_that.portalSelectionXray,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.portalCheckIp,_that.portalTelemetryEnabled,_that.hiddenUpdate,_that.delayExplained,_that.tutorialSeen,_that.tutorialVersion,_that.tutorialStep,_that.portalSimpleIntroSeen,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.menuBarMode,_that.hidden,_that.developerMode,_that.agentAccessEnabled,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.filters,_that.hideIp,_that.vibration,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.subscriptionNotices,_that.ownedSettings,_that.panelSetSettings,_that.appliedHeadersUpdate);case _:
++return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen,_that.diagnosticsWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.requestFeed,_that.testUrl,_that.delayTestTimeout,_that.portalSortRules,_that.portalSortXray,_that.portalHiddenFiltersRules,_that.portalHiddenFiltersXray,_that.portalFilterOrderRules,_that.portalFilterOrderXray,_that.portalAutoExcludedCountries,_that.portalAutoExcludedNodes,_that.portalGroupRules,_that.portalGroupXray,_that.portalGroupRulesProfile,_that.portalGroupXrayProfile,_that.portalDisplay,_that.portalPingXrayAlgorithm,_that.portalPingRulesEnabled,_that.portalPingRulesInterval,_that.portalPingRulesAsInSubscription,_that.portalPingXrayEnabled,_that.portalXrayAutoSelectEnabled,_that.portalPingXrayInterval,_that.portalAutoPingPolicyVersion,_that.portalXrayPicks,_that.portalXrayManualPicks,_that.portalRulesPicks,_that.portalRuleFallbacks,_that.portalSelectionRules,_that.portalSelectionXray,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.portalCheckIp,_that.portalTelemetryEnabled,_that.hiddenUpdate,_that.delayExplained,_that.tutorialSeen,_that.tutorialVersion,_that.tutorialStep,_that.portalSimpleIntroSeen,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.menuBarMode,_that.hidden,_that.developerMode,_that.agentAccessEnabled,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.filters,_that.hideIp,_that.vibration,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths,_that.subscriptionNotices,_that.ownedSettings,_that.panelSetSettings,_that.appliedHeadersUpdate);case _:
+   return null;
+ 
+ }
+@@ -666,7 +668,7 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen
+ @JsonSerializable()
+ 
+ class _AppSettingProps with DiagnosticableTreeMixin implements AppSettingProps {
+-  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [],  List<String> portalAutoExcludedCountries = const ['RU', 'CN'],  Map<String, List<String>> portalAutoExcludedNodes = const {}, this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, @JsonKey(unknownEnumValue: PingAlgorithm.native) this.portalPingXrayAlgorithm = PingAlgorithm.native, this.portalPingRulesEnabled = true, this.portalPingRulesInterval = 120, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = true, this.portalXrayAutoSelectEnabled = false, this.portalPingXrayInterval = 120, this.portalAutoPingPolicyVersion = 0,  Map<String, String> portalXrayPicks = const {},  Map<String, String> portalXrayManualPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.portalCheckIp = false, this.portalTelemetryEnabled = false, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, this.portalSimpleIntroSeen = false, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.agentAccessEnabled = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalAutoExcludedCountries = portalAutoExcludedCountries,_portalAutoExcludedNodes = portalAutoExcludedNodes,_portalXrayPicks = portalXrayPicks,_portalXrayManualPicks = portalXrayManualPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
++  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, @JsonKey(fromJson: _diagnosticsWidgetsFromJson)  List<DashboardWidget> diagnosticsWidgets = defaultDiagnosticsWidgets, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [],  List<String> portalAutoExcludedCountries = const ['RU', 'CN'],  Map<String, List<String>> portalAutoExcludedNodes = const {}, this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, @JsonKey(unknownEnumValue: PingAlgorithm.native) this.portalPingXrayAlgorithm = PingAlgorithm.native, this.portalPingRulesEnabled = true, this.portalPingRulesInterval = 120, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = true, this.portalXrayAutoSelectEnabled = false, this.portalPingXrayInterval = 120, this.portalAutoPingPolicyVersion = 0,  Map<String, String> portalXrayPicks = const {},  Map<String, String> portalXrayManualPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.portalCheckIp = false, this.portalTelemetryEnabled = false, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, this.portalSimpleIntroSeen = false, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.agentAccessEnabled = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_diagnosticsWidgets = diagnosticsWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalAutoExcludedCountries = portalAutoExcludedCountries,_portalAutoExcludedNodes = portalAutoExcludedNodes,_portalXrayPicks = portalXrayPicks,_portalXrayManualPicks = portalXrayManualPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
+   factory _AppSettingProps.fromJson(Map<String, dynamic> json) => _$AppSettingPropsFromJson(json);
+ 
+ @override final  String? locale;
+@@ -679,6 +681,15 @@ class _AppSettingProps with DiagnosticableTreeMixin implements AppSettingProps {
+ 
+ /// The wide dashboard keeps its full arrangement until this is set.
+ @override@JsonKey(readValue: _readDashboardWidgetsChosen) final  bool dashboardWidgetsChosen;
++/// Separate from the dashboard layout and any provider-supplied cards.
++ final  List<DashboardWidget> _diagnosticsWidgets;
++/// Separate from the dashboard layout and any provider-supplied cards.
++@override@JsonKey(fromJson: _diagnosticsWidgetsFromJson) List<DashboardWidget> get diagnosticsWidgets {
++  if (_diagnosticsWidgets is EqualUnmodifiableListView) return _diagnosticsWidgets;
++  // ignore: implicit_dynamic_type
++  return EqualUnmodifiableListView(_diagnosticsWidgets);
++}
++
+ @override@JsonKey() final  bool onlyStatisticsProxy;
+ @override@JsonKey() final  bool showNotificationStopAction;
+ @override@JsonKey() final  bool autoLaunch;
+@@ -988,23 +999,23 @@ Map<String, dynamic> toJson() {
+ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+     properties
+     ..add(DiagnosticsProperty('type', 'AppSettingProps'))
+-    ..add(DiagnosticsProperty('locale', locale))..add(DiagnosticsProperty('dashboardWidgets', dashboardWidgets))..add(DiagnosticsProperty('dashboardWidgetsChosen', dashboardWidgetsChosen))..add(DiagnosticsProperty('onlyStatisticsProxy', onlyStatisticsProxy))..add(DiagnosticsProperty('showNotificationStopAction', showNotificationStopAction))..add(DiagnosticsProperty('autoLaunch', autoLaunch))..add(DiagnosticsProperty('silentLaunch', silentLaunch))..add(DiagnosticsProperty('autoRun', autoRun))..add(DiagnosticsProperty('openLogs', openLogs))..add(DiagnosticsProperty('closeConnections', closeConnections))..add(DiagnosticsProperty('requestFeed', requestFeed))..add(DiagnosticsProperty('testUrl', testUrl))..add(DiagnosticsProperty('delayTestTimeout', delayTestTimeout))..add(DiagnosticsProperty('portalSortRules', portalSortRules))..add(DiagnosticsProperty('portalSortXray', portalSortXray))..add(DiagnosticsProperty('portalHiddenFiltersRules', portalHiddenFiltersRules))..add(DiagnosticsProperty('portalHiddenFiltersXray', portalHiddenFiltersXray))..add(DiagnosticsProperty('portalFilterOrderRules', portalFilterOrderRules))..add(DiagnosticsProperty('portalFilterOrderXray', portalFilterOrderXray))..add(DiagnosticsProperty('portalAutoExcludedCountries', portalAutoExcludedCountries))..add(DiagnosticsProperty('portalAutoExcludedNodes', portalAutoExcludedNodes))..add(DiagnosticsProperty('portalGroupRules', portalGroupRules))..add(DiagnosticsProperty('portalGroupXray', portalGroupXray))..add(DiagnosticsProperty('portalGroupRulesProfile', portalGroupRulesProfile))..add(DiagnosticsProperty('portalGroupXrayProfile', portalGroupXrayProfile))..add(DiagnosticsProperty('portalDisplay', portalDisplay))..add(DiagnosticsProperty('portalPingXrayAlgorithm', portalPingXrayAlgorithm))..add(DiagnosticsProperty('portalPingRulesEnabled', portalPingRulesEnabled))..add(DiagnosticsProperty('portalPingRulesInterval', portalPingRulesInterval))..add(DiagnosticsProperty('portalPingRulesAsInSubscription', portalPingRulesAsInSubscription))..add(DiagnosticsProperty('portalPingXrayEnabled', portalPingXrayEnabled))..add(DiagnosticsProperty('portalXrayAutoSelectEnabled', portalXrayAutoSelectEnabled))..add(DiagnosticsProperty('portalPingXrayInterval', portalPingXrayInterval))..add(DiagnosticsProperty('portalAutoPingPolicyVersion', portalAutoPingPolicyVersion))..add(DiagnosticsProperty('portalXrayPicks', portalXrayPicks))..add(DiagnosticsProperty('portalXrayManualPicks', portalXrayManualPicks))..add(DiagnosticsProperty('portalRulesPicks', portalRulesPicks))..add(DiagnosticsProperty('portalRuleFallbacks', portalRuleFallbacks))..add(DiagnosticsProperty('portalSelectionRules', portalSelectionRules))..add(DiagnosticsProperty('portalSelectionXray', portalSelectionXray))..add(DiagnosticsProperty('tabAnimation', tabAnimation))..add(DiagnosticsProperty('floatingNavigationBar', floatingNavigationBar))..add(DiagnosticsProperty('autoCheckUpdate', autoCheckUpdate))..add(DiagnosticsProperty('portalCheckIp', portalCheckIp))..add(DiagnosticsProperty('portalTelemetryEnabled', portalTelemetryEnabled))..add(DiagnosticsProperty('hiddenUpdate', hiddenUpdate))..add(DiagnosticsProperty('delayExplained', delayExplained))..add(DiagnosticsProperty('tutorialSeen', tutorialSeen))..add(DiagnosticsProperty('tutorialVersion', tutorialVersion))..add(DiagnosticsProperty('tutorialStep', tutorialStep))..add(DiagnosticsProperty('portalSimpleIntroSeen', portalSimpleIntroSeen))..add(DiagnosticsProperty('sidebarExpanded', sidebarExpanded))..add(DiagnosticsProperty('acceptedDisclaimerVersion', acceptedDisclaimerVersion))..add(DiagnosticsProperty('minimizeOnExit', minimizeOnExit))..add(DiagnosticsProperty('menuBarMode', menuBarMode))..add(DiagnosticsProperty('hidden', hidden))..add(DiagnosticsProperty('developerMode', developerMode))..add(DiagnosticsProperty('agentAccessEnabled', agentAccessEnabled))..add(DiagnosticsProperty('restoreStrategy', restoreStrategy))..add(DiagnosticsProperty('showTrayTitle', showTrayTitle))..add(DiagnosticsProperty('monochromeTrayIcon', monochromeTrayIcon))..add(DiagnosticsProperty('checkCertificate', checkCertificate))..add(DiagnosticsProperty('filters', filters))..add(DiagnosticsProperty('hideIp', hideIp))..add(DiagnosticsProperty('vibration', vibration))..add(DiagnosticsProperty('editorLineWrap', editorLineWrap))..add(DiagnosticsProperty('editorFontSize', editorFontSize))..add(DiagnosticsProperty('serviceOrder', serviceOrder))..add(DiagnosticsProperty('disabledServices', disabledServices))..add(DiagnosticsProperty('tableColumnWidths', tableColumnWidths))..add(DiagnosticsProperty('subscriptionNotices', subscriptionNotices))..add(DiagnosticsProperty('ownedSettings', ownedSettings))..add(DiagnosticsProperty('panelSetSettings', panelSetSettings))..add(DiagnosticsProperty('appliedHeadersUpdate', appliedHeadersUpdate));
++    ..add(DiagnosticsProperty('locale', locale))..add(DiagnosticsProperty('dashboardWidgets', dashboardWidgets))..add(DiagnosticsProperty('dashboardWidgetsChosen', dashboardWidgetsChosen))..add(DiagnosticsProperty('diagnosticsWidgets', diagnosticsWidgets))..add(DiagnosticsProperty('onlyStatisticsProxy', onlyStatisticsProxy))..add(DiagnosticsProperty('showNotificationStopAction', showNotificationStopAction))..add(DiagnosticsProperty('autoLaunch', autoLaunch))..add(DiagnosticsProperty('silentLaunch', silentLaunch))..add(DiagnosticsProperty('autoRun', autoRun))..add(DiagnosticsProperty('openLogs', openLogs))..add(DiagnosticsProperty('closeConnections', closeConnections))..add(DiagnosticsProperty('requestFeed', requestFeed))..add(DiagnosticsProperty('testUrl', testUrl))..add(DiagnosticsProperty('delayTestTimeout', delayTestTimeout))..add(DiagnosticsProperty('portalSortRules', portalSortRules))..add(DiagnosticsProperty('portalSortXray', portalSortXray))..add(DiagnosticsProperty('portalHiddenFiltersRules', portalHiddenFiltersRules))..add(DiagnosticsProperty('portalHiddenFiltersXray', portalHiddenFiltersXray))..add(DiagnosticsProperty('portalFilterOrderRules', portalFilterOrderRules))..add(DiagnosticsProperty('portalFilterOrderXray', portalFilterOrderXray))..add(DiagnosticsProperty('portalAutoExcludedCountries', portalAutoExcludedCountries))..add(DiagnosticsProperty('portalAutoExcludedNodes', portalAutoExcludedNodes))..add(DiagnosticsProperty('portalGroupRules', portalGroupRules))..add(DiagnosticsProperty('portalGroupXray', portalGroupXray))..add(DiagnosticsProperty('portalGroupRulesProfile', portalGroupRulesProfile))..add(DiagnosticsProperty('portalGroupXrayProfile', portalGroupXrayProfile))..add(DiagnosticsProperty('portalDisplay', portalDisplay))..add(DiagnosticsProperty('portalPingXrayAlgorithm', portalPingXrayAlgorithm))..add(DiagnosticsProperty('portalPingRulesEnabled', portalPingRulesEnabled))..add(DiagnosticsProperty('portalPingRulesInterval', portalPingRulesInterval))..add(DiagnosticsProperty('portalPingRulesAsInSubscription', portalPingRulesAsInSubscription))..add(DiagnosticsProperty('portalPingXrayEnabled', portalPingXrayEnabled))..add(DiagnosticsProperty('portalXrayAutoSelectEnabled', portalXrayAutoSelectEnabled))..add(DiagnosticsProperty('portalPingXrayInterval', portalPingXrayInterval))..add(DiagnosticsProperty('portalAutoPingPolicyVersion', portalAutoPingPolicyVersion))..add(DiagnosticsProperty('portalXrayPicks', portalXrayPicks))..add(DiagnosticsProperty('portalXrayManualPicks', portalXrayManualPicks))..add(DiagnosticsProperty('portalRulesPicks', portalRulesPicks))..add(DiagnosticsProperty('portalRuleFallbacks', portalRuleFallbacks))..add(DiagnosticsProperty('portalSelectionRules', portalSelectionRules))..add(DiagnosticsProperty('portalSelectionXray', portalSelectionXray))..add(DiagnosticsProperty('tabAnimation', tabAnimation))..add(DiagnosticsProperty('floatingNavigationBar', floatingNavigationBar))..add(DiagnosticsProperty('autoCheckUpdate', autoCheckUpdate))..add(DiagnosticsProperty('portalCheckIp', portalCheckIp))..add(DiagnosticsProperty('portalTelemetryEnabled', portalTelemetryEnabled))..add(DiagnosticsProperty('hiddenUpdate', hiddenUpdate))..add(DiagnosticsProperty('delayExplained', delayExplained))..add(DiagnosticsProperty('tutorialSeen', tutorialSeen))..add(DiagnosticsProperty('tutorialVersion', tutorialVersion))..add(DiagnosticsProperty('tutorialStep', tutorialStep))..add(DiagnosticsProperty('portalSimpleIntroSeen', portalSimpleIntroSeen))..add(DiagnosticsProperty('sidebarExpanded', sidebarExpanded))..add(DiagnosticsProperty('acceptedDisclaimerVersion', acceptedDisclaimerVersion))..add(DiagnosticsProperty('minimizeOnExit', minimizeOnExit))..add(DiagnosticsProperty('menuBarMode', menuBarMode))..add(DiagnosticsProperty('hidden', hidden))..add(DiagnosticsProperty('developerMode', developerMode))..add(DiagnosticsProperty('agentAccessEnabled', agentAccessEnabled))..add(DiagnosticsProperty('restoreStrategy', restoreStrategy))..add(DiagnosticsProperty('showTrayTitle', showTrayTitle))..add(DiagnosticsProperty('monochromeTrayIcon', monochromeTrayIcon))..add(DiagnosticsProperty('checkCertificate', checkCertificate))..add(DiagnosticsProperty('filters', filters))..add(DiagnosticsProperty('hideIp', hideIp))..add(DiagnosticsProperty('vibration', vibration))..add(DiagnosticsProperty('editorLineWrap', editorLineWrap))..add(DiagnosticsProperty('editorFontSize', editorFontSize))..add(DiagnosticsProperty('serviceOrder', serviceOrder))..add(DiagnosticsProperty('disabledServices', disabledServices))..add(DiagnosticsProperty('tableColumnWidths', tableColumnWidths))..add(DiagnosticsProperty('subscriptionNotices', subscriptionNotices))..add(DiagnosticsProperty('ownedSettings', ownedSettings))..add(DiagnosticsProperty('panelSetSettings', panelSetSettings))..add(DiagnosticsProperty('appliedHeadersUpdate', appliedHeadersUpdate));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettingProps&&(identical(other.locale, locale) || other.locale == locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _dashboardWidgets)&&(identical(other.dashboardWidgetsChosen, dashboardWidgetsChosen) || other.dashboardWidgetsChosen == dashboardWidgetsChosen)&&(identical(other.onlyStatisticsProxy, onlyStatisticsProxy) || other.onlyStatisticsProxy == onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, showNotificationStopAction) || other.showNotificationStopAction == showNotificationStopAction)&&(identical(other.autoLaunch, autoLaunch) || other.autoLaunch == autoLaunch)&&(identical(other.silentLaunch, silentLaunch) || other.silentLaunch == silentLaunch)&&(identical(other.autoRun, autoRun) || other.autoRun == autoRun)&&(identical(other.openLogs, openLogs) || other.openLogs == openLogs)&&(identical(other.closeConnections, closeConnections) || other.closeConnections == closeConnections)&&(identical(other.requestFeed, requestFeed) || other.requestFeed == requestFeed)&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.portalSortRules, portalSortRules) || other.portalSortRules == portalSortRules)&&(identical(other.portalSortXray, portalSortXray) || other.portalSortXray == portalSortXray)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersRules, _portalHiddenFiltersRules)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersXray, _portalHiddenFiltersXray)&&const DeepCollectionEquality().equals(other.portalFilterOrderRules, _portalFilterOrderRules)&&const DeepCollectionEquality().equals(other.portalFilterOrderXray, _portalFilterOrderXray)&&const DeepCollectionEquality().equals(other.portalAutoExcludedCountries, _portalAutoExcludedCountries)&&const DeepCollectionEquality().equals(other.portalAutoExcludedNodes, _portalAutoExcludedNodes)&&(identical(other.portalGroupRules, portalGroupRules) || other.portalGroupRules == portalGroupRules)&&(identical(other.portalGroupXray, portalGroupXray) || other.portalGroupXray == portalGroupXray)&&(identical(other.portalGroupRulesProfile, portalGroupRulesProfile) || other.portalGroupRulesProfile == portalGroupRulesProfile)&&(identical(other.portalGroupXrayProfile, portalGroupXrayProfile) || other.portalGroupXrayProfile == portalGroupXrayProfile)&&(identical(other.portalDisplay, portalDisplay) || other.portalDisplay == portalDisplay)&&(identical(other.portalPingXrayAlgorithm, portalPingXrayAlgorithm) || other.portalPingXrayAlgorithm == portalPingXrayAlgorithm)&&(identical(other.portalPingRulesEnabled, portalPingRulesEnabled) || other.portalPingRulesEnabled == portalPingRulesEnabled)&&(identical(other.portalPingRulesInterval, portalPingRulesInterval) || other.portalPingRulesInterval == portalPingRulesInterval)&&(identical(other.portalPingRulesAsInSubscription, portalPingRulesAsInSubscription) || other.portalPingRulesAsInSubscription == portalPingRulesAsInSubscription)&&(identical(other.portalPingXrayEnabled, portalPingXrayEnabled) || other.portalPingXrayEnabled == portalPingXrayEnabled)&&(identical(other.portalXrayAutoSelectEnabled, portalXrayAutoSelectEnabled) || other.portalXrayAutoSelectEnabled == portalXrayAutoSelectEnabled)&&(identical(other.portalPingXrayInterval, portalPingXrayInterval) || other.portalPingXrayInterval == portalPingXrayInterval)&&(identical(other.portalAutoPingPolicyVersion, portalAutoPingPolicyVersion) || other.portalAutoPingPolicyVersion == portalAutoPingPolicyVersion)&&const DeepCollectionEquality().equals(other.portalXrayPicks, _portalXrayPicks)&&const DeepCollectionEquality().equals(other.portalXrayManualPicks, _portalXrayManualPicks)&&const DeepCollectionEquality().equals(other.portalRulesPicks, _portalRulesPicks)&&const DeepCollectionEquality().equals(other.portalRuleFallbacks, _portalRuleFallbacks)&&const DeepCollectionEquality().equals(other.portalSelectionRules, _portalSelectionRules)&&(identical(other.portalSelectionXray, portalSelectionXray) || other.portalSelectionXray == portalSelectionXray)&&(identical(other.tabAnimation, tabAnimation) || other.tabAnimation == tabAnimation)&&(identical(other.floatingNavigationBar, floatingNavigationBar) || other.floatingNavigationBar == floatingNavigationBar)&&(identical(other.autoCheckUpdate, autoCheckUpdate) || other.autoCheckUpdate == autoCheckUpdate)&&(identical(other.portalCheckIp, portalCheckIp) || other.portalCheckIp == portalCheckIp)&&(identical(other.portalTelemetryEnabled, portalTelemetryEnabled) || other.portalTelemetryEnabled == portalTelemetryEnabled)&&(identical(other.hiddenUpdate, hiddenUpdate) || other.hiddenUpdate == hiddenUpdate)&&(identical(other.delayExplained, delayExplained) || other.delayExplained == delayExplained)&&(identical(other.tutorialSeen, tutorialSeen) || other.tutorialSeen == tutorialSeen)&&(identical(other.tutorialVersion, tutorialVersion) || other.tutorialVersion == tutorialVersion)&&(identical(other.tutorialStep, tutorialStep) || other.tutorialStep == tutorialStep)&&(identical(other.portalSimpleIntroSeen, portalSimpleIntroSeen) || other.portalSimpleIntroSeen == portalSimpleIntroSeen)&&(identical(other.sidebarExpanded, sidebarExpanded) || other.sidebarExpanded == sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, minimizeOnExit) || other.minimizeOnExit == minimizeOnExit)&&(identical(other.menuBarMode, menuBarMode) || other.menuBarMode == menuBarMode)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.developerMode, developerMode) || other.developerMode == developerMode)&&(identical(other.agentAccessEnabled, agentAccessEnabled) || other.agentAccessEnabled == agentAccessEnabled)&&(identical(other.restoreStrategy, restoreStrategy) || other.restoreStrategy == restoreStrategy)&&(identical(other.showTrayTitle, showTrayTitle) || other.showTrayTitle == showTrayTitle)&&(identical(other.monochromeTrayIcon, monochromeTrayIcon) || other.monochromeTrayIcon == monochromeTrayIcon)&&(identical(other.checkCertificate, checkCertificate) || other.checkCertificate == checkCertificate)&&const DeepCollectionEquality().equals(other.filters, _filters)&&(identical(other.hideIp, hideIp) || other.hideIp == hideIp)&&(identical(other.vibration, vibration) || other.vibration == vibration)&&(identical(other.editorLineWrap, editorLineWrap) || other.editorLineWrap == editorLineWrap)&&(identical(other.editorFontSize, editorFontSize) || other.editorFontSize == editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _tableColumnWidths)&&const DeepCollectionEquality().equals(other.subscriptionNotices, _subscriptionNotices)&&const DeepCollectionEquality().equals(other.ownedSettings, _ownedSettings)&&const DeepCollectionEquality().equals(other.panelSetSettings, _panelSetSettings)&&(identical(other.appliedHeadersUpdate, appliedHeadersUpdate) || other.appliedHeadersUpdate == appliedHeadersUpdate));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettingProps&&(identical(other.locale, locale) || other.locale == locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _dashboardWidgets)&&(identical(other.dashboardWidgetsChosen, dashboardWidgetsChosen) || other.dashboardWidgetsChosen == dashboardWidgetsChosen)&&const DeepCollectionEquality().equals(other.diagnosticsWidgets, _diagnosticsWidgets)&&(identical(other.onlyStatisticsProxy, onlyStatisticsProxy) || other.onlyStatisticsProxy == onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, showNotificationStopAction) || other.showNotificationStopAction == showNotificationStopAction)&&(identical(other.autoLaunch, autoLaunch) || other.autoLaunch == autoLaunch)&&(identical(other.silentLaunch, silentLaunch) || other.silentLaunch == silentLaunch)&&(identical(other.autoRun, autoRun) || other.autoRun == autoRun)&&(identical(other.openLogs, openLogs) || other.openLogs == openLogs)&&(identical(other.closeConnections, closeConnections) || other.closeConnections == closeConnections)&&(identical(other.requestFeed, requestFeed) || other.requestFeed == requestFeed)&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.portalSortRules, portalSortRules) || other.portalSortRules == portalSortRules)&&(identical(other.portalSortXray, portalSortXray) || other.portalSortXray == portalSortXray)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersRules, _portalHiddenFiltersRules)&&const DeepCollectionEquality().equals(other.portalHiddenFiltersXray, _portalHiddenFiltersXray)&&const DeepCollectionEquality().equals(other.portalFilterOrderRules, _portalFilterOrderRules)&&const DeepCollectionEquality().equals(other.portalFilterOrderXray, _portalFilterOrderXray)&&const DeepCollectionEquality().equals(other.portalAutoExcludedCountries, _portalAutoExcludedCountries)&&const DeepCollectionEquality().equals(other.portalAutoExcludedNodes, _portalAutoExcludedNodes)&&(identical(other.portalGroupRules, portalGroupRules) || other.portalGroupRules == portalGroupRules)&&(identical(other.portalGroupXray, portalGroupXray) || other.portalGroupXray == portalGroupXray)&&(identical(other.portalGroupRulesProfile, portalGroupRulesProfile) || other.portalGroupRulesProfile == portalGroupRulesProfile)&&(identical(other.portalGroupXrayProfile, portalGroupXrayProfile) || other.portalGroupXrayProfile == portalGroupXrayProfile)&&(identical(other.portalDisplay, portalDisplay) || other.portalDisplay == portalDisplay)&&(identical(other.portalPingXrayAlgorithm, portalPingXrayAlgorithm) || other.portalPingXrayAlgorithm == portalPingXrayAlgorithm)&&(identical(other.portalPingRulesEnabled, portalPingRulesEnabled) || other.portalPingRulesEnabled == portalPingRulesEnabled)&&(identical(other.portalPingRulesInterval, portalPingRulesInterval) || other.portalPingRulesInterval == portalPingRulesInterval)&&(identical(other.portalPingRulesAsInSubscription, portalPingRulesAsInSubscription) || other.portalPingRulesAsInSubscription == portalPingRulesAsInSubscription)&&(identical(other.portalPingXrayEnabled, portalPingXrayEnabled) || other.portalPingXrayEnabled == portalPingXrayEnabled)&&(identical(other.portalXrayAutoSelectEnabled, portalXrayAutoSelectEnabled) || other.portalXrayAutoSelectEnabled == portalXrayAutoSelectEnabled)&&(identical(other.portalPingXrayInterval, portalPingXrayInterval) || other.portalPingXrayInterval == portalPingXrayInterval)&&(identical(other.portalAutoPingPolicyVersion, portalAutoPingPolicyVersion) || other.portalAutoPingPolicyVersion == portalAutoPingPolicyVersion)&&const DeepCollectionEquality().equals(other.portalXrayPicks, _portalXrayPicks)&&const DeepCollectionEquality().equals(other.portalXrayManualPicks, _portalXrayManualPicks)&&const DeepCollectionEquality().equals(other.portalRulesPicks, _portalRulesPicks)&&const DeepCollectionEquality().equals(other.portalRuleFallbacks, _portalRuleFallbacks)&&const DeepCollectionEquality().equals(other.portalSelectionRules, _portalSelectionRules)&&(identical(other.portalSelectionXray, portalSelectionXray) || other.portalSelectionXray == portalSelectionXray)&&(identical(other.tabAnimation, tabAnimation) || other.tabAnimation == tabAnimation)&&(identical(other.floatingNavigationBar, floatingNavigationBar) || other.floatingNavigationBar == floatingNavigationBar)&&(identical(other.autoCheckUpdate, autoCheckUpdate) || other.autoCheckUpdate == autoCheckUpdate)&&(identical(other.portalCheckIp, portalCheckIp) || other.portalCheckIp == portalCheckIp)&&(identical(other.portalTelemetryEnabled, portalTelemetryEnabled) || other.portalTelemetryEnabled == portalTelemetryEnabled)&&(identical(other.hiddenUpdate, hiddenUpdate) || other.hiddenUpdate == hiddenUpdate)&&(identical(other.delayExplained, delayExplained) || other.delayExplained == delayExplained)&&(identical(other.tutorialSeen, tutorialSeen) || other.tutorialSeen == tutorialSeen)&&(identical(other.tutorialVersion, tutorialVersion) || other.tutorialVersion == tutorialVersion)&&(identical(other.tutorialStep, tutorialStep) || other.tutorialStep == tutorialStep)&&(identical(other.portalSimpleIntroSeen, portalSimpleIntroSeen) || other.portalSimpleIntroSeen == portalSimpleIntroSeen)&&(identical(other.sidebarExpanded, sidebarExpanded) || other.sidebarExpanded == sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, minimizeOnExit) || other.minimizeOnExit == minimizeOnExit)&&(identical(other.menuBarMode, menuBarMode) || other.menuBarMode == menuBarMode)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.developerMode, developerMode) || other.developerMode == developerMode)&&(identical(other.agentAccessEnabled, agentAccessEnabled) || other.agentAccessEnabled == agentAccessEnabled)&&(identical(other.restoreStrategy, restoreStrategy) || other.restoreStrategy == restoreStrategy)&&(identical(other.showTrayTitle, showTrayTitle) || other.showTrayTitle == showTrayTitle)&&(identical(other.monochromeTrayIcon, monochromeTrayIcon) || other.monochromeTrayIcon == monochromeTrayIcon)&&(identical(other.checkCertificate, checkCertificate) || other.checkCertificate == checkCertificate)&&const DeepCollectionEquality().equals(other.filters, _filters)&&(identical(other.hideIp, hideIp) || other.hideIp == hideIp)&&(identical(other.vibration, vibration) || other.vibration == vibration)&&(identical(other.editorLineWrap, editorLineWrap) || other.editorLineWrap == editorLineWrap)&&(identical(other.editorFontSize, editorFontSize) || other.editorFontSize == editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _tableColumnWidths)&&const DeepCollectionEquality().equals(other.subscriptionNotices, _subscriptionNotices)&&const DeepCollectionEquality().equals(other.ownedSettings, _ownedSettings)&&const DeepCollectionEquality().equals(other.panelSetSettings, _panelSetSettings)&&(identical(other.appliedHeadersUpdate, appliedHeadersUpdate) || other.appliedHeadersUpdate == appliedHeadersUpdate));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hashAll([runtimeType,locale,const DeepCollectionEquality().hash(_dashboardWidgets),dashboardWidgetsChosen,onlyStatisticsProxy,showNotificationStopAction,autoLaunch,silentLaunch,autoRun,openLogs,closeConnections,requestFeed,testUrl,delayTestTimeout,portalSortRules,portalSortXray,const DeepCollectionEquality().hash(_portalHiddenFiltersRules),const DeepCollectionEquality().hash(_portalHiddenFiltersXray),const DeepCollectionEquality().hash(_portalFilterOrderRules),const DeepCollectionEquality().hash(_portalFilterOrderXray),const DeepCollectionEquality().hash(_portalAutoExcludedCountries),const DeepCollectionEquality().hash(_portalAutoExcludedNodes),portalGroupRules,portalGroupXray,portalGroupRulesProfile,portalGroupXrayProfile,portalDisplay,portalPingXrayAlgorithm,portalPingRulesEnabled,portalPingRulesInterval,portalPingRulesAsInSubscription,portalPingXrayEnabled,portalXrayAutoSelectEnabled,portalPingXrayInterval,portalAutoPingPolicyVersion,const DeepCollectionEquality().hash(_portalXrayPicks),const DeepCollectionEquality().hash(_portalXrayManualPicks),const DeepCollectionEquality().hash(_portalRulesPicks),const DeepCollectionEquality().hash(_portalRuleFallbacks),const DeepCollectionEquality().hash(_portalSelectionRules),portalSelectionXray,tabAnimation,floatingNavigationBar,autoCheckUpdate,portalCheckIp,portalTelemetryEnabled,hiddenUpdate,delayExplained,tutorialSeen,tutorialVersion,tutorialStep,portalSimpleIntroSeen,sidebarExpanded,acceptedDisclaimerVersion,minimizeOnExit,menuBarMode,hidden,developerMode,agentAccessEnabled,restoreStrategy,showTrayTitle,monochromeTrayIcon,checkCertificate,const DeepCollectionEquality().hash(_filters),hideIp,vibration,editorLineWrap,editorFontSize,const DeepCollectionEquality().hash(_serviceOrder),const DeepCollectionEquality().hash(_disabledServices),const DeepCollectionEquality().hash(_tableColumnWidths),const DeepCollectionEquality().hash(_subscriptionNotices),const DeepCollectionEquality().hash(_ownedSettings),const DeepCollectionEquality().hash(_panelSetSettings),appliedHeadersUpdate]);
++    return Object.hashAll([runtimeType,locale,const DeepCollectionEquality().hash(_dashboardWidgets),dashboardWidgetsChosen,const DeepCollectionEquality().hash(_diagnosticsWidgets),onlyStatisticsProxy,showNotificationStopAction,autoLaunch,silentLaunch,autoRun,openLogs,closeConnections,requestFeed,testUrl,delayTestTimeout,portalSortRules,portalSortXray,const DeepCollectionEquality().hash(_portalHiddenFiltersRules),const DeepCollectionEquality().hash(_portalHiddenFiltersXray),const DeepCollectionEquality().hash(_portalFilterOrderRules),const DeepCollectionEquality().hash(_portalFilterOrderXray),const DeepCollectionEquality().hash(_portalAutoExcludedCountries),const DeepCollectionEquality().hash(_portalAutoExcludedNodes),portalGroupRules,portalGroupXray,portalGroupRulesProfile,portalGroupXrayProfile,portalDisplay,portalPingXrayAlgorithm,portalPingRulesEnabled,portalPingRulesInterval,portalPingRulesAsInSubscription,portalPingXrayEnabled,portalXrayAutoSelectEnabled,portalPingXrayInterval,portalAutoPingPolicyVersion,const DeepCollectionEquality().hash(_portalXrayPicks),const DeepCollectionEquality().hash(_portalXrayManualPicks),const DeepCollectionEquality().hash(_portalRulesPicks),const DeepCollectionEquality().hash(_portalRuleFallbacks),const DeepCollectionEquality().hash(_portalSelectionRules),portalSelectionXray,tabAnimation,floatingNavigationBar,autoCheckUpdate,portalCheckIp,portalTelemetryEnabled,hiddenUpdate,delayExplained,tutorialSeen,tutorialVersion,tutorialStep,portalSimpleIntroSeen,sidebarExpanded,acceptedDisclaimerVersion,minimizeOnExit,menuBarMode,hidden,developerMode,agentAccessEnabled,restoreStrategy,showTrayTitle,monochromeTrayIcon,checkCertificate,const DeepCollectionEquality().hash(_filters),hideIp,vibration,editorLineWrap,editorFontSize,const DeepCollectionEquality().hash(_serviceOrder),const DeepCollectionEquality().hash(_disabledServices),const DeepCollectionEquality().hash(_tableColumnWidths),const DeepCollectionEquality().hash(_subscriptionNotices),const DeepCollectionEquality().hash(_ownedSettings),const DeepCollectionEquality().hash(_panelSetSettings),appliedHeadersUpdate]);
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+-    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, dashboardWidgetsChosen: $dashboardWidgetsChosen, onlyStatisticsProxy: $onlyStatisticsProxy, showNotificationStopAction: $showNotificationStopAction, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, requestFeed: $requestFeed, testUrl: $testUrl, delayTestTimeout: $delayTestTimeout, portalSortRules: $portalSortRules, portalSortXray: $portalSortXray, portalHiddenFiltersRules: $portalHiddenFiltersRules, portalHiddenFiltersXray: $portalHiddenFiltersXray, portalFilterOrderRules: $portalFilterOrderRules, portalFilterOrderXray: $portalFilterOrderXray, portalAutoExcludedCountries: $portalAutoExcludedCountries, portalAutoExcludedNodes: $portalAutoExcludedNodes, portalGroupRules: $portalGroupRules, portalGroupXray: $portalGroupXray, portalGroupRulesProfile: $portalGroupRulesProfile, portalGroupXrayProfile: $portalGroupXrayProfile, portalDisplay: $portalDisplay, portalPingXrayAlgorithm: $portalPingXrayAlgorithm, portalPingRulesEnabled: $portalPingRulesEnabled, portalPingRulesInterval: $portalPingRulesInterval, portalPingRulesAsInSubscription: $portalPingRulesAsInSubscription, portalPingXrayEnabled: $portalPingXrayEnabled, portalXrayAutoSelectEnabled: $portalXrayAutoSelectEnabled, portalPingXrayInterval: $portalPingXrayInterval, portalAutoPingPolicyVersion: $portalAutoPingPolicyVersion, portalXrayPicks: $portalXrayPicks, portalXrayManualPicks: $portalXrayManualPicks, portalRulesPicks: $portalRulesPicks, portalRuleFallbacks: $portalRuleFallbacks, portalSelectionRules: $portalSelectionRules, portalSelectionXray: $portalSelectionXray, tabAnimation: $tabAnimation, floatingNavigationBar: $floatingNavigationBar, autoCheckUpdate: $autoCheckUpdate, portalCheckIp: $portalCheckIp, portalTelemetryEnabled: $portalTelemetryEnabled, hiddenUpdate: $hiddenUpdate, delayExplained: $delayExplained, tutorialSeen: $tutorialSeen, tutorialVersion: $tutorialVersion, tutorialStep: $tutorialStep, portalSimpleIntroSeen: $portalSimpleIntroSeen, sidebarExpanded: $sidebarExpanded, acceptedDisclaimerVersion: $acceptedDisclaimerVersion, minimizeOnExit: $minimizeOnExit, menuBarMode: $menuBarMode, hidden: $hidden, developerMode: $developerMode, agentAccessEnabled: $agentAccessEnabled, restoreStrategy: $restoreStrategy, showTrayTitle: $showTrayTitle, monochromeTrayIcon: $monochromeTrayIcon, checkCertificate: $checkCertificate, filters: $filters, hideIp: $hideIp, vibration: $vibration, editorLineWrap: $editorLineWrap, editorFontSize: $editorFontSize, serviceOrder: $serviceOrder, disabledServices: $disabledServices, tableColumnWidths: $tableColumnWidths, subscriptionNotices: $subscriptionNotices, ownedSettings: $ownedSettings, panelSetSettings: $panelSetSettings, appliedHeadersUpdate: $appliedHeadersUpdate)';
++    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, dashboardWidgetsChosen: $dashboardWidgetsChosen, diagnosticsWidgets: $diagnosticsWidgets, onlyStatisticsProxy: $onlyStatisticsProxy, showNotificationStopAction: $showNotificationStopAction, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, requestFeed: $requestFeed, testUrl: $testUrl, delayTestTimeout: $delayTestTimeout, portalSortRules: $portalSortRules, portalSortXray: $portalSortXray, portalHiddenFiltersRules: $portalHiddenFiltersRules, portalHiddenFiltersXray: $portalHiddenFiltersXray, portalFilterOrderRules: $portalFilterOrderRules, portalFilterOrderXray: $portalFilterOrderXray, portalAutoExcludedCountries: $portalAutoExcludedCountries, portalAutoExcludedNodes: $portalAutoExcludedNodes, portalGroupRules: $portalGroupRules, portalGroupXray: $portalGroupXray, portalGroupRulesProfile: $portalGroupRulesProfile, portalGroupXrayProfile: $portalGroupXrayProfile, portalDisplay: $portalDisplay, portalPingXrayAlgorithm: $portalPingXrayAlgorithm, portalPingRulesEnabled: $portalPingRulesEnabled, portalPingRulesInterval: $portalPingRulesInterval, portalPingRulesAsInSubscription: $portalPingRulesAsInSubscription, portalPingXrayEnabled: $portalPingXrayEnabled, portalXrayAutoSelectEnabled: $portalXrayAutoSelectEnabled, portalPingXrayInterval: $portalPingXrayInterval, portalAutoPingPolicyVersion: $portalAutoPingPolicyVersion, portalXrayPicks: $portalXrayPicks, portalXrayManualPicks: $portalXrayManualPicks, portalRulesPicks: $portalRulesPicks, portalRuleFallbacks: $portalRuleFallbacks, portalSelectionRules: $portalSelectionRules, portalSelectionXray: $portalSelectionXray, tabAnimation: $tabAnimation, floatingNavigationBar: $floatingNavigationBar, autoCheckUpdate: $autoCheckUpdate, portalCheckIp: $portalCheckIp, portalTelemetryEnabled: $portalTelemetryEnabled, hiddenUpdate: $hiddenUpdate, delayExplained: $delayExplained, tutorialSeen: $tutorialSeen, tutorialVersion: $tutorialVersion, tutorialStep: $tutorialStep, portalSimpleIntroSeen: $portalSimpleIntroSeen, sidebarExpanded: $sidebarExpanded, acceptedDisclaimerVersion: $acceptedDisclaimerVersion, minimizeOnExit: $minimizeOnExit, menuBarMode: $menuBarMode, hidden: $hidden, developerMode: $developerMode, agentAccessEnabled: $agentAccessEnabled, restoreStrategy: $restoreStrategy, showTrayTitle: $showTrayTitle, monochromeTrayIcon: $monochromeTrayIcon, checkCertificate: $checkCertificate, filters: $filters, hideIp: $hideIp, vibration: $vibration, editorLineWrap: $editorLineWrap, editorFontSize: $editorFontSize, serviceOrder: $serviceOrder, disabledServices: $disabledServices, tableColumnWidths: $tableColumnWidths, subscriptionNotices: $subscriptionNotices, ownedSettings: $ownedSettings, panelSetSettings: $panelSetSettings, appliedHeadersUpdate: $appliedHeadersUpdate)';
+ }
+ 
+ 
+@@ -1015,7 +1026,7 @@ abstract mixin class _$AppSettingPropsCopyWith<$Res> implements $AppSettingProps
+   factory _$AppSettingPropsCopyWith(_AppSettingProps value, $Res Function(_AppSettingProps) _then) = __$AppSettingPropsCopyWithImpl;
+ @override @useResult
+ $Res call({
+- String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets,@JsonKey(readValue: _readDashboardWidgetsChosen) bool dashboardWidgetsChosen, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, RequestFeed requestFeed, String testUrl, int delayTestTimeout, String portalSortRules, String portalSortXray, List<String> portalHiddenFiltersRules, List<String> portalHiddenFiltersXray, List<String> portalFilterOrderRules, List<String> portalFilterOrderXray, List<String> portalAutoExcludedCountries, Map<String, List<String>> portalAutoExcludedNodes, String portalGroupRules, String portalGroupXray, String portalGroupRulesProfile, String portalGroupXrayProfile, int portalDisplay,@JsonKey(unknownEnumValue: PingAlgorithm.native) PingAlgorithm portalPingXrayAlgorithm, bool portalPingRulesEnabled, int portalPingRulesInterval, bool portalPingRulesAsInSubscription, bool portalPingXrayEnabled, bool portalXrayAutoSelectEnabled, int portalPingXrayInterval, int portalAutoPingPolicyVersion, Map<String, String> portalXrayPicks, Map<String, String> portalXrayManualPicks, Map<String, Map<String, String>> portalRulesPicks, Map<String, Map<String, String>> portalRuleFallbacks, Map<String, String> portalSelectionRules, String portalSelectionXray,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation,@JsonKey(includeFromJson: false, includeToJson: false) bool floatingNavigationBar, bool autoCheckUpdate, bool portalCheckIp, bool portalTelemetryEnabled, String? hiddenUpdate, bool delayExplained, bool tutorialSeen, int tutorialVersion, int tutorialStep, bool portalSimpleIntroSeen,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool menuBarMode, bool hidden, bool developerMode, bool agentAccessEnabled, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon,@JsonKey(includeFromJson: false, includeToJson: false) bool checkCertificate, List<Filter> filters, bool hideIp, bool vibration, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, Map<String, int> subscriptionNotices, Set<String> ownedSettings, Set<String> panelSetSettings, String? appliedHeadersUpdate
++ String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets,@JsonKey(readValue: _readDashboardWidgetsChosen) bool dashboardWidgetsChosen,@JsonKey(fromJson: _diagnosticsWidgetsFromJson) List<DashboardWidget> diagnosticsWidgets, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, RequestFeed requestFeed, String testUrl, int delayTestTimeout, String portalSortRules, String portalSortXray, List<String> portalHiddenFiltersRules, List<String> portalHiddenFiltersXray, List<String> portalFilterOrderRules, List<String> portalFilterOrderXray, List<String> portalAutoExcludedCountries, Map<String, List<String>> portalAutoExcludedNodes, String portalGroupRules, String portalGroupXray, String portalGroupRulesProfile, String portalGroupXrayProfile, int portalDisplay,@JsonKey(unknownEnumValue: PingAlgorithm.native) PingAlgorithm portalPingXrayAlgorithm, bool portalPingRulesEnabled, int portalPingRulesInterval, bool portalPingRulesAsInSubscription, bool portalPingXrayEnabled, bool portalXrayAutoSelectEnabled, int portalPingXrayInterval, int portalAutoPingPolicyVersion, Map<String, String> portalXrayPicks, Map<String, String> portalXrayManualPicks, Map<String, Map<String, String>> portalRulesPicks, Map<String, Map<String, String>> portalRuleFallbacks, Map<String, String> portalSelectionRules, String portalSelectionXray,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation,@JsonKey(includeFromJson: false, includeToJson: false) bool floatingNavigationBar, bool autoCheckUpdate, bool portalCheckIp, bool portalTelemetryEnabled, String? hiddenUpdate, bool delayExplained, bool tutorialSeen, int tutorialVersion, int tutorialStep, bool portalSimpleIntroSeen,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool menuBarMode, bool hidden, bool developerMode, bool agentAccessEnabled, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon,@JsonKey(includeFromJson: false, includeToJson: false) bool checkCertificate, List<Filter> filters, bool hideIp, bool vibration, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths, Map<String, int> subscriptionNotices, Set<String> ownedSettings, Set<String> panelSetSettings, String? appliedHeadersUpdate
+ });
+ 
+ 
+@@ -1032,12 +1043,13 @@ class __$AppSettingPropsCopyWithImpl<$Res>
+ 
+ /// Create a copy of AppSettingProps
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardWidgetsChosen = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? requestFeed = null,Object? testUrl = null,Object? delayTestTimeout = null,Object? portalSortRules = null,Object? portalSortXray = null,Object? portalHiddenFiltersRules = null,Object? portalHiddenFiltersXray = null,Object? portalFilterOrderRules = null,Object? portalFilterOrderXray = null,Object? portalAutoExcludedCountries = null,Object? portalAutoExcludedNodes = null,Object? portalGroupRules = null,Object? portalGroupXray = null,Object? portalGroupRulesProfile = null,Object? portalGroupXrayProfile = null,Object? portalDisplay = null,Object? portalPingXrayAlgorithm = null,Object? portalPingRulesEnabled = null,Object? portalPingRulesInterval = null,Object? portalPingRulesAsInSubscription = null,Object? portalPingXrayEnabled = null,Object? portalXrayAutoSelectEnabled = null,Object? portalPingXrayInterval = null,Object? portalAutoPingPolicyVersion = null,Object? portalXrayPicks = null,Object? portalXrayManualPicks = null,Object? portalRulesPicks = null,Object? portalRuleFallbacks = null,Object? portalSelectionRules = null,Object? portalSelectionXray = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? portalCheckIp = null,Object? portalTelemetryEnabled = null,Object? hiddenUpdate = freezed,Object? delayExplained = null,Object? tutorialSeen = null,Object? tutorialVersion = null,Object? tutorialStep = null,Object? portalSimpleIntroSeen = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? menuBarMode = null,Object? hidden = null,Object? developerMode = null,Object? agentAccessEnabled = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? filters = null,Object? hideIp = null,Object? vibration = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? subscriptionNotices = null,Object? ownedSettings = null,Object? panelSetSettings = null,Object? appliedHeadersUpdate = freezed,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? dashboardWidgetsChosen = null,Object? diagnosticsWidgets = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? requestFeed = null,Object? testUrl = null,Object? delayTestTimeout = null,Object? portalSortRules = null,Object? portalSortXray = null,Object? portalHiddenFiltersRules = null,Object? portalHiddenFiltersXray = null,Object? portalFilterOrderRules = null,Object? portalFilterOrderXray = null,Object? portalAutoExcludedCountries = null,Object? portalAutoExcludedNodes = null,Object? portalGroupRules = null,Object? portalGroupXray = null,Object? portalGroupRulesProfile = null,Object? portalGroupXrayProfile = null,Object? portalDisplay = null,Object? portalPingXrayAlgorithm = null,Object? portalPingRulesEnabled = null,Object? portalPingRulesInterval = null,Object? portalPingRulesAsInSubscription = null,Object? portalPingXrayEnabled = null,Object? portalXrayAutoSelectEnabled = null,Object? portalPingXrayInterval = null,Object? portalAutoPingPolicyVersion = null,Object? portalXrayPicks = null,Object? portalXrayManualPicks = null,Object? portalRulesPicks = null,Object? portalRuleFallbacks = null,Object? portalSelectionRules = null,Object? portalSelectionXray = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? portalCheckIp = null,Object? portalTelemetryEnabled = null,Object? hiddenUpdate = freezed,Object? delayExplained = null,Object? tutorialSeen = null,Object? tutorialVersion = null,Object? tutorialStep = null,Object? portalSimpleIntroSeen = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? menuBarMode = null,Object? hidden = null,Object? developerMode = null,Object? agentAccessEnabled = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? filters = null,Object? hideIp = null,Object? vibration = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,Object? subscriptionNotices = null,Object? ownedSettings = null,Object? panelSetSettings = null,Object? appliedHeadersUpdate = freezed,}) {
+   return _then(_AppSettingProps(
+ locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+ as String?,dashboardWidgets: null == dashboardWidgets ? _self._dashboardWidgets : dashboardWidgets // ignore: cast_nullable_to_non_nullable
+ as List<DashboardWidget>,dashboardWidgetsChosen: null == dashboardWidgetsChosen ? _self.dashboardWidgetsChosen : dashboardWidgetsChosen // ignore: cast_nullable_to_non_nullable
+-as bool,onlyStatisticsProxy: null == onlyStatisticsProxy ? _self.onlyStatisticsProxy : onlyStatisticsProxy // ignore: cast_nullable_to_non_nullable
++as bool,diagnosticsWidgets: null == diagnosticsWidgets ? _self._diagnosticsWidgets : diagnosticsWidgets // ignore: cast_nullable_to_non_nullable
++as List<DashboardWidget>,onlyStatisticsProxy: null == onlyStatisticsProxy ? _self.onlyStatisticsProxy : onlyStatisticsProxy // ignore: cast_nullable_to_non_nullable
+ as bool,showNotificationStopAction: null == showNotificationStopAction ? _self.showNotificationStopAction : showNotificationStopAction // ignore: cast_nullable_to_non_nullable
+ as bool,autoLaunch: null == autoLaunch ? _self.autoLaunch : autoLaunch // ignore: cast_nullable_to_non_nullable
+ as bool,silentLaunch: null == silentLaunch ? _self.silentLaunch : silentLaunch // ignore: cast_nullable_to_non_nullable
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index cb9deb45..589bf678 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -24,6 +24,9 @@ _AppSettingProps _$AppSettingPropsFromJson(
+   dashboardWidgetsChosen:
+       _readDashboardWidgetsChosen(json, 'dashboardWidgetsChosen') as bool? ??
+       false,
++  diagnosticsWidgets: json['diagnosticsWidgets'] == null
++      ? defaultDiagnosticsWidgets
++      : _diagnosticsWidgetsFromJson(json['diagnosticsWidgets'] as List),
+   onlyStatisticsProxy: json['onlyStatisticsProxy'] as bool? ?? false,
+   showNotificationStopAction:
+       json['showNotificationStopAction'] as bool? ?? true,
+@@ -207,6 +210,9 @@ Map<String, dynamic> _$AppSettingPropsToJson(
+       .map((e) => _$DashboardWidgetEnumMap[e]!)
+       .toList(),
+   'dashboardWidgetsChosen': instance.dashboardWidgetsChosen,
++  'diagnosticsWidgets': instance.diagnosticsWidgets
++      .map((e) => _$DashboardWidgetEnumMap[e]!)
++      .toList(),
+   'onlyStatisticsProxy': instance.onlyStatisticsProxy,
+   'showNotificationStopAction': instance.showNotificationStopAction,
+   'autoLaunch': instance.autoLaunch,
+diff --git a/lib/views/dashboard/dashboard.dart b/lib/views/dashboard/dashboard.dart
+index 10185a71..491e096f 100644
+--- a/lib/views/dashboard/dashboard.dart
++++ b/lib/views/dashboard/dashboard.dart
+@@ -14,38 +14,74 @@ import 'package:material_ui/material_ui.dart';
+ import 'edit.dart';
+ import 'hero.dart';
+ import 'layout.dart';
++import 'portal_visual_focus.dart';
+ import 'style.dart';
+ import 'wide.dart';
+ import 'widget_registry.dart';
+ import 'widgets/core_status_button.dart';
+ 
+-class DashboardView extends ConsumerStatefulWidget {
++class DashboardView extends ConsumerWidget {
+   const DashboardView({super.key, this.platform});
+ 
+   /// The host's platform when null.
+   final SupportPlatform? platform;
+ 
+   @override
+-  ConsumerState<DashboardView> createState() => _DashboardViewState();
++  Widget build(BuildContext context, WidgetRef ref) {
++    final style = ref.watch(
++      themeSettingProvider.select((state) => state.style),
++    );
++    if (style == ThemeStyle.original) {
++      return _DashboardCards(platform: platform);
++    }
++    final space = style == ThemeStyle.space;
++    return Material(
++      color: space ? PortalPalette.page : DashboardColors.of(context).page,
++      child: SafeArea(
++        bottom: false,
++        child: DashboardDensityScope(
++          density: DashboardDensity.mobile,
++          scale: math.max(1.0, MediaQuery.textScalerOf(context).scale(1)),
++          child: HeroDashboard(space: space),
++        ),
++      ),
++    );
++  }
+ }
+ 
+-class _DashboardViewState extends ConsumerState<DashboardView> {
++/// Also opened as a route from Tools, outside the home dashboard's gate.
++class DiagnosticsView extends StatelessWidget {
++  const DiagnosticsView({super.key});
++
++  @override
++  Widget build(BuildContext context) {
++    // Release the cards' explicit probe watches when a sidebar page is kept
++    // alive off screen. TickerMode alone cannot detach those watches.
++    if (!PageActivityScope.isActiveOf(context)) return const SizedBox.shrink();
++    return const PortalVisualFocusScope(
++      child: _DashboardCards(diagnostics: true),
++    );
++  }
++}
++
++class _DashboardCards extends ConsumerStatefulWidget {
++  const _DashboardCards({this.platform, this.diagnostics = false});
++
++  final SupportPlatform? platform;
++  final bool diagnostics;
++
++  @override
++  ConsumerState<_DashboardCards> createState() => _DashboardCardsState();
++}
++
++class _DashboardCardsState extends ConsumerState<_DashboardCards> {
+   var _editing = false;
+-  var _wide = false;
+ 
+-  /// What editing started from, kept across resizes until the cards are picked.
+-  List<DashboardWidget>? _editedArrangement;
++  /// Keep the wide home preset across resizes until the first edit is saved.
++  List<DashboardWidget>? _widePreset;
+   final _cardKeys = <DashboardWidget, GlobalKey>{};
+ 
+-  void _setEditing(bool editing, SupportPlatform platform) {
+-    final chosen = ref.read(appSettingProvider).dashboardWidgetsChosen;
+-    setState(() {
+-      _editing = editing;
+-      _editedArrangement = editing && _wide && !chosen
+-          ? wideDashboardWidgetsOf(platform)
+-          : null;
+-    });
+-  }
++  void _setEditing(bool value) => setState(() => _editing = value);
+ 
+   GlobalKey _cardKeyOf(DashboardWidget widget) =>
+       _cardKeys.putIfAbsent(widget, GlobalKey.new);
+@@ -54,200 +90,140 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
+   Widget build(BuildContext context) {
+     final platform = widget.platform ?? SupportPlatform.currentPlatform;
+     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+-    final style = ref.watch(themeSettingProvider.select((state) => state.style));
+-    final hero = style != ThemeStyle.original;
+-    final space = style == ThemeStyle.space;
+-    final mode = hero
+-        ? ref.watch(patchClashConfigProvider.select((state) => state.mode))
+-        : null;
+-    final editable = !hero && !ref.watch(widgetEditingDeniedProvider);
+-    final chosen = ref.watch(
+-      appSettingProvider.select((state) => state.dashboardWidgetsChosen),
+-    );
++    final editable = !ref.watch(widgetEditingDeniedProvider);
++    final useHomePreset =
++        !widget.diagnostics &&
++        !ref.watch(
++          appSettingProvider.select((state) => state.dashboardWidgetsChosen),
++        );
++    final saved = widget.diagnostics
++        ? ref.watch(
++            appSettingProvider.select((state) => state.diagnosticsWidgets),
++          )
++        : ref.watch(
++            dashboardStateProvider.select((state) => state.dashboardWidgets),
++          );
++    final announcement =
++        !widget.diagnostics && ref.watch(announcementProvider) != null;
+     if (!editable) {
+       _editing = false;
+     }
+     final editing = _editing;
+     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
+     final appLocalizations = context.appLocalizations;
+-    if (hero) {
+-      // No app bar at all on the working screen: an empty bar still reserves its
+-      // height and reads as a hole above the portal.
+-      return Material(
+-        color: space ? PortalPalette.page : DashboardColors.of(context).page,
+-        child: SafeArea(
+-          bottom: false,
+-          child: DashboardDensityScope(
+-            density: DashboardDensity.mobile,
+-            scale: scale,
+-            child: HeroDashboard(space: space),
+-          ),
+-        ),
+-      );
+-    }
+-    // The page shell mounts the one shared visual gate above DashboardView;
+-    // classic cards and edit mode inherit it with the hero.
++    final title = widget.diagnostics
++        ? appLocalizations.diagnostics
++        : appLocalizations.dashboard;
++    final editTitle = widget.diagnostics
++        ? appLocalizations.editDiagnostics
++        : appLocalizations.editDashboard;
+     return CommonScaffold(
+       backgroundColor: DashboardColors.of(context).page,
+-        // The hero screen carries its own header: a title bar with the page name,
+-        // a mode toggle and the developer core-reset button is noise there.
+-        title: editing
+-            ? appLocalizations.editDashboard
+-            : (hero ? '' : appLocalizations.dashboard),
+-        actions: [if (!editing && !hero) const CoreStatusButton()],
+-        confirmationAction: editing
+-            ? IconButtonData(
+-                glyph: AppGlyphs.check,
+-                tooltip: appLocalizations.done,
+-                onPressed: () => _setEditing(false, platform),
+-              )
+-            : null,
+-        iconActions: [
+-          // The original dashboard has no bottom island any more, and the island was where
+-          // settings lived. A gear at the right edge of the bar, beside the core status and the
+-          // mode toggle, keeps the way in where someone used to ClashX expects to find it.
+-          if (!editing && !hero)
+-            IconButtonData(
+-              glyph: AppGlyphs.settings,
+-              tooltip: appLocalizations.tools,
+-              onPressed: () => openRootDestination(
+-                context,
+-                ref,
+-                PageLabel.tools,
+-                (_) => const ToolsView(),
+-              ),
+-            ),
+-          if (mode != null && !hero && ref.watch(globalModeAllowedProvider))
+-            IconButtonData(
+-              glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
+-              tooltip: '${appLocalizations.outboundMode}: ${mode.label}',
+-              onPressed: () => ref
+-                  .read(setupActionProvider.notifier)
+-                  .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
+-            ),
+-          if (editable && !editing)
+-            IconButtonData(
+-              glyph: AppGlyphs.edit,
+-              tooltip: appLocalizations.editDashboard,
+-              onPressed: () => _setEditing(true, platform),
++      title: editing ? editTitle : title,
++      actions: [if (!editing) const CoreStatusButton()],
++      confirmationAction: editing
++          ? IconButtonData(
++              glyph: AppGlyphs.check,
++              tooltip: appLocalizations.done,
++              onPressed: () => _setEditing(false),
++            )
++          : null,
++      iconActions: [
++        // On the original dashboard the gear is the way into Tools.
++        if (!editing && !widget.diagnostics)
++          IconButtonData(
++            glyph: AppGlyphs.settings,
++            tooltip: appLocalizations.tools,
++            onPressed: () => openRootDestination(
++              context,
++              ref,
++              PageLabel.tools,
++              (_) => const ToolsView(),
+             ),
+-        ],
+-        // The providers learn a resize a frame late, too late for the cards.
+-        body: LayoutBuilder(
+-          builder: (context, constraints) {
+-            final room = constraints.biggest / scale;
+-            // A phone turned on its side is still a phone: the shorter side of the *layout*
+-            // grows in landscape, which is what used to fool this into the wide layout. The
+-            // density is decided by the physical shorter side instead, so the stacked cards
+-            // stay stacked and fill the wide window — and a tablet or a desktop window, whose
+-            // shorter side is already large, gets the columns it has room for.
+-            // `MediaQuery.size` is already in logical points — dividing by the device pixel
+-            // ratio again turned a phone's 389 pt into 250 and nothing was ever wide.
+-            final view = MediaQuery.sizeOf(context);
+-            final shortestSide = math.min(view.width, view.height);
+-            final layout = DashboardDensity.of(room, shortest: shortestSide);
+-            if (hero) {
+-              return DashboardDensityScope(
+-                density: DashboardDensity.mobile,
+-                scale: scale,
+-                child: const HeroDashboard(),
+-              );
+-            }
+-            _wide = layout.isDesktop;
+-            final arranged = editing
+-                ? (chosen ? null : _editedArrangement)
+-                : layout.isDesktop && !chosen
++          ),
++        if (editable && !editing)
++          IconButtonData(
++            glyph: AppGlyphs.edit,
++            tooltip: editTitle,
++            onPressed: () => _setEditing(true),
++          ),
++      ],
++      // The providers learn a resize a frame late, too late for the cards.
++      body: LayoutBuilder(
++        builder: (context, constraints) {
++          final room = constraints.biggest / scale;
++          // A phone turned on its side is still a phone: the shorter side of the *layout*
++          // grows in landscape, which is what used to fool this into the wide layout. The
++          // density is decided by the physical shorter side instead, so the stacked cards
++          // stay stacked and fill the wide window — and a tablet or a desktop window, whose
++          // shorter side is already large, gets the columns it has room for.
++          // `MediaQuery.size` is already in logical points — dividing by the device pixel
++          // ratio again turned a phone's 389 pt into 250 and nothing was ever wide.
++          final view = MediaQuery.sizeOf(context);
++          final shortestSide = math.min(view.width, view.height);
++          final layout = DashboardDensity.of(room, shortest: shortestSide);
++          if (!useHomePreset) {
++            _widePreset = null;
++          } else if (!editing) {
++            _widePreset = layout.isDesktop
+                 ? wideDashboardWidgetsOf(platform)
+                 : null;
+-            if (layout.isDesktop && !editing) {
+-              return DashboardDensityScope(
+-                density: layout,
+-                scale: scale,
+-                child: _WideCards(
+-                  platform: platform,
+-                  arranged: arranged,
+-                  columns: dashboardColumnsOf(room.width),
+-                  gap: gap,
+-                ),
+-              );
+-            }
++          }
++          final cards = withFixedCards([
++            for (final card in _widePreset ?? saved)
++              if (card.platforms.contains(platform)) card,
++          ], announcement: announcement);
++          if (layout.isDesktop && !editing) {
+             return DashboardDensityScope(
+-              density: DashboardDensity.mobile,
++              density: layout,
+               scale: scale,
+-              child: _MobileDashboard(
+-                platform: platform,
+-                arranged: arranged,
++              child: WideDashboard(
++                cards: cards,
++                columns: dashboardColumnsOf(room.width),
+                 gap: gap,
+-                editing: editing,
+-                cardKeyOf: _cardKeyOf,
+-                onDone: () => _setEditing(false, platform),
+               ),
+             );
+-          },
+-        ),
+-      );
+-  }
+-}
+-
+-class _WideCards extends ConsumerWidget {
+-  const _WideCards({
+-    required this.platform,
+-    required this.arranged,
+-    required this.columns,
+-    required this.gap,
+-  });
+-
+-  final SupportPlatform platform;
+-  final List<DashboardWidget>? arranged;
+-  final int columns;
+-  final double gap;
+-
+-  @override
+-  Widget build(BuildContext context, WidgetRef ref) {
+-    final List<DashboardWidget> saved =
+-        arranged ??
+-        ref.watch(
+-          dashboardStateProvider.select((state) => state.dashboardWidgets),
+-        );
+-    final announcement = ref.watch(announcementProvider) != null;
+-    return WideDashboard(
+-      cards: withFixedCards([
+-        for (final widget in saved)
+-          if (widget.platforms.contains(platform)) widget,
+-      ], announcement: announcement),
+-      columns: columns,
+-      gap: gap,
++          }
++          return DashboardDensityScope(
++            density: DashboardDensity.mobile,
++            scale: scale,
++            child: _MobileDashboard(
++              platform: platform,
++              cards: cards,
++              gap: gap,
++              editing: editing,
++              diagnostics: widget.diagnostics,
++              cardKeyOf: _cardKeyOf,
++              onDone: () => _setEditing(false),
++            ),
++          );
++        },
++      ),
+     );
+   }
+ }
+ 
+-class _MobileDashboard extends ConsumerWidget {
++class _MobileDashboard extends StatelessWidget {
+   const _MobileDashboard({
+     required this.platform,
+-    required this.arranged,
++    required this.cards,
+     required this.gap,
+     required this.editing,
++    required this.diagnostics,
+     required this.cardKeyOf,
+     required this.onDone,
+   });
+ 
+   final SupportPlatform platform;
+-
+-  /// The wide arrangement a wide window edits until someone picks the cards.
+-  final List<DashboardWidget>? arranged;
++  final List<DashboardWidget> cards;
+   final double gap;
+   final bool editing;
++  final bool diagnostics;
+   final GlobalKey Function(DashboardWidget widget) cardKeyOf;
+   final VoidCallback onDone;
+ 
+   @override
+-  Widget build(BuildContext context, WidgetRef ref) {
+-    final List<DashboardWidget> saved =
+-        arranged ??
+-        ref.watch(
+-          dashboardStateProvider.select((state) => state.dashboardWidgets),
+-        );
+-    final announcement = ref.watch(announcementProvider) != null;
++  Widget build(BuildContext context) {
+     final top = MediaQuery.paddingOf(context).top + 4;
+     final bottom = 16 + context.bottomInset;
+     return CustomScrollView(
+@@ -259,14 +235,11 @@ class _MobileDashboard extends ConsumerWidget {
+         SliverLayoutBuilder(
+           builder: (context, constraints) {
+             final side = dashboardMobileSideOf(constraints.crossAxisExtent);
+-            final widgets = withFixedCards([
+-              for (final widget in saved)
+-                if (widget.platforms.contains(platform)) widget,
+-            ], announcement: announcement);
+             if (editing) {
+               return DashboardEditor(
+                 platform: platform,
+-                widgets: widgets,
++                widgets: cards,
++                diagnostics: diagnostics,
+                 cardKeyOf: cardKeyOf,
+                 padding: EdgeInsets.fromLTRB(side, top, side, bottom),
+                 gap: gap,
+@@ -281,7 +254,7 @@ class _MobileDashboard extends ConsumerWidget {
+                 child: Column(
+                   spacing: gap,
+                   children: [
+-                    for (final widget in widgets)
++                    for (final widget in cards)
+                       RepaintBoundary(
+                         key: cardKeyOf(widget),
+                         child: widget.card,
+diff --git a/lib/views/dashboard/edit.dart b/lib/views/dashboard/edit.dart
+index f79f1887..8f55cda8 100644
+--- a/lib/views/dashboard/edit.dart
++++ b/lib/views/dashboard/edit.dart
+@@ -36,6 +36,7 @@ class DashboardEditor extends ConsumerStatefulWidget {
+     super.key,
+     required this.platform,
+     required this.widgets,
++    this.diagnostics = false,
+     required this.cardKeyOf,
+     required this.padding,
+     required this.gap,
+@@ -44,6 +45,7 @@ class DashboardEditor extends ConsumerStatefulWidget {
+ 
+   final SupportPlatform platform;
+   final List<DashboardWidget> widgets;
++  final bool diagnostics;
+ 
+   /// Shared with the cards outside edit mode, so each keeps its state.
+   final GlobalKey Function(DashboardWidget widget) cardKeyOf;
+@@ -97,15 +99,18 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
+ 
+   void _save() {
+     final shown = _shown;
+-    ref
+-        .read(appSettingProvider.notifier)
+-        .update(
+-          (state) => state.copyWith(
+-            dashboardWidgets: _keepingHidden(state.dashboardWidgets, shown),
+-            dashboardWidgetsChosen: true,
+-            ownedSettings: {...state.ownedSettings, dashboardWidgetsSetting},
+-          ),
++    ref.read(appSettingProvider.notifier).update((state) {
++      if (widget.diagnostics) {
++        return state.copyWith(
++          diagnosticsWidgets: _keepingHidden(state.diagnosticsWidgets, shown),
+         );
++      }
++      return state.copyWith(
++        dashboardWidgets: _keepingHidden(state.dashboardWidgets, shown),
++        dashboardWidgetsChosen: true,
++        ownedSettings: {...state.ownedSettings, dashboardWidgetsSetting},
++      );
++    });
+   }
+ 
+   /// Cards not shown here, for another platform or an announcement the
+diff --git a/lib/views/navigation.dart b/lib/views/navigation.dart
+index dbb7d373..5f0f8bc3 100644
+--- a/lib/views/navigation.dart
++++ b/lib/views/navigation.dart
+@@ -99,6 +99,14 @@ class Navigation implements NavigationPort {
+         builder: (_) =>
+             const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
+       ),
++      // A sidebar destination on wide layouts; on phones open it full-screen
++      // from Tools without adding another primary tab.
++      NavigationItem(
++        glyph: AppGlyphs.speed,
++        label: PageLabel.diagnostics,
++        builder: (_) => const DiagnosticsView(),
++        modes: [NavigationItemMode.desktop, NavigationItemMode.moreFull],
++      ),
+       NavigationItem(
+         glyph: AppGlyphs.connections,
+         label: PageLabel.connections,
+diff --git a/test/views/diagnostics_test.dart b/test/views/diagnostics_test.dart
+new file mode 100644
+index 00000000..4cbbb7a2
+--- /dev/null
++++ b/test/views/diagnostics_test.dart
+@@ -0,0 +1,329 @@
++import 'dart:async';
++import 'dart:convert';
++
++import 'package:fl_clash/common/app_ports.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/pages/home.dart';
++import 'package:fl_clash/providers/portal_window_visual.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/dashboard.dart';
++import 'package:fl_clash/views/dashboard/edit.dart';
++import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
++import 'package:fl_clash/views/dashboard/wide.dart';
++import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
++import 'package:fl_clash/views/navigation.dart';
++import 'package:fl_clash/views/tools.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/test_app.dart';
++import '../helpers/test_profiles.dart';
++
++const _defaults = [
++  DashboardWidget.currentOutbound,
++  DashboardWidget.networkSpeed,
++  DashboardWidget.outboundMode,
++  DashboardWidget.serviceStatus,
++  DashboardWidget.intranetIp,
++  DashboardWidget.memoryInfo,
++  DashboardWidget.connectionStats,
++];
++
++Future<ProviderContainer> _pump(
++  WidgetTester tester, {
++  required Size size,
++  PageLabel initial = PageLabel.tools,
++  ThemeStyle theme = ThemeStyle.space,
++}) async {
++  tester.view.physicalSize = size;
++  tester.view.devicePixelRatio = 1;
++  addTearDown(tester.view.resetPhysicalSize);
++  addTearDown(tester.view.resetDevicePixelRatio);
++  navigationPort = navigation;
++  addTearDown(() => navigationPort = null);
++  final container = ProviderContainer(
++    overrides: [
++      profilesProvider.overrideWith(TestProfiles.new),
++      announcementProvider.overrideWithValue('Home only'),
++    ],
++  );
++  addTearDown(container.dispose);
++  globalState.container = container;
++  container.read(viewSizeProvider.notifier).value = size;
++  container
++      .read(themeSettingProvider.notifier)
++      .update((s) => s.copyWith(style: theme));
++  container.read(currentPageLabelProvider.notifier).toPage(initial);
++  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++  await tester.pumpWidget(
++    UncontrolledProviderScope(
++      container: container,
++      child: const TestApp(child: HomePage()),
++    ),
++  );
++  await tester.pump();
++  return container;
++}
++
++Future<void> _settle(WidgetTester tester) async {
++  await tester.pump();
++  await tester.pump(const Duration(milliseconds: 600));
++  await tester.pump();
++}
++
++void main() {
++  testWidgets('a hidden or inactive diagnostic grid stops memory polling', (
++    tester,
++  ) async {
++    var polls = 0;
++    await runZoned(
++      () async {
++        final container = await _pump(
++          tester,
++          size: const Size(1440, 960),
++          initial: PageLabel.diagnostics,
++        );
++        final window = container.read(portalWindowVisualProvider.notifier);
++        const period = Duration(seconds: 2);
++        await tester.pump(period);
++        expect(polls, greaterThan(0));
++        final beforeHide = polls;
++        window.setVisible(false);
++        await tester.pump();
++        await tester.pump(period);
++        expect(polls, beforeHide);
++        window.setVisible(true);
++        await tester.pump();
++        await tester.pump(period);
++        expect(polls, greaterThan(beforeHide));
++        container
++            .read(currentPageLabelProvider.notifier)
++            .toPage(PageLabel.tools);
++        await _settle(tester);
++        final beforeLeave = polls;
++        await tester.pump(period);
++        expect(polls, beforeLeave);
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump(period);
++        expect(polls, beforeLeave);
++      },
++      zoneSpecification: ZoneSpecification(
++        createTimer: (zone, parent, _, duration, callback) =>
++            parent.createTimer(zone, duration, () {
++              if (duration == const Duration(seconds: 2)) polls++;
++              callback();
++            }),
++      ),
++    );
++  });
++
++  testWidgets(
++    'wide edits persist separately and do not claim the home layout',
++    (tester) async {
++      final container = await _pump(
++        tester,
++        size: const Size(1440, 960),
++        initial: PageLabel.diagnostics,
++      );
++      final before = container.read(appSettingProvider);
++      await tester.tap(find.byTooltip('Edit diagnostics'));
++      await _settle(tester);
++      expect(
++        tester.widget<DashboardEditor>(find.byType(DashboardEditor)).widgets,
++        _defaults,
++      );
++      await tester.tap(find.byTooltip('Remove Network speed'));
++      await _settle(tester);
++      final remaining = [..._defaults]..remove(DashboardWidget.networkSpeed);
++      expect(container.read(appSettingProvider).diagnosticsWidgets, remaining);
++      final list = tester.widget<SliverReorderableList>(
++        find.byType(SliverReorderableList),
++      );
++      list.onReorderItem!(2, 1);
++      await _settle(tester);
++      final ordered = [...remaining];
++      ordered.insert(1, ordered.removeAt(2));
++      await tester.tap(find.byTooltip('Done'));
++      await _settle(tester);
++      final after = container.read(appSettingProvider);
++      expect(after.dashboardWidgets, before.dashboardWidgets);
++      expect(after.dashboardWidgetsChosen, before.dashboardWidgetsChosen);
++      expect(after.ownedSettings, before.ownedSettings);
++      expect(
++        AppSettingProps.fromJson(
++          jsonDecode(jsonEncode(after)),
++        ).diagnosticsWidgets,
++        ordered,
++      );
++      expect(
++        tester.widget<WideDashboard>(find.byType(WideDashboard)).cards,
++        ordered,
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'phone: Tools opens the same ordered diagnostic cards in every theme',
++    (tester) async {
++      final container = await _pump(tester, size: const Size(390, 844));
++      expect(find.byType(ToolsView), findsOneWidget);
++      expect(find.byType(DiagnosticsView), findsNothing);
++      await tester.tap(find.text('Diagnostics'));
++      await _settle(tester);
++      final diagnostics = find.byType(DiagnosticsView);
++      expect(diagnostics, findsOneWidget);
++      expect(
++        find.descendant(of: diagnostics, matching: find.text('Diagnostics')),
++        findsOneWidget,
++      );
++      for (final style in ThemeStyle.values) {
++        container
++            .read(themeSettingProvider.notifier)
++            .update((s) => s.copyWith(style: style));
++        await tester.pump();
++        expect(find.byType(HeroDashboard), findsNothing);
++        expect(find.byType(WideDashboard), findsNothing);
++        expect(find.byType(ProfilesCard), findsNothing);
++        expect(find.byType(AnnouncementCard), findsNothing);
++        final positions = [
++          for (final type in [
++            CurrentOutboundCard,
++            NetworkSpeedCard,
++            OutboundModeCard,
++            ServiceStatusCard,
++            IntranetIpCard,
++            MemoryInfo,
++            ConnectionStatsCard,
++          ])
++            tester.getTopLeft(find.byType(type)).dy,
++        ];
++        expect(positions, orderedEquals([...positions]..sort()));
++        expect(
++          PortalVisualFocusScope.dataVisibleOf(
++            tester.element(find.byType(MemoryInfo)),
++          ),
++          isTrue,
++        );
++      }
++      await tester.binding.handlePopRoute();
++      await _settle(tester);
++      expect(find.byType(DiagnosticsView), findsNothing);
++      expect(find.byType(ToolsView), findsOneWidget);
++      expect(container.read(currentPageLabelProvider), PageLabel.tools);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'sidebar: original dashboard and diagnostic grid stay separate, Back releases probes',
++    (tester) async {
++      final container = await _pump(
++        tester,
++        size: const Size(1440, 960),
++        initial: PageLabel.dashboard,
++        theme: ThemeStyle.original,
++      );
++      expect(find.byType(AnnouncementCard), findsOneWidget);
++      final home = tester
++          .widget<WideDashboard>(find.byType(WideDashboard))
++          .cards;
++      expect(home, contains(DashboardWidget.profiles));
++      await tester.tap(find.byKey(const ValueKey('Diagnostics')));
++      await _settle(tester);
++      expect(container.read(shownPageLabelProvider), PageLabel.diagnostics);
++      expect(
++        tester.widget<WideDashboard>(find.byType(WideDashboard)).cards,
++        _defaults,
++      );
++      expect(find.byType(AnnouncementCard), findsNothing);
++      expect(find.byType(ProfilesCard), findsNothing);
++      expect(
++        PortalVisualFocusScope.dataVisibleOf(
++          tester.element(find.byType(MemoryInfo)),
++        ),
++        isTrue,
++      );
++      await tester.tap(find.byTooltip('Back'));
++      await _settle(tester);
++      expect(container.read(shownPageLabelProvider), PageLabel.dashboard);
++      expect(
++        tester.widget<WideDashboard>(find.byType(WideDashboard)).cards,
++        home,
++      );
++      expect(
++        find.descendant(
++          of: find.byType(DiagnosticsView, skipOffstage: false),
++          matching: find.byType(ServiceStatusCard, skipOffstage: false),
++          skipOffstage: false,
++        ),
++        findsNothing,
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  test(
++    'new and upgraded settings start with diagnostic cards, not home cards',
++    () {
++      final old = AppSettingProps.fromJson({
++        'dashboardWidgetsChosen': true,
++        'dashboardWidgets': ['currentOutbound', 'profiles', 'proxyGroups'],
++      });
++      for (final settings in [const AppSettingProps(), old]) {
++        expect(
++          settings.toJson()['diagnosticsWidgets'],
++          _defaults.map((w) => w.name),
++        );
++        expect(settings.dashboardWidgets, isNot(_defaults));
++      }
++      expect(old.dashboardWidgetsChosen, isTrue);
++      expect(old.dashboardWidgets.last, DashboardWidget.proxyGroups);
++    },
++  );
++
++  test(
++    'diagnostic card order survives a restore without duplicate or retired cards',
++    () {
++      final settings = AppSettingProps.fromJson({
++        'diagnosticsWidgets': [
++          'memoryInfo',
++          'unknown',
++          'memoryInfo',
++          'currentOutbound',
++        ],
++      });
++      expect(settings.toJson()['diagnosticsWidgets'], [
++        'memoryInfo',
++        'currentOutbound',
++      ]);
++      expect(settings.dashboardWidgetsChosen, isFalse);
++    },
++  );
++
++  test(
++    'Diagnostics has its own destination without replacing the dashboard',
++    () {
++      for (final network in [true, false]) {
++        final items = navigation.getItems(
++          hasProxies: true,
++          portalNetwork: network,
++        );
++        expect(items.first.label, PageLabel.dashboard);
++        final diagnostics = items.where(
++          (item) => item.label == PageLabel.diagnostics,
++        );
++        expect(diagnostics, hasLength(1));
++        expect(diagnostics.single.modes, contains(NavigationItemMode.desktop));
++        expect(
++          diagnostics.single.modes,
++          isNot(contains(NavigationItemMode.mobile)),
++        );
++      }
++    },
++  );
++}

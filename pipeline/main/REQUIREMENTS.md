@@ -903,3 +903,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-169: Advance the release driver to patch 356
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-170: The original card-grid dashboard returns as a separate Diagnostics screen in the sidebar and under Tools on phones, in all themes, with a diagnostic default card set: outbound status, network speed, outbound mode, service status, intranet IP, memory, connection stats
+
+- Source: owner 28 Dec 18:51 and 19:15 — bring back the original dashboard as a Diagnostics screen with a diagnostic default tool set.
+- Status: patch 195; merge 064dd0c3.
+
+## R-MAIN-171: Advance the release driver to patch 357
+
+- Status: pipeline-only; VERSION 0.8.03.

@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "23e68be62025408042843fdce5777a3eeed41110",
+ "product_tree": "dc9c4b87a9c471c3bf2cb0283b2fa18ddbb2e792",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4211,6 +4211,40 @@
    ],
    "sha256": "f4d5bc30c218b85022763a85d781f6231d1e5e42ec3992e9dd196f91eadde251",
    "bytes": 14092
+  },
+  {
+   "id": "diagnostics-screen",
+   "file": "195-diagnostics-screen.patch",
+   "title": "The original card-grid dashboard returns as a separate Diagnostics screen in the sidebar and under Tools on phones, in all themes, with a diagnostic default card set: outbound status, network speed, outbound mode, service status, intranet IP, memory, connection stats",
+   "requirement": "R-MAIN-170: owner 28 Dec 18:51 and 19:15 — bring back the original dashboard as a Diagnostics screen with a diagnostic default tool set.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/common/l10n_labels.dart",
+    "lib/enum/enum.dart",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/models/config.dart",
+    "lib/models/generated/config.freezed.dart",
+    "lib/models/generated/config.g.dart",
+    "lib/views/dashboard/dashboard.dart",
+    "lib/views/dashboard/edit.dart",
+    "lib/views/navigation.dart",
+    "test/views/diagnostics_test.dart"
+   ],
+   "sha256": "0f7e30240cba496d23ad5c13293e1348050073b9769647f1ea86a3d876d7b9ec",
+   "bytes": 182514
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

@@ -871,3 +871,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 356 (pipeline-only)
 
 - Requirement: R-MAIN-169. PATCH 355 -> 356; VERSION 0.8.03.
+
+## 195-diagnostics-screen.patch
+
+- Requirement: R-MAIN-170 — owner 28 Dec 18:51 and 19:15 — bring back the original dashboard as a Diagnostics screen with a diagnostic default tool set.
+- Title: The original card-grid dashboard returns as a separate Diagnostics screen in the sidebar and under Tools on phones, in all themes, with a diagnostic default card set: outbound status, network speed, outbound mode, service status, intranet IP, memory, connection stats.
+
+## Release driver patch 357 (pipeline-only)
+
+- Requirement: R-MAIN-171. PATCH 356 -> 357; VERSION 0.8.03.
