@@ -9,6 +9,19 @@ import (
 	"time"
 )
 
+func TestPairingCardLivesForThreeMinutes(t *testing.T) {
+	before := time.Now().UTC().Add(180 * time.Second)
+	g, err := listen(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.close()
+	after := time.Now().UTC().Add(180 * time.Second)
+	if g.card.Expires.Before(before) || g.card.Expires.After(after) {
+		t.Fatalf("pairing card expires at %s, expected between %s and %s", g.card.Expires, before, after)
+	}
+}
+
 func TestApprovedGatewayOutlivesPairingPIN(t *testing.T) {
 	g, err := listen(0)
 	if err != nil {

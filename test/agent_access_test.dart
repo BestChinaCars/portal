@@ -434,7 +434,7 @@ void main() {
     }
   });
 
-  testWidgets('Share copies the endpoint and portalctl pairing card, never PIN', (
+  testWidgets('Share copies endpoint, portalctl pairing card, and PIN', (
     tester,
   ) async {
     final gateway = _Gateway();
@@ -480,9 +480,9 @@ void main() {
       await tester.pump();
       expect(
         copied,
-        'https://127.0.0.1:19444\nsha256:${'a' * 64} p_${'b' * 43}',
+        'https://127.0.0.1:19444\nsha256:${'a' * 64} p_${'b' * 43}\nPIN 12345678',
       );
-      expect(copied, isNot(contains('12345678')));
+      expect(copied!.split('\n'), hasLength(3));
       expect(find.textContaining('sha256:'), findsNothing);
     } finally {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
