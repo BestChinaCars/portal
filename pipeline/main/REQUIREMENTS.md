@@ -885,3 +885,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-165: Advance the release driver to patch 354
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-166: Subscriptions screens after 187: welcome screen restores the drawn portal with hoses plus the form, QR and the subscription link with the Telegram icon; working screen shows QR on top with themed background and tickets below; ticket title/pencil/info aligned and the just-now caption centred
+
+- Source: owner 28 Dec 19:02 — welcome and working Subscriptions screens were mixed up; restore layout and fix ticket alignment.
+- Status: patch 193; merge 54c63c72.
+
+## R-MAIN-167: Advance the release driver to patch 355
+
+- Status: pipeline-only; VERSION 0.8.03.

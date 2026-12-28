@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "675fa57b94fd7c04cbacc944338b240d773e51b3",
+ "product_tree": "2e42e44350821ce6b9bc3d3b78b48cc46b5fa7ab",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4165,6 +4165,40 @@
    ],
    "sha256": "9414b1c554f077a0ab1b146a69e3aeaf99de414ceca773b40e5878d813cc779e",
    "bytes": 158301
+  },
+  {
+   "id": "subscriptions-screens-layout",
+   "file": "193-subscriptions-screens-layout.patch",
+   "title": "Subscriptions screens after 187: welcome screen restores the drawn portal with hoses plus the form, QR and the subscription link with the Telegram icon; working screen shows QR on top with themed background and tickets below; ticket title/pencil/info aligned and the just-now caption centred",
+   "requirement": "R-MAIN-166: owner 28 Dec 19:02 — welcome and working Subscriptions screens were mixed up; restore layout and fix ticket alignment.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/views/dashboard/hero.dart",
+    "lib/views/profiles/profiles.dart",
+    "lib/views/profiles/subscription_share.dart",
+    "test/views/add_profile_view_test.dart",
+    "test/views/dashboard/hero_test.dart",
+    "test/views/profiles/profiles_single_column_test.dart",
+    "test/views/profiles/subscription_owner_card_test.dart",
+    "test/views/profiles/subscription_share_render_test.dart",
+    "test/views/profiles/subscription_share_test.dart"
+   ],
+   "sha256": "a156d26d51a1758755f231b190edb78e32a1dade4b44915216e26dc805dd8f82",
+   "bytes": 46187
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

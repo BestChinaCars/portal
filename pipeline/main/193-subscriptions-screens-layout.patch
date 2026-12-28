@@ -1,0 +1,1056 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 3d9a4177..eb547683 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1149,7 +1149,7 @@
+   "aboutContributors": "Contributors",
+   "aboutBuiltOn": "Built on",
+   "insertSubscriptionLink": "Paste your subscription link",
+-  "getSubscriptionHere": "Get a subscription here",
++  "getSubscriptionHere": "No subscription? Get one here",
+   "portalSwitchFailed": "Could not switch the portal: {reason}",
+   "portalStartFailed": "Could not open the portal: {reason}",
+   "engineFormatUnusable": "The subscription could not be downloaded: {reason}",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 44529a9c..450b6721 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1221,7 +1221,7 @@
+     }
+   },
+   "subscriptionNodeConversionWarning": "Solo se convierten los servidores. Las rutas, reservas y pruebas de Xray permanecen en modo simple; no se pueden transferir a Mihomo.",
+-  "getSubscriptionHere": "Consigue una suscripción aquí",
++  "getSubscriptionHere": "¿No tienes suscripción? Consigue una aquí",
+   "inPortal": "Dentro del portal",
+   "insertSubscriptionLink": "Pega el enlace de tu suscripción",
+   "networkSubscriptionNeeded": "El túnel dividido necesita una suscripción compatible con la Red de portales. Puedes obtener una con nosotros.",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index f5c83821..b444d2ee 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1221,7 +1221,7 @@
+     }
+   },
+   "subscriptionNodeConversionWarning": "Seuls les serveurs sont convertis. Le routage, la réserve et les sondes Xray restent en mode simple ; ils ne sont pas transférables vers Mihomo.",
+-  "getSubscriptionHere": "Obtenez un abonnement ici",
++  "getSubscriptionHere": "Pas d’abonnement ? Abonnez-vous ici",
+   "inPortal": "Dans le portail",
+   "insertSubscriptionLink": "Collez le lien de votre abonnement",
+   "networkSubscriptionNeeded": "Le split tunneling nécessite un abonnement compatible avec le Réseau des portails. Vous pouvez en obtenir un chez nous.",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index d66ec406..fcf774b2 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1221,7 +1221,7 @@
+     }
+   },
+   "subscriptionNodeConversionWarning": "サーバーノードのみ変換します。Xray のルーティング、予備経路、監視設定はシンプルモードに残り、Mihomo へ移行できません。",
+-  "getSubscriptionHere": "ここでサブスクリプションを入手",
++  "getSubscriptionHere": "サブスクリプションをお持ちでない方はこちら",
+   "inPortal": "ポータル内",
+   "insertSubscriptionLink": "サブスクリプションのリンクを貼り付け",
+   "networkSubscriptionNeeded": "スプリットトンネリングにはポータルネットワーク対応のサブスクリプションが必要です。当社で入手できます。",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index e02ebac9..c2c782e1 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1221,7 +1221,7 @@
+     }
+   },
+   "subscriptionNodeConversionWarning": "서버 노드만 변환합니다. Xray 라우팅, 대체 경로 및 검사 설정은 간편 모드에 남으며 Mihomo로 옮길 수 없습니다.",
+-  "getSubscriptionHere": "여기에서 구독 받기",
++  "getSubscriptionHere": "구독이 없으신가요? 여기에서 구독하세요",
+   "inPortal": "포털 사용 중",
+   "insertSubscriptionLink": "구독 링크를 붙여넣으세요",
+   "networkSubscriptionNeeded": "분할 터널링에는 포털 네트워크를 지원하는 구독이 필요합니다. 저희에게서 받을 수 있습니다.",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 5be22c9d..f734d049 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1176,7 +1176,7 @@
+     }
+   },
+   "insertSubscriptionLink": "Вставьте свою ссылку подписки",
+-  "getSubscriptionHere": "Оформить подписку можно здесь",
++  "getSubscriptionHere": "Если подписки нет — можно взять тут",
+   "portalSwitchFailed": "Не удалось переключить портал: {reason}",
+   "portalStartFailed": "Не удалось открыть портал: {reason}",
+   "engineFormatUnusable": "Не удалось скачать подписку: {reason}",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 952f397f..f0e0694d 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1154,7 +1154,7 @@
+   "aboutContributors": "贡献者",
+   "aboutBuiltOn": "基于",
+   "insertSubscriptionLink": "粘贴您的订阅链接",
+-  "getSubscriptionHere": "在此获取订阅",
++  "getSubscriptionHere": "还没有订阅？点此获取",
+   "portalSwitchFailed": "无法切换门户：{reason}",
+   "portalStartFailed": "无法打开门户：{reason}",
+   "engineFormatUnusable": "无法下载订阅：{reason}",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index d3f8b31d..52adcd79 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1007,7 +1007,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Geo low-memory mode",
+     ),
+     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+-      "Get a subscription here",
++      "No subscription? Get one here",
+     ),
+     "global": MessageLookupByLibrary.simpleMessage("Simple portal"),
+     "go": MessageLookupByLibrary.simpleMessage("Go"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 9b4026db..7890d579 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1071,7 +1071,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Modo geo de poca memoria",
+     ),
+     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+-      "Consigue una suscripción aquí",
++      "¿No tienes suscripción? Consigue una aquí",
+     ),
+     "global": MessageLookupByLibrary.simpleMessage("Global"),
+     "go": MessageLookupByLibrary.simpleMessage("Ir"),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 5e51a351..e52a295b 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1073,7 +1073,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Mode Geo à faible mémoire",
+     ),
+     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+-      "Obtenez un abonnement ici",
++      "Pas d’abonnement ? Abonnez-vous ici",
+     ),
+     "global": MessageLookupByLibrary.simpleMessage("Global"),
+     "go": MessageLookupByLibrary.simpleMessage("Aller"),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index aeea1d14..b6854f61 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -859,7 +859,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "geoUpdated": m34,
+     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo低メモリモード"),
+     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+-      "ここでサブスクリプションを入手",
++      "サブスクリプションをお持ちでない方はこちら",
+     ),
+     "global": MessageLookupByLibrary.simpleMessage("グローバル"),
+     "go": MessageLookupByLibrary.simpleMessage("開く"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 20395a04..918df4d5 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -847,7 +847,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "geoSkipped": m33,
+     "geoUpdated": m34,
+     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo 저메모리 모드"),
+-    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("여기에서 구독 받기"),
++    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
++      "구독이 없으신가요? 여기에서 구독하세요",
++    ),
+     "global": MessageLookupByLibrary.simpleMessage("전역"),
+     "go": MessageLookupByLibrary.simpleMessage("이동"),
+     "goDownload": MessageLookupByLibrary.simpleMessage("다운로드"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index d49a725c..96714443 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1043,7 +1043,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Geo: экономия памяти",
+     ),
+     "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+-      "Оформить подписку можно здесь",
++      "Если подписки нет — можно взять тут",
+     ),
+     "global": MessageLookupByLibrary.simpleMessage("Простой портал"),
+     "go": MessageLookupByLibrary.simpleMessage("Перейти"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index a14077c0..59d5c77b 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -786,7 +786,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "geoSkipped": m33,
+     "geoUpdated": m34,
+     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo低内存模式"),
+-    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("在此获取订阅"),
++    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("还没有订阅？点此获取"),
+     "global": MessageLookupByLibrary.simpleMessage("简单门户"),
+     "go": MessageLookupByLibrary.simpleMessage("前往"),
+     "goDownload": MessageLookupByLibrary.simpleMessage("前往下载"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index c2b752cb..a398a54a 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9666,10 +9666,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Get a subscription here`
++  /// `No subscription? Get one here`
+   String get getSubscriptionHere {
+     return Intl.message(
+-      'Get a subscription here',
++      'No subscription? Get one here',
+       name: 'getSubscriptionHere',
+       desc: '',
+       args: [],
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 4f4b2a68..088ffc6d 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -450,12 +450,19 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+       16 + context.bottomInset,
+     );
+     if (profile == null) {
+-      return SingleChildScrollView(
+-        padding: padding,
+-        child: Center(
+-          child: ConstrainedBox(
+-            constraints: const BoxConstraints(maxWidth: heroMaxWidth),
+-            child: const _EmptyHero(),
++      return LayoutBuilder(
++        builder: (context, viewport) => SingleChildScrollView(
++          padding: padding,
++          child: Center(
++            child: ConstrainedBox(
++              constraints: BoxConstraints(
++                maxWidth: heroMaxWidth,
++                minHeight: viewport.hasBoundedHeight
++                    ? viewport.deflate(padding).maxHeight
++                    : 0,
++              ),
++              child: const _EmptyHero(),
++            ),
+           ),
+         ),
+       );
+@@ -1099,24 +1106,56 @@ class _EmptyHero extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return const Column(
+-      mainAxisSize: MainAxisSize.min,
++    // Keep the receiver and links together at the foot of tall screens. The
++    // entire page scrolls as one when the keyboard or text scale needs room.
++    return Column(
++      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+-        Center(child: SubscriptionBrandMark()),
+-        SizedBox(height: 24),
+-        AddProfileForm(),
+-        SizedBox(height: 24),
+-        _GetSubscriptionLink(),
+-        SizedBox(height: 24),
+-        ReceiveSubscriptionPanel(),
+-        SizedBox(height: 24),
++        Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            LayoutBuilder(
++              builder: (context, constraints) {
++                final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
++                final space = PortalSpaceScope.of(context);
++                return Center(
++                  child: PortalGatewayCore(
++                    isStart: false,
++                    suspended: false,
++                    runTime: null,
++                    size: side,
++                    wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
++                    spaceHeight: space ? side : null,
++                  ),
++                );
++              },
++            ),
++            const SizedBox(height: 18),
++            Text(
++              appName,
++              textAlign: TextAlign.center,
++              style: AppTextStyle.title2.of(context, emphasized: true),
++            ),
++            const SizedBox(height: 16),
++            const AddProfileForm(),
++            const SizedBox(height: 16),
++          ],
++        ),
++        const Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            ReceiveSubscriptionPanel(),
++            SizedBox(height: 8),
++            _GetSubscriptionLink(),
++          ],
++        ),
+       ],
+     );
+   }
+ }
+ 
+-/// The quiet way to get a subscription, under the form.
++/// The quiet way to get a subscription, below the receiver.
+ ///
+ /// It is deliberately small and low-contrast: the screen's job is to take the link a person
+ /// already has, and only to mention where one comes from.
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 50c5e840..ab32e803 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -275,6 +275,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+             isLoading: isLoading || _isApplying,
+             backAction: interceptBack ? () => unawaited(_leave()) : null,
+             title: appLocalizations.profiles,
++            backgroundColor: picker
++                ? null
++                : SurfaceLevel.page.colorOf(context.colorScheme),
+             iconActions: picker ? const [] : _buildActions(state.profiles),
+             actions: state.profiles.isEmpty || picker
+                 ? null
+@@ -808,7 +811,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+   static const _railWidth = 52.0;
+   static const _buttonSize = 48.0;
+ 
+-  Widget _ticketActions(BuildContext context, bool busy) {
++  Widget _ticketActions(BuildContext context, bool busy, double headerHeight) {
+     final l10n = context.appLocalizations;
+     final colors = context.colorScheme;
+     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
+@@ -847,7 +850,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+               },
+       );
+       return SizedBox(
+-        height: _buttonSize,
++        height: name == 'details' ? headerHeight : _buttonSize,
+         child: Align(
+           alignment: Alignment.centerRight,
+           child: _TicketAction(button: button, expanded: _labelsExpanded),
+@@ -891,11 +894,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+           ],
+         ),
+         Positioned(
+-          top: 0,
++          top: (headerHeight - _buttonSize) / 2,
+           right: _railWidth,
+           child: IconButton(
+             key: Key('profile-edit-${profile.id}'),
+             tooltip: l10n.edit,
++            visualDensity: VisualDensity.standard,
+             constraints: const BoxConstraints.tightFor(
+               width: _buttonSize,
+               height: _buttonSize,
+@@ -922,41 +926,76 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+       builder: (context, constraints) {
+         final width = constraints.maxWidth;
+         final side = (width * .385).clamp(128.0, 184.0);
+-        final compact =
+-            width < 368 || MediaQuery.textScalerOf(context).scale(14) > 16;
++        final scaler = MediaQuery.textScalerOf(context);
++        final compact = width < 368 || scaler.scale(14) > 16;
+         final dismissible = _restoreMode || _labelsExpanded;
++        const inset = 6.0;
++        final left = (_restoreMode ? 0 : side) + inset;
++        final titleRoom = width - left - _railWidth - _buttonSize;
++        final titleStyle = titleRoom < scaler.scale(140)
++            ? AppTextStyle.subheadline
++            : AppTextStyle.headline;
++        // A two-line name and both action glyphs share the same center, even
++        // when larger text needs more height than a standard touch target.
++        final headerHeight = math.max(
++          _buttonSize,
++          scaler.scale(titleStyle.leading) * 2,
++        );
++        final showUpdate =
++            !_restoreMode && !busy && profile.lastUpdateDate != null;
++        // On the narrowest phones the status would leave only a few letters
++        // beside the pencil. Keep it with the plan facts instead.
++        final statusBelow = titleRoom < scaler.scale(80);
++        final status = [
++          Text(facts.mark, style: meta),
++          if (failed)
++            Tooltip(
++              message: l10n.subscriptionUpdateFailed,
++              child: GlyphIcon(
++                AppGlyphs.warning,
++                size: 16,
++                color: context.colorScheme.error,
++              ),
++            ),
++        ];
++        final summary = Text(
++          '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
++          key: Key('profile-summary-${profile.id}'),
++          style: meta,
++        );
+         final details = Column(
+           mainAxisSize: MainAxisSize.min,
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+           children: [
+-            Padding(
+-              padding: const EdgeInsets.only(right: _buttonSize),
++            SizedBox(
++              height: headerHeight,
+               child: Row(
+                 children: [
+                   Expanded(
+                     child: Text(
+                       profile.headers.displayName ?? profile.realLabel,
+-                      style: AppTextStyle.headline.of(context),
+-                    ),
+-                  ),
+-                  Text(facts.mark, style: meta),
+-                  if (failed)
+-                    Tooltip(
+-                      message: l10n.subscriptionUpdateFailed,
+-                      child: GlyphIcon(
+-                        AppGlyphs.warning,
+-                        size: 16,
+-                        color: context.colorScheme.error,
++                      style: titleStyle.of(
++                        context,
++                        emphasized: titleStyle == AppTextStyle.subheadline,
+                       ),
++                      maxLines: 2,
++                      overflow: TextOverflow.ellipsis,
+                     ),
++                  ),
++                  if (!statusBelow) ...status,
++                  const SizedBox(width: _buttonSize - inset),
+                 ],
+               ),
+             ),
+-            Text(
+-              '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
+-              key: Key('profile-summary-${profile.id}'),
+-              style: meta,
+-            ),
++            if (statusBelow)
++              Row(
++                children: [
++                  Expanded(child: summary),
++                  ...status,
++                ],
++              )
++            else
++              summary,
+             SubscriptionFormatsLights(
+               profile: profile,
+               readHealth: readHealth,
+@@ -964,11 +1003,6 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+               ticketMode: true,
+               restoreMode: _restoreMode,
+             ),
+-            if (!_restoreMode && !busy && profile.lastUpdateDate != null)
+-              Align(
+-                alignment: Alignment.centerLeft,
+-                child: _buildTrailing(context, isUpdating: false),
+-              ),
+           ],
+         );
+         return TapRegion(
+@@ -990,20 +1024,40 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+               child: Stack(
+                 children: [
+                   ConstrainedBox(
+-                    constraints: const BoxConstraints(
+-                      minHeight: 4 * _buttonSize,
++                    constraints: BoxConstraints(
++                      minHeight: math.max(
++                        headerHeight + 3 * _buttonSize,
++                        side + _qrCaption,
++                      ),
+                     ),
+                     child: Padding(
+-                      padding: EdgeInsets.fromLTRB(
+-                        (_restoreMode ? 0 : side) + 8,
+-                        8,
+-                        _railWidth + 4,
+-                        8,
++                      padding: EdgeInsets.only(
++                        left: left,
++                        right: _railWidth + inset,
+                       ),
+-                      child: Align(
+-                        alignment: Alignment.centerLeft,
+-                        heightFactor: 1,
+-                        child: details,
++                      child: Column(
++                        mainAxisSize: MainAxisSize.min,
++                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
++                        crossAxisAlignment: CrossAxisAlignment.stretch,
++                        children: [
++                          details,
++                          if (showUpdate)
++                            Padding(
++                              padding: const EdgeInsets.only(top: inset),
++                              child: Center(
++                                child: DefaultTextStyle.merge(
++                                  textAlign: TextAlign.center,
++                                  child: _buildTrailing(
++                                    context,
++                                    isUpdating: false,
++                                  ),
++                                ),
++                              ),
++                            ),
++                          // Split any extra height from the QR/rail equally
++                          // above and below the update, not above the title.
++                          const SizedBox(height: inset),
++                        ],
+                       ),
+                     ),
+                   ),
+@@ -1027,7 +1081,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                     ),
+                   Positioned.fill(
+                     key: const ValueKey('actions'),
+-                    child: _ticketActions(context, busy),
++                    child: _ticketActions(context, busy, headerHeight),
+                   ),
+                 ],
+               ),
+diff --git a/lib/views/profiles/subscription_share.dart b/lib/views/profiles/subscription_share.dart
+index 9d865c77..8b84a30e 100644
+--- a/lib/views/profiles/subscription_share.dart
++++ b/lib/views/profiles/subscription_share.dart
+@@ -81,7 +81,14 @@ Future<void> scanSubscription(
+ }
+ 
+ class ReceiveSubscriptionPanel extends ConsumerStatefulWidget {
+-  const ReceiveSubscriptionPanel({super.key, this.onImported, this.onScan});
++  const ReceiveSubscriptionPanel({
++    super.key,
++    this.onImported,
++    this.onScan,
++    this.qrSize = 200,
++  });
++
++  final double qrSize;
+   final VoidCallback? onImported;
+   final Future<void> Function()? onScan;
+ 
+@@ -255,7 +262,7 @@ class _ReceiveSubscriptionPanelState
+                           child: QrCodeView(
+                             key: const ValueKey('receive-subscription-qr'),
+                             data: session.invitation.payload,
+-                            size: system.isTV ? 280 : 200,
++                            size: system.isTV ? 280 : widget.qrSize,
+                           ),
+                         ),
+                       ),
+@@ -311,60 +318,37 @@ class _ReceiveSubscriptionPanelState
+   }
+ }
+ 
+-/// The same brand mark used on About, without the About screen's tap actions.
+-class SubscriptionBrandMark extends StatelessWidget {
+-  const SubscriptionBrandMark({super.key});
+-
+-  @override
+-  Widget build(BuildContext context) => Column(
+-    mainAxisSize: MainAxisSize.min,
+-    children: [
+-      ClipRSuperellipse(
+-        borderRadius: AppRadius.all(22),
+-        child: Image.asset(
+-          'assets/images/icon.png',
+-          key: const ValueKey('subscriptions-brand-mark'),
+-          width: 92,
+-          height: 92,
+-          fit: BoxFit.cover,
+-        ),
+-      ),
+-      const SizedBox(height: 8),
+-      Text(
+-        appName,
+-        textAlign: TextAlign.center,
+-        style: AppTextStyle.title2.of(context, emphasized: true),
+-      ),
+-    ],
+-  );
+-}
+-
+-/// Keep the brand above the list and the receiving card below it. On short
+-/// viewports the bottom card scrolls inside its own bounded region.
++/// The list has its own scroll controller for revealing the selected ticket.
++/// Keep the receiver clear of the floating toolbar, and let it scroll
++/// independently on short screens or with enlarged text.
+ class SubscriptionShareLayout extends StatelessWidget {
+   const SubscriptionShareLayout({super.key, required this.child});
++
+   final Widget child;
++
+   @override
+-  Widget build(BuildContext context) => LayoutBuilder(
+-    builder: (context, size) => Column(
+-      children: [
+-        const Padding(
+-          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+-          child: Center(child: SubscriptionBrandMark()),
+-        ),
+-        Expanded(child: child),
+-        ConstrainedBox(
+-          constraints: BoxConstraints(
+-            maxHeight: size.maxHeight * (size.maxHeight < 700 ? 0.35 : 0.45),
+-          ),
+-          child: SingleChildScrollView(
+-            child: Padding(
+-              padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + context.bottomInset),
+-              child: const ReceiveSubscriptionPanel(),
++  Widget build(BuildContext context) => Padding(
++    padding: EdgeInsets.only(top: context.contentTopPadding),
++    child: LayoutBuilder(
++      builder: (context, size) {
++        final maxPanelHeight = size.maxHeight * .65;
++        return Column(
++          children: [
++            ConstrainedBox(
++              constraints: BoxConstraints(maxHeight: maxPanelHeight),
++              child: SingleChildScrollView(
++                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
++                child: ReceiveSubscriptionPanel(
++                  // Leave room for the scan action and the Wi-Fi note on
++                  // shorter phones without shrinking the TV code.
++                  qrSize: (maxPanelHeight - 224).clamp(144.0, 200.0),
++                ),
++              ),
+             ),
+-          ),
+-        ),
+-      ],
++            Expanded(child: child),
++          ],
++        );
++      },
+     ),
+   );
+ }
+diff --git a/test/views/add_profile_view_test.dart b/test/views/add_profile_view_test.dart
+index 3e9630ae..8cf91c59 100644
+--- a/test/views/add_profile_view_test.dart
++++ b/test/views/add_profile_view_test.dart
+@@ -93,6 +93,8 @@ void main() {
+     expect(find.byTooltip(l10n.paste), findsOne);
+     expect(find.byTooltip(l10n.file), findsOne);
+     expect(find.text(l10n.pairingScan), findsNothing);
++    expect(find.text(l10n.getSubscriptionHere), findsNothing);
++    expect(find.byTooltip(l10n.aboutSubscribe), findsNothing);
+     expect(find.byKey(const ValueKey('receive-subscription-qr')), findsNothing);
+     expect(find.text(l10n.add), findsOne);
+     expect(find.text(l10n.customProfile), findsOne);
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 4122538b..bcdc2da9 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -34,6 +34,7 @@ import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
+ import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
+ import 'package:fl_clash/views/dashboard/portal_gateway.dart';
++import 'package:fl_clash/views/dashboard/portal_stage.dart';
+ import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+@@ -283,16 +284,39 @@ void main() {
+   testWidgets('first phone screen keeps logo at top and receive QR after form', (tester) async {
+     setUp_(pairing: FakeTransport());
+     await pump(tester, child: spaceDashboard, size: const Size(360, 640));
+-    await tester.pump(); await tester.pump();
+-    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++    await tester.pump();
++    await tester.pump();
++    final brand = find.byType(PortalGatewayCore);
+     final form = find.byType(AddProfileForm);
+     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+     expect(brand, findsOneWidget);
+     expect(qr, findsOneWidget);
+     expect(scan, findsOneWidget);
+-    expect(tester.getRect(brand).bottom, lessThan(tester.getRect(form).top));
++    final portal = tester.widget<PortalGatewayCore>(brand);
++    expect(portal.isStart, isFalse);
++    expect(portal.suspended, isFalse);
++    expect(portal.runTime, isNull);
++    expect(portal.spaceHeight, portal.size);
++    final wall = tester.getRect(
++      find.byWidgetPredicate(
++        (w) => w is CustomPaint && w.painter is PortalWallPainter,
++      ),
++    );
++    expect(wall.left, closeTo(0, .01));
++    expect(wall.right, closeTo(360, .01));
++    final name = tester.getRect(find.text(appName));
++    expect(tester.getRect(brand).bottom, lessThan(name.top));
++    expect(name.bottom, lessThan(tester.getRect(form).top));
+     expect(tester.getRect(form).bottom, lessThan(tester.getRect(qr).top));
++    expect(tester.getRect(qr).bottom, lessThan(tester.getRect(scan).top));
++    final panel = tester.getRect(find.byType(ReceiveSubscriptionPanel));
++    for (final link in [
++      find.text('No subscription? Get one here'),
++      find.byTooltip('💳 Subscribe'),
++    ]) {
++      expect(tester.getRect(link).top, greaterThan(panel.bottom));
++    }
+     expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
+     await tester.ensureVisible(scan);
+     await tester.pumpAndSettle();
+@@ -308,7 +332,7 @@ void main() {
+     await pump(tester, child: spaceDashboard, size: const Size(1280, 720));
+     await tester.pump();
+     await tester.pump();
+-    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++    final brand = find.byType(PortalGatewayCore);
+     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+     expect(brand, findsOneWidget);
+     expect(qr, findsOneWidget);
+@@ -320,12 +344,17 @@ void main() {
+ 
+   testWidgets('empty screen presents brand before the subscription form', (tester) async {
+     setUp_();
+-    await pump(tester, child: spaceDashboard, size: const Size(800, 900));
+-    final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
++    await pump(tester, locale: 'ru', size: const Size(800, 1200));
++    final brand = find.byType(PortalGatewayCore);
+     final form = find.byType(AddProfileForm);
+     expect(brand, findsOneWidget);
+     expect(tester.getRect(brand).bottom, lessThan(tester.getRect(form).top));
+-    expect(find.byType(PortalGatewayCore), findsNothing);
++    expect(tester.widget<PortalGatewayCore>(brand).isStart, isFalse);
++    expect(tester.widget<PortalGatewayCore>(brand).spaceHeight, isNull);
++    expect(tester.getSize(brand).width, 300);
++    final link = find.text('Если подписки нет — можно взять тут');
++    expect(link.hitTestable(), findsOneWidget);
++    expect(tester.getRect(link).bottom, greaterThan(1100));
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+@@ -348,7 +377,9 @@ void main() {
+         .setMockMethodCallHandler(launcher, null));
+     await pump(tester, child: spaceDashboard, size: const Size(320, 640));
+     expect(tester.takeException(), isNull);
+-    await tester.tap(find.text('Get a subscription here'));
++    await tester.ensureVisible(find.byTooltip('💳 Subscribe'));
++    await tester.pumpAndSettle();
++    await tester.tap(find.text('No subscription? Get one here'));
+     await tester.pump();
+     expect(opened, ['https://web.portal-connect.io']);
+     await tester.tap(find.byTooltip('💳 Subscribe'));
+@@ -370,8 +401,7 @@ void main() {
+       expect(find.byGlyph(AppGlyphs.settings), findsNothing);
+       expect(find.text(appName), findsOneWidget);
+       expect(find.byTooltip('Open portal'), findsNothing);
+-      expect(find.byType(PortalGatewayCore), findsNothing);
+-      expect(find.byKey(const ValueKey('subscriptions-brand-mark')), findsOneWidget);
++      expect(find.byType(PortalGatewayCore), findsOneWidget);
+       expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
+       expect(tester.takeException(), isNull);
+       await tester.pumpWidget(const SizedBox.shrink());
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index 65781d96..538970c7 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -165,6 +165,7 @@ void main() {
+     );
+     final list = tester.getRect(find.byKey(profilesStoreKey));
+     final card = _cardRects(tester, [profile]).single;
++    expect(list.bottom, 900);
+     expect(card.bottom, closeTo(list.bottom - 16, 1));
+     expect(tester.takeException(), isNull);
+   });
+@@ -182,6 +183,7 @@ void main() {
+     );
+     final list = tester.getRect(find.byKey(profilesStoreKey));
+     final last = _cardRects(tester, [profiles.last]).single;
++    expect(list.bottom, 1600);
+     expect(last.bottom, closeTo(list.bottom - 16, 1));
+     expect(tester.takeException(), isNull);
+   });
+@@ -343,7 +345,7 @@ void main() {
+       await _pumpProfiles(
+         tester,
+         profiles: profiles,
+-        // The receive panel is below the list; keep enough height to
++        // The receive panel is above the list; keep enough height to
+         // compare both complete ticket rails in the same viewport.
+         size: const Size(411, 1400),
+       );
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index 5ee3360d..576a09ef 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -45,6 +45,7 @@ Future<ProviderContainer> _pumpCard(
+   bool disableAnimations = false,
+   Locale locale = const Locale('en'),
+   Profile? profile,
++  SubscriptionHealthReader readHealth = _dual,
+   VariantBodyReader readVariantBody = readProfileVariantBody,
+ }) async {
+   await tester.binding.setSurfaceSize(Size(width, 900));
+@@ -68,7 +69,7 @@ Future<ProviderContainer> _pumpCard(
+                   profile: profile ?? _profile(),
+                   groupValue: null,
+                   onChanged: (_) {},
+-                  readHealth: _dual,
++                  readHealth: readHealth,
+                   readVariantBody: readVariantBody,
+                 ),
+               ),
+@@ -119,6 +120,61 @@ void main() {
+     },
+   );
+ 
++  for (final width in [320.0, 411.0, 1200.0]) {
++    testWidgets('ticket title and action glyphs share an axis at $width', (
++      tester,
++    ) async {
++      await _pumpCard(
++        tester,
++        width,
++        profile: _profile().copyWith(label: 'portal-connect'),
++      );
++      final title = tester.getRect(find.text('portal-connect'));
++      for (final name in ['edit', 'details']) {
++        final button = find.byKey(Key('profile-$name-42'));
++        final glyph = find.descendant(
++          of: button,
++          matching: find.byType(GlyphIcon),
++        );
++        expect(tester.getCenter(glyph).dy, closeTo(title.center.dy, .5));
++        expect(tester.getRect(button).left, greaterThanOrEqualTo(title.right));
++      }
++      await tester.pumpWidget(const SizedBox.shrink());
++    });
++
++    testWidgets('last update centers in the remaining ticket space at $width', (
++      tester,
++    ) async {
++      await _pumpCard(
++        tester,
++        width,
++        locale: const Locale('ru'),
++        profile: _profile().copyWith(lastUpdateDate: DateTime.now()),
++        // A single format on desktop leaves extra room under the selectors:
++        // the QR and the rail determine the ticket's minimum height.
++        readHealth: width < 1000
++            ? _dual
++            : (_) async => (
++                mihomo: const FormatHealth(4, null),
++                xray: const FormatHealth(0, FormatProblem.missing),
++                wireguard: const FormatHealth(0, FormatProblem.missing),
++                amnezia: false,
++              ),
++      );
++      final qr = tester.getRect(find.byKey(const Key('profile-qr-42')));
++      final rail = tester.getRect(find.byKey(const Key('profile-rail-42')));
++      final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
++      final time = tester.getRect(find.text('Только что'));
++      expect(time.left - qr.right, closeTo(rail.left - time.right, .5));
++      expect(time.top - formats.bottom, closeTo(rail.bottom - time.bottom, .5));
++      expect(time.top, greaterThan(formats.bottom));
++      if (width >= 1000) {
++        expect(time.top - formats.bottom, greaterThan(time.height));
++      }
++      await tester.pumpWidget(const SizedBox.shrink());
++    });
++  }
++
+   const names = ['Details', 'Delete', 'Restore', 'Sync'];
+ 
+   testWidgets(
+diff --git a/test/views/profiles/subscription_share_render_test.dart b/test/views/profiles/subscription_share_render_test.dart
+index 07a35ad1..7b46fbd0 100644
+--- a/test/views/profiles/subscription_share_render_test.dart
++++ b/test/views/profiles/subscription_share_render_test.dart
+@@ -2,8 +2,11 @@ import 'dart:io';
+ import 'dart:ui' as ui;
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/surface.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/profiles/subscription_share.dart';
+ import 'package:flutter/rendering.dart';
+@@ -12,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
++import '../../helpers/app_paths.dart';
+ import '../../helpers/pairing.dart';
+ import '../../helpers/scratch_temp.dart';
+ import '../../helpers/test_app.dart';
+@@ -19,13 +23,19 @@ import '../../helpers/test_profiles.dart';
+ 
+ void main() {
+   late Directory root;
+-  setUpAll(() {
++  setUpAll(() async {
+     root = scratchTempDir('pairing_render');
++    await useAppPaths(root);
+   });
+   tearDownAll(() => trashDir(root));
+-  for (final tv in [false, true]) {
++  for (final (device, size) in const [
++    ('phone', Size(360, 780)),
++    ('compact', Size(320, 640)),
++    ('TV', Size(1280, 720)),
++  ]) {
++    final tv = device == 'TV';
+     testWidgets(
+-      '${tv ? 'TV' : 'phone'} receive QR decodes from the rendered screen',
++      '$device receive QR decodes from the rendered screen above themed tickets',
+       (tester) async {
+         system.setTVForTesting(tv);
+         addTearDown(() => system.setTVForTesting(false));
+@@ -33,9 +43,7 @@ void main() {
+         final font = FontLoader('PairingRenderText')
+           ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf'));
+         await font.load();
+-        tester.view.physicalSize = tv
+-            ? const Size(1280, 720)
+-            : const Size(360, 780);
++        tester.view.physicalSize = size;
+         tester.view.devicePixelRatio = 1;
+         addTearDown(tester.view.resetPhysicalSize);
+         addTearDown(tester.view.resetDevicePixelRatio);
+@@ -43,20 +51,43 @@ void main() {
+         final container = ProviderContainer(
+           overrides: [
+             pairingTransportProvider.overrideWithValue(transport),
+-            profilesProvider.overrideWith(TestProfiles.new),
++            profilesProvider.overrideWith(
++              () => TestProfiles([
++                Profile.normal(
++                  label: 'portal-connect',
++                  url: 'https://example.invalid/subscription',
++                ).copyWith(lastUpdateDate: DateTime.now()),
++              ]),
++            ),
+           ],
+         );
+         globalState.container = container;
+         final key = GlobalKey();
++        final scheme = ColorScheme.fromSeed(
++          seedColor: Colors.teal,
++          brightness: tv ? Brightness.dark : Brightness.light,
++        );
+         await tester.pumpWidget(
+           UncontrolledProviderScope(
+             container: container,
+             child: TestApp(
+               theme: ThemeData(
+                 useMaterial3: true,
++                colorScheme: scheme,
++                scaffoldBackgroundColor: Colors.black,
+                 fontFamily: 'PairingRenderText',
+               ),
+-              child: RepaintBoundary(key: key, child: const ProfilesView()),
++              child: RepaintBoundary(
++                key: key,
++                child: ProfilesView(
++                  readHealth: (_) async => (
++                    mihomo: const FormatHealth(2, null),
++                    xray: const FormatHealth(3, null),
++                    wireguard: const FormatHealth(0, FormatProblem.missing),
++                    amnezia: false,
++                  ),
++                ),
++              ),
+             ),
+           ),
+         );
+@@ -75,20 +106,28 @@ void main() {
+             greaterThan(tester.getRect(qr).bottom),
+           );
+         }
++        expect(find.text(appName), findsNothing);
++        final panel = tester.getRect(find.byType(ReceiveSubscriptionPanel));
+         expect(
+-          tester.getRect(qr).top,
+-          greaterThan(
+-            tester
+-                .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
+-                .bottom,
+-          ),
++          panel.top,
++          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+         );
++        final ticket = tester.getRect(find.byType(ProfileItem));
++        expect(panel.bottom, lessThan(ticket.top));
++        if (device != 'compact') {
++          expect(ticket.bottom, closeTo(size.height - 16, 1));
++        }
+         final boundary =
+             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+         await tester.runAsync(() async {
+           final image = await boundary.toImage();
++          // Sample the exposed page gutter, not the QR card or app bar.
++          final pixels = await image.toByteData();
++          final offset = (panel.center.dy.floor() * image.width + 2) * 4;
++          final page = SurfaceLevel.page.colorOf(scheme);
++          expect(pixels!.getUint32(offset) >> 8, page.toARGB32() & 0xffffff);
+           final data = await image.toByteData(format: ui.ImageByteFormat.png);
+-          final file = File('${root.path}/${tv ? 'tv' : 'phone'}.png');
++          final file = File('${root.path}/$device.png');
+           await file.writeAsBytes(data!.buffer.asUint8List());
+           image.dispose();
+           expect(await qrCodesInImageFile(file.path), [
+diff --git a/test/views/profiles/subscription_share_test.dart b/test/views/profiles/subscription_share_test.dart
+index ef561e8e..ac8814e8 100644
+--- a/test/views/profiles/subscription_share_test.dart
++++ b/test/views/profiles/subscription_share_test.dart
+@@ -241,14 +241,8 @@ void main() {
+     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+     expect(tester.getSize(qr).width, 280);
+     expect(scan, findsNothing);
+-    expect(
+-      tester.getRect(qr).top,
+-      greaterThan(
+-        tester
+-            .getRect(find.byKey(const ValueKey('subscriptions-brand-mark')))
+-            .bottom,
+-      ),
+-    );
++    expect(find.text(appName), findsNothing);
++    expect(qr.hitTestable(), findsOneWidget);
+     // Even a direct scanner request must not open the camera on TV.
+     expect(
+       await container.read(subscriptionScannerProvider)(tester.element(qr)),
+@@ -319,6 +313,10 @@ void main() {
+     testWidgets('$page shows receive QR only on the main subscriptions list', (
+       tester,
+     ) async {
++      tester.view.physicalSize = const Size(800, 900);
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.resetPhysicalSize);
++      addTearDown(tester.view.resetDevicePixelRatio);
+       final transport = FakeTransport();
+       final container = ProviderContainer(
+         overrides: [
+@@ -379,16 +377,14 @@ void main() {
+       final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+       final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+       if (page == 'empty' || page == 'list') {
+-        final brand = find.byKey(const ValueKey('subscriptions-brand-mark'));
+         expect(qr, findsOneWidget);
+         expect(scan, findsOneWidget);
+-        expect(brand, findsOneWidget);
+-        expect(tester.getRect(brand).bottom, lessThan(tester.getRect(qr).top));
++        expect(find.text(appName), findsNothing);
++        expect(find.byType(AddProfileForm), findsNothing);
+         if (page == 'list') {
+-          expect(
+-            tester.getRect(find.text('Saved')).bottom,
+-            lessThan(tester.getRect(qr).top),
+-          );
++          final ticket = tester.getRect(find.byType(ProfileItem));
++          expect(ticket.top, greaterThan(tester.getRect(scan).bottom));
++          expect(ticket.bottom, closeTo(tester.view.physicalSize.height - 16, 1));
+         }
+         expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
+         expect(

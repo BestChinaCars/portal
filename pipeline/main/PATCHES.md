@@ -853,3 +853,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 354 (pipeline-only)
 
 - Requirement: R-MAIN-165. PATCH 353 -> 354; VERSION 0.8.03.
+
+## 193-subscriptions-screens-layout.patch
+
+- Requirement: R-MAIN-166 — owner 28 Dec 19:02 — welcome and working Subscriptions screens were mixed up; restore layout and fix ticket alignment.
+- Title: Subscriptions screens after 187: welcome screen restores the drawn portal with hoses plus the form, QR and the subscription link with the Telegram icon; working screen shows QR on top with themed background and tickets below; ticket title/pencil/info aligned and the just-now caption centred.
+
+## Release driver patch 355 (pipeline-only)
+
+- Requirement: R-MAIN-167. PATCH 354 -> 355; VERSION 0.8.03.
