@@ -1115,15 +1115,30 @@ Future<void> _signMacosApp(_Build build, String app, String identity) async {
   ]);
 }
 
+/// Ad-hoc signing must restore the file picker grant on the outer app.
+/// Xcode supplies it initially, but a plain `codesign --force` drops it.
+List<String> macosAdhocSignArguments(String app, String code, String rootDir) => [
+  '--force',
+  '--sign',
+  '-',
+  if (code == app) ...[
+    '--entitlements',
+    p.join(rootDir, 'macos', 'Runner', 'Release.entitlements'),
+  ],
+  code,
+];
+
 /// Signs the bundle with the ad-hoc identity, inside out.
 ///
 /// The order matters for the same reason it does with a real identity: a nested binary signed
 /// after its bundle invalidates the bundle's seal.
 Future<void> _adhocSignMacosApp(_Build build, String app) async {
   for (final code in macosSigningOrder(app)) {
-    await build.mustRun('codesign', ['--force', '--sign', '-', code]);
+    await build.mustRun(
+      'codesign',
+      macosAdhocSignArguments(app, code, build.rootDir),
+    );
   }
-  await build.mustRun('codesign', ['--force', '--sign', '-', app]);
   await build.mustRun('codesign', [
     '--verify',
     '--deep',
