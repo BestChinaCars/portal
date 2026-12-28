@@ -2456,11 +2456,10 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
   }
 }
 
-/// Whether the rows arrive one after another.
-///
-/// Always true. The wave is the list saying "this is a new list", and it has nothing to do with
-/// whether anything measures the rows — switching it off with the sweep was a mistake.
-const serverEnterEnabled = true;
+/// Saved rows are ready before the first frame; delaying every row after the first
+/// hides an already populated list while the page is starting (and can leave
+/// animations muted until the visual gate opens). Paint all rows immediately.
+const serverEnterEnabled = false;
 
 /// The filter strip's arrival: it slides down from above as it appears, the same beat the rows
 /// below come in on. The strip is the network mode's own control — its entrance is what shows
