@@ -7,9 +7,13 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
+import 'common.dart';
+
 const _stripInset = 16.0;
 const _tabSpacing = 8.0;
 const _tabPadding = 16.0;
+// Leading handle and the padded Material switch.
+const _filterControlsWidth = 40.0 + 64.0;
 
 /// The group chips over the proxies tab view. Only the chips in view are
 /// built: each chip's width comes from its label, so the strip can scroll to
@@ -160,9 +164,19 @@ class _GroupTabsState extends State<GroupTabs> {
     );
   }
 
-  Widget _buildTabs(_TabExtents extents, bool hasMore) {
-    final groups = widget.groups;
+  Widget _buildTabs(_TabExtents extents, bool hasMore, InlineFilters? filters) {
+    final groups = filters?.groups ?? widget.groups;
     final last = groups.length - 1;
+    final editing = filters?.editing == true;
+    // The controller addresses visible pages, not the extra tabs temporarily
+    // revealed to edit visibility. A hidden tab never selects another page.
+    final indices = {
+      for (final (i, group) in widget.groups.indexed) group.name: i,
+    };
+    final extra = _filterControlsWidth * (filters?.progress ?? 0.0);
+    double extent(int i) =>
+        (extents.widths[i] + extra + (i < last ? _tabSpacing : 0)) *
+        (filters?.extent(groups[i].name) ?? 1.0);
     return ListView.custom(
       controller: _scrollController,
       scrollDirection: Axis.horizontal,
@@ -170,30 +184,63 @@ class _GroupTabsState extends State<GroupTabs> {
         start: _stripInset,
         end: hasMore ? 0 : _stripInset,
       ),
-      itemExtentBuilder: (index, _) => index < extents.widths.length
-          ? extents.widths[index] + (index < last ? _tabSpacing : 0)
-          : null,
+      itemExtentBuilder: (index, _) =>
+          index < groups.length ? extent(index) : null,
       childrenDelegate: _TabsDelegate(
-        (_, index) => Padding(
-          padding: EdgeInsetsDirectional.only(
-            end: index < last ? _tabSpacing : 0,
-          ),
-          child: _GroupTab(
-            name: groups[index].name,
-            index: index,
+        (_, index) {
+          final name = groups[index].name;
+          final page = indices[name];
+          final tab = _GroupTab(
+            name: name,
+            index: page ?? -1,
             selected: _selected,
-            onPressed: () => _select(index),
-          ),
-        ),
+            onPressed: () {
+              if (page != null) _select(page);
+            },
+          );
+          if (filters == null) {
+            return Padding(
+              padding: EdgeInsetsDirectional.only(
+                end: index < last ? _tabSpacing : 0,
+              ),
+              child: tab,
+            );
+          }
+          final width =
+              extents.widths[index] + (editing ? _filterControlsWidth : 0);
+          return Padding(
+            padding: EdgeInsetsDirectional.only(
+              end: index < last ? _tabSpacing * filters.extent(name) : 0,
+            ),
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: AlignmentDirectional.centerEnd,
+                minWidth: width,
+                maxWidth: width,
+                child: FilterDropTarget(name: name, child: tab),
+              ),
+            ),
+          );
+        },
         childCount: groups.length,
-        extent: extents.total,
+        extent: filters == null
+            ? extents.total
+            : Iterable.generate(
+                groups.length,
+                extent,
+              ).fold<double>(0, (a, b) => a + b),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final extents = _extents = _TabExtents.of(context, widget.groups, _extents);
+    final filters = InlineFilters.of(context);
+    final extents = _extents = _TabExtents.of(
+      context,
+      filters?.groups ?? widget.groups,
+      _extents,
+    );
     return SizedBox(
       height: TonalButtonSize.section.button,
       child: ValueListenableBuilder(
@@ -216,7 +263,7 @@ class _GroupTabsState extends State<GroupTabs> {
                             _buildEdgeFade(bounds, fade),
                         child: child,
                       ),
-                      child: _buildTabs(extents, hasMore),
+                      child: _buildTabs(extents, hasMore, filters),
                     ),
                   ),
                 ),
@@ -384,24 +431,36 @@ class _GroupTabState extends State<_GroupTab> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = _isSelected;
+    final filters = InlineFilters.of(context);
+    final editing = filters?.editing == true;
+    final selected = _isSelected && !editing;
     final colorScheme = context.colorScheme;
     return CommonCard(
+      inert: editing,
       isSelected: selected,
       fillsSelection: true,
       shape: AppShape.full,
       padding: const EdgeInsets.symmetric(horizontal: _tabPadding),
       onPressed: widget.onPressed,
-      child: AnimatedDefaultTextStyle(
-        duration: midDuration,
-        style: AppTextStyle.subheadline
-            .of(context, emphasized: true)
-            .copyWith(
-              color: selected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (editing) FilterDragHandle(name: widget.name),
+          Flexible(
+            child: AnimatedDefaultTextStyle(
+              duration: context.motionDuration(midDuration),
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(
+                    color: selected
+                        ? colorScheme.onPrimary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+              child: EmojiText(widget.name, maxLines: 1),
             ),
-        child: EmojiText(widget.name, maxLines: 1),
+          ),
+          if (editing) PortalFilterSwitch(name: widget.name),
+        ],
       ),
     );
   }

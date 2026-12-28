@@ -1,7 +1,5 @@
-// The two pages of the tour that open a screen of their own, walked the way a desktop walks
-// them: the working screen lives in a per-page Navigator (`_NavigationPage` in `pages/home.dart`),
-// the tour is drawn in the window's root overlay, and the pages are opened by the REAL controls —
-// the sliders of `PortalFilterStrip` and the rules label of `PortalModeSwitch`.
+// The two globe lessons share the real Portals destination. Each desktop page
+// has its own Navigator and the tour is drawn in the window's root overlay.
 //
 // These are integration tests, not gate tests: they fail when the tour stops moving even though
 // the screen opened, the power was pressed and the hint's OK was pressed.
@@ -24,6 +22,8 @@ import 'package:fl_clash/views/dashboard/hero.dart'
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
     show PortalVisualFocusScope;
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/proxies/common.dart';
+import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,32 +43,6 @@ Group _group(String name, String server) => Group(
     const Proxy(name: 'DIRECT', type: 'Direct'),
   ],
 );
-
-/// The screen the filter page opens: the real editor.
-class _EditorProbe extends StatelessWidget {
-  const _EditorProbe();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
-}
-
-/// The screen the server-list page opens on a desktop: the real list, stood in for by a page that
-/// only has to be there and hold the power the hint counts.
-class _ProxiesPage extends StatelessWidget {
-  const _ProxiesPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: FilledButton(
-          onPressed: () => TutorialBus.fire(TutorialEvent.filterToggled),
-          child: const Text('power'),
-        ),
-      ),
-    );
-  }
-}
 
 /// One page of the window's shell with the Navigator `_NavigationPage` gives it on a desktop:
 /// every page owns a navigator of its own, so a route opened from a page is not on the window's.
@@ -102,7 +76,6 @@ class _DashboardPage extends StatelessWidget {
               PortalModeSwitch(),
               SizedBox(height: 12),
               SizedBox(height: 44, child: PortalFilterStrip()),
-              _EditorProbe(),
             ],
           ),
         ),
@@ -126,7 +99,7 @@ class _Shell extends ConsumerWidget {
         ),
         Offstage(
           offstage: label != PageLabel.proxies,
-          child: const _PageSlot(child: _ProxiesPage()),
+          child: const _PageSlot(child: ProxiesView()),
         ),
       ],
     );
@@ -149,7 +122,7 @@ class _WideDashboardShell extends ConsumerWidget {
             ),
           ),
         ),
-        if (label == PageLabel.proxies) const _PageSlot(child: _ProxiesPage()),
+        if (label == PageLabel.proxies) const _PageSlot(child: ProxiesView()),
       ],
     );
   }
@@ -202,29 +175,32 @@ class _ScrollingDashboardShellState extends ConsumerState<_ScrollingDashboardShe
             ),
           ),
         ),
-        if (label == PageLabel.proxies) const _PageSlot(child: _ProxiesPage()),
+        if (label == PageLabel.proxies) const _PageSlot(child: ProxiesView()),
       ],
     );
   }
 }
 
-ProviderContainer _container(Profile profile) {
+ProviderContainer _container(Profile profile, {bool rootPortals = true}) {
+  final groups = [
+    _group('Alpha', 'Server A'),
+    _group('Beta', 'Server B'),
+    _group('Gamma', 'Server C'),
+  ];
   return ProviderContainer(
     overrides: [
       profilesProvider.overrideWith(() => TestProfiles([profile])),
       currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-      groupsProvider.overrideWithValue([
-        _group('Alpha', 'Server A'),
-        _group('Beta', 'Server B'),
-      ]),
+      groupsProvider.overrideWithValue(groups),
+      currentGroupsStateProvider.overrideWithValue(GroupsState(value: groups)),
       portalAvailabilityProvider.overrideWith(
         (ref) => (
           engine: (available: true, strikes: const FeedStrikes(), reason: ''),
           xray: (available: true, strikes: const FeedStrikes(), reason: ''),
         ),
       ),
-      // A desktop window: the server list is one of the root destinations, so the label tap
-      // switches the page instead of pushing a route.
+      // With Portals in the sidebar the globe switches destinations;
+      // otherwise it has to push Portals onto the current page navigator.
       navigationStateProvider.overrideWithValue(
         NavigationState(
           pageLabel: PageLabel.dashboard,
@@ -234,15 +210,16 @@ ProviderContainer _container(Profile profile) {
               label: PageLabel.dashboard,
               builder: (_) => const SizedBox.shrink(),
             ),
-            NavigationItem(
-              glyph: AppGlyphs.proxies,
-              label: PageLabel.proxies,
-              builder: (_) => const SizedBox.shrink(),
-              modes: const [
-                NavigationItemMode.mobile,
-                NavigationItemMode.desktop,
-              ],
-            ),
+            if (rootPortals)
+              NavigationItem(
+                glyph: AppGlyphs.proxies,
+                label: PageLabel.proxies,
+                builder: (_) => const SizedBox.shrink(),
+                modes: const [
+                  NavigationItemMode.mobile,
+                  NavigationItemMode.desktop,
+                ],
+              ),
           ],
           viewMode: ViewMode.desktop,
           locale: null,
@@ -308,6 +285,43 @@ void main() {
     tourResetTiles.value = 0;
   });
 
+  testWidgets('Portals omits hidden filters and their expanded server rows', (
+    tester,
+  ) async {
+    final container = _container(Profile.normal(url: 'https://example.invalid/list'));
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container, shell: const ProxiesView());
+    container.read(proxiesActionProvider.notifier).setShownGroupsUnfolded(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Server B', findRichText: true), findsWidgets);
+    container.read(portalFiltersProvider.notifier).toggle('Beta');
+    await tester.pumpAndSettle();
+    expect(find.text('Beta', findRichText: true), findsNothing);
+    expect(find.text('Server B', findRichText: true), findsNothing);
+    expect(find.text('Server A', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('Back from a pushed Portals lesson ends filter mode', (tester) async {
+    final container = _container(
+      Profile.normal(url: 'https://example.invalid/tour-pushed'),
+      rootPortals: false,
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container, shell: const _PageSlot(child: _DashboardPage()));
+    await _startTour(tester, fromStep: 3);
+    await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortalFilterSwitch), findsWidgets);
+    expect(find.byType(ProxiesView), findsOneWidget);
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxiesView), findsNothing);
+    expect(_pageLabel('5 из 8'), findsOneWidget);
+    expect(container.read(portalFilterModeProvider), isFalse);
+    expect(tutorialScreenClosed.value, 1);
+  });
+
   testWidgets('the filter-list page (4 of 8) advances when its OK is pressed', (
     tester,
   ) async {
@@ -319,26 +333,33 @@ void main() {
     );
     addTearDown(container.dispose);
 
+    container.read(proxiesStyleSettingProvider.notifier).update(
+      (state) => state.copyWith(type: ProxiesType.tab),
+    );
     await _pumpApp(tester, container);
     await _startTour(tester, fromStep: 3);
 
     // The owner is on the filter-list page, and it is the fourth page he reads: eight pages on
     // a desktop, the quick-settings one is Android only.
     expect(_pageLabel('4 из 8'), findsOneWidget);
-    expect(find.text('Список фильтров'), findsOneWidget);
+    expect(find.text('Видимость фильтров'), findsOneWidget);
+    expect(find.textContaining('карточки свернутся', findRichText: true), findsWidgets);
 
-    // The real sliders open the real list, on the dashboard's own navigator.
-    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+    // A hold opens the same destination as a tap, in visibility mode.
+    final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
+    await tester.longPress(globe);
     await tester.pumpAndSettle();
+    expect(container.read(currentPageLabelProvider), PageLabel.proxies);
+    expect(find.byType(ProxiesView), findsOneWidget);
     expect(
-      find.text('Фильтры'),
+      find.byType(PortalFilterSwitch),
       findsWidgets,
       reason: 'the editor did not open',
     );
     expect(find.byKey(tutorialCardKey), findsNothing);
 
     // One filter toggled: the hint offers its OK.
-    TutorialBus.fire(TutorialEvent.filterToggled);
+    await tester.tap(find.byType(Switch).last);
     await tester.pump();
     await tester.pump();
     expect(
@@ -351,8 +372,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // The list is gone and the tour moved on to the fifth page.
-    expect(find.text('Фильтры'), findsNothing);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     expect(_pageLabel('5 из 8'), findsOneWidget);
+    expect(container.read(portalFiltersProvider).hidden, {'Gamma'});
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    await tester.longPress(globe);
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    await tester.tap(globe);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxiesView), findsOneWidget);
+    expect(find.byType(PortalFilterSwitch), findsNothing);
+    // The power lesson needs the real list even for a tab-layout user. It
+    // must not change the stored preference to make the power button appear.
+    expect(tutorialSpotlightRegistry.keysOf(TutorialScreenTarget.portalPowerButton), isNotEmpty);
+    expect(container.read(proxiesStyleSettingProvider).type, ProxiesType.tab);
   });
 
   testWidgets(
@@ -372,14 +406,15 @@ void main() {
       expect(_pageLabel('5 из 8'), findsOneWidget);
       expect(find.text('Все фильтры сразу'), findsOneWidget);
 
-      // The real label switches the page to the list — no route is pushed.
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+      // A short tap opens the normal routing list without pushing a route.
+      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
       await tester.pumpAndSettle();
       expect(container.read(currentPageLabelProvider), PageLabel.proxies);
-      expect(find.byType(_ProxiesPage), findsOneWidget);
+      expect(find.byType(ProxiesView), findsOneWidget);
       expect(find.byKey(tutorialCardKey), findsNothing);
 
-      await tester.tap(find.text('power'));
+      final powers = tutorialSpotlightRegistry.keysOf(TutorialScreenTarget.portalPowerButton);
+      await tester.tap(find.byKey(powers.first));
       await tester.pump();
       await tester.pump();
       expect(_ok, findsOneWidget, reason: 'the first tap unlocks OK');
@@ -389,7 +424,7 @@ void main() {
 
       // OK leaves the destination the page opened and the tour moves on to the sixth page.
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      expect(find.byType(_ProxiesPage), findsNothing);
+      expect(find.byType(ProxiesView), findsNothing);
       expect(_pageLabel('6 из 8'), findsOneWidget);
     },
   );
@@ -427,16 +462,12 @@ void main() {
       // Even if a desktop shortcut activates the Portals action while the
       // ping lesson is up, this lesson must stay on the dashboard.
       final portalsAction = tester.widget<IconButton>(
-        find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+        find.byKey(tutorialKeys[TutorialTarget.globe]!),
       );
       portalsAction.onPressed!();
       await tester.pump();
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      final filtersAction = tester.widget<InkWell>(find.ancestor(
-        of: find.byKey(tutorialKeys[TutorialTarget.filters]!),
-        matching: find.byType(InkWell),
-      ).first);
-      filtersAction.onLongPress!();
+      portalsAction.onLongPress!();
       await tester.pump();
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
       TutorialBus.fire(TutorialEvent.pingRowHeld);
@@ -461,13 +492,13 @@ void main() {
       await tester.pump();
       expect(find.text('Интервал автопинга'), findsOneWidget);
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      expect(find.byType(_ProxiesPage), findsNothing);
+      expect(find.byType(ProxiesView), findsNothing);
       expect(find.byKey(tutorialCardKey), findsNothing);
       // Close the period dialog via its real action, then the next page must be usable.
       await tester.tap(find.widgetWithText(TextButton, 'Подтвердить'));
       await tester.pumpAndSettle();
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      expect(find.byType(_ProxiesPage), findsNothing);
+      expect(find.byType(ProxiesView), findsNothing);
       expect(_pageLabel('8 из 8'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Позже'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Позже'));
@@ -520,7 +551,7 @@ void main() {
       // While the dashboard scrolls back to the bolt, the spotlight must
       // continue blocking the adjacent Portals action.
       await tester.pump(const Duration(milliseconds: 180));
-      final globe = find.byKey(tutorialKeys[TutorialTarget.modeLabel]!);
+      final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
       final globeCenter = tester.getCenter(globe);
       expect(globeCenter.dy, inInclusiveRange(0, 600));
       await tester.tapAt(globeCenter);

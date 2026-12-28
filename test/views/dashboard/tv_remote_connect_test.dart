@@ -87,7 +87,7 @@ void main() {
     );
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    final globe = find.byKey(tutorialKeys[TutorialTarget.modeLabel]!);
+    final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
     expect(globe, findsOneWidget);
     final globeGlyph = find
         .descendant(of: globe, matching: find.byType(GlyphIcon))

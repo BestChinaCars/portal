@@ -2023,10 +2023,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "슬라이더 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+      "지구본을 길게 누르세요. 프록시 화면에서 카드가 접히고 스위치가 나타납니다. 왼쪽 손잡이를 드래그해 순서를 바꾸세요. 튜토리얼이 끝나면 눈 아이콘을 눌러 이 모드를 켜거나 끌 수 있습니다.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",
+      "마지막 필터를 숨겨 보세요. 해당 타일과 프록시 목록이 사라지지만 트래픽 경로는 바뀌지 않습니다.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "이 타일은 탭으로 필터를 켜고 길게 눌러 끕니다. 컴퓨터에서도 스마트폰과 같은 방식입니다. 타일을 탭하여 켜고 길게 눌러 끄세요. TV에서는 길게 누르지 않고 선택 키로 전환할 수 있습니다. TV에도 앱을 설치할 때 유용합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
@@ -2035,7 +2035,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "모든 필터를 한 화면에서 설정할 수 있습니다. 화면을 열고 전원 버튼으로 첫 번째 필터를 켜세요.",
+      "이번에는 지구본을 눌러 프록시를 여세요. 전원 버튼으로 첫 번째 필터를 켜세요.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "포털을 탭하면 연결이 시작됩니다.\n\n앱이 근처 기기 검색 권한을 요청하면, 선택한 Wi-Fi에 연결할 때 연결을 자동으로 일시 중지하는 데 필요합니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 \'정보\'에서 확인할 수 있습니다.",
@@ -2071,7 +2071,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStepOf": m112,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("예외 추가"),
-    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 목록"),
+    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 표시 설정"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("탭하여 필터 켜기"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("타일 보기"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("모든 필터 한 번에"),

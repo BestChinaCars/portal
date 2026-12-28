@@ -5,6 +5,7 @@ import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
@@ -30,6 +31,77 @@ Profile _profile(int id) => Profile(
 );
 
 void main() {
+  testWidgets('a hidden selection cannot feed the dashboard from live or saved rows', (
+    tester,
+  ) async {
+    final groups = [
+      for (final name in ['One', 'Two', 'Three'])
+        Group(
+          name: name,
+          type: GroupType.Selector,
+          hidden: false,
+          all: [Proxy(name: 'Live $name', type: 'ss')],
+        ),
+    ];
+    final container = ProviderContainer(overrides: [
+      profilesProvider.overrideWith(() => TestProfiles([_profile(1)])),
+      currentProfileIdProvider.overrideWithBuild((_, _) => 1),
+      groupsProvider.overrideWithValue(groups),
+      profilePortalRowsProvider.overrideWith((ref) async => const []),
+      portalNoteIndexProvider.overrideWith((ref) async => const PortalNoteIndex.empty()),
+    ]);
+    globalState.container = container;
+    container.read(patchClashConfigProvider.notifier).update(
+      (state) => state.copyWith(mode: Mode.rule),
+    );
+    container.read(portalGroupProvider.notifier).pick('Two');
+    for (final group in groups) {
+      container.read(portalSavedRowsProvider.notifier).remember(1, group.name, [
+        PortalRow(name: 'Node ${group.name}', type: 'ss'),
+        if (group.name == 'One') const PortalRow(name: 'Two', type: 'Selector'),
+      ]);
+    }
+    try {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: Scaffold(body: PortalServerList(showFilterStrip: false))),
+      ));
+      expect(find.text('Node Two'), findsOneWidget);
+      container.read(portalFiltersProvider.notifier).toggle('Two');
+      await tester.pump();
+      expect(find.text('Node Two'), findsNothing);
+      expect(find.text('Two'), findsNothing);
+      expect(find.text('Node One'), findsOneWidget);
+
+      final previous = portalRuntime.status.value;
+      addTearDown(() => portalRuntime.status.value = previous);
+      portalRuntime.status.value = const PortalRuntimeStatus(
+        generation: 1, phase: 'Active', owner: PortalOwner.mihomo,
+      );
+      await tester.pump();
+      expect(find.text('Live One'), findsOneWidget);
+      final filters = container.read(portalFiltersProvider.notifier);
+      filters.toggle('Two');
+      await tester.pump();
+      expect(find.text('Live Two'), findsOneWidget);
+      filters.toggle('Two');
+      await tester.pump();
+      expect(find.text('Live Two'), findsNothing);
+      expect(find.text('Live One'), findsOneWidget);
+      // A stale held answer for One must not win when Two becomes visible
+      // again with the tunnel closed.
+      portalRuntime.status.value = previous;
+      filters.toggle('Two');
+      await tester.pump();
+      expect(find.text('Live One'), findsNothing);
+      expect(find.text('Node Two'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump();
+    }
+  });
+
   test('saved file projection follows the selected filter after async read', () async {
     final root = scratchTempDir('portal-selected-filter-');
     await useAppPaths(root);

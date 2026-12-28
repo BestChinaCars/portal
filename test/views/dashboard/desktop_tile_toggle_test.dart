@@ -4,14 +4,17 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
-import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+import 'package:fl_clash/views/proxies/common.dart';
+import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
@@ -106,7 +109,7 @@ void main() {
     expect(container.read(portalBypassProvider), isEmpty);
 
     // Holding the selected tile is what turns it off, as on touch.
-    await tester.longPress(alpha);
+    await tester.longPressAt(tester.getCenter(alpha));
     await tester.pump(const Duration(milliseconds: 400));
     expect(container.read(portalBypassProvider)['Alpha'], 'Server A');
     expect(container.read(currentProfileProvider)?.selectedMap['Alpha'], 'DIRECT');
@@ -123,7 +126,7 @@ void main() {
 
     // A double tap cycles the tile appearance and leaves the bypass alone, including a
     // filter that is currently off.
-    await tester.longPress(beta);
+    await tester.longPressAt(tester.getCenter(beta));
     await tester.pump(const Duration(milliseconds: 400));
     expect(container.read(portalBypassProvider)['Beta'], 'Server B');
 
@@ -159,15 +162,20 @@ void main() {
     await tester.pump();
     expect(container.read(portalBypassProvider).containsKey('Alpha'), isFalse);
 
-    // The separate TV controls are untouched: Select still opens the filter list.
+    // The TV eye opens Portals directly in visibility mode without a hold.
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     expect(navigator.canPop(), isFalse);
-    final editor = find.byKey(tutorialKeys[TutorialTarget.filters]!);
+    final editor = find.byGlyph(AppGlyphs.eye);
     Focus.of(tester.element(editor)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(navigator.canPop(), isTrue, reason: 'TV select must open filters');
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxiesView), findsOneWidget);
+    expect(find.byType(PortalFilterSwitch), findsWidgets);
+    expect(navigator.canPop(), isTrue);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(PortalFilterSwitch), findsNothing);
     navigator.pop();
     await tester.pump(const Duration(milliseconds: 350));
 

@@ -36,6 +36,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   late final ScrollController _controller;
   int _columns = 1;
   int _groupColumns = 1;
+  Map<String, int> _columnOf = const {};
   double _gap = 0;
 
   @override
@@ -64,12 +65,13 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   GroupOffsets _getGroupOffsets() {
     final state = ref.read(proxiesListStateProvider);
     final offsets = <double>[];
+    final headerHeight = groupHeaderHeightOf(context);
     final rowExtent = getRowExtent(state.proxyCardType);
     final columnOffsets = List.filled(_groupColumns, 0.0);
     for (final (index, group) in state.groups.indexed) {
-      final column = index % _groupColumns;
+      final column = _columnOf[group.name] ?? index % _groupColumns;
       offsets.add(columnOffsets[column]);
-      columnOffsets[column] += listHeaderHeight + _gap;
+      columnOffsets[column] += headerHeight + _gap;
       if (state.currentUnfoldSet.contains(group.name)) {
         final rowCount = (group.all.length + _columns - 1) ~/ _columns;
         columnOffsets[column] += _rowsExtent(rowCount, rowExtent);
@@ -78,63 +80,15 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     return GroupOffsets(state.groups, offsets);
   }
 
-  double _getGroupOffset(String groupName) {
+  void _autoScrollToGroup(String groupName) {
     if (!_controller.hasClients || _controller.position.maxScrollExtent == 0) {
-      return 0;
-    }
-    return _getGroupOffsets().offsetOf(groupName);
-  }
-
-  void _scrollToMakeVisibleWithPadding({
-    required double containerHeight,
-    required double pixels,
-    required double start,
-    required double end,
-    double padding = 24,
-  }) {
-    final visibleStart = pixels;
-    final visibleEnd = pixels + containerHeight;
-
-    final isElementVisible = start >= visibleStart && end <= visibleEnd;
-    if (isElementVisible) {
       return;
     }
-
-    double targetScrollOffset;
-
-    if (end <= visibleStart) {
-      targetScrollOffset = start;
-    } else if (start >= visibleEnd) {
-      targetScrollOffset = end - containerHeight + padding;
-    } else {
-      final visibleTopPart = end - visibleStart;
-      final visibleBottomPart = visibleEnd - start;
-      if (visibleTopPart.abs() >= visibleBottomPart.abs()) {
-        targetScrollOffset = end - containerHeight + padding;
-      } else {
-        targetScrollOffset = start;
-      }
-    }
-
-    targetScrollOffset = targetScrollOffset.clamp(
-      _controller.position.minScrollExtent,
-      _controller.position.maxScrollExtent,
-    );
-
-    _controller.jumpTo(targetScrollOffset);
-  }
-
-  void _autoScrollToGroup(String groupName) {
-    final pixels = _controller.position.pixels;
-    final offset = _getGroupOffset(groupName);
-    _scrollToMakeVisibleWithPadding(
-      containerHeight: max(
-        _controller.position.viewportDimension - context.contentTopPadding,
-        0,
-      ),
-      pixels: pixels,
-      start: offset,
-      end: offset + listHeaderHeight,
+    revealGroupHeader(
+      context,
+      _controller,
+      topPadding: context.contentTopPadding,
+      offset: _getGroupOffsets().offsetOf(groupName),
     );
   }
 
@@ -143,9 +97,10 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     final appLocalizations = context.appLocalizations;
     return Consumer(
       builder: (_, ref, _) {
-        final groups = ref.watch(
-          proxiesListStateProvider.select((state) => state.groups),
-        );
+        final filters = InlineFilters.of(context);
+        final List<Group> groups =
+            filters?.groups ??
+            ref.watch(proxiesListStateProvider.select((state) => state.groups));
         final cardType = ref.watch(
           proxiesListStateProvider.select((state) => state.proxyCardType),
         );
@@ -184,6 +139,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
               );
               _columns = columns;
               _groupColumns = groupColumns;
+              _columnOf = InlineFilters.columns(context, groups, groupColumns);
               _gap = gap;
               Widget buildGroup(Group group) => _GroupSliver(
                 key: _GroupSliverKey(group.name),
@@ -192,6 +148,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                 cardType: cardType,
                 gap: gap,
                 onChange: _handleChange,
+                filters: filters,
               );
               return CommonScrollBar(
                 controller: _controller,
@@ -227,12 +184,9 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                                     flex: 1,
                                     sliver: SliverMainAxisGroup(
                                       slivers: [
-                                        for (
-                                          var index = column;
-                                          index < groups.length;
-                                          index += groupColumns
-                                        )
-                                          buildGroup(groups[index]),
+                                        for (final group in groups)
+                                          if (_columnOf[group.name] == column)
+                                            buildGroup(group),
                                       ],
                                     ),
                                   ),
@@ -272,8 +226,14 @@ class _GroupSliver extends ConsumerStatefulWidget {
     required this.cardType,
     required this.gap,
     required this.onChange,
+    required this.filters,
   });
 
+  final InlineFilters? filters;
+  // Editing folds the view, not the persisted unfold set. Hidden cards must
+  // stay folded through the exit, even if they had been open before entry.
+  bool get folded =>
+      filters?.editing == true || filters?.hidden.contains(group.name) == true;
   final Group group;
   final int columns;
   final ProxyCardType cardType;
@@ -290,7 +250,11 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
   double _rowExtent = 0;
   late final _controller = AnimationController(
     vsync: this,
-    value: ref.read(unfoldSetProvider).contains(widget.group.name) ? 1 : 0,
+    value:
+        !widget.folded &&
+            ref.read(unfoldSetProvider).contains(widget.group.name)
+        ? 1
+        : 0,
   );
   late final _unfold = UnfoldEntryTransition.curveOf(_controller);
 
@@ -300,7 +264,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
     _controller.addStatusListener((_) => setState(() {}));
     ref.listenManual(
       unfoldSetProvider.select((state) => state.contains(widget.group.name)),
-      (_, isExpand) => _handleUnfold(isExpand),
+      (_, isExpand) => _handleUnfold(isExpand && !widget.folded),
     );
   }
 
@@ -321,6 +285,10 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
   @override
   void didUpdateWidget(_GroupSliver oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.folded != oldWidget.folded &&
+        ref.read(unfoldSetProvider).contains(widget.group.name)) {
+      _handleUnfold(!widget.folded);
+    }
     if (widget.group != oldWidget.group ||
         widget.columns != oldWidget.columns ||
         widget.cardType != oldWidget.cardType) {
@@ -466,9 +434,8 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
   @override
   Widget build(BuildContext context) {
     final groupName = widget.group.name;
-    final isExpand = ref.watch(
-      unfoldSetProvider.select((state) => state.contains(groupName)),
-    );
+    final expanded = unfoldSetProvider.select((s) => s.contains(groupName));
+    final isExpand = !widget.folded && ref.watch(expanded);
     final unfolded = _controller.isCompleted;
     Widget? rows;
     if (!_controller.isDismissed && widget.group.all.isNotEmpty) {
@@ -503,26 +470,40 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
     } else {
       _rows = null;
     }
-    Widget buildHeader({double floating = 0, double lift = 0}) => SizedBox(
-      height: listHeaderHeight,
-      child: ListHeader(
-        enterAnimated: false,
-        floating: floating,
-        lift: lift,
-        key: ValueKey(groupName),
-        isExpand: isExpand,
-        unfolded: unfolded,
-        group: widget.group,
-        onChange: widget.onChange,
+    final filters = widget.filters;
+    final extent = filters?.extent(groupName) ?? 1.0;
+    Widget buildHeader({double floating = 0, double lift = 0}) => ClipRect(
+      clipBehavior: extent < 1 ? Clip.hardEdge : Clip.none,
+      child: Align(
+        // Clip from above: the card slides under its preceding neighbour,
+        // while the following card tracks the shrinking slot and gap.
+        alignment: Alignment.bottomCenter,
+        heightFactor: extent,
+        child: SizedBox(
+          height: _height,
+          child: ListHeader(
+            enterAnimated: false,
+            floating: floating,
+            lift: lift,
+            key: ValueKey(groupName),
+            isExpand: isExpand,
+            unfolded: unfolded,
+            group: widget.group,
+            onChange: widget.onChange,
+          ),
+        ),
       ),
     );
     return SliverPadding(
-      padding: EdgeInsets.only(bottom: widget.gap),
+      padding: EdgeInsets.only(bottom: widget.gap * extent),
       sliver: SliverMainAxisGroup(
         slivers: [_buildPinnedHeader(isExpand, buildHeader), ?rows],
       ),
     );
   }
+
+  double get _height =>
+      groupHeaderHeightOf(context, widget.filters?.progress ?? 0);
 
   /// Over a panel backdrop the cover takes the app bar's scrim, so it blends
   /// with the picture instead of cutting a solid band through it.
@@ -543,8 +524,9 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
     final columns = widget.columns;
     final rowCount = (widget.group.all.length + columns - 1) ~/ columns;
     final rowsExtent = isExpand ? _rowsExtent(rowCount, _rowExtent) : 0.0;
+    final height = _height * (widget.filters?.extent(widget.group.name) ?? 1.0);
     final groupExtent =
-        listHeaderHeight +
+        height +
         (_controller.isDismissed
             ? 0.0
             : _rowsExtent(rowCount, getRowExtent(widget.cardType)));
@@ -574,9 +556,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
         }
         headerState = state;
         if (state == null) {
-          return header = PinnedHeaderSliver(
-            child: SizedBox(height: listHeaderHeight),
-          );
+          return header = PinnedHeaderSliver(child: SizedBox(height: height));
         }
         final (floating, lift, cover, pageColor) = state;
         return header = PinnedHeaderSliver(
@@ -591,7 +571,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
                     top: -cover,
                     left: 0,
                     right: 0,
-                    height: cover + listHeaderHeight / 2,
+                    height: cover + height / 2,
                     child: ColoredBox(color: pageColor),
                   ),
                 buildHeader(floating: floating, lift: lift),
@@ -636,6 +616,9 @@ class ListHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupName = group.name;
+    final filters = InlineFilters.of(context);
+    final editing = filters?.editing == true;
+    final dimmed = filters?.hidden.contains(groupName) == true;
     final isDelayTesting = ref.watch(
       delayTestingGroupsProvider.select((state) => state.contains(groupName)),
     );
@@ -655,32 +638,46 @@ class ListHeader extends ConsumerWidget {
         : context.raisedSurfaceLevel;
     final radius = AppCorner.xl.ap(context);
     final card = CommonCard(
+      inert: editing,
       enterActionsOnRight: true,
       enterAnimated: enterAnimated,
       key: key,
       radius: radius - _headerButtonInset,
       child: Padding(
-        padding: const EdgeInsets.all(_headerInset - _headerButtonInset),
+        padding: EdgeInsets.symmetric(
+          horizontal: _headerInset - _headerButtonInset,
+          vertical:
+              (_headerInset - _headerButtonInset) *
+              (1 - (filters?.progress ?? 0)),
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            if (editing) FilterDragHandle(name: groupName),
             Flexible(
               // A long press on the filter's own name is the same gesture the portal theme
               // has: it takes this filter out of the portal (the engine is given DIRECT) and
               // the second press brings the previous server back.
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onLongPress: () {
-                  HapticFeedback.mediumImpact();
-                  ref.read(portalBypassProvider.notifier).toggle(ref, group);
-                },
+                onLongPress: editing
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        ref
+                            .read(portalBypassProvider.notifier)
+                            .toggle(ref, group);
+                      },
                 child: Opacity(
                   // A filter in DIRECT is not live: its icon and name go grey, exactly as the
                   // chip does on the portal screen, so the list and the dashboard agree.
-                  opacity: bypassed ? 0.45 : 1,
+                  opacity: (editing ? dimmed : bypassed) ? 0.45 : 1,
                   child: Row(
                     children: [
-                      _GroupIcon(src: group.icon, name: groupName),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 48),
+                        child: _GroupIcon(src: group.icon, name: groupName),
+                      ),
                       Flexible(
                         child: _GroupSummary(
                           groupName: groupName,
@@ -692,21 +689,24 @@ class ListHeader extends ConsumerWidget {
                 ),
               ),
             ),
-            _GroupActions(
-              group: group,
-              isExpand: isExpand,
-              isDelayTesting: isDelayTesting,
-              onDelayTest: () {
-                TutorialBus.fire(TutorialEvent.groupPinged);
-                ref
-                    .read(proxiesActionProvider.notifier)
-                    .delayTestPageGroup(groupName);
-              },
-              onToggle: () {
-                TutorialBus.fire(TutorialEvent.filterExpanded);
-                onChange(groupName);
-              },
-            ),
+            if (editing)
+              PortalFilterSwitch(name: groupName)
+            else
+              _GroupActions(
+                group: group,
+                isExpand: isExpand,
+                isDelayTesting: isDelayTesting,
+                onDelayTest: () {
+                  TutorialBus.fire(TutorialEvent.groupPinged);
+                  ref
+                      .read(proxiesActionProvider.notifier)
+                      .delayTestPageGroup(groupName);
+                },
+                onToggle: () {
+                  TutorialBus.fire(TutorialEvent.filterExpanded);
+                  onChange(groupName);
+                },
+              ),
           ],
         ),
       ),
@@ -731,7 +731,7 @@ class ListHeader extends ConsumerWidget {
         child: SurfaceScope(
           // CommonCard fills one level above its scope.
           level: SurfaceLevel.values[level.index - 1],
-          child: card,
+          child: FilterDropTarget(name: groupName, child: card),
         ),
       ),
     );
@@ -980,8 +980,7 @@ class _TutorialProxyPowerButton extends StatefulWidget {
       _TutorialProxyPowerButtonState();
 }
 
-class _TutorialProxyPowerButtonState
-    extends State<_TutorialProxyPowerButton> {
+class _TutorialProxyPowerButtonState extends State<_TutorialProxyPowerButton> {
   final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-proxy-power');
   bool _registered = false;
   String? _registeredId;

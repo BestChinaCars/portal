@@ -2,11 +2,14 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/proxies/common.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -45,6 +48,14 @@ void main() {
               (state) => state.copyWith(type: ProxiesType.list),
             );
         await tester.pumpAndSettle();
+        // Visibility mode must never activate a filter or overwrite DIRECT.
+        await tester.tap(find.byGlyph(AppGlyphs.eye));
+        await tester.pumpAndSettle();
+        expect(find.byType(PortalFilterSwitch), findsOneWidget);
+        expect(container.read(selectedProxyNameProvider(name)), 'DIRECT');
+        await tester.tap(find.byGlyph(AppGlyphs.eye));
+        await tester.pumpAndSettle();
+        expect(find.byType(PortalFilterSwitch), findsNothing);
         expect(container.read(selectedProxyNameProvider(name)), 'DIRECT');
         await tester.tap(find.byTooltip('Back into the portal'));
         await tester.pump();

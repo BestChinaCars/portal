@@ -1,14 +1,17 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 
 void main() {
   late ProviderContainer container;
 
-  setUp(() => container = ProviderContainer());
+  setUp(
+    () => container = ProviderContainer(
+      overrides: [currentProfileProvider.overrideWithValue(null)],
+    ),
+  );
   tearDown(() => container.dispose());
 
   group('PortalFilters provider', () {
@@ -32,7 +35,9 @@ void main() {
     test('hiding a chip is written to the settings', () {
       toRule();
       container.read(portalFiltersProvider.notifier).toggle('AI');
-      expect(container.read(appSettingProvider).portalHiddenFiltersRules, ['AI']);
+      expect(container.read(appSettingProvider).portalHiddenFiltersRules, [
+        'AI',
+      ]);
       expect(container.read(portalFiltersProvider).hidden, {'AI'});
     });
 
@@ -58,10 +63,86 @@ void main() {
       expect(restarted.read(portalFiltersProvider).hidden, {'AI'});
     });
 
+    test(
+      'disabled groups and nested references leave search and tabs, not routing',
+      () {
+        toRule();
+        const shared = Proxy(name: 'shared', type: 'ss');
+        final groups = [
+          const Group(
+            name: 'Main',
+            type: GroupType.Selector,
+            hidden: false,
+            all: [
+              Proxy(name: 'Auto', type: 'URLTest'),
+              shared,
+            ],
+          ),
+          const Group(
+            name: 'Auto',
+            type: GroupType.URLTest,
+            hidden: false,
+            all: [
+              Proxy(name: 'unique', type: 'ss'),
+              shared,
+            ],
+          ),
+          const Group(
+            name: 'Other',
+            type: GroupType.Selector,
+            hidden: false,
+            all: [shared],
+          ),
+        ];
+        container.read(groupsProvider.notifier).value = groups;
+        container.read(portalFiltersProvider.notifier).reorder([
+          'Other',
+          'Main',
+          'Auto',
+        ]);
+        container.read(portalFiltersProvider.notifier).toggle('Auto');
+        expect(
+          container.read(proxiesTabStateProvider).groups.map((g) => g.name),
+          ['Other', 'Main'],
+        );
+        expect(container.read(proxiesListStateProvider).groups.last.all, [
+          shared,
+        ]);
+        expect(
+          container.read(filterGroupsStateProvider('unique')).value,
+          isEmpty,
+        );
+        expect(
+          container.read(filterGroupsStateProvider('Auto')).value,
+          isEmpty,
+        );
+        expect(container.read(groupsProvider), groups);
+        container.read(portalFiltersProvider.notifier).toggle('Auto');
+        expect(
+          container.read(filterGroupsStateProvider('unique')).value.single.name,
+          'Auto',
+        );
+      },
+    );
+
+    test('a retired name does not consume a visible slot in a new feed', () {
+      toRule();
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(portalHiddenFiltersRules: ['Retired']));
+      final filters = container.read(portalFiltersProvider.notifier);
+      filters.toggle('G2');
+      filters.toggle('G1');
+      expect(container.read(portalFiltersProvider).hidden, {'Retired', 'G2'});
+    });
+
     test('the order is written too', () {
       toRule();
       container.read(portalFiltersProvider.notifier).reorder(['b', 'a']);
-      expect(container.read(appSettingProvider).portalFilterOrderRules, ['b', 'a']);
+      expect(container.read(appSettingProvider).portalFilterOrderRules, [
+        'b',
+        'a',
+      ]);
     });
 
     test('the two modes keep their own hidden chips', () {

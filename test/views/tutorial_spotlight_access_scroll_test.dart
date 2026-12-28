@@ -28,7 +28,8 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
         portalBypassProvider,
         portalFiltersProvider,
         portalGroupProvider;
-import 'package:fl_clash/views/proxies/list.dart' show ListHeader;
+import 'package:fl_clash/views/proxies/common.dart';
+import 'package:fl_clash/views/proxies/list.dart' show ListHeader, ProxiesListView;
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -351,7 +352,7 @@ Future<void> _pumpSpotlightApp(
 
 Future<void> _startTour(WidgetTester tester, {required int fromStep}) async {
   final origin = tester.element(
-    find.byKey(tutorialKeys[TutorialTarget.filters]!),
+    find.byKey(tutorialKeys[TutorialTarget.globe]!),
   );
   unawaited(showPortalTutorial(origin, fromStep: fromStep));
   await tester.pump();
@@ -411,16 +412,8 @@ Rect _rectOfKey(WidgetTester tester, GlobalKey key) {
     seen.add('$rect');
     if ((rect.center - hole.center).distance > 1.0) continue;
     final finder = find.byElementPredicate((candidate) => candidate == element);
-    final tileFinder = find.ancestor(
-      of: finder,
-      matching: find.byType(ListTile),
-    );
-    final tile = tester.widget<ListTile>(tileFinder);
-    final title = tile.title;
-    var name = '';
-    if (title is Opacity && title.child is Text) {
-      name = (title.child as Text).data ?? '';
-    }
+    final header = find.ancestor(of: finder, matching: find.byType(ListHeader));
+    final name = tester.widget<ListHeader>(header).group.name;
     return (finder: finder, rect: rect, name: name);
   }
   fail('no visible Switch matches the spotlight hole $hole; switches=$seen');
@@ -532,7 +525,7 @@ void main() {
         container.read(portalFiltersProvider.notifier).reorder(order);
         await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
         await _startTour(tester, fromStep: 3);
-        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+        await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
         await tester.pumpAndSettle();
 
         expect(tutorialScreenOpened.value, 1);
@@ -545,7 +538,7 @@ void main() {
         expect(_rectInsideHole(hit.rect, hole), isTrue);
         await _expectPaintedArrow(tester, hole);
 
-        final list = find.byType(ReorderableListView);
+        final list = find.byType(ProxiesListView);
         final scrollable = tester.state<ScrollableState>(
           find.descendant(of: list, matching: find.byType(Scrollable)).first,
         );
@@ -569,6 +562,58 @@ void main() {
     );
   }
 
+  testWidgets('globe hold and eye share visibility, ordering and Back', (tester) async {
+    system.setAndroidForTesting(true);
+    final container = _spotlightContainer([
+      for (final name in ['Alpha', 'Beta', 'Gamma']) _group(name, ['Node $name']),
+    ], viewMode: ViewMode.mobile);
+    addTearDown(container.dispose);
+    container.read(portalGroupProvider.notifier).pick('Alpha');
+    await _pumpSpotlightApp(tester, container, size: const Size(340, 620));
+    final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
+    await tester.longPress(globe);
+    await tester.pumpAndSettle();
+    expect(container.read(currentPageLabelProvider), PageLabel.proxies);
+    final portals = tester.state(find.byType(ProxiesView));
+    final handles = find.byType(FilterDragHandle);
+    expect(handles, findsNWidgets(3));
+    final first = tester.getCenter(handles.first);
+    final last = tester.getCenter(handles.last);
+    await tester.timedDragFrom(
+      last,
+      first - last - const Offset(0, 12),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(portalFiltersProvider).order, ['Gamma', 'Alpha', 'Beta']);
+    final alphaSwitch = find.descendant(
+      of: find.byWidgetPredicate((w) => w is ListHeader && w.group.name == 'Alpha'),
+      matching: find.byType(Switch),
+    );
+    await tester.tap(alphaSwitch);
+    await tester.pumpAndSettle();
+    expect(container.read(portalFiltersProvider).hidden, {'Alpha'});
+    expect(container.read(portalBypassProvider), isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PortalFilterSwitch), findsNothing);
+    expect(tester.state(find.byType(ProxiesView)), same(portals));
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(alphaSwitch).value, isFalse);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortalFilterSwitch), findsNothing);
+    expect(tester.state(find.byType(ProxiesView)), same(portals));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+    await tester.pumpAndSettle();
+    expect(container.read(portalGroupProvider), 'Gamma');
+    expect(tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).where((c) => c.selected), hasLength(1));
+    expect(find.text('Alpha'), findsNothing);
+    await _disposeSpotlight(tester, container);
+  });
+
   testWidgets('stage 4 dismisses its spotlight on the first screen tap even outside a switch',
       (tester) async {
     final container = _spotlightContainer([
@@ -577,10 +622,10 @@ void main() {
     addTearDown(container.dispose);
     await _pumpSpotlightApp(tester, container);
     await _startTour(tester, fromStep: 3);
-    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+    await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
     await tester.pumpAndSettle();
     expect(_spotlightPaint(), findsOneWidget);
-    await tester.tap(find.text('Filters').first);
+    await tester.tap(find.text('Portals').first);
     await tester.pump(const Duration(milliseconds: 100));
     expect(_spotlightPaint(), findsNothing);
     expect(container.read(portalFiltersProvider).hidden, isEmpty);
@@ -607,8 +652,12 @@ void main() {
       await _pumpSpotlightApp(tester, container);
       await _startTour(tester, fromStep: 3);
       expect(find.byKey(tutorialCardKey), findsOneWidget);
-
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+      final globe = find.byKey(tutorialKeys[TutorialTarget.globe]!);
+      await tester.tap(globe);
+      await tester.pump();
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard,
+          reason: 'a short tap must not open routing under the visibility hint');
+      await tester.longPress(globe);
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -617,6 +666,9 @@ void main() {
       final hole = _spotlightHole(tester);
       final hit = _filterSwitchAtHole(tester, hole);
       expect(hit.name, groups.last.name);
+      expect(find.byType(ProxiesView), findsOneWidget);
+      expect(find.byTooltip('Portals'), findsNothing);
+      expect(container.read(currentPageLabelProvider), PageLabel.proxies);
       expect(
         _rectInsideHole(hit.rect, hole),
         isTrue,
@@ -641,7 +693,7 @@ void main() {
       expect(_spotlightPaint(), findsNothing,
           reason: 'scrolling must not restore a dismissed spotlight');
       expect(find.byType(Switch), findsWidgets,
-          reason: 'the filter sheet stays open after the visibility toggle');
+          reason: 'filter mode stays open after the visibility toggle');
       expect(container.read(appSettingProvider).tutorialStep, stepBefore);
       expect(find.widgetWithText(FilledButton, 'OK'), findsOneWidget,
           reason: 'one toggle still unlocks the hint OK');
@@ -675,7 +727,7 @@ void main() {
       addTearDown(container.dispose);
       await _pumpSpotlightApp(tester, container, size: const Size(450, 560));
       await _startTour(tester, fromStep: 3);
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -683,9 +735,9 @@ void main() {
       final firstHit = _filterSwitchAtHole(tester, beforeHole);
       expect(firstHit.name, names.last);
 
-      // Scroll the real sheet: the spotlight must not block the drag.
+      // Scroll the real list: the spotlight must not block the drag.
       await tester.drag(
-        find.byType(ReorderableListView),
+        find.byType(ProxiesListView),
         const Offset(0, 180),
       );
       await tester.pump();
@@ -749,7 +801,7 @@ void main() {
         expect(find.byKey(tutorialCloseKey), findsOneWidget);
         expect(container.read(selectedProxyNameProvider('Omega')), 'DIRECT');
         expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
-        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
         await tester.pumpAndSettle();
         expect(find.byKey(tutorialCloseKey), findsNothing);
         expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
@@ -787,10 +839,11 @@ void main() {
     addTearDown(container.dispose);
     await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
     await _startTour(tester, fromStep: 4);
-    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
     await tester.pumpAndSettle();
     expect(find.byType(ProxiesView), findsOneWidget);
     expect(find.byTooltip('Test every delay'), findsNothing);
+    expect(find.byTooltip('Filters'), findsNothing);
     expect(find.byTooltip('Search'), findsNothing);
     final hole = _spotlightHole(tester);
     await tester.tapAt(const Offset(345, 45));
@@ -815,7 +868,7 @@ void main() {
     addTearDown(container.dispose);
     await _pumpSpotlightApp(tester, container);
     await _startTour(tester, fromStep: 4);
-    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
     await tester.pumpAndSettle();
     expect(tutorialPortalsLessonActive.value, isTrue);
     await _disposeSpotlight(tester, container);
@@ -836,7 +889,7 @@ void main() {
     await tester.pump();
     expect(scrollable.position.pixels, greaterThan(0));
     await _startTour(tester, fromStep: 4);
-    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
     await tester.pumpAndSettle();
     expect(scrollable.position.pixels, 0);
     final hit = _powerButtonAtHole(tester, _spotlightHole(tester));
@@ -953,7 +1006,7 @@ void main() {
         textScale: 1.5,
       );
       await _startTour(tester, fromStep: 3);
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -1002,7 +1055,7 @@ void main() {
         textScale: 1.4,
       );
       await _startTour(tester, fromStep: 4);
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -1040,7 +1093,7 @@ void main() {
       addTearDown(container.dispose);
       await _pumpSpotlightApp(tester, container);
       await _startTour(tester, fromStep: 3);
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.globe]!));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 100));
       expect(_spotlightPaint(), findsOneWidget);
@@ -1049,7 +1102,7 @@ void main() {
           reason: 'the spotlight mask must not swallow the Back control');
       await tester.tap(back);
       await tester.pumpAndSettle();
-      expect(find.byType(ReorderableListView), findsNothing);
+      expect(find.byType(PortalFilterSwitch), findsNothing);
       expect(find.byKey(tutorialCardKey), findsOneWidget);
       expect(container.read(appSettingProvider).tutorialStep, 5);
       expect(tester.takeException(), isNull);
@@ -1076,7 +1129,7 @@ void main() {
       addTearDown(container.dispose);
       await _pumpSpotlightApp(tester, container, size: const Size(900, 520));
       await _startTour(tester, fromStep: 4);
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.globe]!));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 100));
 

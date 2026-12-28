@@ -2372,10 +2372,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "The sliders button opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+      "Hold the globe. The cards in Portals will fold up to show switches. Drag a handle on the left to reorder the cards. After the tour, tap the eye to enter or leave this mode.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Turn off filters you do not need. Try switching off the last filter in the list.",
+      "Try hiding the last filter. Its tile and list of portals will disappear without changing how traffic is routed.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
@@ -2384,7 +2384,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Double-tap a tile to change how the tiles look.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "All filters can be configured on one screen. Open it and turn on the first filter with its power button.",
+      "Now tap the globe to open Portals. Use the power button to turn on the first filter.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.",
@@ -2422,7 +2422,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
       "Adding exceptions",
     ),
-    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("The filter list"),
+    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("Filter visibility"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Tap to enable a filter",
     ),
