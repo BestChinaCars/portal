@@ -907,3 +907,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 360 (pipeline-only)
 
 - Requirement: R-MAIN-177. PATCH 359 -> 360; VERSION 0.8.03.
+
+## 199-ticket-360-codex.patch
+
+- Requirement: R-MAIN-178 — owner 28 Dec 22:48 — apply the Codex ticket-screen patch (Portal-Ticket-360.patch) and build it on the M4 Mac.
+- Title: Subscription ticket layout from the Codex Portal-Ticket-360 patch.
+
+## Release driver patch 361 (pipeline-only)
+
+- Requirement: R-MAIN-179. PATCH 360 -> 361; VERSION 0.8.03.

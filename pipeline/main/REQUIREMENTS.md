@@ -939,3 +939,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-177: Advance the release driver to patch 360
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-178: Subscription ticket layout from the Codex Portal-Ticket-360 patch
+
+- Source: owner 28 Dec 22:48 — apply the Codex ticket-screen patch (Portal-Ticket-360.patch) and build it on the M4 Mac.
+- Status: patch 199; merge 2ca10b1f.
+
+## R-MAIN-179: Advance the release driver to patch 361
+
+- Status: pipeline-only; VERSION 0.8.03.
