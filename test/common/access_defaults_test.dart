@@ -50,8 +50,7 @@ void main() {
 
     test('a touched access control survives the upgrade untouched', () async {
       final configMap = _configMap();
-      (configMap['vpnProps']! as Map<String, Object?>)[
-          'accessControlProps'] = {
+      (configMap['vpnProps']! as Map<String, Object?>)['accessControlProps'] = {
         'enable': false,
         'mode': 'rejectSelected',
         'acceptList': <String>[],
@@ -70,33 +69,44 @@ void main() {
 
       expect(config.vpnProps.accessControlProps.enable, isFalse);
       expect(config.vpnProps.accessControlProps.rejectList, ['MyApp.exe']);
-      expect(store.savedConfig, isNull);
-    });
-
-    test('an enabled-but-empty access control is still the user state', () async {
-      final configMap = _configMap();
-      (configMap['vpnProps']! as Map<String, Object?>)[
-          'accessControlProps'] = {
-        'enable': true,
-        'mode': 'rejectSelected',
-        'acceptList': <String>[],
-        'rejectList': <String>[],
-      };
-      final store = _FakeMigrationStore(
-        configMap: configMap,
-        version: Migration.currentVersion,
-        upgradeVersion: 4,
+      expect(
+        store.savedConfig?.vpnProps.accessControlProps,
+        config.vpnProps.accessControlProps,
       );
-
-      final config = await Migration(
-        store: store,
-        accessPlatform: AccessPlatform.android,
-      ).run();
-
-      expect(config.vpnProps.accessControlProps.enable, isTrue);
-      expect(config.vpnProps.accessControlProps.rejectList, isEmpty);
-      expect(store.savedConfig, isNull);
+      expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
     });
+
+    test(
+      'an enabled-but-empty access control is still the user state',
+      () async {
+        final configMap = _configMap();
+        (configMap['vpnProps']!
+            as Map<String, Object?>)['accessControlProps'] = {
+          'enable': true,
+          'mode': 'rejectSelected',
+          'acceptList': <String>[],
+          'rejectList': <String>[],
+        };
+        final store = _FakeMigrationStore(
+          configMap: configMap,
+          version: Migration.currentVersion,
+          upgradeVersion: 4,
+        );
+
+        final config = await Migration(
+          store: store,
+          accessPlatform: AccessPlatform.android,
+        ).run();
+
+        expect(config.vpnProps.accessControlProps.enable, isTrue);
+        expect(config.vpnProps.accessControlProps.rejectList, isEmpty);
+        expect(
+          store.savedConfig?.vpnProps.accessControlProps,
+          config.vpnProps.accessControlProps,
+        );
+        expect(store.savedConfig?.themeProps.style, ThemeStyle.space);
+      },
+    );
 
     test('an already-upgraded store is not rewritten', () async {
       final store = _FakeMigrationStore(
@@ -117,9 +127,8 @@ void main() {
 }
 
 Map<String, Object?> _configMap() {
-  return jsonDecode(
-    jsonEncode(const Config(themeProps: defaultThemeProps)),
-  ) as Map<String, Object?>;
+  return jsonDecode(jsonEncode(const Config(themeProps: defaultThemeProps)))
+      as Map<String, Object?>;
 }
 
 class _FakeMigrationStore implements MigrationStore {
@@ -165,8 +174,7 @@ class _FakeMigrationStore implements MigrationStore {
   Future<int> getUpgradeVersion() async => upgradeVersion;
 
   @override
-  Future<void> setUpgradeVersion(int version) async =>
-      upgradeVersion = version;
+  Future<void> setUpgradeVersion(int version) async => upgradeVersion = version;
 
   @override
   Future<bool> hasProfiles() async => false;
