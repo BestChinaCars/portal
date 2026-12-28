@@ -934,3 +934,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 363 (pipeline-only)
 
 - Requirement: R-MAIN-183. PATCH 362 -> 363; VERSION 0.8.03.
+
+## 202-version-0.8.03.patch
+
+- Requirement: R-MAIN-184 — release 0.8.03.
+- Title: Version 0.8.03.
+
+## Release driver patch 364 (pipeline-only)
+
+- Requirement: R-MAIN-185. PATCH 363 -> 364; VERSION 0.8.03.

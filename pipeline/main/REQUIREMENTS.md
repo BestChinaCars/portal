@@ -966,3 +966,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-183: Advance the release driver to patch 363
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-184: Version 0.8.03
+
+- Source: release 0.8.03.
+- Status: patch 202.
+
+## R-MAIN-185: Advance the release driver to patch 364
+
+- Status: pipeline-only; VERSION 0.8.03.
