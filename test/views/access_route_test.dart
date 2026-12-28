@@ -15,6 +15,7 @@ import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/inherited.dart' show PageActivityScope;
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:fl_clash/ui/icons/glyph.dart';
 import 'package:fl_clash/ui/list.dart';
@@ -65,6 +66,13 @@ class _Ips extends OutboundIpProbe {
 }
 
 class _TestSystemAction extends SystemAction {
+  final closeRequests = <bool>[];
+
+  @override
+  Future<void> handleClose([bool exit = true]) async {
+    closeRequests.add(exit);
+  }
+
   @override
   Future<List<Package>> getPackages() async => ref.read(packagesProvider);
 
@@ -135,6 +143,37 @@ class _RealShell extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _RetainedAccessShell extends ConsumerWidget {
+  const _RetainedAccessShell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(currentPageLabelProvider);
+    return HomeBackScopeContainer(
+      isTV: false,
+      child: Stack(children: [
+        Offstage(
+          offstage: page != PageLabel.dashboard,
+          child: Scaffold(
+            body: TextButton(
+              onPressed: () => ref.read(currentPageLabelProvider.notifier)
+                  .toPage(PageLabel.access),
+              child: const Text('open access'),
+            ),
+          ),
+        ),
+        Offstage(
+          offstage: page != PageLabel.access,
+          child: PageActivityScope(
+            isActive: page == PageLabel.access,
+            child: const AccessView(key: GlobalObjectKey(PageLabel.access)),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -354,6 +393,43 @@ void main() {
       expect(find.byType(AccessView), findsNothing);
       expect(find.byType(HeroDashboard), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Android Back minimizes after returning from a retained Access destination',
+    (tester) async {
+      container = _container(page: PageLabel.dashboard);
+      addTearDown(container.dispose);
+      seedSaved(const AccessControlProps(enable: true));
+      system.setAndroidForTesting(true);
+      tester.view.physicalSize = const Size(450, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+      addTearDown(vpnSub.close);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(locale: Locale('en'), child: _RetainedAccessShell()),
+      ));
+      await tester.pump(const Duration(milliseconds: 350));
+      final systemAction =
+          container.read(systemActionProvider.notifier) as _TestSystemAction;
+
+      await tester.tap(find.text('open access'));
+      await tester.pump();
+      expect(container.read(currentPageLabelProvider), PageLabel.access);
+      expect(find.byType(AccessView), findsOneWidget);
+
+      await back(tester);
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+      expect(find.byType(AccessView), findsNothing);
+      expect(find.byType(AccessView, skipOffstage: false), findsOneWidget);
+      expect(systemAction.closeRequests, isEmpty);
+
+      await back(tester);
+      expect(systemAction.closeRequests, [false]);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
