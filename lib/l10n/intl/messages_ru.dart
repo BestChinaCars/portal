@@ -879,6 +879,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
       "Достигнут лимит устройств",
     ),
+    "diagnostics": MessageLookupByLibrary.simpleMessage("Диагностика"),
     "dialerProxy": MessageLookupByLibrary.simpleMessage(
       "Прокси для подключения",
     ),
@@ -954,6 +955,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "duration": MessageLookupByLibrary.simpleMessage("Длительность"),
     "edit": MessageLookupByLibrary.simpleMessage("Редактировать"),
     "editDashboard": MessageLookupByLibrary.simpleMessage("Изменить панель"),
+    "editDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Настроить диагностику",
+    ),
     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
       "Редактировать глобальные правила",
     ),

@@ -109,6 +109,24 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.profiles,
 ];
 
+/// Use the same diagnostic sequence on every platform. Keep adjacent cards
+/// compatible with the wide grid and the expandable connections table last.
+const defaultDiagnosticsWidgets = [
+  DashboardWidget.currentOutbound,
+  DashboardWidget.networkSpeed,
+  DashboardWidget.outboundMode,
+  DashboardWidget.serviceStatus,
+  DashboardWidget.intranetIp,
+  DashboardWidget.memoryInfo,
+  DashboardWidget.connectionStats,
+];
+
+List<DashboardWidget> _diagnosticsWidgetsFromJson(List<dynamic> names) {
+  final cards = dashboardWidgetsNamed(names.whereType<String>())
+    ..remove(DashboardWidget.announcement);
+  return cards.isEmpty ? defaultDiagnosticsWidgets : cards;
+}
+
 /// A phone starts without the VPN switch and the diagnostic cards, which stay
 /// addable. The field default keeps the shared list because it must be const.
 final List<DashboardWidget> platformDefaultDashboardWidgets = system.isAndroid
@@ -256,6 +274,11 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(false)
     @JsonKey(readValue: _readDashboardWidgetsChosen)
     bool dashboardWidgetsChosen,
+
+    /// Separate from the dashboard layout and any provider-supplied cards.
+    @Default(defaultDiagnosticsWidgets)
+    @JsonKey(fromJson: _diagnosticsWidgetsFromJson)
+    List<DashboardWidget> diagnosticsWidgets,
     @Default(false) bool onlyStatisticsProxy,
     @Default(true) bool showNotificationStopAction,
     @Default(false) bool autoLaunch,

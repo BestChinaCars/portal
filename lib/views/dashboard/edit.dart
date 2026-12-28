@@ -36,6 +36,7 @@ class DashboardEditor extends ConsumerStatefulWidget {
     super.key,
     required this.platform,
     required this.widgets,
+    this.diagnostics = false,
     required this.cardKeyOf,
     required this.padding,
     required this.gap,
@@ -44,6 +45,7 @@ class DashboardEditor extends ConsumerStatefulWidget {
 
   final SupportPlatform platform;
   final List<DashboardWidget> widgets;
+  final bool diagnostics;
 
   /// Shared with the cards outside edit mode, so each keeps its state.
   final GlobalKey Function(DashboardWidget widget) cardKeyOf;
@@ -97,15 +99,18 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
 
   void _save() {
     final shown = _shown;
-    ref
-        .read(appSettingProvider.notifier)
-        .update(
-          (state) => state.copyWith(
-            dashboardWidgets: _keepingHidden(state.dashboardWidgets, shown),
-            dashboardWidgetsChosen: true,
-            ownedSettings: {...state.ownedSettings, dashboardWidgetsSetting},
-          ),
+    ref.read(appSettingProvider.notifier).update((state) {
+      if (widget.diagnostics) {
+        return state.copyWith(
+          diagnosticsWidgets: _keepingHidden(state.diagnosticsWidgets, shown),
         );
+      }
+      return state.copyWith(
+        dashboardWidgets: _keepingHidden(state.dashboardWidgets, shown),
+        dashboardWidgetsChosen: true,
+        ownedSettings: {...state.ownedSettings, dashboardWidgetsSetting},
+      );
+    });
   }
 
   /// Cards not shown here, for another platform or an announcement the

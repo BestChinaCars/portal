@@ -615,6 +615,21 @@ class AppLocalizations {
     return Intl.message('Dashboard', name: 'dashboard', desc: '', args: []);
   }
 
+  /// `Diagnostics`
+  String get diagnostics {
+    return Intl.message('Diagnostics', name: 'diagnostics', desc: '', args: []);
+  }
+
+  /// `Edit diagnostics`
+  String get editDiagnostics {
+    return Intl.message(
+      'Edit diagnostics',
+      name: 'editDiagnostics',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Portals`
   String get proxies {
     return Intl.message('Portals', name: 'proxies', desc: '', args: []);

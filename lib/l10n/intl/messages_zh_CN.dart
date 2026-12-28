@@ -663,6 +663,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "不支持 HWID",
     ),
     "deviceLimitReached": MessageLookupByLibrary.simpleMessage("已达到设备数量上限"),
+    "diagnostics": MessageLookupByLibrary.simpleMessage("诊断"),
     "dialerProxy": MessageLookupByLibrary.simpleMessage("拨号代理"),
     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
       "拨号代理为连接 NTP 服务器使用的出站。",
@@ -720,6 +721,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "duration": MessageLookupByLibrary.simpleMessage("时长"),
     "edit": MessageLookupByLibrary.simpleMessage("编辑"),
     "editDashboard": MessageLookupByLibrary.simpleMessage("编辑仪表盘"),
+    "editDiagnostics": MessageLookupByLibrary.simpleMessage("编辑诊断"),
     "editGlobalRules": MessageLookupByLibrary.simpleMessage("编辑全局规则"),
     "editProxy": MessageLookupByLibrary.simpleMessage("编辑代理"),
     "editProxyGroup": MessageLookupByLibrary.simpleMessage("编辑策略组"),

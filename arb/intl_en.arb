@@ -61,6 +61,8 @@
   "modeNetwork": "Portal network",
   "direct": "Direct",
   "dashboard": "Dashboard",
+  "diagnostics": "Diagnostics",
+  "editDiagnostics": "Edit diagnostics",
   "proxies": "Portals",
   "profile": "Subscription",
   "announcement": "Announcement",

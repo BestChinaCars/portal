@@ -903,6 +903,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deviceLimitReached": MessageLookupByLibrary.simpleMessage(
       "Limite d\'appareils atteinte",
     ),
+    "diagnostics": MessageLookupByLibrary.simpleMessage("Diagnostic"),
     "dialerProxy": MessageLookupByLibrary.simpleMessage("Proxy de connexion"),
     "dialerProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Le proxy de connexion est la sortie utilisée pour joindre le serveur NTP.",
@@ -977,6 +978,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "edit": MessageLookupByLibrary.simpleMessage("Modifier"),
     "editDashboard": MessageLookupByLibrary.simpleMessage(
       "Modifier le tableau de bord",
+    ),
+    "editDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Modifier le diagnostic",
     ),
     "editGlobalRules": MessageLookupByLibrary.simpleMessage(
       "Modifier les règles globales",

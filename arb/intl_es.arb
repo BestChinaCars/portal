@@ -60,6 +60,8 @@
   "modeNetwork": "Red de portales",
   "direct": "Directo",
   "dashboard": "Panel",
+  "diagnostics": "Diagnóstico",
+  "editDiagnostics": "Editar diagnóstico",
   "proxies": "Proxies",
   "profile": "Perfil",
   "announcement": "Anuncio",

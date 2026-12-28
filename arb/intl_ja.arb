@@ -60,6 +60,8 @@
   "modeNetwork": "ポータルネットワーク",
   "direct": "ダイレクト",
   "dashboard": "ダッシュボード",
+  "diagnostics": "診断",
+  "editDiagnostics": "診断を編集",
   "proxies": "プロキシ",
   "profile": "プロファイル",
   "announcement": "お知らせ",

@@ -18,6 +18,7 @@ extension PageLabelL10n on PageLabel {
       PageLabel.access => appLocalizations.accessControl,
       PageLabel.connections => appLocalizations.connections,
       PageLabel.dns => appLocalizations.dnsQueries,
+      PageLabel.diagnostics => appLocalizations.diagnostics,
     };
   }
 }
