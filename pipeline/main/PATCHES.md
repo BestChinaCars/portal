@@ -979,3 +979,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 368 (pipeline-only)
 
 - Requirement: R-MAIN-193. PATCH 367 -> 368; VERSION 0.8.03.
+
+## 207-version-0.8.04.patch
+
+- Requirement: R-MAIN-194 — release 0.8.04.
+- Title: Version 0.8.04.
+
+## Release driver patch 369 (pipeline-only)
+
+- Requirement: R-MAIN-195. PATCH 368 -> 369; VERSION 0.8.04.

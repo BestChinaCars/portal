@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "4f09f0fb38c7a103dc56bbf3a808263849ec01b2",
+ "product_tree": "09faa6348898402a15d52cab8b45f2fd4af1f3f5",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4490,6 +4490,17 @@
    ],
    "sha256": "62a3c51ae837791c0e3df43c6fcc242700abc849c11d0a87d5aa92a5dc233d06",
    "bytes": 91356
+  },
+  {
+   "id": "version-0.8.04",
+   "file": "207-version-0.8.04.patch",
+   "title": "Version 0.8.04",
+   "requirement": "R-MAIN-194: release 0.8.04.",
+   "paths": [
+    "pubspec.yaml"
+   ],
+   "sha256": "77c100541a6cbdb7306b3b06ecccc49280c97e456ef9d527cc8363e3ca258f72",
+   "bytes": 375
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
