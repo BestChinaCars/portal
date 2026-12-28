@@ -45,6 +45,14 @@ void main() {
               (state) => state.copyWith(type: ProxiesType.list),
             );
         await tester.pumpAndSettle();
+        // Visibility mode must never activate a filter or overwrite DIRECT.
+        await tester.tap(find.byGlyph(AppGlyphs.eye));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReorderableListView), findsOneWidget);
+        expect(container.read(selectedProxyNameProvider(name)), 'DIRECT');
+        await tester.tap(find.byGlyph(AppGlyphs.eye));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReorderableListView), findsNothing);
         expect(container.read(selectedProxyNameProvider(name)), 'DIRECT');
         await tester.tap(find.byTooltip('Back into the portal'));
         await tester.pump();

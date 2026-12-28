@@ -2048,10 +2048,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
     ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "スライダーのボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+      "地球のアイコンを長押しすると、フィルターのタイルを編集できます。「プロキシ」の目のアイコンからも開けます。ハンドルをドラッグするとタイルを移動でき、スイッチで非表示にできます。",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",
+      "最後のタイルを非表示にしてみましょう。非表示にしても通信経路は変わりません。",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "このタイルはタップでフィルターをオンにし、長押しでオフにできます。パソコンでもスマートフォンと同じ操作です。タイルをタップしてオンにし、長押ししてオフにしてください。TVでは長押しせず、選択キーで切り替えられます。テレビにもこのアプリを入れる場合に便利です。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
@@ -2060,7 +2060,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "タイルをダブルタップすると見た目が切り替わります。",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "すべてのフィルターを1つの画面で設定できます。その画面を開き、電源ボタンで最初のフィルターをオンにしてください。",
+      "今度は地球のアイコンをタップして「プロキシ」を開き、電源ボタンで最初のフィルターをオンにしてください。",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "ポータルをタップすると接続が始まります。\n\nアプリが付近のデバイスの検索許可を求めた場合、選択した Wi-Fi に接続したときに接続を自動で一時停止するために必要です。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
@@ -2096,7 +2096,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStepOf": m112,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("例外の追加"),
-    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルター一覧"),
+    "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルターの表示設定"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("タップしてフィルターをオンにする"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("タイルの表示"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("フィルターをまとめて設定"),

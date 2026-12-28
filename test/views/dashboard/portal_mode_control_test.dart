@@ -791,7 +791,7 @@ void main() {
               find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
             );
             final globe = tester.getRect(
-              find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+              find.byKey(tutorialKeys[TutorialTarget.globe]!),
             );
             final bolt = tester.getRect(
               find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
@@ -802,9 +802,10 @@ void main() {
             } else {
               expect(toggle.right, lessThanOrEqualTo(globe.left));
             }
-            final filters = tester.getRect(find.byKey(tutorialKeys[TutorialTarget.filters]!));
-            expect(filters.left, greaterThanOrEqualTo(globe.right));
-            expect(filters.right, lessThanOrEqualTo(bolt.left));
+            expect(find.descendant(
+              of: find.byType(PortalModeSwitch),
+              matching: find.byType(IconButton),
+            ), findsNWidgets(3));
             expect(globe.right, lessThanOrEqualTo(bolt.left));
             expect(bolt.right, closeTo(size.width - _phoneInset.right, 2));
             expect(find.byType(Switch), findsNothing);
@@ -1036,7 +1037,7 @@ void main() {
 
         final selector = tester.getRect(find.byType(SegmentedControl<bool>));
         final globe = tester.getRect(
-          find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+          find.byKey(tutorialKeys[TutorialTarget.globe]!),
         );
         final sort = tester.getRect(
           find.byWidgetPredicate(
@@ -1122,7 +1123,7 @@ void main() {
       xrayAvailable: true,
     );
     await _pump(tester, container);
-    expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsNothing);
+    expect(find.byKey(tutorialKeys[TutorialTarget.globe]!), findsNothing);
     final auto = find.byKey(const ValueKey('portal-xray-auto'));
     expect(auto, findsOneWidget);
     final autoRect = tester.getRect(auto);
@@ -1131,19 +1132,13 @@ void main() {
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await tester.pump();
-    expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsOneWidget);
+    expect(find.byKey(tutorialKeys[TutorialTarget.globe]!), findsOneWidget);
     expect(auto, findsNothing);
     final globeRect = tester.getRect(
-      find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+      find.byKey(tutorialKeys[TutorialTarget.globe]!),
     );
-    final filterRect = tester.getRect(
-      find.byKey(tutorialKeys[TutorialTarget.filters]!),
-    );
-    expect(globeRect.size, autoRect.size);
-    expect(globeRect.left, lessThan(autoRect.left));
-    expect(filterRect.left, greaterThanOrEqualTo(globeRect.right));
-    expect(filterRect.right, autoRect.right,
-        reason: 'the network-only filter now occupies the former AUTO slot');
+    expect(globeRect, autoRect,
+        reason: 'the globe alone occupies the AUTO slot in network mode');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
@@ -1469,14 +1464,13 @@ void main() {
 
       const labels = ['Простой\nрежим', 'Сеть\nпорталов'];
 
-      // The network-only filter now shares this row. With four 48dp actions,
-      // Russian can use the compact type size but may not clip or ellipsize.
+      // Only the globe, sort and lightning reserve space beside the selector.
       const gap = 4.0;
       final available =
           _motorola.width -
           _phoneInset.left -
           _phoneInset.right -
-          4 * kMinInteractiveDimension -
+          3 * kMinInteractiveDimension -
           gap;
       final selector = tester.getRect(find.byType(SegmentedControl<bool>));
       expect(
@@ -1520,7 +1514,7 @@ void main() {
 
       // The globe stays glued to the selector; sorting and the bolt stay put.
       final globe = tester.getRect(
-        find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+        find.byKey(tutorialKeys[TutorialTarget.globe]!),
       );
       final sort = tester.getRect(
         find.byWidgetPredicate(

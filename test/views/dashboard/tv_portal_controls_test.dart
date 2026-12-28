@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
@@ -79,7 +81,7 @@ void main() {
     expect(tester.getTopLeft(find.text('Alpha')).dy,
         lessThan(tester.getTopLeft(find.text('Delta')).dy));
 
-    final filter = find.byKey(tutorialKeys[TutorialTarget.filters]!);
+    final filter = find.byGlyph(AppGlyphs.eye);
     Focus.of(tester.element(filter)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -116,11 +118,16 @@ void main() {
     Focus.of(tester.element(filter)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pump(const Duration(milliseconds: 350));
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxiesView), findsOneWidget);
+    expect(find.byType(PortalFilterList), findsOneWidget);
     expect(navigator.canPop(), isTrue);
     navigator.pop();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(PortalFilterList), findsNothing);
+    navigator.pop();
+    await tester.pumpAndSettle();
     Focus.of(tester.element(find.text('Alpha'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

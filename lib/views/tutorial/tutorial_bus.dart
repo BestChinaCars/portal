@@ -8,11 +8,9 @@ import 'package:flutter/widgets.dart';
 /// changes by itself.
 enum TutorialEvent {
   modeChanged,
-  filtersOpened,
   chipHeld,
   chipActivated,
   chipDoubleTapped,
-  labelTapped,
   started,
   pingAllStarted,
   pingPeriodOpened,
@@ -50,11 +48,8 @@ final tutorialPortalsLessonActive = ValueNotifier<bool>(false);
 
 /// How the tour leaves the screen the current page opened.
 ///
-/// The tour cannot close it itself: on a desktop every page of the shell owns a Navigator, so
-/// the filter list is a route on the dashboard's navigator and not on the window's — the one the
-/// tour is drawn in — and the server list is a root destination that has no route to pop at all.
-/// The page that opens a screen hands its own way out with the push, and clears it on the way
-/// back, so the tour's OK and the back button end in the same place.
+/// Portals can be a root destination or a pushed route. Its opener knows how
+/// to return to the dashboard from either mode, even on a nested navigator.
 VoidCallback? tutorialScreenCloser;
 
 void tutorialScreenPushed([VoidCallback? close]) {
@@ -67,9 +62,8 @@ void tutorialScreenPopped() {
   tutorialScreenClosed.value++;
 }
 
-/// The tour asks the tile strip to return to its start. The owner sweeps the tiles on the first
-/// page, and the page after the filter list points at the first tile — which a swept strip has
-/// left off-screen. Bumped, not toggled, so two requests in a row still scroll.
+/// Return a swept tile strip to its start while editing. Bump rather than
+/// toggle so consecutive requests still scroll.
 final tourResetTiles = ValueNotifier<int>(0);
 
 /// True while a tour is up. The first page simulates the simple mode so the owner can turn the

@@ -2,6 +2,8 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart'
+    show PortalFilterList;
 import 'package:fl_clash/views/proxies/list.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -10,6 +12,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'setting.dart';
 import 'tab.dart';
+
+/// Shared by the globe and the Portals toolbar. Keep the requested mode alive
+/// until the destination mounts. A sidebar visit can bypass the globe, so
+/// leaving the root destination must also reset the mode.
+class PortalFilterMode extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.listen(currentPageLabelProvider, (previous, _) {
+      if (previous == PageLabel.proxies) state = false;
+    });
+    return false;
+  }
+
+  void setEditing(bool value) => state = value;
+}
+
+final portalFilterModeProvider = NotifierProvider<PortalFilterMode, bool>(
+  PortalFilterMode.new,
+);
 
 class ProxiesView extends ConsumerStatefulWidget {
   const ProxiesView({super.key, this.picker = false});
@@ -123,14 +144,29 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     );
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
     final picker = widget.picker;
-    final primaryAction = _buildPrimaryAction();
-    final isTestingAll = ref.watch(
-      delayTestingGroupsProvider.select((state) => state.isNotEmpty),
-    );
+    final editing = !picker && ref.watch(portalFilterModeProvider);
+    void toggleFilters() =>
+        ref.read(portalFilterModeProvider.notifier).setEditing(!editing);
+    final primaryAction = editing ? null : _buildPrimaryAction();
+    final routing = !picker && !editing;
+    final isTestingAll =
+        routing &&
+        ref.watch(
+          delayTestingGroupsProvider.select((state) => state.isNotEmpty),
+        );
     final appLocalizations = context.appLocalizations;
-    final foldAllAction = !_isTab && !picker ? _buildFoldAllAction() : null;
+    final foldAllAction = routing && !_isTab ? _buildFoldAllAction() : null;
     final barActions = [
-      if (!picker) ...[
+      if (!picker)
+        IconButtonData(
+          glyph: AppGlyphs.eye,
+          isSelected: editing,
+          tooltip: editing
+              ? appLocalizations.proxies
+              : appLocalizations.filtersTitle,
+          onPressed: toggleFilters,
+        ),
+      if (routing)
         IconButtonData(
           glyph: AppGlyphs.bolt,
           tooltip: appLocalizations.delayTestAll,
@@ -141,7 +177,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
                     .read(proxiesActionProvider.notifier)
                     .delayTestAllGroups(),
         ),
-      ],
     ];
     return ValueListenableBuilder<bool>(
       valueListenable: tutorialPortalsLessonActive,
@@ -149,21 +184,34 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         enabled: false,
         child: CommonScaffold(
           isLoading: isLoading,
+          backAction: editing
+              ? (inLesson ? tutorialScreenCloser : toggleFilters)
+              : null,
           resizeToAvoidBottomInset: false,
           // During the Portals lesson, Back and the list remain usable. Toolbar
           // shortcuts cannot launch an unrelated route over the inline hint.
           primaryAction: picker && !inLesson ? primaryAction : null,
           groupActions: !picker && !inLesson,
           searchActions: inLesson ? const [] : [?primaryAction],
-          iconActions: inLesson
-              ? const []
-              : [...barActions, ?foldAllAction],
-          menuItems: picker || inLesson ? const [] : _buildMenuItems(context),
-          title: context.appLocalizations.proxies,
-          searchState: inLesson ? null : AppBarSearchState(onSearch: _onSearch),
+          iconActions: inLesson ? const [] : [...barActions, ?foldAllAction],
+          menuItems: routing && !inLesson ? _buildMenuItems(context) : const [],
+          title: editing
+              ? appLocalizations.filtersTitle
+              : appLocalizations.proxies,
+          searchState: inLesson || editing
+              ? null
+              : AppBarSearchState(onSearch: _onSearch),
+          // Back normally restores the routing list. In the guided walk it
+          // closes the destination, just like the lesson's OK button.
           body: switch (proxiesType) {
-            ProxiesType.tab => _tabView,
-            ProxiesType.list => const ProxiesListView(),
+            _ when editing && inLesson => const PortalFilterList(),
+            _ when editing => BackLayerScope(
+              onBack: toggleFilters,
+              child: const PortalFilterList(),
+            ),
+            // Only list headers have the power control taught by the tour.
+            ProxiesType.tab when !inLesson => _tabView,
+            _ => const ProxiesListView(),
           },
         ),
       ),
