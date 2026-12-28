@@ -29,7 +29,12 @@ void main() {
 
   void setUpProfiles(List<Profile> profiles) {
     container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(() => TestProfiles(profiles))],
+      overrides: [
+        profilesProvider.overrideWith(() => TestProfiles(profiles)),
+        // Presentation tests have profile metadata, not on-disk documents.
+        profilePortalRowsProvider.overrideWith((ref) async => const []),
+        profilePortalGroupsProvider.overrideWith((ref) async => const []),
+      ],
     );
     globalState.container = container;
     container.listen(currentProfileIdProvider, (_, _) {});
