@@ -66,9 +66,9 @@ class AppTray implements TrayPort {
     bool monochrome = true,
     bool darkTheme = true,
   }) {
-    // macOS and Windows both show one letter with two states: off is the same letter at
-    // 45 % opacity, on is solid. The colour belongs to the system — a macOS template is
-    // tinted by the menu bar itself, a Windows icon is drawn in the shade the taskbar has.
+    // Windows uses an outlined portal when off (including safe mode), and a filled
+    // portal when on. macOS keeps its existing two-state template icons.
+    // Windows ink matches the taskbar shade; macOS recolors templates itself.
     if (_isTemplate(monochrome) || isWindows) {
       final status = isStart && !safeMode ? 4 : 1;
       final shade = isWindows && !darkTheme ? '_light' : '';
