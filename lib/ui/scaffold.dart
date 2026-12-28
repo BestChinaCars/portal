@@ -50,6 +50,7 @@ class CommonScaffold extends StatefulWidget {
   final Widget? titleWidget;
   final List<CommonPopupMenuItem> titleMenuItems;
   final bool isLoading;
+  final Widget loadingIndicator;
   final List<Widget>? actions;
 
   final IconButtonData? primaryAction;
@@ -93,6 +94,7 @@ class CommonScaffold extends StatefulWidget {
     this.actions,
     this.backAction,
     this.isLoading = false,
+    this.loadingIndicator = const LinearProgressIndicator(),
     this.searchState,
     this.searchActions = const [],
     this.searchInBar = false,
@@ -875,9 +877,7 @@ class CommonScaffoldState extends State<CommonScaffold>
           ValueListenableBuilder(
             valueListenable: _loadingNotifier,
             builder: (_, value, _) {
-              return value == true
-                  ? const LinearProgressIndicator()
-                  : Container();
+              return value ? widget.loadingIndicator : Container();
             },
           ),
         ],

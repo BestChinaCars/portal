@@ -296,7 +296,17 @@ class CurrentPageLabel extends _$CurrentPageLabel
     return PageLabel.dashboard;
   }
 
+  /// A root destination has no route to veto. Consult the subscriptions page
+  /// before publishing a switch, so neither the sidebar nor PageView leaves
+  /// while the selected configuration is being installed.
+  bool Function(PageLabel destination)? deferProfilesExit;
+
   void toPage(PageLabel pageLabel) {
+    if (state == PageLabel.profiles &&
+        pageLabel != state &&
+        deferProfilesExit?.call(pageLabel) == true) {
+      return;
+    }
     value = pageLabel;
   }
 

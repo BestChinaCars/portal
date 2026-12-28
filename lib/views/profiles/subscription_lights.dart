@@ -9,6 +9,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/models/provider_headers.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
@@ -413,6 +414,11 @@ class _SubscriptionFormatsLightsState
               ),
       );
     }
+    void toggle() {
+      unawaited(AppHaptics.tap());
+      onToggle(!selected);
+    }
+
     final selector = Semantics(
       key: Key('format-option-$keySuffix'),
       container: true,
@@ -425,7 +431,7 @@ class _SubscriptionFormatsLightsState
       label: modeLabel,
       value: subtitle,
       hint: enabled ? null : _reason(context, health),
-      onTap: canToggle ? () => onToggle(!selected) : null,
+      onTap: canToggle ? toggle : null,
       child: ExcludeSemantics(
         // A tint and a genuine checkbox make each assignment visible.
         child: DecoratedBox(
@@ -441,7 +447,7 @@ class _SubscriptionFormatsLightsState
           child: InkWell(
             mouseCursor: clickableCursor,
             key: Key('format-select-$keySuffix'),
-            onTap: canToggle ? () => onToggle(!selected) : null,
+            onTap: canToggle ? toggle : null,
             customBorder: AppShape.md,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
@@ -453,9 +459,7 @@ class _SubscriptionFormatsLightsState
                   children: [
                     Checkbox(
                       value: selected,
-                      onChanged: canToggle
-                          ? (value) => onToggle(value ?? false)
-                          : null,
+                      onChanged: canToggle ? (_) => toggle() : null,
                       activeColor: verdict == LaunchVerdict.failed
                           ? _failedModeColor
                           : _selectedModeColor,
