@@ -51,6 +51,8 @@ final agentGatewayProvider = Provider<AgentGateway>((ref) {
   return gateway;
 });
 
+enum AgentPhase { off, starting, waiting, pending, approved, stopped }
+
 /// App-owned process and grant state. Closing a route never revokes authority.
 class AgentGateway extends ChangeNotifier {
   AgentGateway(this.read);
@@ -60,13 +62,22 @@ class AgentGateway extends ChangeNotifier {
   AgentApi? _api;
   bool starting = false, failed = false;
   Json? card, pending;
-  bool approved = false;
+  bool approved = false, approving = false;
   final scopes = <String>{'observe'};
   BuildContext? _dialogContext;
   BuildContext? _hostContext;
   void Function()? _dismissApproval;
   bool _disposed = false;
   int _epoch = 0;
+
+  AgentPhase get phase {
+    if (!enabled) return AgentPhase.off;
+    if (approved) return AgentPhase.approved;
+    if (pending != null) return AgentPhase.pending;
+    if (card != null) return AgentPhase.waiting;
+    if (starting || running) return AgentPhase.starting;
+    return AgentPhase.stopped;
+  }
 
   bool get running => _process != null;
   bool get enabled => read(appSettingProvider).agentAccessEnabled;
@@ -101,6 +112,7 @@ class AgentGateway extends ChangeNotifier {
     starting = false;
     card = null;
     pending = null;
+    approving = false;
     approved = false;
     scopes
       ..clear()
@@ -113,6 +125,15 @@ class AgentGateway extends ChangeNotifier {
     stop();
     _disposed = true;
     super.dispose();
+  }
+
+  // Freeze consent until the helper acknowledges it. A duplicate grant would
+  // terminate the helper, and a late tap must never approve a different client.
+  void grant(Json request) {
+    if (!_alive || pending != request || approving || approved) return;
+    approving = true;
+    send({'grantId': request['grantId'], 'scopes': scopes.toList()});
+    _changed();
   }
 
   void send(Json data) {
@@ -135,7 +156,7 @@ class AgentGateway extends ChangeNotifier {
   }
 
   Future<void> _surfacePairing() async {
-    if (_dialogContext?.mounted == true) return;
+    // The operator may have minimized the open dialog to use the terminal.
     _bringWindowForward();
     final context = _hostContext;
     if (!_alive ||
@@ -156,12 +177,6 @@ class AgentGateway extends ChangeNotifier {
     if (!_alive || context == null || !context.mounted) return false;
     // Exactly one prompt at a time, including while a dialog is already open.
     if (_dismissApproval != null) return false;
-    final text = [
-      action,
-      if (body['mode'] != null) body['mode'],
-      if (body['scopeId'] != null) body['scopeId'],
-      if (body['serverId'] != null) body['serverId'],
-    ].join(' · ');
     final result = showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -170,6 +185,23 @@ class AgentGateway extends ChangeNotifier {
           if (dialogContext.mounted) Navigator.of(dialogContext).pop(false);
         };
         final l = AppLocalizations.of(dialogContext);
+        final text = [
+          switch (action) {
+            'connect' => l.agentStartVpn,
+            'disconnect' => l.agentStopVpn,
+            'selection' => l.agentRoute,
+            'mode' => l.agentMode,
+            _ => action,
+          },
+          if (body['mode'] != null)
+            switch (body['mode']) {
+              'simple' => l.global,
+              'network' => l.rules,
+              _ => body['mode'],
+            },
+          if (body['scopeId'] != null) body['scopeId'],
+          if (body['serverId'] != null) body['serverId'],
+        ].join(' · ');
         return AlertDialog(
           title: Text(l.agentAccess),
           scrollable: true,
@@ -244,6 +276,7 @@ class AgentGateway extends ChangeNotifier {
             _changed();
             unawaited(_surfacePairing());
           case 'approved':
+            approving = false;
             approved = true;
             _changed();
           case 'renewed':

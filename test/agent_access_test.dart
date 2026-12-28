@@ -16,33 +16,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/agent_process.dart';
 import 'helpers/test_app.dart';
 import 'helpers/test_profiles.dart';
-
-class _Gateway implements Process {
-  _Gateway({this.result = 0});
-  final int result;
-  final output = StreamController<Uint8List>();
-  bool killed = false;
-  @override
-  final stdin = IOSink(StreamController<List<int>>()..stream.listen((_) {}));
-  @override
-  Stream<Uint8List> get stdout => output.stream;
-  @override
-  Stream<Uint8List> get stderr => const Stream.empty();
-  @override
-  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
-    killed = true;
-    unawaited(stdin.close());
-    unawaited(output.close());
-    return true;
-  }
-
-  @override
-  int get pid => throw UnimplementedError();
-  @override
-  Future<int> get exitCode async => result;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,7 +63,7 @@ void main() {
     container
         .read(viewSizeProvider.notifier)
         .update((_) => const Size(360, 760));
-    final process = _Gateway();
+    final process = TestAgentProcess();
     String? copied;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -135,22 +111,21 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('adb forward tcp:19444 tcp:19444'),
-        findsOneWidget,
-      );
-      expect(find.text(address), findsOneWidget);
-      expect(find.textContaining(fingerprint), findsOneWidget);
-      expect(find.textContaining(pairingId), findsOneWidget);
-      expect(find.text('fixture expiry'), findsOneWidget);
-      expect(find.text('01234567'), findsOneWidget);
+      expect(find.textContaining('USB'), findsOneWidget);
+      expect(find.textContaining(fingerprint), findsNothing);
+      expect(find.textContaining(pairingId), findsNothing);
+      expect(find.textContaining('fixture expiry'), findsNothing);
+      expect(find.text('0123 4567'), findsOneWidget);
       final share = find.byKey(const Key('agent-share'));
-      await tester.ensureVisible(share);
-      await tester.pumpAndSettle();
+      expect(share.hitTestable(), findsOneWidget);
       await tester.tap(share);
-      await tester.pump();
-      expect(copied, '$address\n$fingerprint $pairingId\nPIN 01234567');
-      final stop = find.byKey(const Key('agent-dialog-checkbox'));
+      await tester.pumpAndSettle();
+      expect(copied, contains('adb forward tcp:19444 tcp:19444'));
+      expect(copied, contains('portal_pair'));
+      expect(copied, endsWith('$address\n$fingerprint $pairingId'));
+      expect(copied, isNot(contains('01234567')));
+      expect(find.text('Copied successfully'), findsOneWidget);
+      final stop = find.byKey(const Key('agent-stop'));
       await tester.ensureVisible(stop);
       await tester.pumpAndSettle();
       await tester.tap(stop);
@@ -169,7 +144,7 @@ void main() {
     final container = ProviderContainer();
     final gateway = container.read(agentGatewayProvider);
     var starts = 0;
-    final process = _Gateway(result: 1);
+    final process = TestAgentProcess(result: 1);
     gateway.startProcess = () async {
       if (++starts > 1) throw StateError('unexpected retry');
       return process;
@@ -195,8 +170,8 @@ void main() {
     final container = ProviderContainer();
     final gateway = container.read(agentGatewayProvider);
     final waiting = Completer<Process>();
-    final stale = _Gateway();
-    final fresh = _Gateway();
+    final stale = TestAgentProcess();
+    final fresh = TestAgentProcess();
     void toggle(bool enabled) => container
         .read(appSettingProvider.notifier)
         .update((s) => s.copyWith(agentAccessEnabled: enabled));
@@ -220,8 +195,8 @@ void main() {
   testWidgets('unpaired PIN expiry rotates the gateway while enabled', (
     tester,
   ) async {
-    final old = _Gateway();
-    final renewed = _Gateway();
+    final old = TestAgentProcess();
+    final renewed = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -252,10 +227,102 @@ void main() {
     }
   });
 
+  testWidgets(
+    'All toggles only requested permissions; approval freezes the selection',
+    (tester) async {
+      final process = TestAgentProcess();
+      final container = ProviderContainer();
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(agentAccessEnabled: true));
+      final all = find.byKey(const Key('agent-all'));
+      final grant = find.byKey(const Key('agent-grant'));
+      final logs = find.text('Read logs');
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      bool? checked() => tester.widget<CheckboxListTile>(all).value;
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              localizationsDelegates: const [AppLocalizations.delegate],
+              home: AgentAccessHost(
+                start: () async => process,
+                child: const Scaffold(body: AgentAccess()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        process.emit({
+          'event': 'pending',
+          'grantId': 'g_fixture',
+          'clientName': 'Fixture client',
+          'fingerprint': 'sha256:${'c' * 64}',
+          'scopes': ['logs.read', 'observe', 'tunnel.stop'],
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Choose permissions'), findsOneWidget);
+        expect(find.text('All'), findsOneWidget);
+        expect(find.byKey(const Key('agent-share')), findsNothing);
+        final tiles = tester
+            .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+            .toList();
+        expect(tiles, hasLength(4));
+        expect(tiles.first.key, const Key('agent-all'));
+        expect(checked(), isFalse);
+        expect(tiles[1].value, isTrue);
+        expect(tiles[1].onChanged, isNull);
+        expect(logs, findsOneWidget);
+        expect(find.text('Turn off the VPN'), findsOneWidget);
+        expect(find.text('Turn on the VPN'), findsNothing);
+        expect(find.text('logs.read'), findsNothing);
+        await tap(all);
+        expect(checked(), isTrue);
+        await tap(all);
+        expect(checked(), isFalse);
+        expect(container.read(agentGatewayProvider).scopes, {'observe'});
+        await tap(logs);
+        expect(checked(), isNull);
+        await tap(all);
+        expect(checked(), isTrue);
+        await tap(logs);
+        await tap(grant);
+        expect(process.commands.single, {
+          'grantId': 'g_fixture',
+          'scopes': ['observe', 'tunnel.stop'],
+        });
+        expect(tester.widget<FilledButton>(grant).onPressed, isNull);
+        expect(find.text('Access granted'), findsNothing);
+        process.emit({'event': 'approved'});
+        await tester.pumpAndSettle();
+        expect(find.text('Access granted'), findsOneWidget);
+        expect(find.text('Fixture client'), findsOneWidget);
+        expect(find.textContaining('Turn off the VPN'), findsOneWidget);
+        expect(find.textContaining('View VPN status'), findsOneWidget);
+        expect(logs, findsNothing);
+        expect(find.byType(CheckboxListTile), findsNothing);
+        expect(find.textContaining('sha256:'), findsNothing);
+        expect(find.textContaining('tunnel.stop'), findsNothing);
+        expect(find.byKey(const Key('agent-stop')), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      }
+    },
+  );
+
   testWidgets('approved access remains active without a grant deadline', (
     tester,
   ) async {
-    final gateway = _Gateway();
+    final gateway = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -293,7 +360,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(
-        find.text('Active while enabled, even when minimized'),
+        find.textContaining('Access stays on while Portal is running'),
         findsOneWidget,
       );
       expect(gateway.killed, isFalse);
@@ -304,7 +371,7 @@ void main() {
   });
 
   testWidgets('app exit stops an enabled gateway', (tester) async {
-    final gateway = _Gateway();
+    final gateway = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -334,7 +401,7 @@ void main() {
   testWidgets('pairing confirmation appears when the access dialog is closed', (
     tester,
   ) async {
-    final gateway = _Gateway();
+    final gateway = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -372,7 +439,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AgentAccess), findsOneWidget);
       expect(find.textContaining('Fixture client'), findsOneWidget);
+      expect(find.text('Only basic access requested'), findsOneWidget);
       expect(find.textContaining('sha256:${'c' * 64}'), findsOneWidget);
+      expect(
+        tester
+            .widget<CheckboxListTile>(find.byKey(const Key('agent-all')))
+            .onChanged,
+        isNull,
+      );
+      await tester.tap(find.text('Decline and turn off'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AgentAccess), findsNothing);
+      expect(gateway.commands, isEmpty);
+      expect(gateway.killed, isTrue);
+      expect(container.read(appSettingProvider).agentAccessEnabled, isFalse);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
@@ -382,7 +462,7 @@ void main() {
   testWidgets(
     'write approval reaches root navigator after access dialog closes',
     (tester) async {
-      final gateway = _Gateway();
+      final gateway = TestAgentProcess();
       final container = ProviderContainer();
       container
           .read(appSettingProvider.notifier)
@@ -411,10 +491,19 @@ void main() {
             .read(agentGatewayProvider)
             .ask('disconnect', {});
         await tester.pumpAndSettle();
-        expect(find.text('disconnect'), findsOneWidget);
+        expect(find.text('Turn off the VPN'), findsOneWidget);
+        expect(find.text('disconnect'), findsNothing);
         await tester.tap(find.text('Confirm'));
         await tester.pumpAndSettle();
         expect(await approval, isTrue);
+        final mode = container.read(agentGatewayProvider).ask('mode', {
+          'mode': 'network',
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Change VPN mode · Portal network'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(await mode, isFalse);
         expect(gateway.killed, isFalse);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
@@ -426,7 +515,7 @@ void main() {
   testWidgets(
     'setting owns one gateway across dialog close, background and reopen',
     (tester) async {
-      final gateway = _Gateway();
+      final gateway = TestAgentProcess();
       final container = ProviderContainer();
       var starts = 0;
       final key = GlobalKey<NavigatorState>();
@@ -509,7 +598,7 @@ void main() {
   testWidgets('closing access dialog keeps the enabled gateway alive', (
     tester,
   ) async {
-    final gateway = _Gateway();
+    final gateway = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -542,13 +631,13 @@ void main() {
     }
   });
 
-  testWidgets('pairing shows a short clickable endpoint without the SHA-256', (
+  testWidgets('manual setup keeps the short link and terminal inputs separate', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final gateway = _Gateway();
+    final gateway = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -587,6 +676,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('https://127.0.0.1:19444'), findsNothing);
+      final terminal = find.byKey(const Key('agent-terminal'));
+      await tester.ensureVisible(terminal);
+      await tester.tap(terminal);
+      await tester.pumpAndSettle();
       expect(find.text('https://127.0.0.1:19444'), findsOneWidget);
       expect(
         tester
@@ -596,8 +690,22 @@ void main() {
         TextDecoration.underline,
       );
       expect(find.byTooltip('Copy link'), findsOneWidget);
-      expect(find.textContaining('sha256:'), findsNothing);
-      await tester.tap(find.byKey(const Key('agent-short-link')));
+      Future<void> copy(String key) async {
+        final button = find.byKey(Key(key));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await copy('agent-line-copy');
+      expect(copied, 'sha256:${'a' * 64} p_${'b' * 43}');
+      await copy('agent-scopes-copy');
+      expect(
+        copied,
+        'logs.read profiles.read diagnostics probe route.write mode.write tunnel.start tunnel.stop',
+      );
+      await copy('agent-short-link');
       await tester.pump();
       expect(copied, 'https://127.0.0.1:19444');
     } finally {
@@ -610,70 +718,76 @@ void main() {
     }
   });
 
-  testWidgets('Share copies endpoint, portalctl pairing card, and PIN', (
-    tester,
-  ) async {
-    final gateway = _Gateway();
-    final container = ProviderContainer();
-    container
-        .read(appSettingProvider.notifier)
-        .update((s) => s.copyWith(agentAccessEnabled: true));
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
-    );
-    try {
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            localizationsDelegates: const [AppLocalizations.delegate],
-            home: Scaffold(body: AgentAccess(start: () async => gateway)),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('agent-enable')));
-      await tester.pump();
-      gateway.output.add(
-        Uint8List.fromList(
-          utf8.encode(
-            '${jsonEncode({
-              'event': 'card',
-              'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
-            })}\n',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('agent-share')));
-      await tester.pump();
-      expect(
-        copied,
-        'https://127.0.0.1:19444\nsha256:${'a' * 64} p_${'b' * 43}\nPIN 12345678',
-      );
-      expect(copied!.split('\n'), hasLength(3));
-      expect(find.textContaining('sha256:'), findsNothing);
-    } finally {
+  testWidgets(
+    'agent instructions contain only public pairing data, never the PIN',
+    (tester) async {
+      final gateway = TestAgentProcess();
+      final container = ProviderContainer();
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(agentAccessEnabled: true));
+      String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
       );
-      await tester.pumpWidget(const SizedBox.shrink());
-      container.dispose();
-    }
-  });
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              localizationsDelegates: const [AppLocalizations.delegate],
+              home: Scaffold(body: AgentAccess(start: () async => gateway)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('agent-enable')));
+        await tester.pump();
+        gateway.output.add(
+          Uint8List.fromList(
+            utf8.encode(
+              '${jsonEncode({
+                'event': 'card',
+                'card': {'app': 'https://127.0.0.1:19444', 'expiresAt': 'fixture expiry', 'fingerprint': 'sha256:${'a' * 64}', 'pairingId': 'p_${'b' * 43}', 'code': '12345678'},
+              })}\n',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('agent-share')));
+        await tester.pump();
+        expect(copied, startsWith('Help me check my VPN'));
+        expect(copied, contains('portal_pair'));
+        expect(copied, isNot(contains('adb forward')));
+        expect(copied, isNot(contains('12345678')));
+        expect(copied, isNot(contains('1234 5678')));
+        expect(
+          copied,
+          endsWith('https://127.0.0.1:19444\nsha256:${'a' * 64} p_${'b' * 43}'),
+        );
+        expect(find.text('Copied successfully'), findsOneWidget);
+        expect(find.textContaining('sha256:'), findsNothing);
+      } finally {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      }
+    },
+  );
 
   testWidgets('PIN is selectable and has an explicit copy action', (
     tester,
   ) async {
-    final gateway = _Gateway();
+    final gateway = TestAgentProcess();
     final container = ProviderContainer();
     container
         .read(appSettingProvider.notifier)
@@ -714,7 +828,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is SelectableText && widget.data == '12345678',
+          (widget) => widget is SelectableText && widget.data == '1234 5678',
         ),
         findsOneWidget,
       );
@@ -735,7 +849,7 @@ void main() {
     testWidgets(
       'disabling fences a ${lateStart ? 'starting' : 'running'} gateway',
       (tester) async {
-        final gateway = _Gateway();
+        final gateway = TestAgentProcess();
         final process = Completer<Process>();
         final container = ProviderContainer();
         void enable(bool yes) => container
@@ -753,7 +867,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           final pair = find.byKey(const Key('agent-enable'));
-          expect(pair, findsNothing);
+          expect(pair, findsOneWidget);
           enable(true);
           await tester.pumpAndSettle();
           expect(
@@ -769,7 +883,7 @@ void main() {
           if (lateStart) process.complete(gateway);
           await tester.pumpAndSettle();
           expect(gateway.killed, isTrue);
-          expect(pair, findsNothing);
+          expect(pair, findsOneWidget);
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
           container.dispose();
@@ -818,16 +932,23 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        container.read(agentGatewayProvider).startProcess = () async =>
+            TestAgentProcess();
         expect(container.read(appSettingProvider).developerMode, isFalse);
         expect(find.text('Agent access'), findsOneWidget);
         expect(checked(), isFalse);
         expect(find.byType(AgentAccess), findsNothing);
+        await tap(find.text('Agent access'));
+        expect(checked(), isFalse);
+        expect(find.textContaining('Your AI assistant'), findsOneWidget);
+        expect(find.byKey(const Key('agent-share')), findsNothing);
+        await tap(find.byKey(const Key('agent-enable')));
+        expect(checked(), isTrue);
+        await tap(find.byKey(const Key('agent-stop')));
+        expect(checked(), isFalse);
         await tap(check);
-        expect(
-          find.text('Active while enabled, even when minimized'),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('agent-enable')), findsOneWidget);
+        expect(find.byKey(const Key('agent-stop')), findsOneWidget);
+        expect(find.byKey(const Key('agent-enable')), findsNothing);
         expect(
           container.read(appSettingProvider).toJson()['agentAccessEnabled'],
           isTrue,
@@ -836,7 +957,7 @@ void main() {
         expect(checked(), isTrue);
         await tap(find.text('Agent access'));
         expect(find.byType(AgentAccess), findsOneWidget);
-        await tap(find.byKey(const Key('agent-dialog-checkbox')));
+        await tap(find.byKey(const Key('agent-stop')));
         expect(find.byType(AgentAccess), findsNothing);
         expect(checked(), isFalse);
         await tap(check);

@@ -427,27 +427,102 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("Доступ агента"),
     "agentActive": MessageLookupByLibrary.simpleMessage(
-      "Работает, пока включён, даже в свёрнутом приложении",
+      "Пока Портал запущен, доступ остаётся включённым, даже если закрыть это окно. Когда закончите, отключите доступ здесь.",
+    ),
+    "agentAll": MessageLookupByLibrary.simpleMessage("Всё"),
+    "agentAllowed": MessageLookupByLibrary.simpleMessage(
+      "Что разрешено агенту",
     ),
     "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
-      "На доверенном компьютере выполните adb forward tcp:19444 tcp:19444, затем portalctl pair. Введите PIN только в portalctl. Подтвердите доступ на телефоне.",
+      "Подключите телефон по USB к доверенному компьютеру. Запустите агента с инструментами Портала на компьютере, а доступ подтвердите на телефоне.",
+    ),
+    "agentAndroidPrompt": MessageLookupByLibrary.simpleMessage(
+      "Я подключаю телефон Android по USB. Сначала помоги выполнить на доверенном компьютере команду:",
+    ),
+    "agentBasicOnly": MessageLookupByLibrary.simpleMessage(
+      "Агент запросил только просмотр",
+    ),
+    "agentChanges": MessageLookupByLibrary.simpleMessage(
+      "Перед каждым изменением VPN Портал запросит подтверждение.",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "Сверьте отпечаток клиента. Разрешите только нужные действия. Доступ работает, пока включена настройка и запущен Портал.",
+      "Сверьте этот код с кодом в терминале. Если они совпадают, выберите, что разрешить агенту.",
     ),
-    "agentEnable": MessageLookupByLibrary.simpleMessage(
-      "Подключить на этом устройстве",
+    "agentCopyLine": MessageLookupByLibrary.simpleMessage(
+      "Скопировать строку подключения",
     ),
+    "agentCopyPin": MessageLookupByLibrary.simpleMessage("Скопировать PIN"),
+    "agentCopyScopes": MessageLookupByLibrary.simpleMessage(
+      "Скопировать список разрешений",
+    ),
+    "agentDecline": MessageLookupByLibrary.simpleMessage(
+      "Отклонить и отключить доступ",
+    ),
+    "agentDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Искать причины сбоев связи",
+    ),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("Включить доступ"),
+    "agentGrant": MessageLookupByLibrary.simpleMessage("Разрешить выбранное"),
+    "agentGranted": MessageLookupByLibrary.simpleMessage("Доступ разрешён"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
       "Смена маршрута или отключение VPN может прервать связь или раскрыть трафик. Разрешить один раз?",
     ),
-    "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "Доступ агента работает, пока включена эта настройка, даже если Портал свёрнут. Введите PIN в portalctl, не в чате.",
+    "agentIntro": MessageLookupByLibrary.simpleMessage(
+      "Ваш ИИ-ассистент поможет выяснить, почему не работает VPN, и подскажет, что делать. Вы сами решаете, что ему разрешить.",
     ),
-    "agentShare": MessageLookupByLibrary.simpleMessage("Поделиться"),
-    "agentStop": MessageLookupByLibrary.simpleMessage("Отключить агента"),
+    "agentLocal": MessageLookupByLibrary.simpleMessage(
+      "Нужен агент на этом компьютере с инструментами Портала и доступом к терминалу. Обычный чат в браузере не подойдёт.",
+    ),
+    "agentLogs": MessageLookupByLibrary.simpleMessage("Читать журнал событий"),
+    "agentMode": MessageLookupByLibrary.simpleMessage("Менять режим VPN"),
+    "agentObserve": MessageLookupByLibrary.simpleMessage(
+      "Видеть состояние VPN, порталы и объём трафика (обязательно)",
+    ),
+    "agentPairHint": MessageLookupByLibrary.simpleMessage(
+      "Скопируйте инструкцию и вставьте её в чат со своим агентом. Затем вернитесь сюда и выберите разрешения.",
+    ),
+    "agentPermissions": MessageLookupByLibrary.simpleMessage(
+      "Выберите разрешения",
+    ),
+    "agentPinHint": MessageLookupByLibrary.simpleMessage(
+      "Введите PIN только в терминале, не в чате. В скопированной инструкции его нет.",
+    ),
+    "agentProbe": MessageLookupByLibrary.simpleMessage(
+      "Проверять время отклика порталов",
+    ),
+    "agentProfiles": MessageLookupByLibrary.simpleMessage(
+      "Видеть сведения о подписках",
+    ),
+    "agentPrompt": MessageLookupByLibrary.simpleMessage(
+      "Помоги проверить VPN в Портале, не меняя настроек. Вызови portal_pair без аргументов через portalctl mcp или помоги его настроить. Проведи меня по шагам раздела «Подключение в терминале» в Портале. Строка подключения ниже. PIN я введу сам в терминале, не в чате. Перед проверкой дождись моего подтверждения.",
+    ),
+    "agentRefresh": MessageLookupByLibrary.simpleMessage(
+      "PIN и инструкция действуют до",
+    ),
+    "agentRoute": MessageLookupByLibrary.simpleMessage("Менять портал"),
+    "agentShare": MessageLookupByLibrary.simpleMessage(
+      "Скопировать инструкцию",
+    ),
+    "agentStartVpn": MessageLookupByLibrary.simpleMessage("Включать VPN"),
+    "agentStarting": MessageLookupByLibrary.simpleMessage(
+      "Подготовка к подключению…",
+    ),
+    "agentStop": MessageLookupByLibrary.simpleMessage("Отключить доступ"),
+    "agentStopVpn": MessageLookupByLibrary.simpleMessage("Выключать VPN"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
-      "Доступ агента остановлен. Проверьте portalctl и порт 19444.",
+      "Не удалось включить доступ. Закройте другие копии Портала и повторите попытку.",
+    ),
+    "agentSummary": MessageLookupByLibrary.simpleMessage(
+      "Помощь ИИ-ассистента с VPN",
+    ),
+    "agentTerminal": MessageLookupByLibrary.simpleMessage(
+      "Подключение в терминале",
+    ),
+    "agentTerminalHint": MessageLookupByLibrary.simpleMessage(
+      "Вставьте строку подключения по запросу portalctl. На шаге «Optional scopes» нажмите Enter для базового доступа или вставьте список, чтобы выбрать разрешения в Портале. Затем введите PIN.",
+    ),
+    "agentWaiting": MessageLookupByLibrary.simpleMessage(
+      "Ждём подключения агента",
     ),
     "agree": MessageLookupByLibrary.simpleMessage("Я согласен"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage(

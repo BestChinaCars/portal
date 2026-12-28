@@ -354,25 +354,74 @@ class MessageLookup extends MessageLookupByLibrary {
       "该配置已用 age 加密，需要 age 私钥才能解密",
     ),
     "agentAccess": MessageLookupByLibrary.simpleMessage("智能体访问"),
-    "agentActive": MessageLookupByLibrary.simpleMessage("设置开启期间持续有效，最小化后也不停止"),
+    "agentActive": MessageLookupByLibrary.simpleMessage(
+      "只要 Portal 仍在运行，关闭此窗口也不会停止访问。用完后请在这里关闭访问权限。",
+    ),
+    "agentAll": MessageLookupByLibrary.simpleMessage("全部"),
+    "agentAllowed": MessageLookupByLibrary.simpleMessage("已允许的操作"),
     "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
-      "在可信的电脑上依次运行 adb forward tcp:19444 tcp:19444 和 portalctl pair。请仅在 portalctl 中输入 PIN，并在这部手机上批准访问。",
+      "请用 USB 将手机连接到可信的电脑。在电脑上使用智能体和 Portal 工具，然后在手机上批准访问。",
+    ),
+    "agentAndroidPrompt": MessageLookupByLibrary.simpleMessage(
+      "我要通过 USB 连接安卓手机。请先指导我在可信的电脑上运行以下命令：",
+    ),
+    "agentBasicOnly": MessageLookupByLibrary.simpleMessage("仅请求基本访问权限"),
+    "agentChanges": MessageLookupByLibrary.simpleMessage(
+      "每次更改 VPN 前，Portal 都会要求你确认。",
     ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
-      "核对客户端指纹。仅授予所需权限。只要此设置保持开启且 Portal 正在运行，访问权限就持续有效。",
+      "请核对此代码与终端中的代码是否一致。一致后再选择允许的操作。",
     ),
-    "agentEnable": MessageLookupByLibrary.simpleMessage("在此设备上配对"),
+    "agentCopyLine": MessageLookupByLibrary.simpleMessage("复制配对信息"),
+    "agentCopyPin": MessageLookupByLibrary.simpleMessage("复制 PIN"),
+    "agentCopyScopes": MessageLookupByLibrary.simpleMessage("复制权限列表"),
+    "agentDecline": MessageLookupByLibrary.simpleMessage("拒绝并关闭访问"),
+    "agentDiagnostics": MessageLookupByLibrary.simpleMessage("诊断连接问题"),
+    "agentEnable": MessageLookupByLibrary.simpleMessage("开启访问"),
+    "agentGrant": MessageLookupByLibrary.simpleMessage("允许所选权限"),
+    "agentGranted": MessageLookupByLibrary.simpleMessage("已允许访问"),
     "agentImpact": MessageLookupByLibrary.simpleMessage(
       "更改路由或停止 VPN 可能导致连接中断或流量暴露。仅允许此次操作？",
     ),
+    "agentIntro": MessageLookupByLibrary.simpleMessage(
+      "AI 助手可以帮你查找 VPN 无法使用的原因，并提供解决建议。你可以决定允许它做什么。",
+    ),
+    "agentLocal": MessageLookupByLibrary.simpleMessage(
+      "需要在这台电脑上运行能使用 Portal 工具和终端的智能体。仅用网页聊天无法连接。",
+    ),
+    "agentLogs": MessageLookupByLibrary.simpleMessage("读取日志"),
+    "agentMode": MessageLookupByLibrary.simpleMessage("更改 VPN 模式"),
+    "agentObserve": MessageLookupByLibrary.simpleMessage(
+      "查看 VPN 状态、门户和流量统计（必选）",
+    ),
     "agentPairHint": MessageLookupByLibrary.simpleMessage(
-      "只要此设置保持开启，智能体访问就会持续运行，即使 Portal 已最小化。请在 portalctl 中输入 PIN，不要在聊天中输入。",
+      "复制说明并粘贴到你和智能体的对话中，然后回到这里选择权限。",
     ),
-    "agentShare": MessageLookupByLibrary.simpleMessage("分享"),
-    "agentStop": MessageLookupByLibrary.simpleMessage("停止智能体访问"),
+    "agentPermissions": MessageLookupByLibrary.simpleMessage("选择权限"),
+    "agentPinHint": MessageLookupByLibrary.simpleMessage(
+      "请只在终端输入 PIN，不要发到聊天中。复制的说明不包含 PIN。",
+    ),
+    "agentProbe": MessageLookupByLibrary.simpleMessage("测试门户延迟"),
+    "agentProfiles": MessageLookupByLibrary.simpleMessage("查看订阅详情"),
+    "agentPrompt": MessageLookupByLibrary.simpleMessage(
+      "请帮我检查 Portal 的 VPN，不要更改设置。通过 portalctl mcp 不带参数调用 portal_pair，或帮我完成工具设置。请用下方配对信息指导我完成 Portal 中的“终端连接步骤”。我会在私密终端自行输入 PIN，不会发到聊天中。请等我批准后再检查连接。",
+    ),
+    "agentRefresh": MessageLookupByLibrary.simpleMessage("PIN 和说明有效期至"),
+    "agentRoute": MessageLookupByLibrary.simpleMessage("切换门户"),
+    "agentShare": MessageLookupByLibrary.simpleMessage("复制说明"),
+    "agentStartVpn": MessageLookupByLibrary.simpleMessage("开启 VPN"),
+    "agentStarting": MessageLookupByLibrary.simpleMessage("正在准备连接…"),
+    "agentStop": MessageLookupByLibrary.simpleMessage("关闭访问"),
+    "agentStopVpn": MessageLookupByLibrary.simpleMessage("关闭 VPN"),
     "agentStopped": MessageLookupByLibrary.simpleMessage(
-      "智能体访问已停止。请检查 portalctl 和端口 19444。",
+      "无法开启访问。请关闭其他正在运行的 Portal，再试一次。",
     ),
+    "agentSummary": MessageLookupByLibrary.simpleMessage("让 AI 助手帮你排查 VPN 问题"),
+    "agentTerminal": MessageLookupByLibrary.simpleMessage("终端连接步骤"),
+    "agentTerminalHint": MessageLookupByLibrary.simpleMessage(
+      "按 portalctl 提示粘贴配对信息。在“Optional scopes”处按回车可使用基本权限，或粘贴列表以便在 Portal 中选择权限。然后输入 PIN。",
+    ),
+    "agentWaiting": MessageLookupByLibrary.simpleMessage("正在等待智能体连接"),
     "agree": MessageLookupByLibrary.simpleMessage("我同意"),
     "allReferencedProxies": MessageLookupByLibrary.simpleMessage("全部被引用的代理"),
     "allReferencedProxyProviders": MessageLookupByLibrary.simpleMessage(
