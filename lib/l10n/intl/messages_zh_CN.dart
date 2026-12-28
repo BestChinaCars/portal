@@ -624,7 +624,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "discardChanges": MessageLookupByLibrary.simpleMessage("是否放弃更改？"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("免责声明"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal 是基于 Portal、搭载 Prizrak 内核的免费开源客户端。下面简要说明它做什么、不做什么以及收集哪些数据。点击“我同意”即表示接受这些条款。",
+      "Portal 是由 Portal Connect 团队为自有门户网络开发、基于 Prizrak 内核的免费开源客户端。它优先支持 Portal Connect 订阅，也接受其他订阅。以下简要说明它的功能以及收集哪些数据。点击“我同意”即表示接受这些条款。",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "源代码以 GPL-3.0 许可证开放。Prizrak 内核及其他第三方组件使用各自的许可证。作者不对经修改或由第三方分发的版本负责。",
@@ -639,7 +639,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "disclaimerResponsibilityTitle": MessageLookupByLibrary.simpleMessage("责任"),
     "disclaimerSoftwareContent": MessageLookupByLibrary.simpleMessage(
-      "本程序只在您的设备上管理配置并按规则转发流量。\n\n我们不出售任何东西，也不提供代理服务器、节点、订阅或网络接入。所有服务器和订阅均来自第三方提供者，其合法性、安全性和质量由您与提供者自行解决。本程序与此类提供者无关，也不为其负责。",
+      "本应用只在您的设备上管理配置并按规则转发流量。\n\nPortal Connect 销售订阅并提供自有网络的服务器，其质量和可用性由 Portal Connect 负责。其他订阅、配置和链接由各自的提供者提供：其合法性、安全性和质量由您与相应提供者共同处理，本应用不对此负责。",
     ),
     "disclaimerSoftwareTitle": MessageLookupByLibrary.simpleMessage(
       "它是什么，不是什么",

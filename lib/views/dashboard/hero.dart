@@ -1112,6 +1112,7 @@ class _EmptyHero extends StatelessWidget {
                 suspended: false,
                 runTime: null,
                 size: side,
+                wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
                 spaceHeight: space ? side : null,
               ),
             );
@@ -1141,30 +1142,47 @@ class _EmptyHero extends StatelessWidget {
 class _GetSubscriptionLink extends StatelessWidget {
   const _GetSubscriptionLink();
 
+  static const _siteUrl = 'https://web.portal-connect.io';
   static const _botUrl = 'https://t.me/portalconnect_bot';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: TextButton(
-        onPressed: () => unawaited(
-          launchUrl(Uri.parse(_botUrl), mode: LaunchMode.externalApplication),
-        ),
-        style: TextButton.styleFrom(
-          foregroundColor: theme.colorScheme.onSurfaceVariant,
-          minimumSize: Size.zero,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        child: Text(
-          context.appLocalizations.getSubscriptionHere,
-          style: AppTextStyle.footnote.of(context).copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            decoration: TextDecoration.underline,
-            decorationColor: theme.colorScheme.onSurfaceVariant,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: TextButton(
+              onPressed: () => unawaited(
+                launchUrl(Uri.parse(_siteUrl), mode: LaunchMode.externalApplication),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: theme.colorScheme.onSurfaceVariant,
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                context.appLocalizations.getSubscriptionHere,
+                textAlign: TextAlign.center,
+                style: AppTextStyle.footnote.of(context).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
-        ),
+          IconButton(
+            tooltip: context.appLocalizations.aboutSubscribe,
+            onPressed: () => unawaited(
+              launchUrl(Uri.parse(_botUrl), mode: LaunchMode.externalApplication),
+            ),
+            icon: const GlyphIcon(AppGlyphs.send),
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
       ),
     );
   }

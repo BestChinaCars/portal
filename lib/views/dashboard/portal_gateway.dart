@@ -27,6 +27,7 @@ class PortalGatewayCore extends StatefulWidget {
     required this.suspended,
     required this.runTime,
     this.size = 168,
+    this.wallInset = 0,
     this.spaceHeight,
     this.center,
     this.connections = 0,
@@ -41,6 +42,9 @@ class PortalGatewayCore extends StatefulWidget {
   final bool suspended;
   final int? runTime;
   final double size;
+
+  /// Extra wall width on each side of the Space gateway.
+  final double wallInset;
 
   /// A rectangular gateway in Space. Classic always uses the square disc.
   final double? spaceHeight;
@@ -362,6 +366,7 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore> {
       if (power != null) return readout;
       return PortalStage(
         gateSize: dimensions,
+        wallInset: widget.wallInset,
         powered: widget.isStart,
         suspended: widget.suspended,
         child: readout,

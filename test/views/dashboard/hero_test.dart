@@ -32,6 +32,7 @@ import 'package:fl_clash/views/dashboard/portal_direct_bus.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_circuit.dart';
 import 'package:fl_clash/views/dashboard/portal_filter_flow.dart';
 import 'package:fl_clash/views/dashboard/portal_gateway.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart';
 import 'package:fl_clash/views/dashboard/portal_visual_focus.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
@@ -275,6 +276,60 @@ void main() {
   const spaceDashboard = PortalVisualFocusScope(
     child: Scaffold(body: HeroDashboard(space: true)),
   );
+
+  testWidgets('empty portal wall reaches the viewport edges', (tester) async {
+    setUp_();
+    await pump(tester, child: spaceDashboard, size: const Size(800, 900));
+    final gate = find.byType(PortalGatewayCore);
+    final stage = tester.widget<PortalStage>(find.descendant(
+      of: gate,
+      matching: find.byType(PortalStage),
+    ));
+    expect(stage.wallInset, greaterThan(0));
+    final wall = find.descendant(
+      of: find.byType(PortalStage),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is PortalWallPainter,
+      ),
+    );
+    expect(wall, findsOneWidget);
+    expect(tester.getSize(wall).width, greaterThan(stage.gateSize.width));
+    expect(tester.getRect(wall).left, closeTo(0, 1));
+    expect(tester.getRect(wall).right, closeTo(800, 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('empty screen offers separate web and Telegram links', (tester) async {
+    setUp_();
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final opened = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      launcher,
+      (call) async {
+        expect(call.method, 'launch');
+        final args = call.arguments as Map<dynamic, dynamic>;
+        expect(args['useWebView'], isFalse);
+        opened.add(args['url'] as String);
+        return true;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcher, null));
+    await pump(tester, child: spaceDashboard, size: const Size(320, 640));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Get a subscription here'));
+    await tester.pump();
+    expect(opened, ['https://web.portal-connect.io']);
+    await tester.tap(find.byTooltip('💳 Subscribe'));
+    await tester.pump();
+    expect(opened, [
+      'https://web.portal-connect.io',
+      'https://t.me/portalconnect_bot',
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 
   testWidgets(
     'Space uses the same add-profile screen before adding a subscription',
