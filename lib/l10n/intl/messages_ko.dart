@@ -155,7 +155,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(label) => "${label}은(는) 숫자여야 합니다";
 
   static String m63(host) =>
-      "${host}에 보낼까요? 구독을 선택하거나 링크를 입력하세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.";
+      "${host}에 보낼까요? 보낼 구독에 체크하거나 링크를 입력해 해당 링크만 보내세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.";
 
   static String m64(label) => "${label}은(는) 1024에서 49151 사이여야 합니다";
 
@@ -1252,7 +1252,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage("구독 받기"),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "다른 기기의 Portal에서 이 코드를 스캔하세요. 동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 일회용 코드는 5분 후 만료됩니다.",
+      "구독이 있는 스마트폰으로 스캔하세요",
+    ),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 이 코드는 5분 후 만료됩니다.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage("구독이 추가되었습니다"),
     "pairingRenew": MessageLookupByLibrary.simpleMessage("새 QR 코드"),

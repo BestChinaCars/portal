@@ -19,12 +19,14 @@ abstract interface class PairingSession {
 
 abstract interface class PairingTransport {
   Future<PairingSession?> receive(PairingImport import);
-  Future<bool> send(PairingInvitation invitation, String link);
+  Future<bool> send(PairingInvitation invitation, List<String> links);
 }
 
 /// Manual, credential-bearing transfer over a trusted LAN only. Like
 /// LinkReceiver, this uses HTTP, not an Internet relay. No URLs/tokens are logged.
 class LanPairingTransport implements PairingTransport {
+  static const maxLinks = 16;
+
   @override
   Future<PairingSession?> receive(
     PairingImport import, {
@@ -45,11 +47,14 @@ class LanPairingTransport implements PairingTransport {
   }
 
   @override
-  Future<bool> send(PairingInvitation invitation, String link) async {
-    // Revalidate after the user has chosen a subscription: the QR may have
+  Future<bool> send(PairingInvitation invitation, List<String> links) async {
+    // Revalidate after the user has chosen subscriptions: the QR may have
     // expired while the picker was open. Never follow redirects or use a proxy.
     if (PairingInvitation.parse(invitation.payload) == null ||
-        profileUrlFromQrCodes([link]) == null) {
+        links.isEmpty ||
+        links.length > maxLinks ||
+        links.any((link) => profileUrlFromQrCodes([link]) == null) ||
+        utf8.encode(jsonEncode({'links': links})).length > 16 * 1024) {
       return false;
     }
     final client = HttpClient()
@@ -62,7 +67,7 @@ class LanPairingTransport implements PairingTransport {
         request.headers
           ..contentType = ContentType.json
           ..set(HttpHeaders.authorizationHeader, 'Bearer ${invitation.token}');
-        request.write(jsonEncode({'link': link}));
+        request.write(jsonEncode({'links': links}));
         final response = await request.close();
         // A 200 is emitted only after the receiving import commits successfully.
         final ok = response.statusCode == HttpStatus.ok;
@@ -149,19 +154,33 @@ class _LanPairingSession implements PairingSession {
         }
       }
       final body = jsonDecode(utf8.decode(bytes));
-      if (body is! Map || body.length != 1 || body['link'] is! String) {
+      if (body is! Map ||
+          body.length != 1 ||
+          body['links'] is! List ||
+          (body['links'] as List).isEmpty ||
+          (body['links'] as List).length > LanPairingTransport.maxLinks) {
         return await reject(HttpStatus.badRequest);
       }
-      final link = profileUrlFromQrCodes([body['link'] as String]);
-      if (link == null) return await reject(HttpStatus.badRequest);
+      final links = <String>[];
+      for (final value in body['links'] as List) {
+        if (value is! String) return await reject(HttpStatus.badRequest);
+        final link = profileUrlFromQrCodes([value]);
+        if (link == null) return await reject(HttpStatus.badRequest);
+        links.add(link);
+      }
       // Claim before the first await: concurrent valid requests cannot import twice.
       if (_closed || _claimed || !DateTime.now().isBefore(invitation.expires)) {
         return await reject(HttpStatus.gone);
       }
       _claimed = true;
-      var imported = false;
+      var imported = true;
       try {
-        imported = await _import(link);
+        for (final link in links) {
+          if (!await _import(link)) {
+            imported = false;
+            break;
+          }
+        }
       } catch (_) {
         imported = false;
       }

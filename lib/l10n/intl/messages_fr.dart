@@ -186,7 +186,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(label) => "${label} doit être un nombre";
 
   static String m63(host) =>
-      "Envoyer à ${host} ? Choisissez un abonnement ou saisissez son lien. Utilisez uniquement un réseau local de confiance : le transfert n’est pas chiffré.";
+      "Envoyer à ${host} ? Cochez les abonnements à envoyer ou saisissez un lien pour envoyer seulement ce lien. Utilisez un réseau local de confiance : le transfert n’est pas chiffré.";
 
   static String m64(label) => "${label} doit être compris entre 1024 et 49151";
 
@@ -1585,7 +1585,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Recevoir un abonnement",
     ),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "Scannez ce code dans Portal sur un autre appareil. Utilisez le même Wi-Fi de confiance. Ce code à usage unique expire dans 5 minutes.",
+      "Scannez avec le smartphone qui possède l’abonnement",
+    ),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Abonnement ajouté",

@@ -175,7 +175,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(label) => "Значение «${label}» должно быть числом";
 
   static String m63(host) =>
-      "Отправить на ${host}? Выберите подписку или введите ссылку. Используйте только доверенную локальную сеть: передача не зашифрована.";
+      "Отправить на ${host}? Отметьте подписки галочками или введите ссылку, чтобы отправить только её. Используйте доверенную локальную сеть: передача не зашифрована.";
 
   static String m64(label) =>
       "Значение «${label}» должно быть от 1024 до 49151";
@@ -1539,7 +1539,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage("Получить подписку"),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "Откройте сканер Portal на другом устройстве. Подключитесь к одной доверенной сети Wi-Fi. Одноразовый код действует 5 минут.",
+      "Отсканируйте смартфоном, на котором есть подписка",
+    ),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "Оба устройства должны быть в одной доверенной сети Wi-Fi. Код действует 5 минут.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Подписка добавлена",

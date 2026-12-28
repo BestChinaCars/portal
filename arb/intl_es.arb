@@ -1,6 +1,7 @@
 {
   "pairingReceive": "Recibir una suscripción",
-  "pairingReceiveHint": "Escanea este código en Portal desde otro dispositivo. Usa la misma red Wi-Fi de confianza. El código de un solo uso caduca en 5 minutos.",
+  "pairingReceiveHint": "Escanea con el móvil que tiene la suscripción",
+  "pairingReceiveNote": "Usa la misma red Wi-Fi de confianza. El código caduca en 5 minutos.",
   "pairingScan": "Escanear código QR",
   "pairingScanHint": "Escanea un QR de suscripción o de vinculación de dispositivo.",
   "pairingExpired": "El código ha caducado. Crea uno nuevo.",
@@ -9,7 +10,7 @@
   "pairingReceived": "Suscripción añadida",
   "pairingSent": "Suscripción enviada",
   "pairingSendTitle": "Enviar una suscripción",
-  "pairingSendHint": "¿Enviar a {host}? Elige una suscripción o introduce su enlace. Usa solo una red local de confianza: la transferencia no está cifrada.",
+  "pairingSendHint": "¿Enviar a {host}? Marca las suscripciones que quieres enviar o introduce un enlace para enviar solo ese enlace. Usa una red local de confianza: la transferencia no está cifrada.",
   "agentAccess": "Acceso del agente",
   "agentActive": "Activo mientras esté habilitado, incluso minimizado",
   "agentEnable": "Vincular en este dispositivo",

@@ -38,8 +38,9 @@ void main() {
       for (final status in [200, 302, 422, 410]) {
         when(() => response.statusCode).thenReturn(status);
         final ok = await HttpOverrides.runZoned(
-          () =>
-              LanPairingTransport().send(invitation, 'https://example.com/sub'),
+          () => LanPairingTransport().send(invitation, [
+            'https://example.com/sub',
+          ]),
           createHttpClient: (_) => client,
         );
         expect(ok, status == 200);
@@ -49,15 +50,93 @@ void main() {
         () => headers.set('authorization', 'Bearer ${invitation.token}'),
       ).called(4);
       verify(
-        () => request.write(jsonEncode({'link': 'https://example.com/sub'})),
+        () => request.write(
+          jsonEncode({
+            'links': ['https://example.com/sub'],
+          }),
+        ),
       ).called(4);
       verify(() => client.close(force: true)).called(4);
       final proxy =
           verify(() => client.findProxy = captureAny()).captured.last
               as String Function(Uri);
       expect(proxy(invitation.endpoint), 'DIRECT');
+      when(() => response.statusCode).thenReturn(200);
+      final multiple = await HttpOverrides.runZoned(
+        () => LanPairingTransport().send(invitation, [
+          'https://example.com/one',
+          'https://example.com/two',
+        ]),
+        createHttpClient: (_) => client,
+      );
+      expect(multiple, isTrue);
+      verify(
+        () => request.write(
+          jsonEncode({
+            'links': ['https://example.com/one', 'https://example.com/two'],
+          }),
+        ),
+      ).called(1);
     },
   );
+
+  test(
+    'sender rejects empty, oversized and expired batches before HTTP',
+    () async {
+      final valid = PairingInvitation(
+        host: '192.168.1.20',
+        port: 23456,
+        token: 'abcdefghijklmnopqrstuvwxyz012345',
+        expires: DateTime.now().add(const Duration(minutes: 4)),
+      );
+      final expired = PairingInvitation(
+        host: valid.host,
+        port: valid.port,
+        token: valid.token,
+        expires: DateTime.now().subtract(const Duration(seconds: 1)),
+      );
+      final transport = LanPairingTransport();
+      expect(await transport.send(valid, []), isFalse);
+      expect(
+        await transport.send(valid, List.filled(17, 'https://example.com')),
+        isFalse,
+      );
+      expect(
+        await transport.send(valid, ['https://example.com', 'invalid']),
+        isFalse,
+      );
+      expect(await transport.send(expired, ['https://example.com']), isFalse);
+    },
+  );
+
+  test('one exchange imports multiple links before acknowledging', () async {
+    final received = <String>[];
+    final session = await LanPairingTransport().receive((link) async {
+      received.add(link);
+      return true;
+    }, host: '127.0.0.1');
+    addTearDown(session!.close);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    Future<int> post(List<String> links) async {
+      final request = await client.postUrl(session.invitation.endpoint);
+      request.headers.contentType = ContentType.json;
+      request.headers.set(
+        'Authorization',
+        'Bearer ${session.invitation.token}',
+      );
+      request.write(jsonEncode({'links': links}));
+      final response = await request.close();
+      await response.drain<void>();
+      return response.statusCode;
+    }
+
+    final links = ['https://example.com/one', 'https://example.com/two'];
+    expect(await post(links), 200);
+    expect(received, links);
+    expect(await session.completed, isTrue);
+    expect(await post(links), 410);
+  });
 
   test(
     'failed import consumes the session and returns 422, not success',
@@ -83,14 +162,96 @@ void main() {
         return response.statusCode;
       }
 
-      expect(await post({'link': 7}), 400);
-      expect(await post({'link': 'https://example.com', 'extra': true}), 400);
-      expect(await post({'link': 'x' * 17000}), 400);
+      expect(await post({'links': []}), 400);
+      expect(
+        await post({
+          'links': [7],
+        }),
+        400,
+      );
+      expect(
+        await post({
+          'links': ['bad'],
+        }),
+        400,
+      );
+      expect(
+        await post({
+          'links': ['https://example.com', 'bad'],
+        }),
+        400,
+      );
+      expect(
+        await post({
+          'links': ['https://example.com'],
+          'extra': true,
+        }),
+        400,
+      );
+      expect(
+        await post({'links': List.filled(17, 'https://example.com')}),
+        400,
+      );
+      expect(
+        await post({
+          'links': ['x' * 17000],
+        }),
+        400,
+      );
       expect(calls, 0);
-      expect(await post({'link': 'https://example.com'}), 422);
+      expect(
+        await post({
+          'links': ['https://example.com'],
+        }),
+        422,
+      );
       expect(await session.completed, isFalse);
-      expect(await post({'link': 'https://example.com'}), 410);
+      expect(
+        await post({
+          'links': ['https://example.com'],
+        }),
+        410,
+      );
       expect(calls, 1);
+    },
+  );
+
+  test(
+    'partial failure stops the batch, returns 422 and consumes the token',
+    () async {
+      final received = <String>[];
+      final session = await LanPairingTransport().receive((link) async {
+        received.add(link);
+        return !link.endsWith('/two');
+      }, host: '127.0.0.1');
+      addTearDown(session!.close);
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      Future<int> post() async {
+        final request = await client.postUrl(session.invitation.endpoint);
+        request.headers.contentType = ContentType.json;
+        request.headers.set(
+          'Authorization',
+          'Bearer ${session.invitation.token}',
+        );
+        request.write(
+          jsonEncode({
+            'links': [
+              'https://example.com/one',
+              'https://example.com/two',
+              'https://example.com/three',
+            ],
+          }),
+        );
+        final response = await request.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
+      expect(await post(), 422);
+      expect(await session.completed, isFalse);
+      expect(received, ['https://example.com/one', 'https://example.com/two']);
+      expect(await post(), 410);
     },
   );
 
@@ -114,14 +275,28 @@ void main() {
           'Bearer ${token ?? session.invitation.token}',
         );
         if (origin != null) request.headers.set('Origin', origin);
-        request.write(jsonEncode(body ?? {'link': 'https://example.com/sub'}));
+        request.write(
+          jsonEncode(
+            body ??
+                {
+                  'links': ['https://example.com/sub'],
+                },
+          ),
+        );
         final response = await request.close();
         await response.drain<void>();
         return response.statusCode;
       }
 
       expect(await post(token: 'wrong'), 403);
-      expect(await post(body: {'link': 'bad'}), 400);
+      expect(
+        await post(
+          body: {
+            'links': ['bad'],
+          },
+        ),
+        400,
+      );
       expect(await post(origin: 'https://evil.example'), 403);
       var acknowledged = false;
       final pending = post().then((status) {

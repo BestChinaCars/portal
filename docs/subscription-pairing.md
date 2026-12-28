@@ -3,7 +3,10 @@
 The receive panel opens automatically on the first/empty dashboard, the add form,
 subscription list/picker/sort sheet, and subscription editor. Its scan action uses
 the existing camera or image decoder; ordinary subscription QRs import locally.
-TV layouts use a larger QR and a D-pad-focusable scan action.
+TV layouts use a larger QR and a D-pad-focusable scan action. The receiver's
+primary instruction asks for a smartphone that already has the subscription;
+the trusted-Wi-Fi/five-minute warning is a smaller caption. The scanner prompt
+remains generic because the same scanner handles ordinary subscription QRs.
 
 ## Invitation and transfer
 
@@ -26,10 +29,13 @@ DNS names, missing or duplicate parameters, invalid ports/tokens, and expired or
 excessively future timestamps. Both devices need reasonably synchronized clocks.
 The protocol currently requires IPv4 on the same reachable private network.
 
-After scanning, the sender explicitly selects a saved subscription (the current
-one is highlighted) or enters a link. A confirmation dialog shows the receiving
-address and warns that transfer is unencrypted and intended for trusted Wi-Fi.
-Local-file-only profiles are not exported; they require a subscription link.
+After scanning, the sender checks the saved subscriptions to send. The current
+subscription (or the first, if none is current) starts selected. A lone saved
+subscription needs no checkbox, just Send. Unchecking every subscription disables
+Send. Entering a manual link sends **only** that link, never the checked set.
+A confirmation dialog shows the receiving address and warns that transfer is
+unencrypted and intended for trusted Wi-Fi. Local-file-only profiles are not
+exported; they require a subscription link.
 
 The sender makes a direct request, without a proxy or redirects:
 
@@ -38,21 +44,24 @@ POST /v1/subscription
 Authorization: Bearer <invitation-token>
 Content-Type: application/json
 
-{"link":"<subscription-link>"}
+{"links":["<subscription-link-1>","<subscription-link-2>"]}
 ```
 
 Only this endpoint and method are accepted. Browser-origin requests are rejected.
-Bodies must contain exactly one string link, be valid UTF-8/JSON, and be no larger
-than 16 KiB. Body inactivity is limited to five seconds. The sender has a
-five-second connection timeout and a two-minute overall deadline.
+Bodies must contain exactly a nonempty `links` list of at most 16 valid subscription
+URLs, be valid UTF-8/JSON, and be no larger than 16 KiB. Body inactivity is
+limited to five seconds. The sender has a five-second connection timeout and
+a two-minute overall deadline.
 
-The receiver validates the link, claims the session before awaiting any import,
-and calls the existing `addProfileFromLink` path with `interactive: false` and
-`navigateToProfiles: false`. There are no configuration-choice, age-secret-key,
-or device-header question dialogs. Imports requiring additional input fail.
-Only a completed successful import returns HTTP 200; failed imports return 422,
-and concurrent/replayed attempts return 410 while the listener remains alive.
-The phone reports success only after HTTP 200.
+The receiver validates **every** link before claiming the session, then imports
+sequentially via the existing `addProfileFromLink` path with `interactive: false`
+and `navigateToProfiles: false`. There are no configuration-choice,
+age-secret-key, or device-header question dialogs. Imports requiring additional
+input fail. HTTP 200 is returned only after **all** imports succeed. On the first
+failed import, the receiver stops and returns 422; earlier successful imports
+remain saved (no rollback), and later links are not attempted. The token is
+consumed even on failure. Concurrent/replayed attempts return 410 while the
+listener remains alive. The phone reports success only after HTTP 200.
 
 ## Lifetime and trust boundary
 

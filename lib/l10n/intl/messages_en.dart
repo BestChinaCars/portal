@@ -177,7 +177,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(label) => "${label} must be a number";
 
   static String m63(host) =>
-      "Send to ${host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.";
+      "Send to ${host}? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.";
 
   static String m64(label) => "${label} must be between 1024 and 49151";
 
@@ -1479,7 +1479,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Receive a subscription",
     ),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.",
+      "Scan with the smartphone that has the subscription",
+    ),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Subscription added",

@@ -181,7 +181,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(label) => "${label} debe ser un número";
 
   static String m63(host) =>
-      "¿Enviar a ${host}? Elige una suscripción o introduce su enlace. Usa solo una red local de confianza: la transferencia no está cifrada.";
+      "¿Enviar a ${host}? Marca las suscripciones que quieres enviar o introduce un enlace para enviar solo ese enlace. Usa una red local de confianza: la transferencia no está cifrada.";
 
   static String m64(label) => "${label} debe estar entre 1024 y 49151";
 
@@ -1587,7 +1587,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Recibir una suscripción",
     ),
     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
-      "Escanea este código en Portal desde otro dispositivo. Usa la misma red Wi-Fi de confianza. El código de un solo uso caduca en 5 minutos.",
+      "Escanea con el móvil que tiene la suscripción",
+    ),
+    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
+      "Usa la misma red Wi-Fi de confianza. El código caduca en 5 minutos.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Suscripción añadida",

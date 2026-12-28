@@ -65,11 +65,21 @@ class AppLocalizations {
     );
   }
 
-  /// `Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.`
+  /// `Scan with the smartphone that has the subscription`
   String get pairingReceiveHint {
     return Intl.message(
-      'Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.',
+      'Scan with the smartphone that has the subscription',
       name: 'pairingReceiveHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use the same trusted Wi-Fi. This code expires in 5 minutes.`
+  String get pairingReceiveNote {
+    return Intl.message(
+      'Use the same trusted Wi-Fi. This code expires in 5 minutes.',
+      name: 'pairingReceiveNote',
       desc: '',
       args: [],
     );
@@ -155,10 +165,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Send to {host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.`
+  /// `Send to {host}? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.`
   String pairingSendHint(String host) {
     return Intl.message(
-      'Send to $host? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.',
+      'Send to $host? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.',
       name: 'pairingSendHint',
       desc: '',
       args: [host],

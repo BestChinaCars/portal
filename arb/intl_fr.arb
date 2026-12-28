@@ -1,6 +1,7 @@
 {
   "pairingReceive": "Recevoir un abonnement",
-  "pairingReceiveHint": "Scannez ce code dans Portal sur un autre appareil. Utilisez le même Wi-Fi de confiance. Ce code à usage unique expire dans 5 minutes.",
+  "pairingReceiveHint": "Scannez avec le smartphone qui possède l’abonnement",
+  "pairingReceiveNote": "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
   "pairingScan": "Scanner un QR code",
   "pairingScanHint": "Scannez le QR code d’un abonnement ou d’appairage d’un appareil.",
   "pairingExpired": "Code expiré. Créez un nouveau code.",
@@ -9,7 +10,7 @@
   "pairingReceived": "Abonnement ajouté",
   "pairingSent": "Abonnement envoyé",
   "pairingSendTitle": "Envoyer un abonnement",
-  "pairingSendHint": "Envoyer à {host} ? Choisissez un abonnement ou saisissez son lien. Utilisez uniquement un réseau local de confiance : le transfert n’est pas chiffré.",
+  "pairingSendHint": "Envoyer à {host} ? Cochez les abonnements à envoyer ou saisissez un lien pour envoyer seulement ce lien. Utilisez un réseau local de confiance : le transfert n’est pas chiffré.",
   "agentAccess": "Accès de l’agent",
   "agentActive": "Actif tant que ce réglage est activé, même en arrière-plan",
   "agentEnable": "Associer sur cet appareil",

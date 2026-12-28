@@ -48,7 +48,7 @@ Future<void> scanSubscription(
         .read(profilesProvider)
         .where((p) => p.url.isNotEmpty)
         .toList();
-    final selected = await showDialog<String>(
+    final selected = await showDialog<List<String>>(
       context: context,
       builder: (_) => _SendSubscriptionDialog(
         invitation: invitation,
@@ -224,7 +224,7 @@ class _ReceiveSubscriptionPanelState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.pairingReceive,
+              l10n.pairingReceiveHint,
               style: AppTextStyle.headline.of(context),
               textAlign: TextAlign.center,
             ),
@@ -274,7 +274,7 @@ class _ReceiveSubscriptionPanelState
                               )
                           ? l10n.pairingFailed
                           : l10n.pairingExpired)
-                    : l10n.pairingReceiveHint,
+                    : l10n.pairingReceiveNote,
                 textAlign: TextAlign.center,
                 style: AppTextStyle.footnote.of(context),
               ),
@@ -291,7 +291,7 @@ class _ReceiveSubscriptionPanelState
             if (session != null && _received == null) ...[
               const SizedBox(height: 8),
               Text(
-                l10n.pairingReceiveHint,
+                l10n.pairingReceiveNote,
                 textAlign: TextAlign.center,
                 style: AppTextStyle.footnote.of(context),
               ),
@@ -359,14 +359,36 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.link,
   );
+  final _selected = <int>{};
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.profiles.isNotEmpty) {
+      final current = widget.profiles.indexWhere(
+        (profile) => profile.id == widget.currentId,
+      );
+      _selected.add(current < 0 ? 0 : current);
+    }
+  }
+
   void _send() {
-    final link = profileUrlFromQrCodes([_controller.text]);
-    if (link == null) {
-      setState(() => _error = context.appLocalizations.invalidLinkTip);
+    final manual = _controller.text.trim();
+    if (manual.isNotEmpty) {
+      final link = profileUrlFromQrCodes([manual]);
+      if (link == null) {
+        setState(() => _error = context.appLocalizations.invalidLinkTip);
+        return;
+      }
+      Navigator.of(context).pop(<String>[link]);
       return;
     }
-    Navigator.of(context).pop(link);
+    if (_selected.isEmpty) return;
+    Navigator.of(context).pop([
+      for (final index in _selected.toList()..sort())
+        widget.profiles[index].url,
+    ]);
   }
 
   @override
@@ -388,13 +410,25 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
             children: [
               Text(l10n.pairingSendHint(widget.invitation.host)),
               const SizedBox(height: 16),
-              for (final profile in widget.profiles)
-                ListTile(
-                  title: Text(profile.realLabel),
-                  selected: profile.id == widget.currentId,
-                  trailing: const GlyphIcon(AppGlyphs.upload),
-                  onTap: () => Navigator.of(context).pop(profile.url),
-                ),
+              for (final (index, profile) in widget.profiles.indexed)
+                if (widget.profiles.length == 1)
+                  ListTile(title: Text(profile.realLabel))
+                else
+                  CheckboxListTile(
+                    title: Text(profile.realLabel),
+                    value: _selected.contains(index),
+                    onChanged:
+                        !_selected.contains(index) &&
+                            _selected.length >= LanPairingTransport.maxLinks
+                        ? null
+                        : (value) => setState(() {
+                            if (value == true) {
+                              _selected.add(index);
+                            } else {
+                              _selected.remove(index);
+                            }
+                          }),
+                  ),
               TextField(
                 controller: _controller,
                 autocorrect: false,
@@ -403,6 +437,7 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
                   labelText: l10n.insertSubscriptionLink,
                   errorText: _error,
                 ),
+                onChanged: (_) => setState(() => _error = null),
                 onSubmitted: (_) => _send(),
               ),
             ],
@@ -414,7 +449,12 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        FilledButton(onPressed: _send, child: Text(l10n.send)),
+        FilledButton(
+          onPressed: _selected.isEmpty && _controller.text.trim().isEmpty
+              ? null
+              : _send,
+          child: Text(l10n.send),
+        ),
       ],
     );
   }

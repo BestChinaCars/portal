@@ -25,7 +25,7 @@ class FakeSession implements PairingSession {
 class FakeTransport implements PairingTransport {
   FakeSession? session;
   PairingImport? import;
-  final sent = <String>[];
+  final sent = <List<String>>[];
   @override
   Future<PairingSession?> receive(PairingImport import) async {
     this.import = import;
@@ -33,8 +33,8 @@ class FakeTransport implements PairingTransport {
   }
 
   @override
-  Future<bool> send(PairingInvitation invitation, String link) async {
-    sent.add(link);
+  Future<bool> send(PairingInvitation invitation, List<String> links) async {
+    sent.add(links);
     return true;
   }
 }

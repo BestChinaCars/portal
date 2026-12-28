@@ -1,6 +1,7 @@
 {
   "pairingReceive": "Receive a subscription",
-  "pairingReceiveHint": "Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.",
+  "pairingReceiveHint": "Scan with the smartphone that has the subscription",
+  "pairingReceiveNote": "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
   "pairingScan": "Scan QR code",
   "pairingScanHint": "Scan a subscription or a device pairing QR code.",
   "pairingExpired": "Code expired. Create a new code.",
@@ -9,7 +10,7 @@
   "pairingReceived": "Subscription added",
   "pairingSent": "Subscription sent",
   "pairingSendTitle": "Send a subscription",
-  "pairingSendHint": "Send to {host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.",
+  "pairingSendHint": "Send to {host}? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.",
   "@pairingSendHint": {"placeholders": {"host": {"type": "String"}}},
   "agentAccess": "Agent access",
   "agentActive": "Active while enabled, even when minimized",
