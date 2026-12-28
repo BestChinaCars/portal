@@ -1,0 +1,1132 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 94651353..934af16f 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "Receive a subscription",
+-  "pairingReceiveHint": "Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.",
++  "pairingReceiveHint": "Scan with the smartphone that has the subscription",
++  "pairingReceiveNote": "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
+   "pairingScan": "Scan QR code",
+   "pairingScanHint": "Scan a subscription or a device pairing QR code.",
+   "pairingExpired": "Code expired. Create a new code.",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "Subscription added",
+   "pairingSent": "Subscription sent",
+   "pairingSendTitle": "Send a subscription",
+-  "pairingSendHint": "Send to {host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.",
++  "pairingSendHint": "Send to {host}? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.",
+   "@pairingSendHint": {"placeholders": {"host": {"type": "String"}}},
+   "agentAccess": "Agent access",
+   "agentActive": "Active while enabled, even when minimized",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index a9f701d6..221ec2a3 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "Recibir una suscripción",
+-  "pairingReceiveHint": "Escanea este código en Portal desde otro dispositivo. Usa la misma red Wi-Fi de confianza. El código de un solo uso caduca en 5 minutos.",
++  "pairingReceiveHint": "Escanea con el móvil que tiene la suscripción",
++  "pairingReceiveNote": "Usa la misma red Wi-Fi de confianza. El código caduca en 5 minutos.",
+   "pairingScan": "Escanear código QR",
+   "pairingScanHint": "Escanea un QR de suscripción o de vinculación de dispositivo.",
+   "pairingExpired": "El código ha caducado. Crea uno nuevo.",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "Suscripción añadida",
+   "pairingSent": "Suscripción enviada",
+   "pairingSendTitle": "Enviar una suscripción",
+-  "pairingSendHint": "¿Enviar a {host}? Elige una suscripción o introduce su enlace. Usa solo una red local de confianza: la transferencia no está cifrada.",
++  "pairingSendHint": "¿Enviar a {host}? Marca las suscripciones que quieres enviar o introduce un enlace para enviar solo ese enlace. Usa una red local de confianza: la transferencia no está cifrada.",
+   "agentAccess": "Acceso del agente",
+   "agentActive": "Activo mientras esté habilitado, incluso minimizado",
+   "agentEnable": "Vincular en este dispositivo",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index a1084c38..05da7e65 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "Recevoir un abonnement",
+-  "pairingReceiveHint": "Scannez ce code dans Portal sur un autre appareil. Utilisez le même Wi-Fi de confiance. Ce code à usage unique expire dans 5 minutes.",
++  "pairingReceiveHint": "Scannez avec le smartphone qui possède l’abonnement",
++  "pairingReceiveNote": "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
+   "pairingScan": "Scanner un QR code",
+   "pairingScanHint": "Scannez le QR code d’un abonnement ou d’appairage d’un appareil.",
+   "pairingExpired": "Code expiré. Créez un nouveau code.",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "Abonnement ajouté",
+   "pairingSent": "Abonnement envoyé",
+   "pairingSendTitle": "Envoyer un abonnement",
+-  "pairingSendHint": "Envoyer à {host} ? Choisissez un abonnement ou saisissez son lien. Utilisez uniquement un réseau local de confiance : le transfert n’est pas chiffré.",
++  "pairingSendHint": "Envoyer à {host} ? Cochez les abonnements à envoyer ou saisissez un lien pour envoyer seulement ce lien. Utilisez un réseau local de confiance : le transfert n’est pas chiffré.",
+   "agentAccess": "Accès de l’agent",
+   "agentActive": "Actif tant que ce réglage est activé, même en arrière-plan",
+   "agentEnable": "Associer sur cet appareil",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 6f8b1d81..5876735d 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "サブスクリプションを受信",
+-  "pairingReceiveHint": "別の端末のPortalでこのコードをスキャンしてください。同じ信頼できるWi-Fiを使用してください。使い捨てコードの有効期限は5分です。",
++  "pairingReceiveHint": "サブスクリプションがあるスマートフォンでスキャンしてください",
++  "pairingReceiveNote": "同じ信頼できるWi-Fiを使用してください。このコードは5分で期限切れになります。",
+   "pairingScan": "QRコードをスキャン",
+   "pairingScanHint": "サブスクリプションまたは端末ペアリングのQRコードをスキャンしてください。",
+   "pairingExpired": "コードの期限が切れました。新しいコードを作成してください。",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "サブスクリプションを追加しました",
+   "pairingSent": "サブスクリプションを送信しました",
+   "pairingSendTitle": "サブスクリプションを送信",
+-  "pairingSendHint": "{host} に送信しますか？サブスクリプションを選ぶかリンクを入力してください。転送は暗号化されないため、信頼できるローカルネットワークのみを使用してください。",
++  "pairingSendHint": "{host} に送信しますか？送信するサブスクリプションにチェックを入れるか、リンクを入力してそのリンクだけを送信してください。転送は暗号化されないため、信頼できるローカルネットワークのみを使用してください。",
+   "agentAccess": "エージェントのアクセス",
+   "agentActive": "設定がオンの間は最小化しても有効",
+   "agentEnable": "この端末でペアリング",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 7ba1a1b4..7a474212 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "구독 받기",
+-  "pairingReceiveHint": "다른 기기의 Portal에서 이 코드를 스캔하세요. 동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 일회용 코드는 5분 후 만료됩니다.",
++  "pairingReceiveHint": "구독이 있는 스마트폰으로 스캔하세요",
++  "pairingReceiveNote": "동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 이 코드는 5분 후 만료됩니다.",
+   "pairingScan": "QR 코드 스캔",
+   "pairingScanHint": "구독 또는 기기 페어링 QR 코드를 스캔하세요.",
+   "pairingExpired": "코드가 만료되었습니다. 새 코드를 만드세요.",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "구독이 추가되었습니다",
+   "pairingSent": "구독이 전송되었습니다",
+   "pairingSendTitle": "구독 보내기",
+-  "pairingSendHint": "{host}에 보낼까요? 구독을 선택하거나 링크를 입력하세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.",
++  "pairingSendHint": "{host}에 보낼까요? 보낼 구독에 체크하거나 링크를 입력해 해당 링크만 보내세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.",
+   "agentAccess": "에이전트 접근",
+   "agentActive": "설정이 켜져 있으면 최소화해도 활성 상태 유지",
+   "agentEnable": "이 기기에서 페어링",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 490229c3..f4daa1ea 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "Получить подписку",
+-  "pairingReceiveHint": "Откройте сканер Portal на другом устройстве. Подключитесь к одной доверенной сети Wi-Fi. Одноразовый код действует 5 минут.",
++  "pairingReceiveHint": "Отсканируйте смартфоном, на котором есть подписка",
++  "pairingReceiveNote": "Оба устройства должны быть в одной доверенной сети Wi-Fi. Код действует 5 минут.",
+   "pairingScan": "Сканировать QR-код",
+   "pairingScanHint": "Сканируйте QR-код подписки или код спаривания устройства.",
+   "pairingExpired": "Код истёк. Создайте новый.",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "Подписка добавлена",
+   "pairingSent": "Подписка отправлена",
+   "pairingSendTitle": "Отправить подписку",
+-  "pairingSendHint": "Отправить на {host}? Выберите подписку или введите ссылку. Используйте только доверенную локальную сеть: передача не зашифрована.",
++  "pairingSendHint": "Отправить на {host}? Отметьте подписки галочками или введите ссылку, чтобы отправить только её. Используйте доверенную локальную сеть: передача не зашифрована.",
+   "agentAccess": "Доступ агента",
+   "agentActive": "Работает, пока включён, даже в свёрнутом приложении",
+   "agentEnable": "Подключить на этом устройстве",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 97f90fd0..95376d62 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1,6 +1,7 @@
+ {
+   "pairingReceive": "接收订阅",
+-  "pairingReceiveHint": "请在另一台设备的 Portal 中扫描此码。请连接同一个可信 Wi-Fi。此一次性二维码将在 5 分钟后过期。",
++  "pairingReceiveHint": "请用已有订阅的智能手机扫描",
++  "pairingReceiveNote": "请连接同一个可信 Wi-Fi。此二维码将在 5 分钟后过期。",
+   "pairingScan": "扫描二维码",
+   "pairingScanHint": "扫描订阅二维码或设备配对二维码。",
+   "pairingExpired": "二维码已过期，请生成新码。",
+@@ -9,7 +10,7 @@
+   "pairingReceived": "订阅已添加",
+   "pairingSent": "订阅已发送",
+   "pairingSendTitle": "发送订阅",
+-  "pairingSendHint": "发送至 {host}？请选择订阅或输入链接。仅在可信的局域网中使用：此传输未加密。",
++  "pairingSendHint": "发送至 {host}？请勾选要发送的订阅，或输入链接以仅发送该链接。仅在可信的局域网中使用：此传输未加密。",
+   "agentAccess": "智能体访问",
+   "agentActive": "设置开启期间持续有效，最小化后也不停止",
+   "agentEnable": "在此设备上配对",
+diff --git a/docs/subscription-pairing.md b/docs/subscription-pairing.md
+index a0d1d076..7b2d8fc9 100644
+--- a/docs/subscription-pairing.md
++++ b/docs/subscription-pairing.md
+@@ -3,7 +3,10 @@
+ The receive panel opens automatically on the first/empty dashboard, the add form,
+ subscription list/picker/sort sheet, and subscription editor. Its scan action uses
+ the existing camera or image decoder; ordinary subscription QRs import locally.
+-TV layouts use a larger QR and a D-pad-focusable scan action.
++TV layouts use a larger QR and a D-pad-focusable scan action. The receiver's
++primary instruction asks for a smartphone that already has the subscription;
++the trusted-Wi-Fi/five-minute warning is a smaller caption. The scanner prompt
++remains generic because the same scanner handles ordinary subscription QRs.
+ 
+ ## Invitation and transfer
+ 
+@@ -26,10 +29,13 @@ DNS names, missing or duplicate parameters, invalid ports/tokens, and expired or
+ excessively future timestamps. Both devices need reasonably synchronized clocks.
+ The protocol currently requires IPv4 on the same reachable private network.
+ 
+-After scanning, the sender explicitly selects a saved subscription (the current
+-one is highlighted) or enters a link. A confirmation dialog shows the receiving
+-address and warns that transfer is unencrypted and intended for trusted Wi-Fi.
+-Local-file-only profiles are not exported; they require a subscription link.
++After scanning, the sender checks the saved subscriptions to send. The current
++subscription (or the first, if none is current) starts selected. A lone saved
++subscription needs no checkbox, just Send. Unchecking every subscription disables
++Send. Entering a manual link sends **only** that link, never the checked set.
++A confirmation dialog shows the receiving address and warns that transfer is
++unencrypted and intended for trusted Wi-Fi. Local-file-only profiles are not
++exported; they require a subscription link.
+ 
+ The sender makes a direct request, without a proxy or redirects:
+ 
+@@ -38,21 +44,24 @@ POST /v1/subscription
+ Authorization: Bearer <invitation-token>
+ Content-Type: application/json
+ 
+-{"link":"<subscription-link>"}
++{"links":["<subscription-link-1>","<subscription-link-2>"]}
+ ```
+ 
+ Only this endpoint and method are accepted. Browser-origin requests are rejected.
+-Bodies must contain exactly one string link, be valid UTF-8/JSON, and be no larger
+-than 16 KiB. Body inactivity is limited to five seconds. The sender has a
+-five-second connection timeout and a two-minute overall deadline.
+-
+-The receiver validates the link, claims the session before awaiting any import,
+-and calls the existing `addProfileFromLink` path with `interactive: false` and
+-`navigateToProfiles: false`. There are no configuration-choice, age-secret-key,
+-or device-header question dialogs. Imports requiring additional input fail.
+-Only a completed successful import returns HTTP 200; failed imports return 422,
+-and concurrent/replayed attempts return 410 while the listener remains alive.
+-The phone reports success only after HTTP 200.
++Bodies must contain exactly a nonempty `links` list of at most 16 valid subscription
++URLs, be valid UTF-8/JSON, and be no larger than 16 KiB. Body inactivity is
++limited to five seconds. The sender has a five-second connection timeout and
++a two-minute overall deadline.
++
++The receiver validates **every** link before claiming the session, then imports
++sequentially via the existing `addProfileFromLink` path with `interactive: false`
++and `navigateToProfiles: false`. There are no configuration-choice,
++age-secret-key, or device-header question dialogs. Imports requiring additional
++input fail. HTTP 200 is returned only after **all** imports succeed. On the first
++failed import, the receiver stops and returns 422; earlier successful imports
++remain saved (no rollback), and later links are not attempted. The token is
++consumed even on failure. Concurrent/replayed attempts return 410 while the
++listener remains alive. The phone reports success only after HTTP 200.
+ 
+ ## Lifetime and trust boundary
+ 
+diff --git a/lib/common/pairing_transport.dart b/lib/common/pairing_transport.dart
+index d4dd7ac9..c6cf2ce6 100644
+--- a/lib/common/pairing_transport.dart
++++ b/lib/common/pairing_transport.dart
+@@ -19,12 +19,14 @@ abstract interface class PairingSession {
+ 
+ abstract interface class PairingTransport {
+   Future<PairingSession?> receive(PairingImport import);
+-  Future<bool> send(PairingInvitation invitation, String link);
++  Future<bool> send(PairingInvitation invitation, List<String> links);
+ }
+ 
+ /// Manual, credential-bearing transfer over a trusted LAN only. Like
+ /// LinkReceiver, this uses HTTP, not an Internet relay. No URLs/tokens are logged.
+ class LanPairingTransport implements PairingTransport {
++  static const maxLinks = 16;
++
+   @override
+   Future<PairingSession?> receive(
+     PairingImport import, {
+@@ -45,11 +47,14 @@ class LanPairingTransport implements PairingTransport {
+   }
+ 
+   @override
+-  Future<bool> send(PairingInvitation invitation, String link) async {
+-    // Revalidate after the user has chosen a subscription: the QR may have
++  Future<bool> send(PairingInvitation invitation, List<String> links) async {
++    // Revalidate after the user has chosen subscriptions: the QR may have
+     // expired while the picker was open. Never follow redirects or use a proxy.
+     if (PairingInvitation.parse(invitation.payload) == null ||
+-        profileUrlFromQrCodes([link]) == null) {
++        links.isEmpty ||
++        links.length > maxLinks ||
++        links.any((link) => profileUrlFromQrCodes([link]) == null) ||
++        utf8.encode(jsonEncode({'links': links})).length > 16 * 1024) {
+       return false;
+     }
+     final client = HttpClient()
+@@ -62,7 +67,7 @@ class LanPairingTransport implements PairingTransport {
+         request.headers
+           ..contentType = ContentType.json
+           ..set(HttpHeaders.authorizationHeader, 'Bearer ${invitation.token}');
+-        request.write(jsonEncode({'link': link}));
++        request.write(jsonEncode({'links': links}));
+         final response = await request.close();
+         // A 200 is emitted only after the receiving import commits successfully.
+         final ok = response.statusCode == HttpStatus.ok;
+@@ -149,19 +154,33 @@ class _LanPairingSession implements PairingSession {
+         }
+       }
+       final body = jsonDecode(utf8.decode(bytes));
+-      if (body is! Map || body.length != 1 || body['link'] is! String) {
++      if (body is! Map ||
++          body.length != 1 ||
++          body['links'] is! List ||
++          (body['links'] as List).isEmpty ||
++          (body['links'] as List).length > LanPairingTransport.maxLinks) {
+         return await reject(HttpStatus.badRequest);
+       }
+-      final link = profileUrlFromQrCodes([body['link'] as String]);
+-      if (link == null) return await reject(HttpStatus.badRequest);
++      final links = <String>[];
++      for (final value in body['links'] as List) {
++        if (value is! String) return await reject(HttpStatus.badRequest);
++        final link = profileUrlFromQrCodes([value]);
++        if (link == null) return await reject(HttpStatus.badRequest);
++        links.add(link);
++      }
+       // Claim before the first await: concurrent valid requests cannot import twice.
+       if (_closed || _claimed || !DateTime.now().isBefore(invitation.expires)) {
+         return await reject(HttpStatus.gone);
+       }
+       _claimed = true;
+-      var imported = false;
++      var imported = true;
+       try {
+-        imported = await _import(link);
++        for (final link in links) {
++          if (!await _import(link)) {
++            imported = false;
++            break;
++          }
++        }
+       } catch (_) {
+         imported = false;
+       }
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 7714eda7..f25b5e4d 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -177,7 +177,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m62(label) => "${label} must be a number";
+ 
+   static String m63(host) =>
+-      "Send to ${host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.";
++      "Send to ${host}? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.";
+ 
+   static String m64(label) => "${label} must be between 1024 and 49151";
+ 
+@@ -1479,7 +1479,10 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Receive a subscription",
+     ),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.",
++      "Scan with the smartphone that has the subscription",
++    ),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "Use the same trusted Wi-Fi. This code expires in 5 minutes.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Subscription added",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 488356fd..8a4199b3 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -181,7 +181,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m62(label) => "${label} debe ser un número";
+ 
+   static String m63(host) =>
+-      "¿Enviar a ${host}? Elige una suscripción o introduce su enlace. Usa solo una red local de confianza: la transferencia no está cifrada.";
++      "¿Enviar a ${host}? Marca las suscripciones que quieres enviar o introduce un enlace para enviar solo ese enlace. Usa una red local de confianza: la transferencia no está cifrada.";
+ 
+   static String m64(label) => "${label} debe estar entre 1024 y 49151";
+ 
+@@ -1587,7 +1587,10 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Recibir una suscripción",
+     ),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "Escanea este código en Portal desde otro dispositivo. Usa la misma red Wi-Fi de confianza. El código de un solo uso caduca en 5 minutos.",
++      "Escanea con el móvil que tiene la suscripción",
++    ),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "Usa la misma red Wi-Fi de confianza. El código caduca en 5 minutos.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Suscripción añadida",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index fe2a7ab4..dfa4bdc3 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -186,7 +186,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m62(label) => "${label} doit être un nombre";
+ 
+   static String m63(host) =>
+-      "Envoyer à ${host} ? Choisissez un abonnement ou saisissez son lien. Utilisez uniquement un réseau local de confiance : le transfert n’est pas chiffré.";
++      "Envoyer à ${host} ? Cochez les abonnements à envoyer ou saisissez un lien pour envoyer seulement ce lien. Utilisez un réseau local de confiance : le transfert n’est pas chiffré.";
+ 
+   static String m64(label) => "${label} doit être compris entre 1024 et 49151";
+ 
+@@ -1585,7 +1585,10 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Recevoir un abonnement",
+     ),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "Scannez ce code dans Portal sur un autre appareil. Utilisez le même Wi-Fi de confiance. Ce code à usage unique expire dans 5 minutes.",
++      "Scannez avec le smartphone qui possède l’abonnement",
++    ),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Abonnement ajouté",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index f6e19567..898d5fef 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -155,7 +155,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m62(label) => "${label}は数値である必要があります";
+ 
+   static String m63(host) =>
+-      "${host} に送信しますか？サブスクリプションを選ぶかリンクを入力してください。転送は暗号化されないため、信頼できるローカルネットワークのみを使用してください。";
++      "${host} に送信しますか？送信するサブスクリプションにチェックを入れるか、リンクを入力してそのリンクだけを送信してください。転送は暗号化されないため、信頼できるローカルネットワークのみを使用してください。";
+ 
+   static String m64(label) => "${label} は 1024〜49151 の範囲で指定してください";
+ 
+@@ -1273,7 +1273,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("サブスクリプションを受信"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "別の端末のPortalでこのコードをスキャンしてください。同じ信頼できるWi-Fiを使用してください。使い捨てコードの有効期限は5分です。",
++      "サブスクリプションがあるスマートフォンでスキャンしてください",
++    ),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "同じ信頼できるWi-Fiを使用してください。このコードは5分で期限切れになります。",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage("サブスクリプションを追加しました"),
+     "pairingRenew": MessageLookupByLibrary.simpleMessage("新しいQRコード"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index ceb9be7f..de3c1114 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -155,7 +155,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m62(label) => "${label}은(는) 숫자여야 합니다";
+ 
+   static String m63(host) =>
+-      "${host}에 보낼까요? 구독을 선택하거나 링크를 입력하세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.";
++      "${host}에 보낼까요? 보낼 구독에 체크하거나 링크를 입력해 해당 링크만 보내세요. 전송은 암호화되지 않으므로 신뢰할 수 있는 로컬 네트워크만 사용하세요.";
+ 
+   static String m64(label) => "${label}은(는) 1024에서 49151 사이여야 합니다";
+ 
+@@ -1252,7 +1252,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("구독 받기"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "다른 기기의 Portal에서 이 코드를 스캔하세요. 동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 일회용 코드는 5분 후 만료됩니다.",
++      "구독이 있는 스마트폰으로 스캔하세요",
++    ),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "동일한 신뢰할 수 있는 Wi-Fi를 사용하세요. 이 코드는 5분 후 만료됩니다.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage("구독이 추가되었습니다"),
+     "pairingRenew": MessageLookupByLibrary.simpleMessage("새 QR 코드"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 1a9817c8..53b925cd 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -175,7 +175,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m62(label) => "Значение «${label}» должно быть числом";
+ 
+   static String m63(host) =>
+-      "Отправить на ${host}? Выберите подписку или введите ссылку. Используйте только доверенную локальную сеть: передача не зашифрована.";
++      "Отправить на ${host}? Отметьте подписки галочками или введите ссылку, чтобы отправить только её. Используйте доверенную локальную сеть: передача не зашифрована.";
+ 
+   static String m64(label) =>
+       "Значение «${label}» должно быть от 1024 до 49151";
+@@ -1539,7 +1539,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("Получить подписку"),
+     "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "Откройте сканер Portal на другом устройстве. Подключитесь к одной доверенной сети Wi-Fi. Одноразовый код действует 5 минут.",
++      "Отсканируйте смартфоном, на котором есть подписка",
++    ),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "Оба устройства должны быть в одной доверенной сети Wi-Fi. Код действует 5 минут.",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage(
+       "Подписка добавлена",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index f7b76b54..d7cbd16f 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -151,7 +151,8 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m62(label) => "${label}必须为数字";
+ 
+-  static String m63(host) => "发送至 ${host}？请选择订阅或输入链接。仅在可信的局域网中使用：此传输未加密。";
++  static String m63(host) =>
++      "发送至 ${host}？请勾选要发送的订阅，或输入链接以仅发送该链接。仅在可信的局域网中使用：此传输未加密。";
+ 
+   static String m64(label) => "${label} 必须在 1024 到 49151 之间";
+ 
+@@ -1151,8 +1152,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "传输失败。请检查 Wi-Fi 并生成新码。",
+     ),
+     "pairingReceive": MessageLookupByLibrary.simpleMessage("接收订阅"),
+-    "pairingReceiveHint": MessageLookupByLibrary.simpleMessage(
+-      "请在另一台设备的 Portal 中扫描此码。请连接同一个可信 Wi-Fi。此一次性二维码将在 5 分钟后过期。",
++    "pairingReceiveHint": MessageLookupByLibrary.simpleMessage("请用已有订阅的智能手机扫描"),
++    "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
++      "请连接同一个可信 Wi-Fi。此二维码将在 5 分钟后过期。",
+     ),
+     "pairingReceived": MessageLookupByLibrary.simpleMessage("订阅已添加"),
+     "pairingRenew": MessageLookupByLibrary.simpleMessage("生成新二维码"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 5e6b36e7..4a4679d7 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -65,16 +65,26 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.`
++  /// `Scan with the smartphone that has the subscription`
+   String get pairingReceiveHint {
+     return Intl.message(
+-      'Scan this code in Portal on another device. Use the same trusted Wi-Fi. This one-time code expires in 5 minutes.',
++      'Scan with the smartphone that has the subscription',
+       name: 'pairingReceiveHint',
+       desc: '',
+       args: [],
+     );
+   }
+ 
++  /// `Use the same trusted Wi-Fi. This code expires in 5 minutes.`
++  String get pairingReceiveNote {
++    return Intl.message(
++      'Use the same trusted Wi-Fi. This code expires in 5 minutes.',
++      name: 'pairingReceiveNote',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Scan QR code`
+   String get pairingScan {
+     return Intl.message(
+@@ -155,10 +165,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Send to {host}? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.`
++  /// `Send to {host}? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.`
+   String pairingSendHint(String host) {
+     return Intl.message(
+-      'Send to $host? Choose a subscription or enter its link. Use only a trusted local network: this transfer is not encrypted.',
++      'Send to $host? Check the subscriptions to send, or enter a link to send only that link. Use a trusted local network: this transfer is not encrypted.',
+       name: 'pairingSendHint',
+       desc: '',
+       args: [host],
+diff --git a/lib/views/profiles/subscription_share.dart b/lib/views/profiles/subscription_share.dart
+index db4d13ab..5ddd09bf 100644
+--- a/lib/views/profiles/subscription_share.dart
++++ b/lib/views/profiles/subscription_share.dart
+@@ -48,7 +48,7 @@ Future<void> scanSubscription(
+         .read(profilesProvider)
+         .where((p) => p.url.isNotEmpty)
+         .toList();
+-    final selected = await showDialog<String>(
++    final selected = await showDialog<List<String>>(
+       context: context,
+       builder: (_) => _SendSubscriptionDialog(
+         invitation: invitation,
+@@ -224,7 +224,7 @@ class _ReceiveSubscriptionPanelState
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+           children: [
+             Text(
+-              l10n.pairingReceive,
++              l10n.pairingReceiveHint,
+               style: AppTextStyle.headline.of(context),
+               textAlign: TextAlign.center,
+             ),
+@@ -274,7 +274,7 @@ class _ReceiveSubscriptionPanelState
+                               )
+                           ? l10n.pairingFailed
+                           : l10n.pairingExpired)
+-                    : l10n.pairingReceiveHint,
++                    : l10n.pairingReceiveNote,
+                 textAlign: TextAlign.center,
+                 style: AppTextStyle.footnote.of(context),
+               ),
+@@ -291,7 +291,7 @@ class _ReceiveSubscriptionPanelState
+             if (session != null && _received == null) ...[
+               const SizedBox(height: 8),
+               Text(
+-                l10n.pairingReceiveHint,
++                l10n.pairingReceiveNote,
+                 textAlign: TextAlign.center,
+                 style: AppTextStyle.footnote.of(context),
+               ),
+@@ -359,14 +359,36 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
+   late final TextEditingController _controller = TextEditingController(
+     text: widget.link,
+   );
++  final _selected = <int>{};
+   String? _error;
++
++  @override
++  void initState() {
++    super.initState();
++    if (widget.profiles.isNotEmpty) {
++      final current = widget.profiles.indexWhere(
++        (profile) => profile.id == widget.currentId,
++      );
++      _selected.add(current < 0 ? 0 : current);
++    }
++  }
++
+   void _send() {
+-    final link = profileUrlFromQrCodes([_controller.text]);
+-    if (link == null) {
+-      setState(() => _error = context.appLocalizations.invalidLinkTip);
++    final manual = _controller.text.trim();
++    if (manual.isNotEmpty) {
++      final link = profileUrlFromQrCodes([manual]);
++      if (link == null) {
++        setState(() => _error = context.appLocalizations.invalidLinkTip);
++        return;
++      }
++      Navigator.of(context).pop(<String>[link]);
+       return;
+     }
+-    Navigator.of(context).pop(link);
++    if (_selected.isEmpty) return;
++    Navigator.of(context).pop([
++      for (final index in _selected.toList()..sort())
++        widget.profiles[index].url,
++    ]);
+   }
+ 
+   @override
+@@ -388,13 +410,25 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
+             children: [
+               Text(l10n.pairingSendHint(widget.invitation.host)),
+               const SizedBox(height: 16),
+-              for (final profile in widget.profiles)
+-                ListTile(
+-                  title: Text(profile.realLabel),
+-                  selected: profile.id == widget.currentId,
+-                  trailing: const GlyphIcon(AppGlyphs.upload),
+-                  onTap: () => Navigator.of(context).pop(profile.url),
+-                ),
++              for (final (index, profile) in widget.profiles.indexed)
++                if (widget.profiles.length == 1)
++                  ListTile(title: Text(profile.realLabel))
++                else
++                  CheckboxListTile(
++                    title: Text(profile.realLabel),
++                    value: _selected.contains(index),
++                    onChanged:
++                        !_selected.contains(index) &&
++                            _selected.length >= LanPairingTransport.maxLinks
++                        ? null
++                        : (value) => setState(() {
++                            if (value == true) {
++                              _selected.add(index);
++                            } else {
++                              _selected.remove(index);
++                            }
++                          }),
++                  ),
+               TextField(
+                 controller: _controller,
+                 autocorrect: false,
+@@ -403,6 +437,7 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
+                   labelText: l10n.insertSubscriptionLink,
+                   errorText: _error,
+                 ),
++                onChanged: (_) => setState(() => _error = null),
+                 onSubmitted: (_) => _send(),
+               ),
+             ],
+@@ -414,7 +449,12 @@ class _SendSubscriptionDialogState extends State<_SendSubscriptionDialog> {
+           onPressed: () => Navigator.of(context).pop(),
+           child: Text(l10n.cancel),
+         ),
+-        FilledButton(onPressed: _send, child: Text(l10n.send)),
++        FilledButton(
++          onPressed: _selected.isEmpty && _controller.text.trim().isEmpty
++              ? null
++              : _send,
++          child: Text(l10n.send),
++        ),
+       ],
+     );
+   }
+diff --git a/test/common/pairing_transport_test.dart b/test/common/pairing_transport_test.dart
+index ce937e82..ecea7f9c 100644
+--- a/test/common/pairing_transport_test.dart
++++ b/test/common/pairing_transport_test.dart
+@@ -38,8 +38,9 @@ void main() {
+       for (final status in [200, 302, 422, 410]) {
+         when(() => response.statusCode).thenReturn(status);
+         final ok = await HttpOverrides.runZoned(
+-          () =>
+-              LanPairingTransport().send(invitation, 'https://example.com/sub'),
++          () => LanPairingTransport().send(invitation, [
++            'https://example.com/sub',
++          ]),
+           createHttpClient: (_) => client,
+         );
+         expect(ok, status == 200);
+@@ -49,16 +50,94 @@ void main() {
+         () => headers.set('authorization', 'Bearer ${invitation.token}'),
+       ).called(4);
+       verify(
+-        () => request.write(jsonEncode({'link': 'https://example.com/sub'})),
++        () => request.write(
++          jsonEncode({
++            'links': ['https://example.com/sub'],
++          }),
++        ),
+       ).called(4);
+       verify(() => client.close(force: true)).called(4);
+       final proxy =
+           verify(() => client.findProxy = captureAny()).captured.last
+               as String Function(Uri);
+       expect(proxy(invitation.endpoint), 'DIRECT');
++      when(() => response.statusCode).thenReturn(200);
++      final multiple = await HttpOverrides.runZoned(
++        () => LanPairingTransport().send(invitation, [
++          'https://example.com/one',
++          'https://example.com/two',
++        ]),
++        createHttpClient: (_) => client,
++      );
++      expect(multiple, isTrue);
++      verify(
++        () => request.write(
++          jsonEncode({
++            'links': ['https://example.com/one', 'https://example.com/two'],
++          }),
++        ),
++      ).called(1);
+     },
+   );
+ 
++  test(
++    'sender rejects empty, oversized and expired batches before HTTP',
++    () async {
++      final valid = PairingInvitation(
++        host: '192.168.1.20',
++        port: 23456,
++        token: 'abcdefghijklmnopqrstuvwxyz012345',
++        expires: DateTime.now().add(const Duration(minutes: 4)),
++      );
++      final expired = PairingInvitation(
++        host: valid.host,
++        port: valid.port,
++        token: valid.token,
++        expires: DateTime.now().subtract(const Duration(seconds: 1)),
++      );
++      final transport = LanPairingTransport();
++      expect(await transport.send(valid, []), isFalse);
++      expect(
++        await transport.send(valid, List.filled(17, 'https://example.com')),
++        isFalse,
++      );
++      expect(
++        await transport.send(valid, ['https://example.com', 'invalid']),
++        isFalse,
++      );
++      expect(await transport.send(expired, ['https://example.com']), isFalse);
++    },
++  );
++
++  test('one exchange imports multiple links before acknowledging', () async {
++    final received = <String>[];
++    final session = await LanPairingTransport().receive((link) async {
++      received.add(link);
++      return true;
++    }, host: '127.0.0.1');
++    addTearDown(session!.close);
++    final client = HttpClient();
++    addTearDown(() => client.close(force: true));
++    Future<int> post(List<String> links) async {
++      final request = await client.postUrl(session.invitation.endpoint);
++      request.headers.contentType = ContentType.json;
++      request.headers.set(
++        'Authorization',
++        'Bearer ${session.invitation.token}',
++      );
++      request.write(jsonEncode({'links': links}));
++      final response = await request.close();
++      await response.drain<void>();
++      return response.statusCode;
++    }
++
++    final links = ['https://example.com/one', 'https://example.com/two'];
++    expect(await post(links), 200);
++    expect(received, links);
++    expect(await session.completed, isTrue);
++    expect(await post(links), 410);
++  });
++
+   test(
+     'failed import consumes the session and returns 422, not success',
+     () async {
+@@ -83,17 +162,99 @@ void main() {
+         return response.statusCode;
+       }
+ 
+-      expect(await post({'link': 7}), 400);
+-      expect(await post({'link': 'https://example.com', 'extra': true}), 400);
+-      expect(await post({'link': 'x' * 17000}), 400);
++      expect(await post({'links': []}), 400);
++      expect(
++        await post({
++          'links': [7],
++        }),
++        400,
++      );
++      expect(
++        await post({
++          'links': ['bad'],
++        }),
++        400,
++      );
++      expect(
++        await post({
++          'links': ['https://example.com', 'bad'],
++        }),
++        400,
++      );
++      expect(
++        await post({
++          'links': ['https://example.com'],
++          'extra': true,
++        }),
++        400,
++      );
++      expect(
++        await post({'links': List.filled(17, 'https://example.com')}),
++        400,
++      );
++      expect(
++        await post({
++          'links': ['x' * 17000],
++        }),
++        400,
++      );
+       expect(calls, 0);
+-      expect(await post({'link': 'https://example.com'}), 422);
++      expect(
++        await post({
++          'links': ['https://example.com'],
++        }),
++        422,
++      );
+       expect(await session.completed, isFalse);
+-      expect(await post({'link': 'https://example.com'}), 410);
++      expect(
++        await post({
++          'links': ['https://example.com'],
++        }),
++        410,
++      );
+       expect(calls, 1);
+     },
+   );
+ 
++  test(
++    'partial failure stops the batch, returns 422 and consumes the token',
++    () async {
++      final received = <String>[];
++      final session = await LanPairingTransport().receive((link) async {
++        received.add(link);
++        return !link.endsWith('/two');
++      }, host: '127.0.0.1');
++      addTearDown(session!.close);
++      final client = HttpClient();
++      addTearDown(() => client.close(force: true));
++      Future<int> post() async {
++        final request = await client.postUrl(session.invitation.endpoint);
++        request.headers.contentType = ContentType.json;
++        request.headers.set(
++          'Authorization',
++          'Bearer ${session.invitation.token}',
++        );
++        request.write(
++          jsonEncode({
++            'links': [
++              'https://example.com/one',
++              'https://example.com/two',
++              'https://example.com/three',
++            ],
++          }),
++        );
++        final response = await request.close();
++        await response.drain<void>();
++        return response.statusCode;
++      }
++
++      expect(await post(), 422);
++      expect(await session.completed, isFalse);
++      expect(received, ['https://example.com/one', 'https://example.com/two']);
++      expect(await post(), 410);
++    },
++  );
++
+   test(
+     'delivery acknowledges import, never accepts a second request',
+     () async {
+@@ -114,14 +275,28 @@ void main() {
+           'Bearer ${token ?? session.invitation.token}',
+         );
+         if (origin != null) request.headers.set('Origin', origin);
+-        request.write(jsonEncode(body ?? {'link': 'https://example.com/sub'}));
++        request.write(
++          jsonEncode(
++            body ??
++                {
++                  'links': ['https://example.com/sub'],
++                },
++          ),
++        );
+         final response = await request.close();
+         await response.drain<void>();
+         return response.statusCode;
+       }
+ 
+       expect(await post(token: 'wrong'), 403);
+-      expect(await post(body: {'link': 'bad'}), 400);
++      expect(
++        await post(
++          body: {
++            'links': ['bad'],
++          },
++        ),
++        400,
++      );
+       expect(await post(origin: 'https://evil.example'), 403);
+       var acknowledged = false;
+       final pending = post().then((status) {
+diff --git a/test/common/subscription_pairing_test.dart b/test/common/subscription_pairing_test.dart
+index 8dadc75c..eef06843 100644
+--- a/test/common/subscription_pairing_test.dart
++++ b/test/common/subscription_pairing_test.dart
+@@ -19,6 +19,22 @@ void main() {
+     );
+   });
+ 
++  test('scanner parses only the invitation, never a links request body', () {
++    final current = DateTime.now();
++    final livePayload = PairingInvitation(
++      host: '192.168.1.20',
++      port: 12345,
++      token: 'abcdefghijklmnopqrstuvwxyz012345',
++      expires: current.add(const Duration(minutes: 4)),
++    ).payload;
++    final code = SubscriptionQr.first([
++      '{"links":["https://example.com/one","https://example.com/two"]}',
++      livePayload,
++    ]);
++    expect(code, livePayload);
++    expect(SubscriptionQr.parse(code!, now: current)!.pairing, isNotNull);
++  });
++
+   test('rejects expired, public, ambiguous and malformed pairing codes', () {
+     for (final invalid in [
+       payload.replaceFirst('192.168.1.20', 'example.com'),
+diff --git a/test/helpers/pairing.dart b/test/helpers/pairing.dart
+index 4ae53c63..2b576712 100644
+--- a/test/helpers/pairing.dart
++++ b/test/helpers/pairing.dart
+@@ -25,7 +25,7 @@ class FakeSession implements PairingSession {
+ class FakeTransport implements PairingTransport {
+   FakeSession? session;
+   PairingImport? import;
+-  final sent = <String>[];
++  final sent = <List<String>>[];
+   @override
+   Future<PairingSession?> receive(PairingImport import) async {
+     this.import = import;
+@@ -33,8 +33,8 @@ class FakeTransport implements PairingTransport {
+   }
+ 
+   @override
+-  Future<bool> send(PairingInvitation invitation, String link) async {
+-    sent.add(link);
++  Future<bool> send(PairingInvitation invitation, List<String> links) async {
++    sent.add(links);
+     return true;
+   }
+ }
+diff --git a/test/views/profiles/subscription_share_test.dart b/test/views/profiles/subscription_share_test.dart
+index 9e89895b..dbc69f8b 100644
+--- a/test/views/profiles/subscription_share_test.dart
++++ b/test/views/profiles/subscription_share_test.dart
+@@ -91,13 +91,12 @@ void main() {
+         await tester.pumpAndSettle();
+         if (pairing) {
+           expect(transport.sent, isEmpty);
+-          expect(
+-            find.text(currentAppLocalizations.pairingSendHint(invitation.host)),
+-            findsOneWidget,
+-          );
+-          await tester.tap(find.text(profile.label));
++          expect(find.byType(CheckboxListTile), findsNothing);
++          await tester.tap(find.text(currentAppLocalizations.send));
+           await tester.pumpAndSettle();
+-          expect(transport.sent, [profile.url]);
++          expect(transport.sent, [
++            [profile.url],
++          ]);
+           expect(action.links, isEmpty);
+           expect(
+             find.text(currentAppLocalizations.pairingSent),
+@@ -113,6 +112,107 @@ void main() {
+     );
+   }
+ 
++  testWidgets(
++    'sender checks several subscriptions and cannot send an empty set',
++    (tester) async {
++      final transport = FakeTransport();
++      final profiles = [
++        Profile.normal(label: 'First', url: 'https://example.com/first'),
++        Profile.normal(label: 'Second', url: 'https://example.com/second'),
++      ];
++      final container = ProviderContainer(
++        overrides: [
++          pairingTransportProvider.overrideWithValue(transport),
++          currentProfileIdProvider.overrideWithBuild((_, _) => profiles[1].id),
++          subscriptionScannerProvider.overrideWithValue(
++            (_) async => FakeSession().invitation.payload,
++          ),
++          profilesProvider.overrideWith(() => TestProfiles(profiles)),
++        ],
++      );
++      globalState.container = container;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            child: Scaffold(body: ReceiveSubscriptionPanel()),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump();
++      await tester.tap(find.byKey(const ValueKey('scan-subscription-qr')));
++      await tester.pumpAndSettle();
++      expect(find.byType(CheckboxListTile), findsNWidgets(2));
++      final checkboxes = tester
++          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
++          .toList();
++      expect(checkboxes.map((item) => item.value), [false, true]);
++      await tester.tap(find.text('Second'));
++      await tester.pump();
++      expect(
++        tester
++            .widget<FilledButton>(
++              find.widgetWithText(FilledButton, currentAppLocalizations.send),
++            )
++            .onPressed,
++        isNull,
++      );
++      await tester.tap(find.text('First'));
++      await tester.pump();
++      await tester.tap(find.text('Second'));
++      await tester.pump();
++      await tester.tap(find.text(currentAppLocalizations.send));
++      await tester.pumpAndSettle();
++      expect(transport.sent, [
++        [profiles[0].url, profiles[1].url],
++      ]);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    },
++  );
++
++  testWidgets('typed link sends alone instead of checked subscriptions', (
++    tester,
++  ) async {
++    final transport = FakeTransport();
++    final container = ProviderContainer(
++      overrides: [
++        pairingTransportProvider.overrideWithValue(transport),
++        subscriptionScannerProvider.overrideWithValue(
++          (_) async => FakeSession().invitation.payload,
++        ),
++        profilesProvider.overrideWith(
++          () => TestProfiles([
++            Profile.normal(label: 'Saved', url: 'https://example.com/saved'),
++          ]),
++        ),
++      ],
++    );
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(child: Scaffold(body: ReceiveSubscriptionPanel())),
++      ),
++    );
++    await tester.pump();
++    await tester.pump();
++    await tester.tap(find.byKey(const ValueKey('scan-subscription-qr')));
++    await tester.pumpAndSettle();
++    await tester.enterText(
++      find.byType(TextField).last,
++      'https://example.com/manual',
++    );
++    await tester.tap(find.text(currentAppLocalizations.send));
++    await tester.pumpAndSettle();
++    expect(transport.sent, [
++      ['https://example.com/manual'],
++    ]);
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++  });
++
+   testWidgets('TV QR is large and D-pad reaches the wide scan action', (
+     tester,
+   ) async {
+@@ -186,6 +286,15 @@ void main() {
+     );
+     await tester.pump();
+     await tester.pump();
++    expect(
++      find.text(currentAppLocalizations.pairingReceiveHint),
++      findsOneWidget,
++    );
++    expect(
++      find.text(currentAppLocalizations.pairingReceiveNote),
++      findsOneWidget,
++    );
++    expect(find.text(currentAppLocalizations.pairingReceive), findsNothing);
+     final first = transport.session!;
+     active.value = false;
+     await tester.pump();
+@@ -316,10 +425,15 @@ void main() {
+     expect(find.text(currentAppLocalizations.pairingReceived), findsNothing);
+     gate.complete();
+     expect(await imported, isTrue);
++    expect(await transport.import!('https://example.com/other'), isTrue);
++    expect(action.interactiveCalls, [false, false]);
+     transport.session!.done.complete(true);
+     await tester.pump();
+     await tester.pump();
+-    expect(action.links, ['https://example.com/sub']);
++    expect(action.links, [
++      'https://example.com/sub',
++      'https://example.com/other',
++    ]);
+     expect(find.text(currentAppLocalizations.pairingReceived), findsOneWidget);
+     await tester.pumpWidget(const SizedBox.shrink());
+     container.dispose();

@@ -805,3 +805,37 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-148: Advance the release driver to patch 349
 
 - Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127349.
+
+## R-MAIN-149: Happ-style QR subscription sharing: receive-subscription QR visible by default on every subscription page including the first/empty one with a wide scan button; the scanner accepts both TV pairing invitations (phone pushes its subscription(s) over LAN, one-time 5-min token) and ordinary subscription links (local import); TV D-pad support, docs and tests
+
+- Source: owner 28 Dec 15:09 — add the Happ QR subscription sharing with TV pairing.
+- Status: patch 181; merge d4112e9d.
+
+## R-MAIN-150: Drop two unused imports in default_direct_activation_test after the QR branch merge
+
+- Source: internal — keep analyze clean after the QR merge.
+- Status: patch 182; merge 97f00dc1.
+
+## R-MAIN-151: One width threshold for the floating power button and the pinned wide header; the filter tile strip keeps its narrow-screen canonical position across the breakpoint; subscription ticket is compact: extend moves into details, edit moves beside (left of) the details button, rail keeps details/delete/restore/refresh
+
+- Source: owner 28 Dec 15:14 — power button/header threshold mismatch, filter strip jump at the threshold, ticket too tall; extend into details, edit left of i.
+- Status: patch 183; merge 0bb93f75.
+
+## R-MAIN-152: QR pairing receive text becomes «Отсканируйте смартфоном, на котором есть подписка» in 7 locales; the sender picks subscriptions with checkboxes when there are several; transport carries a bounded list of links in one exchange (16 links/16 KiB, sequential silent import, 422 on failure consumes the token)
+
+- Source: owner 28 Dec 16:06 — the text must say scan with the phone that has the subscription; after scanning pick subscriptions by checkboxes.
+- Status: patch 184; merge 47893cd6.
+
+## R-MAIN-153: Agent access on Android phones: Settings → Other → Agent access with the same dialog/card/PIN rotation/Share; the Go portalctl gateway is cross-compiled as libportal_agent.so in jniLibs and launched from nativeLibraryDir via the private stdio bridge; same TLS 1.3 pinning, pairing and MCP protocol; reachable from a laptop via adb forward tcp:19444 tcp:19444; Android runtime/traffic snapshots; docs updated
+
+- Source: owner 28 Dec 16:07 — Android phones must have Agent access too.
+- Status: patch 185; merge a1a4b816.
+
+## R-MAIN-154: Windows tray icon: inactive (portal off) state drawn as an outline, active (portal on) state filled, for dark and light taskbar variants; Windows-specific SVG sources and regenerated .ico files, generator updated
+
+- Source: owner 28 Dec 16:14 — Windows tray icon outline when inactive and filled when active.
+- Status: patch 186; merge c2530198.
+
+## R-MAIN-155: Advance the release driver to patch 350
+
+- Status: pipeline-only; VERSION 0.8.03; Android versionCode 2026127350.

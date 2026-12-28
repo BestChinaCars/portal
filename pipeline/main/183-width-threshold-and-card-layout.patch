@@ -1,0 +1,793 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 5dc9018f..6796f050 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -66,6 +66,11 @@ const _gatewaySide = PortalCircuitLayout.portalRadius * 2;
+ /// buttons sit flush at the screen's own edges.
+ const _heroSide = 16.0;
+ 
++// The pinned header and the floating power control share this breakpoint.
++bool _wideHero(double viewportWidth) =>
++    getProfilesColumns(viewportWidth - 2 * _heroSide,
++        spacing: 16, minItemWidth: 320) > 1;
++
+ RadialGradient _spaceWallGradient(Color haze, Color sky) => RadialGradient(
+   center: const Alignment(0, -.68),
+   radius: 1.15,
+@@ -100,6 +105,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+   final _subscriptionsKey = GlobalKey();
+   final _circuitKey = GlobalKey();
+   final _heroAreaKey = GlobalKey();
++  final _filterStripKey = GlobalKey(debugLabel: 'hero-filter-strip');
+   final _gatewayFocusNode = FocusNode(debugLabel: 'Portal gateway');
+   bool _showScrollToggle = false;
+ 
+@@ -581,8 +587,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+       child: LayoutBuilder(
+         builder: (context, constraints) {
+           final width = constraints.maxWidth - padding.horizontal;
+-          final wide =
+-              getProfilesColumns(width, spacing: 16, minItemWidth: 320) > 1;
++          final wide = _wideHero(constraints.maxWidth);
+           final servers = PortalServerList(
+             key: tutorialKeys[TutorialTarget.autoPingColumn],
+             showFilterStrip: false,
+@@ -668,25 +673,28 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+                   header,
+                   Expanded(
+                     child: Padding(
+-                      padding: EdgeInsets.fromLTRB(
+-                        _heroSide,
+-                        0,
+-                        _heroSide,
+-                        padding.bottom,
+-                      ),
++                      padding: EdgeInsets.only(bottom: padding.bottom),
+                       child: Column(
+                         crossAxisAlignment: CrossAxisAlignment.stretch,
+                         children: [
+                           const SizedBox(height: 8),
+-                          panel,
++                          Padding(
++                            padding: const EdgeInsets.symmetric(horizontal: _heroSide),
++                            child: panel,
++                          ),
+                           const SizedBox(height: 4),
++                          // Match the narrow strip's full-bleed width. Reparenting
++                          // retains its keyed scrollable and tile state.
+                           if (mode == Mode.rule)
+-                            const ClipRect(child: PortalFilterStrip()),
++                            ClipRect(child: PortalFilterStrip(key: _filterStripKey)),
+                           Expanded(
+-                            child: SingleChildScrollView(
+-                              controller: _scrollController,
+-                              physics: physics,
+-                              child: servers,
++                            child: Padding(
++                              padding: const EdgeInsets.symmetric(horizontal: _heroSide),
++                              child: SingleChildScrollView(
++                                controller: _scrollController,
++                                physics: physics,
++                                child: servers,
++                              ),
+                             ),
+                           ),
+                         ],
+@@ -744,107 +752,101 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
+             });
+           }
+ 
+-          return Padding(
+-            padding: EdgeInsets.only(top: inset),
+-            child: CustomScrollView(
+-              controller: _scrollController,
+-              physics: physics,
+-              slivers: [
+-                SliverToBoxAdapter(
+-                  child: Padding(
+-                    key: _heroAreaKey,
+-                    padding: EdgeInsets.only(top: padding.top - inset),
+-                    child: Column(
+-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+-                      children: [
+-                        header,
+-                        Padding(
+-                          padding: const EdgeInsets.symmetric(
+-                            horizontal: _heroSide,
+-                          ),
++          return Stack(
++            children: [
++              Padding(
++                padding: EdgeInsets.only(top: inset),
++                child: CustomScrollView(
++                  controller: _scrollController,
++                  physics: physics,
++                  slivers: [
++                    SliverToBoxAdapter(
++                      child: Padding(
++                        key: _heroAreaKey,
++                        padding: EdgeInsets.only(top: padding.top - inset),
++                        child: Column(
++                          crossAxisAlignment: CrossAxisAlignment.stretch,
++                          children: [
++                            header,
++                            Padding(
++                              padding: const EdgeInsets.symmetric(
++                                horizontal: _heroSide,
++                              ),
++                              child: Column(
++                                crossAxisAlignment: CrossAxisAlignment.stretch,
++                                children: [const SizedBox(height: 8), panel],
++                              ),
++                            ),
++                          ],
++                        ),
++                      ),
++                    ),
++                    if (!system.isTV && !pinFilters)
++                      toolbar(const PortalModeSwitch())
++                    else
++                      SliverToBoxAdapter(
++                        child: Padding(
++                          padding: const EdgeInsets.fromLTRB(_heroSide, _gap / 2, _heroSide, _gap / 2),
+                           child: Column(
+                             crossAxisAlignment: CrossAxisAlignment.stretch,
+-                            children: [const SizedBox(height: 8), panel],
++                            children: [
++                              if (system.isTV)
++                                Focus(
++                                  canRequestFocus: false,
++                                  skipTraversal: true,
++                                  onKeyEvent: (_, event) {
++                                    if (event is! KeyDownEvent ||
++                                        event.logicalKey != LogicalKeyboardKey.arrowUp) {
++                                      return KeyEventResult.ignored;
++                                    }
++                                    _gatewayFocusNode.requestFocus();
++                                    return KeyEventResult.handled;
++                                  },
++                                  child: const PortalModeSwitch(),
++                                )
++                              else
++                                const PortalModeSwitch(),
++                              if (system.isTV && mode == Mode.rule) ...[
++                                const SizedBox(height: 4),
++                                ConstrainedBox(
++                                    constraints: const BoxConstraints(maxHeight: 96),
++                                    child: const SingleChildScrollView(
++                                      child: PortalFilterStrip(),
++                                    ),
++                                  ),
++                              ],
++                            ],
+                           ),
+                         ),
+-                      ],
+-                    ),
+-                  ),
+-                ),
+-                if (!system.isTV && !pinFilters)
+-                  toolbar(const PortalModeSwitch())
+-                else
+-                  SliverToBoxAdapter(
+-                    child: Padding(
+-                      padding: const EdgeInsets.fromLTRB(_heroSide, _gap / 2, _heroSide, _gap / 2),
+-                      child: Column(
+-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+-                        children: [
+-                          if (system.isTV)
+-                            Focus(
+-                              canRequestFocus: false,
+-                              skipTraversal: true,
+-                              onKeyEvent: (_, event) {
+-                                if (event is! KeyDownEvent ||
+-                                    event.logicalKey != LogicalKeyboardKey.arrowUp) {
+-                                  return KeyEventResult.ignored;
+-                                }
+-                                _gatewayFocusNode.requestFocus();
+-                                return KeyEventResult.handled;
+-                              },
+-                              child: const PortalModeSwitch(),
+-                            )
+-                          else
+-                            const PortalModeSwitch(),
+-                          if (system.isTV && mode == Mode.rule) ...[
+-                            const SizedBox(height: 4),
+-                            ConstrainedBox(
+-                                constraints: const BoxConstraints(maxHeight: 96),
+-                                child: const SingleChildScrollView(
+-                                  child: PortalFilterStrip(),
+-                                ),
+-                              ),
+-                          ],
+-                        ],
++                      ),
++                    if (pinFilters) toolbar(PortalFilterStrip(key: _filterStripKey), strip: true),
++                    SliverToBoxAdapter(
++                      child: Padding(
++                        padding: EdgeInsets.fromLTRB(
++                          _heroSide,
++                          _gap / 2,
++                          _heroSide,
++                          // Keep the final server reachable above the floating control.
++                          _gap + padding.bottom + _scrollToggleHeight,
++                        ),
++                        child: servers,
+                       ),
+                     ),
+-                  ),
+-                if (pinFilters) toolbar(const PortalFilterStrip(), strip: true),
+-                SliverToBoxAdapter(
+-                  child: Padding(
+-                    padding: EdgeInsets.fromLTRB(
+-                      _heroSide,
+-                      _gap / 2,
+-                      _heroSide,
+-                      // Keep the final server reachable above the floating control.
+-                      _gap + padding.bottom + _scrollToggleHeight,
+-                    ),
+-                    child: servers,
+-                  ),
++                  ],
+                 ),
+-              ],
+-            ),
++              ),
++              if (!tourScrollLocked.value)
++                Positioned(
++                  right: _heroSide,
++                  bottom: 16 + MediaQuery.paddingOf(context).bottom,
++                  child: _PortalToggleReveal(visible: _showScrollToggle),
++                ),
++            ],
+           );
+         },
+       ),
+     );
+-    return Stack(
+-      children: [
+-        page,
+-        if (!tourScrollLocked.value &&
+-            getProfilesColumns(
+-                  MediaQuery.sizeOf(context).width - padding.horizontal,
+-                  spacing: 16,
+-                  minItemWidth: 320,
+-                ) <=
+-                1)
+-          Positioned(
+-            right: _heroSide,
+-            bottom: 16 + MediaQuery.paddingOf(context).bottom,
+-            child: _PortalToggleReveal(visible: _showScrollToggle),
+-          ),
+-      ],
+-    );
++    return page;
+   }
+ }
+ 
+diff --git a/lib/views/dashboard/widgets/profile_detail.dart b/lib/views/dashboard/widgets/profile_detail.dart
+index 7e6a28a5..5d574bab 100644
+--- a/lib/views/dashboard/widgets/profile_detail.dart
++++ b/lib/views/dashboard/widgets/profile_detail.dart
+@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/profiles/preview.dart';
++import 'package:fl_clash/views/profiles/extend/extend.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/proxies/providers.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+@@ -222,13 +223,23 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
+                             lastUpdateDate: profile.lastUpdateDate,
+                           ),
+                         ),
+-                        if (profile.type != ProfileType.custom)
++                        if (profile.type != ProfileType.custom) ...[
+                           _InfoRow(
+                             label: appLocalizations.extendMode,
+                             value: Text(
+                               _extendLabel(context, profile.extendType),
+                             ),
+                           ),
++                          TextButton.icon(
++                            key: Key('profile-extend-${profile.id}'),
++                            onPressed: () => BaseNavigator.push(
++                              context,
++                              ExtendView(profileId: profile.id),
++                            ),
++                            icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
++                            label: Text(appLocalizations.extend),
++                          ),
++                        ],
+                       ],
+                     ),
+                   ],
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 86ef1f9f..f42b433d 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -788,6 +788,15 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+           ],
+         ),
+         actions: [
++          TextButton.icon(
++            key: Key('profile-extend-${profile.id}'),
++            onPressed: () {
++              Navigator.of(dialogContext).pop();
++              _handlePushGenProfilePage(context, profile.id);
++            },
++            icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
++            label: Text(l10n.extend),
++          ),
+           TextButton(
+             onPressed: () => Navigator.of(dialogContext).pop(),
+             child: Text(l10n.confirm),
+@@ -838,7 +847,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                 run();
+               },
+       );
+-      return Expanded(
++      return SizedBox(
++        height: _buttonSize,
+         child: Align(
+           alignment: Alignment.centerRight,
+           child: _TicketAction(button: button, expanded: _labelsExpanded),
+@@ -866,24 +876,12 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+               l10n.profileDetails,
+               () => _showTicketDetails(context),
+             ),
+-            action(
+-              'edit',
+-              AppGlyphs.edit,
+-              l10n.edit,
+-              () => _handleEdit(context),
+-            ),
+             action(
+               'delete',
+               AppGlyphs.delete,
+               l10n.delete,
+               () => _handleDeleteProfile(context, ref),
+             ),
+-            action(
+-              'extend',
+-              AppGlyphs.puzzle,
+-              l10n.extend,
+-              () => _handlePushGenProfilePage(context, profile.id),
+-            ),
+             action('restore', AppGlyphs.undo, l10n.restore, _toggleRestore),
+             action(
+               'refresh',
+@@ -893,6 +891,25 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+             ),
+           ],
+         ),
++        Positioned(
++          top: 0,
++          right: _railWidth,
++          child: IconButton(
++            key: Key('profile-edit-${profile.id}'),
++            tooltip: l10n.edit,
++            constraints: const BoxConstraints.tightFor(
++              width: _buttonSize,
++              height: _buttonSize,
++            ),
++            icon: const GlyphIcon(AppGlyphs.edit, size: 19),
++            onPressed: busy
++                ? null
++                : () {
++                    _dismissTicket();
++                    _handleEdit(context);
++                  },
++          ),
++        ),
+       ],
+     );
+   }
+@@ -913,25 +930,28 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+           mainAxisSize: MainAxisSize.min,
+           crossAxisAlignment: CrossAxisAlignment.stretch,
+           children: [
+-            Row(
+-              children: [
+-                Expanded(
+-                  child: Text(
+-                    profile.headers.displayName ?? profile.realLabel,
+-                    style: AppTextStyle.headline.of(context),
+-                  ),
+-                ),
+-                Text(facts.mark, style: meta),
+-                if (failed)
+-                  Tooltip(
+-                    message: l10n.subscriptionUpdateFailed,
+-                    child: GlyphIcon(
+-                      AppGlyphs.warning,
+-                      size: 16,
+-                      color: context.colorScheme.error,
++            Padding(
++              padding: const EdgeInsets.only(right: _buttonSize),
++              child: Row(
++                children: [
++                  Expanded(
++                    child: Text(
++                      profile.headers.displayName ?? profile.realLabel,
++                      style: AppTextStyle.headline.of(context),
+                     ),
+                   ),
+-              ],
++                  Text(facts.mark, style: meta),
++                  if (failed)
++                    Tooltip(
++                      message: l10n.subscriptionUpdateFailed,
++                      child: GlyphIcon(
++                        AppGlyphs.warning,
++                        size: 16,
++                        color: context.colorScheme.error,
++                      ),
++                    ),
++                ],
++              ),
+             ),
+             Text(
+               '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
+@@ -972,7 +992,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
+                 children: [
+                   ConstrainedBox(
+                     constraints: const BoxConstraints(
+-                      minHeight: 6 * _buttonSize,
++                      minHeight: 4 * _buttonSize,
+                     ),
+                     child: Padding(
+                       padding: EdgeInsets.fromLTRB(
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 8afbf6c7..811a4220 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -1514,7 +1514,7 @@ void main() {
+ 
+       final betaChip = find.text('Beta');
+       expect(betaChip, findsOneWidget);
+-      await tester.tap(betaChip);
++      await tester.tapAt(tester.getCenter(betaChip));
+       // onDoubleTap delays the single-tap recognizer until the double-tap timeout.
+       await tester.pump(const Duration(milliseconds: 400));
+       expect(container.read(portalFilterFocusProvider), 'Beta');
+@@ -1916,6 +1916,102 @@ void main() {
+ 
+   }
+ 
++  testWidgets('filter tiles keep their narrow-screen left edge at the wide breakpoint', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      for (var i = 0; i < 12; i++)
++        _group('Filter $i', ['Node $i'], now: 'Node $i'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, size: const Size(687, 800));
++    await tester.pump(const Duration(milliseconds: 400));
++    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++    final stripElement = tester.element(find.byType(PortalFilterStrip));
++    final narrow = tester.getRect(strip);
++    await tester.drag(strip, const Offset(-160, 0));
++    await tester.pump(const Duration(milliseconds: 600));
++    final scroller = find.descendant(of: strip, matching: find.byType(Scrollable));
++    final scrollState = tester.state<ScrollableState>(scroller);
++    final offset = scrollState.position.pixels;
++    expect(offset, greaterThan(0));
++    tester.view.physicalSize = const Size(688, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(688, 800);
++    await tester.pump();
++    final wide = tester.getRect(strip);
++    expect(tester.element(find.byType(PortalFilterStrip)), same(stripElement));
++    expect(wide.left, closeTo(narrow.left, .1));
++    expect(wide.width, closeTo(narrow.width + 1, .1));
++    expect(tester.state<ScrollableState>(scroller), same(scrollState));
++    expect(scrollState.position.pixels, closeTo(offset, 1),
++        reason: 'pinning must not restart the tiles');
++    expect(find.byType(PinnedHeaderSliver), findsNothing);
++    tester.view.physicalSize = const Size(687, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(687, 800);
++    await tester.pump();
++    expect(tester.element(find.byType(PortalFilterStrip)), same(stripElement));
++    expect(tester.getRect(strip), narrow);
++    expect(scrollState.position.pixels, closeTo(offset, 1));
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('floating power control vanishes on the pinned hero frame', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    await pump(tester, size: const Size(687, 800));
++    await tester.pump(const Duration(milliseconds: 400));
++    heroScroll.jumpTo(650);
++    await tester.pump(const Duration(milliseconds: 300));
++    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
++    expect(fab, findsOneWidget);
++    expect(find.byType(PinnedHeaderSliver), findsWidgets);
++    tester.view.physicalSize = const Size(688, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(688, 800);
++    await tester.pump();
++    expect(fab, findsNothing);
++    expect(find.byType(PinnedHeaderSliver), findsNothing);
++    tester.view.physicalSize = const Size(687, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(687, 800);
++    await tester.pump();
++    expect(find.byType(PinnedHeaderSliver), findsWidgets);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
++  testWidgets('nested hero uses its actual width for both pinning and FAB', (tester) async {
++    setUp_(profiles: [_profile()], running: true, groups: [
++      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
++    ]);
++    container.read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    var width = 687.0;
++    late StateSetter resize;
++    await pump(tester, size: const Size(800, 800), child: Scaffold(
++      body: StatefulBuilder(builder: (context, setState) {
++        resize = setState;
++        return Align(alignment: Alignment.topLeft, child: SizedBox(
++          width: width, child: const PortalVisualFocusScope(child: HeroDashboard()),
++        ));
++      }),
++    ));
++    await tester.pump(const Duration(milliseconds: 400));
++    heroScroll.jumpTo(650);
++    await tester.pump(const Duration(milliseconds: 300));
++    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
++    expect(find.byType(PinnedHeaderSliver), findsWidgets);
++    expect(fab, findsOneWidget);
++    resize(() => width = 688);
++    await tester.pump();
++    expect(find.byType(PinnedHeaderSliver), findsNothing);
++    expect(fab, findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 500));
++  });
++
+   testWidgets('wide filter entrance stays in its own row below the mode selector', (tester) async {
+     setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
+       _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+@@ -2598,6 +2694,8 @@ void main() {
+     tester.view.physicalSize = const Size(1280, 800);
+     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+     await tester.pump();
++    // Let the strip's initial entrance finish before measuring scroll stability.
++    await tester.pump(const Duration(milliseconds: 400));
+     final control = find.byType(PortalPlanCard);
+     final mode = tester.getRect(find.byType(PortalModeSwitch));
+     final list = tester.getRect(find.byType(PortalServerList));
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index ea52ce93..c7bebc0b 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -101,7 +101,7 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
+ ];
+ 
+ void main() {
+-  const names = ['details', 'edit', 'delete', 'extend', 'restore', 'refresh'];
++  const names = ['details', 'delete', 'restore', 'refresh'];
+ 
+   for (final size in const [
+     Size(320, 900),
+@@ -330,10 +330,8 @@ void main() {
+           closeTo(glyphs[1].center.dy - glyphs[0].center.dy, 1),
+         );
+       }
+-      expect(
+-        glyphs.first.top - rail.top,
+-        closeTo(rail.bottom - glyphs.last.bottom, 1),
+-      );
++      expect(glyphs.first.top - rail.top, closeTo(14.5, 1));
++      expect(glyphs.last.bottom, lessThanOrEqualTo(rail.bottom));
+       await tester.pumpWidget(const SizedBox.shrink());
+     }
+   });
+@@ -390,7 +388,7 @@ void main() {
+     await tester.pumpAndSettle();
+     final qr = tester.getRect(find.byType(QrCodeView));
+     expect(qr.width, greaterThanOrEqualTo(128));
+-    expect(qr.width, greaterThanOrEqualTo(before.height * .38));
++    expect(qr.width, lessThanOrEqualTo(before.height));
+     await tester.ensureVisible(find.byKey(Key('profile-restore-${profile.id}')));
+     await tester.pumpAndSettle();
+     await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
+@@ -540,21 +538,50 @@ void main() {
+   testWidgets('extension action opens the existing extension view', (
+     tester,
+   ) async {
+-    final profile = _subscription(1);
++    final profile = _subscription(2);
+     await _pumpProfiles(
+       tester,
+-      profiles: [profile],
++      profiles: [_subscription(1), profile],
+       size: const Size(411, 900),
+       mobile: true,
+     );
+-    await tester.ensureVisible(find.byKey(Key('profile-extend-${profile.id}')));
++    await tester.ensureVisible(
++      find.byKey(Key('profile-details-${profile.id}')),
++    );
+     await tester.pump();
+-    await tester.tap(find.byKey(Key('profile-extend-${profile.id}')));
++    expect(find.byKey(Key('profile-extend-${profile.id}')), findsNothing);
++    await tester.tap(find.byKey(Key('profile-details-${profile.id}')));
++    await tester.pumpAndSettle();
++    final extend = find.byKey(Key('profile-extend-${profile.id}'));
++    expect(
++      find.descendant(of: find.byType(AlertDialog), matching: extend),
++      findsOneWidget,
++    );
++    await tester.tap(extend);
+     await tester.pumpAndSettle();
+     expect(find.byType(ExtendView), findsOneWidget);
+     expect(tester.takeException(), isNull);
+   });
+ 
++  testWidgets('selected ticket also offers Extend in its details sheet', (
++    tester,
++  ) async {
++    final profile = _subscription(1);
++    await _pumpProfiles(
++      tester,
++      profiles: [profile],
++      size: const Size(411, 900),
++      mobile: true,
++    );
++    await tester.tap(find.byKey(Key('profile-details-${profile.id}')));
++    await tester.pumpAndSettle();
++    final extend = find.byKey(Key('profile-extend-${profile.id}'));
++    expect(extend, findsOneWidget);
++    await tester.tap(extend);
++    await tester.pumpAndSettle();
++    expect(find.byType(ExtendView), findsOneWidget);
++  });
++
+   testWidgets('delete button asks for confirmation before removal', (
+     tester,
+   ) async {
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index 14b27f6e..5fc773b4 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -150,12 +150,17 @@ void main() {
+     expect(find.textContaining('Xray, '), findsOneWidget);
+     expect(find.textContaining('Mihomo, '), findsOneWidget);
+     expect(find.byKey(const Key('profile-settings-3')), findsNothing);
++    expect(find.byKey(const Key('profile-extend-3')), findsNothing);
++    final info = tester.getRect(find.byKey(const Key('profile-details-3')));
++    final edit = find.byKey(const Key('profile-edit-3'));
++    expect(find.descendant(of: edit, matching: find.byGlyph(AppGlyphs.edit)), findsOneWidget);
++    expect(tester.widget<IconButton>(edit).tooltip, 'Редактировать');
++    expect(tester.getRect(edit).right, lessThanOrEqualTo(info.left));
++    expect(tester.getRect(edit).center.dy, closeTo(info.center.dy, 1));
+     var bottom = tester.getRect(find.byType(CommonCard)).top;
+     for (final (key, glyph, label) in [
+       ('details', AppGlyphs.info, 'Подробнее'),
+-      ('edit', AppGlyphs.edit, 'Редактировать'),
+       ('delete', AppGlyphs.delete, 'Удалить'),
+-      ('extend', AppGlyphs.puzzle, 'Расширение'),
+       ('restore', AppGlyphs.undo, 'Восстановить'),
+       ('refresh', AppGlyphs.sync, 'Обновить'),
+     ]) {
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index e099cf3e..5ee3360d 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -83,29 +83,43 @@ Future<ProviderContainer> _pumpCard(
+ }
+ 
+ void main() {
+-  const actions = ['details', 'edit', 'delete', 'extend', 'restore', 'refresh'];
++  const actions = ['details', 'delete', 'restore', 'refresh'];
+ 
+-  testWidgets('ticket has six ordered actions without a gear', (tester) async {
+-    await _pumpCard(tester, 411);
+-    expect(find.byKey(const Key('profile-settings-42')), findsNothing);
+-    final column = tester
+-        .getCenter(find.byKey(const Key('profile-details-42')))
+-        .dx;
+-    var bottom = 0.0;
+-    for (final name in actions) {
+-      final button = find.byKey(Key('profile-$name-42'));
+-      expect(button.hitTestable(), findsOneWidget);
+-      final control = tester.widget<IconButton>(button);
+-      expect(tester.getSemantics(button).label, control.tooltip, reason: name);
+-      final rect = tester.getRect(button);
+-      expect(rect.center.dx, closeTo(column, .1));
+-      expect(rect.top, greaterThanOrEqualTo(bottom));
+-      expect(rect.shortestSide, greaterThanOrEqualTo(48));
+-      bottom = rect.bottom;
+-    }
+-  });
++  testWidgets(
++    'ticket has four ordered actions, edit beside info and a compact height',
++    (tester) async {
++      await _pumpCard(tester, 411);
++      expect(find.byKey(const Key('profile-settings-42')), findsNothing);
++      expect(find.byKey(const Key('profile-extend-42')), findsNothing);
++      final info = tester.getRect(find.byKey(const Key('profile-details-42')));
++      final edit = tester.getRect(find.byKey(const Key('profile-edit-42')));
++      expect(edit.right, lessThanOrEqualTo(info.left));
++      expect(edit.center.dy, closeTo(info.center.dy, 1));
++      expect(
++        tester.getRect(find.byType(CommonCard)).height,
++        lessThanOrEqualTo(265),
++      );
++      final column = info.center.dx;
++      var bottom = 0.0;
++      for (final name in actions) {
++        final button = find.byKey(Key('profile-$name-42'));
++        expect(button.hitTestable(), findsOneWidget);
++        final control = tester.widget<IconButton>(button);
++        expect(
++          tester.getSemantics(button).label,
++          control.tooltip,
++          reason: name,
++        );
++        final rect = tester.getRect(button);
++        expect(rect.center.dx, closeTo(column, .1));
++        expect(rect.top, greaterThanOrEqualTo(bottom));
++        expect(rect.shortestSide, greaterThanOrEqualTo(48));
++        bottom = rect.bottom;
++      }
++    },
++  );
+ 
+-  const names = ['Details', 'Edit', 'Delete', 'Extend', 'Restore', 'Sync'];
++  const names = ['Details', 'Delete', 'Restore', 'Sync'];
+ 
+   testWidgets(
+     'hover slides only the pointed label left without moving the card',
+@@ -114,29 +128,29 @@ void main() {
+       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+       await mouse.addPointer(location: Offset.zero);
+       addTearDown(mouse.removePointer);
+-      final button = find.byKey(const Key('profile-edit-42'));
++      final button = find.byKey(const Key('profile-delete-42'));
+       final icon = tester.getRect(button);
+       final card = tester.getRect(find.byType(CommonCard));
+       final formats = tester.getRect(find.byType(SubscriptionFormatsLights));
+-      expect(find.text('Edit'), findsNothing);
++      expect(find.text('Delete'), findsNothing);
+       await mouse.moveTo(icon.center);
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 35));
+-      final sliding = tester.getRect(find.text('Edit'));
++      final sliding = tester.getRect(find.text('Delete'));
+       await tester.pumpAndSettle();
+-      final text = tester.getRect(find.text('Edit'));
++      final text = tester.getRect(find.text('Delete'));
+       expect(text.left, lessThan(sliding.left));
+       expect(text.right, lessThan(icon.left));
+       expect(text.center.dy, closeTo(icon.center.dy, 1));
+       expect(tester.getRect(button), icon);
+       expect(tester.getRect(find.byType(CommonCard)), card);
+       expect(tester.getRect(find.byType(SubscriptionFormatsLights)), formats);
+-      for (final other in names.where((name) => name != 'Edit')) {
++      for (final other in names.where((name) => name != 'Delete')) {
+         expect(find.text(other), findsNothing);
+       }
+       await mouse.moveTo(Offset.zero);
+       await tester.pumpAndSettle();
+-      expect(find.text('Edit'), findsNothing);
++      expect(find.text('Delete'), findsNothing);
+     },
+   );
+ 
+@@ -437,7 +451,7 @@ void main() {
+   });
+ 
+   testWidgets(
+-    '320 dp large text keeps the six actions reachable by scrolling',
++    '320 dp large text keeps the four rail actions reachable by scrolling',
+     (tester) async {
+       await _pumpCard(tester, 320, scale: 3);
+       final card = tester.getRect(find.byType(CommonCard));
