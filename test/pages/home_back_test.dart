@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -6,11 +7,16 @@ import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/pop_scope.dart';
+import 'package:fl_clash/views/profiles/profiles.dart';
+import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
+import '../helpers/pairing.dart';
+import '../helpers/test_profiles.dart';
 
 class _BackSystemAction extends SystemAction {
   final List<bool> closeRequests;
@@ -171,6 +177,85 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(closeRequests, [false]);
+  });
+
+  testWidgets('Android Back minimizes after Subscriptions and Access root pages', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    addTearDown(() => system.setAndroidForTesting(null));
+    tester.view.physicalSize = const Size(450, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final closeRequests = <bool>[];
+    Widget rootPage(PageLabel label) => Consumer(
+      builder: (context, ref, _) => CommonPopScope(
+        onPop: (_) {
+          ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+          return false;
+        },
+        child: Scaffold(body: Text(label.name)),
+      ),
+    );
+    final container = ProviderContainer(overrides: [
+      safeModeProvider.overrideWithValue(true),
+      profilesProvider.overrideWith(() => TestProfiles([
+        Profile.normal(label: 'Saved', url: 'https://example.invalid/sub')
+            .copyWith(id: 1),
+      ])),
+      pairingTransportProvider.overrideWithValue(FakeTransport()),
+      systemActionProvider.overrideWith(() => _BackSystemAction(closeRequests)),
+      navigationItemsStateProvider.overrideWithValue(NavigationItemsState(value: [
+        NavigationItem(
+          glyph: AppGlyphs.dashboard,
+          label: PageLabel.dashboard,
+          builder: (_) => const Scaffold(body: Text('dashboard')),
+        ),
+        for (final label in [PageLabel.profiles, PageLabel.access])
+          NavigationItem(
+            glyph: AppGlyphs.profiles,
+            label: label,
+            builder: (_) => label == PageLabel.profiles
+                ? ProfilesView(
+                    key: const GlobalObjectKey(PageLabel.profiles),
+                    readHealth: (_) async => (
+                      mihomo: const FormatHealth(1, null),
+                      xray: const FormatHealth(0, FormatProblem.missing),
+                      wireguard: const FormatHealth(0, FormatProblem.missing),
+                      amnezia: false,
+                    ),
+                  )
+                : rootPage(label),
+          ),
+      ])),
+    ]);
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(viewSizeProvider.notifier).value = const Size(450, 900);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const TestApp(child: HomePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    for (final label in [PageLabel.profiles, PageLabel.access, PageLabel.profiles]) {
+      container.read(currentPageLabelProvider.notifier).toPage(label);
+      await tester.pumpAndSettle();
+      expect(container.read(shownPageLabelProvider), label);
+      if (label == PageLabel.profiles) {
+        expect(find.byType(ProfilesView), findsOneWidget);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(container.read(shownPageLabelProvider), PageLabel.dashboard);
+      expect(closeRequests, isEmpty);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(closeRequests, [false]);
+      closeRequests.clear();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('one system Back on the desktop dashboard hides only once', (

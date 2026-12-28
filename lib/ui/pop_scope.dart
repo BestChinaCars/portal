@@ -61,9 +61,12 @@ class CommonPopScope extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
     final hasBackLayer = route?.willHandlePopInternally == true;
+    // PageView retains visited destinations. Their PopScopes must not veto
+    // Back once another destination (including the dashboard) is active.
+    final onActivePop = PageActivityScope.isActiveOf(context) ? onPop : null;
     return PopScope(
-      canPop: onPop == null || hasBackLayer,
-      onPopInvokedWithResult: onPop == null
+      canPop: onActivePop == null || hasBackLayer,
+      onPopInvokedWithResult: onActivePop == null
           ? null
           : (didPop, _) async {
               if (didPop) {
