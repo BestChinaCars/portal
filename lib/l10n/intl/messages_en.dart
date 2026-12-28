@@ -421,6 +421,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "agentActive": MessageLookupByLibrary.simpleMessage(
       "Active while enabled, even when minimized",
     ),
+    "agentAndroidPairHint": MessageLookupByLibrary.simpleMessage(
+      "On a trusted computer, run adb forward tcp:19444 tcp:19444, then portalctl pair. Enter the PIN only in portalctl. Approve on this phone.",
+    ),
     "agentConsent": MessageLookupByLibrary.simpleMessage(
       "Check the client fingerprint. Grant only the permissions you need. Access stays valid while Agent access is on and Portal is running.",
     ),

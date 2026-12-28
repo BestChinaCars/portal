@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/ui/cursor.dart';
@@ -80,7 +81,7 @@ class _AccessState extends ConsumerState<AgentAccess> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.agentPairHint),
+            Text(system.isAndroid ? l.agentAndroidPairHint : l.agentPairHint),
             const SizedBox(height: 12),
             if (gateway.failed)
               Text(l.agentStopped, key: const Key('agent-error')),
@@ -137,6 +138,8 @@ class _AccessState extends ConsumerState<AgentAccess> {
                   ),
                 ],
               ),
+              if (system.isAndroid)
+                SelectableText("${card['fingerprint']} ${card['pairingId']}"),
             ],
             if (pending != null) ...[
               Text("${pending['clientName']} · 127.0.0.1"),

@@ -42,6 +42,8 @@ class System {
 
   bool get isMobile => isAndroid || Platform.isIOS;
 
+  bool get supportsAgentAccess => isAndroid ? !isTV : isDesktop;
+
   bool get isLinux => Platform.isLinux;
 
   bool get isTV => _isTV;

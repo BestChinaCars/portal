@@ -6,12 +6,14 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/outbound.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/desktop/xray_child.dart';
+import 'package:fl_clash/core/lib.dart';
 import 'package:fl_clash/core/service.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -50,6 +52,24 @@ class DesktopEvidence {
   }
 
   bool? get connected => phase == 'Unknown' ? null : phase == 'Active';
+}
+
+// A missing channel reply, an optimistic clock, or a stale owner must not
+// authorize a write. Only forward known phases, never native diagnostic text.
+String _androidPhase(PortalRuntimeStatus? status, bool simple, bool suspended) {
+  if (status == null) return 'Unknown';
+  if (status.busy || status.failed) return status.phase;
+  if (status.phase == 'Off' &&
+      status.owner == null &&
+      !status.child &&
+      !status.engine) {
+    return 'Off';
+  }
+  if (!status.active || suspended || status.generation <= 0) return 'Unknown';
+  final ready = simple
+      ? status.owner == PortalOwner.xray && status.child && status.fdEpoch > 0
+      : status.owner == PortalOwner.mihomo && status.engine && !status.child;
+  return ready ? 'Active' : 'Unknown';
 }
 
 // Read totals (not the destructive rate sampler) and preserve missing replies.
@@ -217,8 +237,8 @@ typedef _Bank = ({
   Set<String> usable,
 });
 
-class DesktopAgent {
-  DesktopAgent(this.read, this.alive);
+class PortalAgent {
+  PortalAgent(this.read, this.alive);
   final ProviderReader read;
   final bool Function() alive;
   final _p = Projection();
@@ -235,12 +255,18 @@ class DesktopAgent {
       setup.runIntent,
       setup.configEpoch,
       setup.pushes,
-      coreService?.desktopState,
-      DesktopXrayChild.incarnation,
-      DesktopXrayChild.readyPort.value,
-      systemProxyQueue?.epoch,
-      systemProxyQueue?.confirmedPort,
-      read(desktopBridgeProvider),
+      system.isAndroid
+          ? portalRuntime.status.value
+          : (
+              coreService?.desktopState,
+              DesktopXrayChild.incarnation,
+              DesktopXrayChild.readyPort.value,
+              systemProxyQueue?.epoch,
+              systemProxyQueue?.confirmedPort,
+              read(desktopBridgeProvider),
+            ),
+      read(coreStatusProvider),
+      read(runningVpnOptionsProvider),
       read(suspendProvider),
       read(isStartProvider),
     );
@@ -411,11 +437,16 @@ class DesktopAgent {
     final engine = simple ? 'xray' : 'mihomo';
     final run = read(isStartProvider);
     final suspended = read(suspendProvider);
-    final child = DesktopXrayChild.readyPort.value;
-    final bridge = read(desktopBridgeProvider);
-    final bridged = simple && read(simpleAccessRulesProvider).isNotEmpty;
+    final android = system.isAndroid;
+    final native = android ? await portalRuntime.readStatus() : null;
+    validate();
+    final child = android ? null : DesktopXrayChild.readyPort.value;
+    final childReady = android ? native?.child == true : child != null;
+    final bridge = android ? null : read(desktopBridgeProvider);
+    final bridged =
+        !android && simple && read(simpleAccessRulesProvider).isNotEmpty;
     final coreReady =
-        coreService?.desktopState is DesktopCoreRunning &&
+        (android || coreService?.desktopState is DesktopCoreRunning) &&
         read(coreStatusProvider) == CoreStatus.connected;
     final busy =
         !read(initProvider) ||
@@ -431,47 +462,54 @@ class DesktopAgent {
     final applied =
         !simple && exact && coreReady && !busy && await setup.inputsApplied();
     validate();
-    final pendingTun = patch.tun.enable;
-    final acknowledged = read(runningVpnOptionsProvider) != null;
-    final evidence = DesktopEvidence(
-      simple: simple,
-      run: run,
-      suspended: suspended,
-      busy: busy || (!run && acknowledged),
-      child: DesktopXrayChild.running,
-      ownerReady:
-          acknowledged &&
-          exact &&
-          (simple
-              ? child != null &&
-                    (!bridged || coreReady && bridge?.inlet == child)
-              : applied && !pendingTun),
-      expectedPort: simple
-          ? (bridged ? bridge?.mixed : child)
-          : patch.mixedPort,
-      confirmedPort: systemProxyQueue?.confirmedPort,
-    );
-    final active = evidence.connected == true;
-    final off = evidence.phase == 'Off';
+    final pendingTun = android
+        ? read(vpnSettingProvider).enable
+        : patch.tun.enable;
+    final options = read(runningVpnOptionsProvider);
+    final acknowledged = android ? native?.active == true : options != null;
+    final phase = android
+        ? _androidPhase(native, simple, suspended)
+        : DesktopEvidence(
+            simple: simple,
+            run: run,
+            suspended: suspended,
+            busy: busy || (!run && acknowledged),
+            child: DesktopXrayChild.running,
+            ownerReady:
+                acknowledged &&
+                exact &&
+                (simple
+                    ? child != null &&
+                          (!bridged || coreReady && bridge?.inlet == child)
+                    : applied && !pendingTun),
+            expectedPort: simple
+                ? (bridged ? bridge?.mixed : child)
+                : patch.mixedPort,
+            confirmedPort: systemProxyQueue?.confirmedPort,
+          ).phase;
+    final active = phase == 'Active';
+    final off = phase == 'Off';
+    final stable = (active || off) && !busy && run == active;
     final canAct =
-        (active || off) &&
+        stable &&
         !suspended &&
         read(excludeSSIDsProvider).isEmpty &&
         read(delayBusyProvider).isEmpty &&
         (setup.requestedRunning == null || setup.requestedRunning == run);
-    final traffic = active && simple ? desktopChildSample() : null;
+    final traffic = active && simple && !android ? desktopChildSample() : null;
+    // Android dispatches approved starts through the same coordinator and
+    // system consent as the app button. Desktop stays system-proxy only.
+    final canStart = android
+        ? simple || applied
+        : !pendingTun &&
+              !bridged &&
+              (simple || applied && read(networkSettingProvider).systemProxy);
     final available = {
       'doctor',
-      if (traffic != null || active && !simple) 'traffic',
+      if (traffic != null || active && (!simple || android)) 'traffic',
       if (off && canAct) 'mode',
-      if (active || off) 'disconnect',
-      if (active ||
-          canAct &&
-              exact &&
-              !pendingTun &&
-              !bridged &&
-              (simple || applied && read(networkSettingProvider).systemProxy))
-        'connect',
+      if (stable) 'disconnect',
+      if (stable && active || canAct && exact && canStart) 'connect',
     };
     final catalogs = <String, Json>{};
     final filters = <Json>[];
@@ -576,7 +614,10 @@ class DesktopAgent {
     if (catalogs.isNotEmpty) available.add('servers');
     final context = (
       stamp,
-      evidence.phase,
+      phase,
+      native?.generation,
+      native?.fdEpoch,
+      native?.owner,
       jsonEncode([
         for (final c in catalogs.values)
           [c['catalogRevision'], c['selectedId']],
@@ -587,19 +628,25 @@ class DesktopAgent {
       _revision++;
     }
     final revision = _p.id(['revision', _revision]);
-    final generation = '$_generation';
+    final generation = '${native?.generation ?? _generation}';
+    final fdEpoch = native?.fdEpoch;
+    final capture = android
+        ? ((fdEpoch ?? 0) > 0 && (simple || options?.enable == true)
+              ? 'tun'
+              : 'unknown')
+        : (bridged ? 'access_bridge' : 'system_proxy');
     final state = <String, dynamic>{
       'mode': mode,
       'desiredEngine': engine,
       'engine': active ? engine : null,
       'controlRevision': revision,
-      'phase': evidence.phase,
-      'connected': evidence.connected,
+      'phase': phase,
+      'connected': active || off ? active : null,
       'generation': generation,
-      'fdEpoch': null,
+      'fdEpoch': fdEpoch,
       'runRequested': setup.requestedRunning ?? run,
       'capture': active
-          ? (bridged ? 'access_bridge' : 'system_proxy')
+          ? capture
           : off
           ? 'none'
           : 'unknown',
@@ -608,7 +655,7 @@ class DesktopAgent {
       'applied': active && applied ? bank.assignments[mode] : null,
       'park': {
         'suspended': suspended,
-        'parked': evidence.parked,
+        'parked': run && suspended ? null : false,
         'reasons': [if (suspended) 'excluded_ssid'],
         'autoResume': null,
         'ssidMatch': null,
@@ -620,12 +667,13 @@ class DesktopAgent {
           : null,
       'evidence': {
         'ipcReady': coreReady,
-        'childReady': child != null,
+        'childReady': childReady,
         'listenerAcknowledged': acknowledged,
-        'proxyAcknowledged': (systemProxyQueue?.confirmedPort ?? 0) > 0,
+        'proxyAcknowledged':
+            !android && (systemProxyQueue?.confirmedPort ?? 0) > 0,
         'tunRequested': pendingTun,
         'configApplied': simple ? null : applied,
-        'transitionPending': busy,
+        'transitionPending': busy || native?.busy == true,
       },
       if (simple && catalogs.isNotEmpty)
         'selection': {
@@ -644,7 +692,7 @@ class DesktopAgent {
         },
         'xray': {
           'mode': 'simple',
-          'installed': child != null ? true : null,
+          'installed': childReady ? true : null,
           'usable': bank.usable.contains('simple'),
         },
       },
@@ -653,16 +701,40 @@ class DesktopAgent {
       profiles: bank.profiles,
       filters: filters,
       version: appVersionDefine,
+      foreground: !android || read(appVisibleProvider),
       traffic: traffic == null
           ? null
           : {...traffic, 'generation': generation, 'fdEpoch': null},
-      readTotals: !active || simple
+      readTotals: !active || (simple && !android)
           ? null
           : () async {
+              if (simple) {
+                final sample = await portalRuntime.readTraffic();
+                validate();
+                if (sample == null ||
+                    sample.generation != native?.generation ||
+                    sample.fdEpoch != fdEpoch) {
+                  return null;
+                }
+                return {
+                  'counterEpoch': '$generation:$fdEpoch',
+                  'generation': generation,
+                  'fdEpoch': fdEpoch,
+                  'source': 'xray',
+                  'coverage': 'tun_inbound',
+                  'upBytes': '${sample.up}',
+                  'downBytes': '${sample.down}',
+                  'upBytesPerSec': null,
+                  'downBytesPerSec': null,
+                  'sampledAt': utcNow(),
+                  'quality': 'fresh',
+                };
+              }
               final only = settings.onlyStatisticsProxy;
               Json? data;
               try {
-                data = await coreService?.invokeMethod<Json>(
+                final core = android ? coreLib : coreService;
+                data = await core?.invokeMethod<Json>(
                   method: CoreMethod.getTotalTraffic,
                   arguments: only,
                   timeout: const Duration(seconds: 2),
@@ -671,7 +743,9 @@ class DesktopAgent {
                 throw unavailable;
               }
               validate();
-              return mihomoSample(data, generation, only);
+              final sample = mihomoSample(data, generation, only);
+              if (sample != null) sample['fdEpoch'] = fdEpoch;
+              return sample;
             },
       commit: (action, body, guard) async {
         void check() {

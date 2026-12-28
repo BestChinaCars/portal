@@ -5,17 +5,14 @@ import 'helpers/scratch_temp.dart';
 
 void main() {
   const desktop = ['windows', 'macos', 'linux'];
-  test(
-    'normal desktop builds always ship the agent; mobile builds never do',
-    () {
-      for (final platform in desktop) {
-        expect(setup.includeAgent(platform), isTrue);
-      }
-      for (final platform in ['android', 'ios']) {
-        expect(setup.includeAgent(platform), isFalse);
-      }
-    },
-  );
+  test('setup stages desktop siblings only; Android uses Gradle jniLibs', () {
+    for (final platform in desktop) {
+      expect(setup.includeAgent(platform), isTrue);
+    }
+    for (final platform in ['android', 'ios']) {
+      expect(setup.includeAgent(platform), isFalse);
+    }
+  });
 
   test(
     'ordinary desktop staging replaces stale helpers before signing',

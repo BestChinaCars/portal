@@ -69,7 +69,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         if (!system.isTV) const _TutorialItem(),
         const _DisclaimerItem(),
         if (enableDeveloperMode) const _DeveloperItem(),
-        if (system.isDesktop) const _AgentAccessItem(),
+        if (system.supportsAgentAccess) const _AgentAccessItem(),
         const _InfoItem(),
       ],
     );

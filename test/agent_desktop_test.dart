@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:fl_clash/agent/desktop.dart';
+import 'package:fl_clash/agent/runtime.dart';
 import 'package:fl_clash/agent/api.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/models/models.dart';
@@ -27,7 +27,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final agent = DesktopAgent(container.read, () => true);
+      final agent = PortalAgent(container.read, () => true);
       final a = await agent.snapshot();
       final b = await agent.snapshot();
       expect(b.revision, a.revision);
@@ -118,7 +118,7 @@ void main() {
   test(
     'control cannot run with a disposed Portal provider container',
     () async {
-      final adapter = DesktopAgent(
+      final adapter = PortalAgent(
         <T>(_) => throw StateError('unmounted'),
         () => false,
       );

@@ -259,6 +259,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 GlobalState.lastExitInfo()
             }
 
+            "getNativeLibraryDir" -> {
+                result.success(GlobalState.application.applicationInfo.nativeLibraryDir)
+            }
+
             "getSupportedAbis" -> {
                 result.success(Build.SUPPORTED_ABIS.toList())
             }

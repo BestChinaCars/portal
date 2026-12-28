@@ -221,7 +221,9 @@ class ApplicationState extends ConsumerState<Application> {
           darkTheme: watchAppTheme(ref, Brightness.dark),
           themeAnimationStyle: AnimationStyle.noAnimation,
           home: KeyboardInsetHold(
-            child: system.isDesktop ? AgentAccessHost(child: child!) : child!,
+            child: system.supportsAgentAccess
+                ? AgentAccessHost(child: child!)
+                : child!,
           ),
         );
       },

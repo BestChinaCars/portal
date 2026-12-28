@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:fl_clash/common/provider_reader.dart';
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,16 +14,26 @@ import 'package:path/path.dart' as path;
 
 import 'access.dart';
 import 'api.dart';
-import 'desktop.dart';
+import 'runtime.dart';
 
-// Only the packaged sibling is trusted, never PATH or the privileged Helper.
-Future<Process> startAgentGateway() => Process.start(
-  path.join(
+// Android extracts the signed PIE alongside its native libraries. Never
+// execute a copy from writable app storage, PATH or the privileged Helper.
+Future<String> agentGatewayExecutable() async {
+  if (system.isAndroid) {
+    final directory = await App().getNativeLibraryDir();
+    if (directory == null || !path.isAbsolute(directory)) {
+      throw StateError('Missing native library directory');
+    }
+    return path.join(directory, 'libportal_agent.so');
+  }
+  return path.join(
     path.dirname(Platform.resolvedExecutable),
     Platform.isWindows ? 'portalctl.exe' : 'portalctl',
-  ),
-  const ['gateway'],
-);
+  );
+}
+
+Future<Process> startAgentGateway() async =>
+    Process.start(await agentGatewayExecutable(), const ['gateway']);
 
 final agentGatewayProvider = Provider<AgentGateway>((ref) {
   final gateway = AgentGateway(ref.read);
@@ -54,6 +66,7 @@ class AgentGateway extends ChangeNotifier {
   BuildContext? _hostContext;
   void Function()? _dismissApproval;
   bool _disposed = false;
+  int _epoch = 0;
 
   bool get running => _process != null;
   bool get enabled => read(appSettingProvider).agentAccessEnabled;
@@ -74,6 +87,7 @@ class AgentGateway extends ChangeNotifier {
   }
 
   void stop() {
+    _epoch++;
     _dismissApproval?.call();
     _dismissApproval = null;
     _api?.dispose();
@@ -158,6 +172,7 @@ class AgentGateway extends ChangeNotifier {
         final l = AppLocalizations.of(dialogContext);
         return AlertDialog(
           title: Text(l.agentAccess),
+          scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [SelectableText(text), Text(l.agentImpact)],
@@ -189,6 +204,7 @@ class AgentGateway extends ChangeNotifier {
 
   Future<void> start() async {
     if (_disposed || !enabled || starting || running) return;
+    final epoch = _epoch;
     starting = true;
     failed = false;
     _changed();
@@ -197,7 +213,7 @@ class AgentGateway extends ChangeNotifier {
     try {
       final p = await startProcess();
       current = p;
-      if (_disposed || !enabled || !starting) {
+      if (epoch != _epoch || _disposed || !enabled || !starting) {
         p.kill();
         return;
       }
@@ -205,8 +221,8 @@ class AgentGateway extends ChangeNotifier {
       starting = false;
       _changed();
       bool alive() => _alive && _process == p;
-      final desktop = DesktopAgent(read, alive);
-      final api = AgentApi(snapshot: desktop.snapshot, approve: ask);
+      final runtime = PortalAgent(read, alive);
+      final api = AgentApi(snapshot: runtime.snapshot, approve: ask);
       _api = api;
       unawaited(p.stderr.drain<void>());
       unawaited(
@@ -233,7 +249,8 @@ class AgentGateway extends ChangeNotifier {
           case 'renewed':
             api.replaceSession();
           case 'revoked':
-          // The helper closes stdout immediately after self-revocation.
+            // The helper closes stdout immediately after self-revocation.
+            break;
           case 'request':
             if (!approved) throw unauthorized;
             unawaited(
@@ -245,10 +262,13 @@ class AgentGateway extends ChangeNotifier {
             throw const FormatException('unknown gateway event');
         }
       }
-      cleanExit = true;
+      // A failed bind also closes stdout. Never spin up processes in a
+      // retry loop if another app already owns the fixed loopback port.
+      cleanExit = await p.exitCode == 0;
     } catch (_) {
       // Gateway errors may contain paths or credentials; never render them.
     }
+    if (epoch != _epoch) return;
     if (cleanExit && current != null && _process == current && enabled) {
       // An unpaired PIN timeout rotates to a fresh card. An approved grant
       // stays alive until the setting is turned off or this app exits.
