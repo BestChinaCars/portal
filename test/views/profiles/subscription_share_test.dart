@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_pairing.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -25,6 +27,19 @@ class RecordingImports extends ProfilesAction {
   final Future<void>? pending;
   final links = <String>[];
   final interactiveCalls = <bool>[];
+  @override
+  Future<bool> addProfilesFromLinks(
+    List<String> links, {
+    bool navigateToProfiles = true,
+  }) async {
+    expect(navigateToProfiles, isFalse);
+    if (links.length == 1) {
+      return super.addProfilesFromLinks(links, navigateToProfiles: false);
+    }
+    this.links.addAll(links);
+    return true;
+  }
+
   @override
   Future<Profile?> addProfileFromLink(
     String link, {
@@ -95,6 +110,38 @@ void main() {
     await useAppPaths(root);
   });
   tearDownAll(() => trashDir(root));
+  testWidgets('a scanned Happ bundle imports all nodes locally in one batch', (
+    tester,
+  ) async {
+    const nodes = ['ss://example@one.example:123', 'vmess://ZXhhbXBsZQ=='];
+    final code = 'happ://add/${base64.encode(utf8.encode(nodes.join('\n')))}';
+    final transport = FakeTransport();
+    final action = RecordingImports();
+    final container = ProviderContainer(
+      overrides: [
+        pairingTransportProvider.overrideWithValue(transport),
+        subscriptionScannerProvider.overrideWithValue(
+          (_) async => SubscriptionQr.first([code]),
+        ),
+        profilesActionProvider.overrideWith(() => action),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: Scaffold(body: ReceiveSubscriptionPanel())),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('scan-subscription-qr')));
+    await tester.pumpAndSettle();
+    expect(action.links, nodes);
+    expect(action.interactiveCalls, isEmpty);
+    expect(transport.sent, isEmpty);
+  });
+
   for (final pairing in [false, true]) {
     testWidgets(
       'wide scan button routes ${pairing ? 'pairing to remote' : 'subscription locally'}',
@@ -417,7 +464,15 @@ void main() {
       }
       final qr = find.byKey(const ValueKey('receive-subscription-qr'));
       final scan = find.byKey(const ValueKey('scan-subscription-qr'));
+      final toggle = find.byKey(const Key('receive-qr-toggle'));
       if (page == 'empty' || page == 'list') {
+        expect(toggle.hitTestable(), findsOneWidget);
+        if (page == 'list') {
+          expect(qr, findsNothing);
+          expect(transport.session, isNull);
+          await tester.tap(toggle);
+          await tester.pumpAndSettle();
+        }
         expect(qr, findsOneWidget);
         expect(scan, findsOneWidget);
         expect(find.text(appName), findsNothing);
@@ -425,7 +480,10 @@ void main() {
         if (page == 'list') {
           final ticket = tester.getRect(find.byType(ProfileItem));
           expect(ticket.top, greaterThan(tester.getRect(scan).bottom));
-          expect(ticket.bottom, closeTo(tester.view.physicalSize.height - 16, 1));
+          expect(
+            ticket.bottom,
+            closeTo(tester.view.physicalSize.height - 16, 1),
+          );
         }
         expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
         expect(
@@ -437,6 +495,7 @@ void main() {
           greaterThan(tester.getRect(qr).bottom),
         );
       } else {
+        expect(toggle, findsNothing);
         expect(qr, findsNothing);
         expect(scan, findsNothing);
         expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
@@ -450,6 +509,51 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'empty library shows a receiver until the first profile arrives',
+    (tester) async {
+      final transport = FakeTransport();
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          pairingTransportProvider.overrideWithValue(transport),
+          setupActionProvider.overrideWith(NoopSetup.new),
+        ],
+      );
+      globalState.container = container;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: ProfilesView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+      final toggle = find.byKey(const Key('receive-qr-toggle'));
+      expect(qr, findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(qr, findsNothing);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      final session = transport.session!;
+      final profile = Profile.normal(
+        label: 'Saved',
+        url: 'https://example.invalid/sub',
+      );
+      container.read(profilesProvider.notifier).put(profile);
+      await tester.pumpAndSettle();
+      expect(session.closed, isTrue);
+      expect(qr, findsNothing);
+      await container.read(profilesProvider.notifier).del(profile.id);
+      await tester.pumpAndSettle();
+      expect(qr, findsOneWidget);
+      expect(transport.session, isNot(same(session)));
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    },
+  );
 
   testWidgets('add sheet over the list does not mount a second receive panel', (
     tester,
@@ -474,6 +578,8 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    await tester.tap(find.byKey(const Key('receive-qr-toggle')));
+    await tester.pumpAndSettle();
     expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
     await tester.tap(find.byTooltip(currentAppLocalizations.addProfile));
     await tester.pumpAndSettle();

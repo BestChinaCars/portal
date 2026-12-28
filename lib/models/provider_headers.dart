@@ -68,12 +68,11 @@ class ProviderHeaders {
       'x-subscription-email',
       'flclashx-email',
     ]);
-    if (value == null ||
-        !RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(value)) {
-      return null;
-    }
-    return value;
+    return value != null && isEmail(value) ? value : null;
   }
+
+  static bool isEmail(String value) =>
+      RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(value);
 
   String? get accountStatus {
     final explicit = _identity(const ['subscription-status']);
@@ -99,10 +98,13 @@ class ProviderHeaders {
   ///
   /// Panels pack `portal-connect Статус Active 163.70 GiB | 0` into profile-title, and that
   /// whole line is not a name. The part before the first marker is.
-  String? get displayName {
+  String? get displayName => nameFromTitle(title);
+
+  // A saved label can still be the original title with yesterday's counters.
+  static String? nameFromTitle(String? title) {
     final raw = title?.trim();
     if (raw == null || raw.isEmpty) return null;
-    const markers = [' Статус', ' Статус:', ' Status', ' ·', ' |'];
+    const markers = [' Статус', ' Статус:', ' Status', ' ·', ' |', ' •'];
     var cut = raw.length;
     for (final marker in markers) {
       final index = raw.indexOf(marker);

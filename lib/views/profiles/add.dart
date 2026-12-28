@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_pairing.dart';
 import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -29,8 +30,11 @@ class AddProfileMenu extends ConsumerWidget {
 }
 
 Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
+  final colors = Theme.of(context).colorScheme;
   await showModalBottomSheet<void>(
     context: context,
+    // The global sheet default is the page itself (pure black on OLED).
+    backgroundColor: SurfaceLevel.floatingOf(colors).colorOf(colors),
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => const _AddProfileSheet(),
@@ -67,12 +71,14 @@ class AddProfileForm extends ConsumerStatefulWidget {
     super.key,
     this.padding = const EdgeInsets.symmetric(horizontal: 4),
     this.showTitle = false,
+    this.qrButton,
     this.hint,
     this.onDone,
   });
 
   final EdgeInsets padding;
   final bool showTitle;
+  final Widget? qrButton;
 
   /// A line above the field, used on the start screen to say what the field wants.
   final String? hint;
@@ -131,7 +137,8 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
           multiLine: true,
           caseSensitive: false,
         ).hasMatch(value);
-    if (!value.isUrl && !value.isShareLink && !wireGuard) {
+    final links = wireGuard ? null : SubscriptionQr.parse(value)?.links;
+    if (!wireGuard && (links == null || links.isEmpty)) {
       setState(() => _error = appLocalizations.invalidLinkTip);
       return;
     }
@@ -155,10 +162,10 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
           .read(profilesActionProvider.notifier)
           .addProfileFromWireGuardText(value);
     } else {
-      final profile = await ref
+      final imported = await ref
           .read(profilesActionProvider.notifier)
-          .addProfileFromLink(value, navigateToProfiles: false);
-      if (profile == null) {
+          .addProfilesFromLinks(links!, navigateToProfiles: false);
+      if (!imported) {
         if (mounted) setState(() => _busy = false);
         return;
       }
@@ -228,6 +235,7 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
                 onPressed: _busy ? null : _pickFile,
                 icon: const GlyphIcon(AppGlyphs.importFile, fill: 1),
               ),
+              ?widget.qrButton,
             ],
           ),
           const SizedBox(height: 16),

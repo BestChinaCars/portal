@@ -14,8 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'card.dart';
 
 Glyph _glyphOf(Mode mode) => switch (mode) {
-  Mode.rule => AppGlyphs.rules,
-  Mode.global => AppGlyphs.proxies,
+  Mode.rule => AppGlyphs.portalLetter,
+  Mode.global => AppGlyphs.globe,
   Mode.direct => AppGlyphs.target,
 };
 

@@ -1109,61 +1109,105 @@ class _MiniPortal extends StatelessWidget {
   }
 }
 
-class _EmptyHero extends StatelessWidget {
+class _EmptyHero extends StatefulWidget {
   const _EmptyHero();
 
   @override
+  State<_EmptyHero> createState() => _EmptyHeroState();
+}
+
+class _EmptyHeroState extends State<_EmptyHero> {
+  bool _expanded = false;
+  double? _restingHeight;
+
+  @override
   Widget build(BuildContext context) {
-    // Keep the receiver and links together at the foot of tall screens. The
-    // entire page scrolls as one when the keyboard or text scale needs room.
+    // Pin the centred form while the panel unfolds below it. Recentring
+    // the whole stack each frame would move the button under the finger.
+    return LayoutBuilder(builder: (context, viewport) {
+      final height = _restingHeight;
+      final inset = height == null
+          ? 0.0
+          : ((viewport.minHeight - height) / 2).clamp(0.0, viewport.minHeight);
+      return Align(
+        alignment: height == null ? Alignment.center : Alignment.topCenter,
+        child: Padding(
+          padding: EdgeInsets.only(top: inset),
+          child: Builder(builder: _content),
+        ),
+      );
+    });
+  }
+
+  Widget _content(BuildContext context) {
+    // Keep the original centred welcome stack. On a TV the open invitation
+    // is the input method; elsewhere QR is an opt-in beside paste and file.
+    final strings = context.appLocalizations;
     return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
-                final space = PortalSpaceScope.of(context);
-                return Center(
-                  child: PortalGatewayCore(
-                    isStart: false,
-                    suspended: false,
-                    runTime: null,
-                    size: side,
-                    wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
-                    spaceHeight: space ? side : null,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
+            final space = PortalSpaceScope.of(context);
+            return Center(
+              child: PortalGatewayCore(
+                isStart: false,
+                suspended: false,
+                runTime: null,
+                size: side,
+                wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
+                spaceHeight: space ? side : null,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 18),
+        Text(
+          appName,
+          textAlign: TextAlign.center,
+          style: AppTextStyle.title2.of(context, emphasized: true),
+        ),
+        const SizedBox(height: 24),
+        AddProfileForm(
+          qrButton: system.isTV
+              ? null
+              : Semantics(
+                  expanded: _expanded,
+                  child: IconButton.filledTonal(
+                    key: const Key('receive-qr-toggle'),
+                    tooltip: strings.qrcode,
+                    isSelected: _expanded,
+                    onPressed: () {
+                      final reduced = MediaQuery.disableAnimationsOf(context);
+                      setState(() {
+                        _restingHeight ??= context.size?.height;
+                        _expanded = !_expanded;
+                        if (!_expanded && reduced) _restingHeight = null;
+                      });
+                    },
+                    icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 18),
-            Text(
-              appName,
-              textAlign: TextAlign.center,
-              style: AppTextStyle.title2.of(context, emphasized: true),
-            ),
-            const SizedBox(height: 16),
-            const AddProfileForm(),
-            const SizedBox(height: 16),
-          ],
+                ),
         ),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ReceiveSubscriptionPanel(),
-            SizedBox(height: 8),
-            _GetSubscriptionLink(),
-          ],
+        SubscriptionReceiver(
+          expanded: system.isTV || _expanded,
+          qrSize: 144,
+          onEnd: () {
+            if (!_expanded && _restingHeight != null) {
+              setState(() => _restingHeight = null);
+            }
+          },
         ),
+        const SizedBox(height: 40),
+        const _GetSubscriptionLink(),
       ],
     );
   }
 }
 
-/// The quiet way to get a subscription, below the receiver.
+/// The quiet way to get a subscription, under the form.
 ///
 /// It is deliberately small and low-contrast: the screen's job is to take the link a person
 /// already has, and only to mention where one comes from.

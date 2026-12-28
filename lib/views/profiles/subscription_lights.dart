@@ -11,7 +11,6 @@ import 'package:fl_clash/models/provider_headers.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/ui/portal_palette.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -422,17 +421,14 @@ class _SubscriptionFormatsLightsState
 
     final ticket = widget.ticketMode;
     final failed = verdict == LaunchVerdict.failed;
-    final colors = TicketPalette.of(context);
-    final accent = ticket
-        ? (failed ? colors.coral : colors.cyan)
-        : (failed ? _failedModeColor : _selectedModeColor);
+    final colors = Theme.of(context).colorScheme;
+    final accent = failed ? _failedModeColor : _selectedModeColor;
     final check = Checkbox(
       value: selected,
       onChanged: canToggle ? (_) => toggle() : null,
       activeColor: accent,
-      checkColor: ticket ? colors.traffic : null,
       side: ticket && !selected
-          ? BorderSide(color: colors.muted, width: 1.5)
+          ? BorderSide(color: colors.onSurfaceVariant, width: 1.5)
           : null,
       materialTapTargetSize: ticket
           ? MaterialTapTargetSize.padded
@@ -730,7 +726,7 @@ class _SubscriptionFormatsLightsState
           l10n.ticketBackupHint,
           style: AppTextStyle.footnote
               .of(context)
-              .copyWith(color: TicketPalette.of(context).muted),
+              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       );
     }
@@ -784,31 +780,37 @@ class _TicketRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = TicketPalette.of(context);
-    final accent = failed ? colors.coral : colors.cyan;
+    final colors = Theme.of(context).colorScheme;
+    final accent = failed ? _failedModeColor : _selectedModeColor;
     final caption = AppTextStyle.caption2
         .of(context)
-        .copyWith(color: colors.muted, height: 1.1);
+        .copyWith(color: colors.onSurfaceVariant, height: 1.1);
     return Ink(
       decoration: ShapeDecoration(
         shape: AppShape.sm.copyWith(
           side: selected
               ? BorderSide(
-                  color: failed ? colors.coral : colors.activeLine,
+                  color: accent,
                   strokeAlign: BorderSide.strokeAlignOutside,
                 )
               : BorderSide.none,
         ),
-        color: selected ? colors.active : colors.quiet,
+        color: selected ? accent.withValues(alpha: .12) : Colors.transparent,
       ),
       child: Row(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: GlyphIcon(
-              kind == FormatKind.mihomo ? AppGlyphs.proxies : AppGlyphs.vpn,
+              kind == FormatKind.mihomo
+                  ? AppGlyphs.portalLetter
+                  : AppGlyphs.globe,
               size: 17,
-              color: selected || failed ? accent : colors.muted,
+              color: failed
+                  ? colors.error
+                  : selected
+                  ? colors.primary
+                  : colors.onSurfaceVariant,
             ),
           ),
           Expanded(
@@ -823,7 +825,9 @@ class _TicketRow extends StatelessWidget {
                     style: AppTextStyle.caption1
                         .of(context, emphasized: true)
                         .copyWith(
-                          color: enabled ? colors.ink : colors.muted,
+                          color: enabled
+                              ? colors.onSurface
+                              : colors.onSurfaceVariant,
                           height: 1.1,
                         ),
                   ),
@@ -831,7 +835,7 @@ class _TicketRow extends StatelessWidget {
                   if (failed)
                     Text(
                       context.appLocalizations.subscriptionFormatStartFailed,
-                      style: caption.copyWith(color: colors.coral),
+                      style: caption.copyWith(color: colors.error),
                     ),
                 ],
               ),
@@ -879,7 +883,7 @@ class _BackupRow extends StatelessWidget {
         : value == null
         ? strings.ticketNoBackup
         : '${strings.ticketLastBackup}\n${date == null ? '—' : stamp(date)}';
-    final colors = TicketPalette.of(context);
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: _TicketRow(
@@ -892,8 +896,10 @@ class _BackupRow extends StatelessWidget {
               ? strings.subscriptionRestoreUnavailable
               : strings.restore,
           style: IconButton.styleFrom(
-            foregroundColor: colors.cyan,
-            disabledForegroundColor: colors.muted.withValues(alpha: .6),
+            foregroundColor: colors.primary,
+            disabledForegroundColor: colors.onSurfaceVariant.withValues(
+              alpha: .6,
+            ),
           ),
           icon: const GlyphIcon(AppGlyphs.undo, size: 19),
           onPressed: value == null || restore == null

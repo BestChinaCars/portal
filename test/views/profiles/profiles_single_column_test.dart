@@ -59,6 +59,7 @@ Future<ProviderContainer> _pumpProfiles(
   required Size size,
   bool mobile = false,
   bool updating = false,
+  bool reduceMotion = false,
   FakeTransport? transport,
 }) async {
   tester.view.physicalSize = size;
@@ -94,7 +95,12 @@ Future<ProviderContainer> _pumpProfiles(
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.delegate.supportedLocales,
-        builder: (context, child) => wrapAppScopes(context, child!),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: reduceMotion),
+          child: wrapAppScopes(context, child!),
+        ),
         home: const ProfilesView(readHealth: _bothFormats),
       ),
     ),
@@ -115,6 +121,58 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
 ];
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'receive button toggles and releases the session (reduced: $reduced)',
+      (tester) async {
+        final transport = FakeTransport();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await _pumpProfiles(
+          tester,
+          profiles: List.generate(5, _subscription),
+          size: const Size(411, 800),
+          reduceMotion: reduced,
+          transport: transport,
+        );
+        final toggle = find.byKey(const Key('receive-qr-toggle'));
+        final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+        double position() => tester.getTopLeft(find.text('profile 0')).dy;
+        expect(qr, findsNothing);
+        expect(transport.session, isNull);
+        final closed = position();
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        final opening = position();
+        await tester.pumpAndSettle();
+        final open = position();
+        expect(open, greaterThan(closed));
+        expect(
+          opening,
+          reduced ? equals(open) : inExclusiveRange(closed, open),
+        );
+        expect(qr.hitTestable(), findsOneWidget);
+        final session = transport.session!;
+        await tester.tap(toggle);
+        await tester.pump();
+        expect(session.closed, isTrue);
+        expect(qr, findsNothing);
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(
+          position(),
+          reduced ? equals(closed) : inExclusiveRange(closed, open),
+        );
+        await tester.pumpAndSettle();
+        expect(position(), closed);
+        await tester.pump(const Duration(minutes: 5));
+        expect(transport.session, same(session));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   for (final count in [6, 30]) {
     testWidgets('receive header folds and returns with $count tickets', (
       tester,
@@ -128,6 +186,9 @@ void main() {
         size: const Size(411, 800),
         transport: transport,
       );
+      await tester.pumpAndSettle();
+      expect(transport.session, isNull);
+      await tester.tap(find.byKey(const Key('receive-qr-toggle')));
       await tester.pumpAndSettle();
       final first = transport.session!;
       expect(find.textContaining('05:00'), findsOneWidget);
@@ -335,6 +396,13 @@ void main() {
         expect(narrow[i].top, greaterThan(narrow[i - 1].bottom));
         expect(narrow[i].left, narrow.first.left);
       }
+      // A width change is not a reveal: the closed stub must not briefly
+      // stack above the ticket or animate from the previous width.
+      tester.view.physicalSize = const Size(320, 1200);
+      await tester.pump();
+      final resized = tester.getSize(qr);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(qr), resized);
       expect(tester.takeException(), isNull);
     },
   );

@@ -1,31 +1,72 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'link.dart';
 import 'link_receiver.dart';
 
-/// A separate scheme prevents a pairing invitation being imported as a profile.
+/// Only an unwrapped invitation can start a LAN pairing. A scanner result is
+/// otherwise a newline-separated list, shared by camera, image and paste.
 class SubscriptionQr {
-  const SubscriptionQr._({this.link, this.pairing});
+  const SubscriptionQr._({this.links = const [], this.pairing});
 
-  final String? link;
+  final List<String> links;
+  String? get link => links.length == 1 ? links.single : null;
   final PairingInvitation? pairing;
-  String get value => pairing?.payload ?? link!;
+  String get value => pairing?.payload ?? links.join('\n');
+
+  static final _happAdd = RegExp(
+    r'^happ://add(?:/?\?url=|/)',
+    caseSensitive: false,
+  );
 
   static SubscriptionQr? parse(String value, {DateTime? now}) {
-    final text = value.trim();
+    if (value.length > 64 * 1024) return null;
+    var text = value.trim();
     if (text.toLowerCase().startsWith('portal-pair:')) {
       final pairing = PairingInvitation.parse(text, now: now);
       return pairing == null ? null : SubscriptionQr._(pairing: pairing);
     }
-    final link = profileUrlFromQrCodes([text]);
-    return link == null ? null : SubscriptionQr._(link: link);
+    try {
+      // Happ's add link can wrap an intact signed URL or a percent-encoded
+      // payload. Never decode an already intact URL's query or fragment.
+      final wrapper = _happAdd.firstMatch(text);
+      if (wrapper != null) {
+        text = text.substring(wrapper.end);
+        if (!text.contains('://')) text = Uri.decodeComponent(text);
+      }
+      // Unwrap at most one standard or URL-safe subscription container.
+      // In particular, leave vmess:// and ss:// node data for the core.
+      if (!text.contains('://')) {
+        if (text.startsWith('base64:')) text = text.substring('base64:'.length);
+        final body = text.replaceAll(RegExp(r'\s+'), '');
+        text = utf8.decode(base64.decode(base64.normalize(body)));
+      }
+      final links = <String>{};
+      for (final line in const LineSplitter().convert(text)) {
+        final input = line.trim();
+        if (input.isEmpty || input.startsWith('#')) continue;
+        final link = profileUrlFromQrCodes([input]);
+        if (link == null || link.contains(RegExp(r'[\r\n\x00]'))) return null;
+        links.add(link);
+        if (links.length > 128) return null;
+      }
+      return links.isEmpty
+          ? null
+          : SubscriptionQr._(links: List.unmodifiable(links));
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
   }
 
-  static String? first(Iterable<String?> values) {
+  static String? first(Iterable<String?> values, {bool acceptPairing = true}) {
     for (final value in values) {
       if (value == null) continue;
       final code = parse(value);
-      if (code != null) return code.value;
+      if (code != null && (acceptPairing || code.pairing == null)) {
+        return code.value;
+      }
     }
     return null;
   }

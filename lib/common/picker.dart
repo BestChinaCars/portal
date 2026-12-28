@@ -46,9 +46,7 @@ class Picker {
       return null;
     }
     final values = await _qrCodesIn(xFile.path);
-    final url = acceptPairing
-        ? SubscriptionQr.first(values)
-        : profileUrlFromQrCodes(values);
+    final url = SubscriptionQr.first(values, acceptPairing: acceptPairing);
     if (url == null) {
       throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
     }

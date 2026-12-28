@@ -160,6 +160,38 @@ void main() {
     },
   );
 
+  testWidgets('ticket eye animates QR size both ways and stays below it', (
+    tester,
+  ) async {
+    await _pumpCard(tester, 411);
+    final code = find.byKey(const Key('profile-qr-42'));
+    final eye = find.byKey(const Key('profile-qr-toggle'));
+    final closed = tester.getSize(code).width;
+    expect(
+      find.descendant(of: eye, matching: find.byGlyph(AppGlyphs.eye)),
+      findsOneWidget,
+    );
+    await tester.tap(eye);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final opening = tester.getSize(code).width;
+    await tester.pumpAndSettle();
+    final open = tester.getSize(code).width;
+    expect(opening, inExclusiveRange(closed, open));
+    expect(find.byGlyph(AppGlyphs.eyeOff), findsOneWidget);
+    expect(
+      tester.getRect(eye).top,
+      greaterThanOrEqualTo(tester.getRect(find.byType(QrCodeView)).bottom),
+    );
+    await tester.tap(eye);
+    await tester.pump();
+    expect(find.byType(QrCodeView), findsNothing);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getSize(code).width, inExclusiveRange(closed, open));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(code).width, closed);
+  });
+
   testWidgets('only a revealed ticket decodes, in place, until covered', (
     tester,
   ) async {
@@ -273,17 +305,26 @@ void main() {
         find.descendant(of: option, matching: find.byType(Checkbox)),
       );
       expect(check.value, isTrue);
-      final dark = brightness == Brightness.dark;
-      expect(
-        check.activeColor,
-        dark ? const Color(0xff57ddff) : const Color(0xff00647b),
-      );
+      final colors = Theme.of(tester.element(option)).colorScheme;
+      expect(check.activeColor, const Color(0xff00cfa8));
       final title = tester.widget<Text>(find.text('Example subscription'));
-      expect(
-        title.style!.color,
-        dark ? const Color(0xfff7f8ff) : const Color(0xff1c2045),
+      expect(title.style!.color, colors.onSurface);
+      final qr = find.byKey(const Key('profile-qr-42'));
+      final hidden = tester.getSize(qr);
+      final icon = tester.widget<GlyphIcon>(
+        find.descendant(of: qr, matching: find.byGlyph(AppGlyphs.qrCode)),
       );
-      await tester.tap(find.byKey(const Key('profile-qr-42')));
+      expect(icon.color, colors.primary);
+      await tester.tap(qr);
+      await tester.pump();
+      expect(
+        tester.getSize(find.byType(QrCodeView)).width,
+        greaterThanOrEqualTo(144),
+      );
+      await tester.tap(qr);
+      await tester.pump();
+      expect(tester.getSize(qr), hidden);
+      await tester.tap(qr);
       await tester.pump();
       expect(find.byType(QrCodeView), findsOneWidget);
       expect(find.bySemanticsLabel(_profile().url), findsNothing);
@@ -334,6 +375,129 @@ void main() {
       expect(find.textContaining('Never expires'), findsNothing);
     },
   );
+
+  testWidgets(
+    'a saved name and email use the top line, not a generic service title',
+    (tester) async {
+      await _pumpCard(
+        tester,
+        435,
+        profile: _profile().copyWith(
+          label: 'Annual',
+          providerHeaders: {
+            'profile-title': 'portal-connect Status Active 12.35 GiB | 0',
+            'flclashx-servicename': 'Portal-Connect',
+            'profile-email': 'member@example.io',
+          },
+        ),
+      );
+      final name = tester.getRect(find.text('Annual'));
+      final email = tester.getRect(find.text('member@example.io'));
+      expect(email.center.dy, closeTo(name.center.dy, 1));
+      expect(email.left, greaterThan(name.right));
+      expect(
+        email.bottom,
+        lessThan(tester.getRect(find.byKey(const Key('profile-qr-42'))).top),
+      );
+      expect(
+        find.textContaining(RegExp('portal-connect', caseSensitive: false)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'legacy subscriber labels survive a packed title without mining URLs or announcements',
+    (tester) async {
+      for (final (label, title) in [
+        ('member@example.io', 'portal-connect Status Active 42 GiB | 0'),
+        (
+          'portal-connect Status Active 1 GiB | 0',
+          'portal-connect | member@example.io',
+        ),
+      ]) {
+        await _pumpCard(
+          tester,
+          360,
+          profile: _profile().copyWith(
+            label: label,
+            url: 'https://example.invalid/private@example.io',
+            providerHeaders: {
+              'profile-title': title,
+              'announce': 'support@example.io',
+            },
+          ),
+        );
+        final heading = find.byKey(const Key('profile-passport-42'));
+        expect(
+          find.descendant(of: heading, matching: find.text('portal-connect')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: heading,
+            matching: find.text('member@example.io'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('private@example.io'), findsNothing);
+        expect(find.textContaining('support@example.io'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets('ticket and passport show each identity and fact only once', (
+    tester,
+  ) async {
+    await _pumpCard(
+      tester,
+      411,
+      profile: _profile().copyWith(
+        label: 'portal-connect Status Active 1 GiB | 0',
+        providerHeaders: {
+          'profile-title': 'portal-connect Status Active 2 GiB | 0',
+          'subscription-name': 'portal-connect',
+          'flclashx-servicename': 'Portal-Connect',
+          'subscription-username': 'MEMBER@example.io',
+          'profile-email': 'member@example.io',
+          'subscription-devices': '2',
+          'subscription-device-limit': '5',
+          'profile-web-page-url': 'https://account.invalid/view',
+          'support-url': 'https://account.invalid/view',
+          'announce': 'News https://account.invalid/view',
+        },
+      ),
+    );
+    final name = find.textContaining(
+      RegExp('portal-connect', caseSensitive: false),
+    );
+    expect(name, findsOneWidget);
+    await tester.tap(find.byKey(const Key('profile-passport-42')));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    for (final match in [
+      name,
+      find.textContaining(RegExp('member@example.io', caseSensitive: false)),
+      find.textContaining('2 / 5'),
+      find.textContaining('Traffic:'),
+      find.textContaining('Expires:'),
+      find.textContaining('Active'),
+    ]) {
+      expect(
+        find.descendant(of: dialog, matching: match),
+        findsOneWidget,
+        reason: '$match',
+      );
+    }
+    expect(
+      find.descendant(of: dialog, matching: find.byType(TextButton)),
+      findsNWidgets(2),
+    );
+    expect(find.textContaining('account.invalid'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('ticket pairs the plan and email with a bullet when they fit', (
     tester,
@@ -469,6 +633,27 @@ void main() {
         }
       }
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'ticket uses the globe for Simple and the Portal letter for Network',
+    (tester) async {
+      await _pumpCard(tester, 411);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('format-option-xray')),
+          matching: find.byGlyph(AppGlyphs.globe),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('format-option-mihomo')),
+          matching: find.byGlyph(AppGlyphs.portalLetter),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
