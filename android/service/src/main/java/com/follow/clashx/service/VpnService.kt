@@ -262,7 +262,7 @@ class VpnService : SystemVpnService(), ManagedService {
                     descriptor = descriptor,
                     mtu = options.tunMtu,
                     gateway = listOf(IPV4_ADDRESS),
-                    dns = listOf(DNS),
+                    dns = if (options.ipv6) listOf(DNS, DNS6) else listOf(DNS),
                     epoch = fdEpoch,
                 ),
             )

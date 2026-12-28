@@ -8,6 +8,7 @@ import '../../common/path.dart';
 import '../../common/print.dart';
 import '../../models/clash_config.dart';
 import '../../models/common.dart';
+import '../xray_subscription.dart' show xrayTrafficInbound;
 import 'measure_config_file.dart';
 import 'measure_process.dart';
 
@@ -121,7 +122,7 @@ class DesktopXrayChild {
     }
     final freePort = await freeLoopbackPort();
     final apiPort = await freeLoopbackPort();
-    final config = _withSocksInbound(document, freePort, apiPort);
+    final config = withSocksInbound(document, freePort, apiPort);
     if (config == null) {
       commonPrint.log('desktop child: the document is not a JSON object');
       return false;
@@ -355,7 +356,7 @@ class DesktopXrayChild {
     ],
   };
 
-  static Map<String, Object?>? _withSocksInbound(
+  static Map<String, Object?>? withSocksInbound(
     String document,
     int port,
     int apiPort,
@@ -370,13 +371,40 @@ class DesktopXrayChild {
       return null;
     }
     if (decoded is! Map<String, Object?>) return null;
+    const appTag = 'portal-inlet';
+    final panel = xrayTrafficInbound(decoded);
+    final sniffing = panel?['sniffing'];
+    final panelTag = panel?['tag'];
+    final routing = decoded['routing'];
+    final rules = routing is Map ? routing['rules'] : null;
+    if (panelTag is String && panelTag.isNotEmpty && rules is List) {
+      for (final rule in rules.whereType<Map>()) {
+        final tags = rule['inboundTag'];
+        if (tags == panelTag) {
+          rule['inboundTag'] = [appTag];
+        } else if (tags is List && tags.contains(panelTag)) {
+          rule['inboundTag'] = [
+            for (final tag in tags) tag == panelTag ? appTag : tag,
+          ];
+        }
+      }
+    }
+    final policy = decoded['policy'];
+    final system = policy is Map ? policy['system'] : null;
     final inbounds = <Object?>[
       {
         'listen': '127.0.0.1',
         'port': port,
         'protocol': 'socks',
         'settings': {'udp': true},
-        'tag': 'portal-inlet',
+        'tag': appTag,
+        // Missing policy: route by HTTP host / SNI, keep the resolved IP.
+        // An explicit policy retains Xray's own routeOnly default (false).
+        'sniffing': {
+          'enabled': true,
+          'destOverride': ['http', 'tls', 'quic'],
+          if (sniffing is Map) ...sniffing else 'routeOnly': true,
+        },
       },
     ];
     return {
@@ -392,7 +420,9 @@ class DesktopXrayChild {
         ],
       },
       'policy': <String, Object?>{
+        if (policy is Map<String, Object?>) ...policy,
         'system': <String, Object?>{
+          if (system is Map<String, Object?>) ...system,
           'statsInboundUplink': true,
           'statsInboundDownlink': true,
           'statsOutboundUplink': true,

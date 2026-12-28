@@ -19,7 +19,6 @@ import com.follow.clashx.common.XrayTunHolder
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -57,19 +56,6 @@ import kotlinx.coroutines.launch
  * and an app uid is denied that read (`netlinkrib: permission denied`). The exclusion is by
  * uid, exactly like `VpnService.protect`, and it needs no interface name at all.
  */
-/** An exact replay of our DNS exception is replaceable; panel IP rules are not. */
-internal fun isGeneratedDirectDnsRule(
-    fields: Set<String>,
-    type: String,
-    outboundTag: String,
-    addresses: List<String>,
-    directTag: String,
-    dnsAddresses: List<String>,
-): Boolean = fields == setOf("type", "ip", "outboundTag") &&
-    type.equals("field", ignoreCase = true) &&
-    outboundTag == directTag &&
-    addresses == dnsAddresses
-
 class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGateway {
     init {
         // Nothing: the shared instance is created by [obtain] and adopted by the engine.
@@ -628,281 +614,13 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         }
     }
 
-    /**
-     * The node's configuration with the tunnel as its only entry point.
-     *
-     * The panel document is passed through as it is — outbounds, routing, dns — and only its
-     * inbounds are replaced: a socks listener the panel declared would be a bridge into a
-     * core that no longer has anyone on the other side, so it goes. The tun inbound states
-     * the descriptor's number and the tunnel's addresses. It states no outbound interface:
-     * see the class comment — the core would have to enumerate interfaces to resolve one, and
-     * the service keeps this app out of the tunnel by uid instead.
-     */
     private fun tunDocument(config: String, tun: XrayTun, logFile: File): String {
-        val root = JSONObject(config)
-        val inbounds = JSONArray()
-        // A panel's own listeners are not ours to keep. Whatever the document declares as an
-        // entry point — socks, http, mixed, dokodemo, anything else — would be a port this app
-        // opens on the phone on the provider's terms, and an inbound without credentials is an
-        // open relay to whoever can reach it. The tunnel is the only way in that this app
-        // needs, so every declared inbound goes; the tun inbound below is put in its place.
-        // Linux and Android both reach 127.0.0.1 from other apps, so "it listens on loopback"
-        // is not a protection either.
-        val dropped = mutableListOf<String>()
-        root.optJSONArray("inbounds")?.let { existing ->
-            for (index in 0 until existing.length()) {
-                val item = existing.optJSONObject(index) ?: continue
-                val protocol = item.optString("protocol").ifEmpty { "?" }
-                dropped.add("$protocol@${item.optString("listen")}")
-            }
-        }
-        if (dropped.isNotEmpty()) {
-            Log.i(TAG, "inbounds from the subscription are dropped: ${dropped.joinToString(", ")}")
-        }
-        inbounds.put(
-            JSONObject().apply {
-                put("tag", TUN_INBOUND_TAG)
-                put("protocol", "tun")
-                put(
-                    "settings",
-                    JSONObject().apply {
-                        // Four keys, and nothing else, is the whole document this core can be
-                        // given on Android without it reading the interface table:
-                        //  - `name` must stay non-empty. An empty one sends
-                        //    infra/conf/tun.go to GetAvailableTunName(), which calls
-                        //    net.Interfaces() — the same netlink read the core is denied, one
-                        //    step earlier, at config build.
-                        //  - `autoSystemRoutingTable` must never be emitted. It is a []string of
-                        //    routes in this schema, not a flag, so a boolean refuses the whole
-                        //    config; and a non-empty list implies `autoOutboundsInterface: auto`,
-                        //    which resolves through net.InterfaceByName.
-                        //  - `autoOutboundsInterface` must never be emitted, for that reason.
-                        //    See the class comment: the uid exclusion is what keeps the core's
-                        //    transport out of the tunnel.
-                        //  - `autoSystemWfpBlockLeak` and `autoSystemDnsToGateway` are system
-                        //    takeovers: the first is Windows' firewall, and the second has no
-                        //    implementation on Android (proxy/tun's Android reader exposes no
-                        //    ConfigureSystemDNS), so it can only be checked, never honoured.
-                        //  - The system routes are the VpnService's and are already in place: the
-                        //    core has no root to add its own, and must not try to.
-                        put("name", TUN_NAME)
-                        put("mtu", tun.mtu)
-                        put("gateway", JSONArray(tun.gateway))
-                        put("dns", JSONArray(tun.dns))
-                    },
-                )
-            },
-        )
-        root.put("inbounds", inbounds)
-        // Stats on the tagged tun inbound count the actual payload the owner
-        // carries, including DNS and direct routes. Keep all panel policy fields.
-        val policy = root.optJSONObject("policy") ?: JSONObject().also { root.put("policy", it) }
-        val system = policy.optJSONObject("system") ?: JSONObject().also { policy.put("system", it) }
-        system.put("statsInboundUplink", true)
-        system.put("statsInboundDownlink", true)
-        if (root.optJSONObject("stats") == null) root.put("stats", JSONObject())
-        // The tunnel's DNS is the core's own business: the VpnService hands every resolver
-        // query to 198.18.0.2:53, and the core must answer it with its DNS module instead of
-        // routing the packet somewhere that cannot exist.
-        hijackTunnelDns(root)
-        // A document that carries an observatory or a balancer asks the core to keep notes on
-        // its own outbounds. Two pieces make that work inside a tunnel and neither is the
-        // panel's business to get right:
-        //  - `stats`, an empty object: the burst observatory reports into it, and a document
-        //    that names `burstObservatory` without it is refused by the core at build.
-        //  - a direct rule for the DNS servers' own addresses. The DNS module resolves names
-        //    through the `dns` outbound, whose queries are ordinary connections to those
-        //    addresses; without the rule they come back into the router, are handed to the
-        //    balancer, and the balancer's health check asks DNS again — a loop that answers
-        //    nothing and looks like a dead node.
-        prepareObservatory(root)
-        // The acknowledgement this start waits for is an info-level line, and it is only
-        // written if the core logs at all — the panel's own level may filter it out. `error`
-        // is the core's general log; `access` records requests, which is not what a start
-        // reads. A file rather than the console: the plugin has to read the core's line, not
-        // only have it appear in logcat.
-        val log = root.optJSONObject("log") ?: JSONObject()
-        log.put("loglevel", ACK_LOG_LEVEL)
-        log.put("error", logFile.absolutePath)
-        root.put("log", log)
+        val root = xrayTunDocument(config, TUN_NAME, tun.mtu, tun.gateway, tun.dns)
+        // Start waits for the info-level TUN acknowledgement in this file.
+        val log = root.section("log")
+        log.addProperty("loglevel", ACK_LOG_LEVEL)
+        log.addProperty("error", logFile.absolutePath)
         return root.toString()
-    }
-
-    /// Makes the document answer its own DNS inside the tunnel.
-    ///
-    /// The service gives every app the resolver `198.18.0.2` (see `VpnService`), so the
-    /// packets a name lookup produces arrive at the core as ordinary connections to
-    /// `198.18.0.2:53`. A panel document has no reason to hijack that address: its own DNS
-    /// section is written for a machine where the system resolver is real, and its routing
-    /// sends port 53 wherever it sends everything else. The result on the phone is a query
-    /// handed to `direct` for an address nothing answers — `[tun-in -> direct] …
-    /// 198.18.0.2:53` in the core's log — and every name lookup sits there until it times
-    /// out. That is exactly what the panel's balancer document did, and why 'Авто-выбор'
-    /// resolved nothing while a concrete node seemed to work.
-    ///
-    /// Three things make it resolve, and none of them touch the node:
-    ///  1. a `dns` section with at least one server the module can actually query;
-    ///  2. one outbound of protocol `dns` — the document's own if it already has one, else
-    ///     one appended under a tag of ours;
-    ///  3. a routing rule, first in the list, that sends the tunnel inbound's port 53 to it.
-    ///
-    /// Rewritten rather than refused. A document whose DNS cannot be hijacked is not
-    /// unusable — it is a document that has not been told what the tunnel is — and refusing
-    /// it would fall back to a single node, which silently turns 'Авто-выбор' into "the
-    /// first server" and loses the balancer the owner picked. The rewrite keeps a concrete
-    /// node working exactly as it did (the same rule applies to it) and makes the balancer
-    /// pick behave like one.
-    private fun hijackTunnelDns(root: JSONObject) {
-        val dns = root.optJSONObject("dns") ?: JSONObject().also { root.put("dns", it) }
-        val servers = dns.optJSONArray("servers")
-        if (servers == null || servers.length() == 0) {
-            // No resolver of the panel's own: two anycast resolvers are enough to answer,
-            // and their own traffic leaves by whatever the document routes.
-            dns.put("servers", JSONArray(listOf(FALLBACK_DNS_1, FALLBACK_DNS_2)))
-        }
-
-        val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
-        var dnsTag: String? = null
-        for (index in 0 until outbounds.length()) {
-            val item = outbounds.optJSONObject(index) ?: continue
-            if (!item.optString("protocol").equals("dns", ignoreCase = true)) continue
-            val tag = item.optString("tag")
-            if (tag.isEmpty()) {
-                item.put("tag", DNS_OUTBOUND_TAG)
-                dnsTag = DNS_OUTBOUND_TAG
-            } else {
-                dnsTag = tag
-            }
-            break
-        }
-        if (dnsTag == null) {
-            dnsTag = DNS_OUTBOUND_TAG
-            outbounds.put(
-                JSONObject().apply {
-                    put("tag", dnsTag)
-                    put("protocol", "dns")
-                },
-            )
-        }
-
-        val routing = root.optJSONObject("routing") ?: JSONObject().also { root.put("routing", it) }
-        val existing = routing.optJSONArray("rules") ?: JSONArray()
-        val rules = JSONArray()
-        rules.put(
-            JSONObject().apply {
-                put("type", "field")
-                put("inboundTag", JSONArray(listOf(TUN_INBOUND_TAG)))
-                put("port", DNS_PORT)
-                put("outboundTag", dnsTag)
-            },
-        )
-        // A rule of this shape that is already there is replaced, not stacked: a document
-        // that is started twice must not arrive at the core with two of them.
-        for (index in 0 until existing.length()) {
-            val item = existing.optJSONObject(index) ?: continue
-            if (isTunnelDnsRule(item)) continue
-            rules.put(item)
-        }
-        routing.put("rules", rules)
-        Log.i(TAG, "tunnel dns goes to outbound $dnsTag; ${rules.length()} routing rules")
-    }
-
-    /// Makes an observatory or balancer document work inside the tunnel.
-    ///
-    /// Only the documents that ask for it are touched: a plain single-node document keeps its
-    /// own routing untouched. `stats` is added empty because the burst observatory writes its
-    /// results there and the core refuses the document without it, and the DNS servers' own
-    /// addresses get a direct rule first — the pattern Happ ships — so a resolver query cannot
-    /// be routed back through the node whose health depends on it.
-    private fun prepareObservatory(root: JSONObject) {
-        val wantsObservatory = root.has("observatory") || root.has("burstObservatory") ||
-            root.optJSONObject("routing")?.optJSONArray("balancers")?.length()?.let { it > 0 } == true
-        if (!wantsObservatory) return
-        if (!root.has("stats")) root.put("stats", JSONObject())
-
-        val addresses = JsonArrayOfDnsAddresses(root)
-        if (addresses.isEmpty()) return
-        val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
-        var directTag: String? = null
-        for (index in 0 until outbounds.length()) {
-            val item = outbounds.optJSONObject(index) ?: continue
-            if (!item.optString("protocol").equals("freedom", ignoreCase = true)) continue
-            val tag = item.optString("tag")
-            if (tag.isNotEmpty()) {
-                directTag = tag
-                break
-            }
-        }
-        if (directTag == null) {
-            directTag = DIRECT_OUTBOUND_TAG
-            outbounds.put(
-                JSONObject().apply {
-                    put("tag", directTag)
-                    put("protocol", "freedom")
-                },
-            )
-        }
-        val routing = root.optJSONObject("routing") ?: JSONObject().also { root.put("routing", it) }
-        val existing = routing.optJSONArray("rules") ?: JSONArray()
-        val rules = JSONArray()
-        // First, so nothing later can claim these addresses: the resolver's own traffic is not
-        // a payload to be routed, it is how this core finds out where anything is.
-        rules.put(
-            JSONObject().apply {
-                put("type", "field")
-                put("ip", JSONArray(addresses))
-                put("outboundTag", directTag)
-            },
-        )
-        for (index in 0 until existing.length()) {
-            val item = existing.optJSONObject(index) ?: continue
-            if (isDirectDnsRule(item, addresses, directTag ?: DIRECT_OUTBOUND_TAG)) continue
-            rules.put(item)
-        }
-        routing.put("rules", rules)
-        Log.i(TAG, "observatory document: stats added, ${addresses.size} dns address(es) go direct")
-    }
-
-    /// The literal addresses of the document's own DNS servers: a rule can only name IPs.
-    private fun JsonArrayOfDnsAddresses(root: JSONObject): List<String> {
-        val servers = root.optJSONObject("dns")?.optJSONArray("servers") ?: return emptyList()
-        val found = mutableListOf<String>()
-        for (index in 0 until servers.length()) {
-            val raw = when (val item = servers.opt(index)) {
-                is String -> item
-                is JSONObject -> item.optString("address")
-                else -> ""
-            }
-            // `8.8.8.8`, `8.8.8.8:53`, `https://1.1.1.1/dns-query`: take the host and keep it
-            // only when it is an address, never a name.
-            val host = raw.removePrefix("https://").removePrefix("tls://")
-                .removePrefix("quic://").substringBefore('/').substringBefore(':')
-            if (host.count { it == '.' } == 3 && host.all { it.isDigit() || it == '.' }) {
-                found.add(host)
-            }
-        }
-        return found
-    }
-
-    /// Only the exact rule this class writes for these resolver addresses is replaceable.
-    private fun isDirectDnsRule(rule: JSONObject, addresses: List<String>, directTag: String): Boolean {
-        val ip = rule.optJSONArray("ip") ?: return false
-        return isGeneratedDirectDnsRule(
-            fields = rule.keys().asSequence().toSet(),
-            type = rule.optString("type"),
-            outboundTag = rule.optString("outboundTag"),
-            addresses = (0 until ip.length()).map { ip.optString(it) },
-            directTag = directTag,
-            dnsAddresses = addresses,
-        )
-    }
-
-    /// The rule this class writes, whichever tag an older version gave it.
-    private fun isTunnelDnsRule(rule: JSONObject): Boolean {
-        if (!rule.optString("type").equals("field", ignoreCase = true)) return false
-        val inbound = rule.optJSONArray("inboundTag") ?: return false
-        if (inbound.length() != 1 || inbound.optString(0) != TUN_INBOUND_TAG) return false
-        return rule.optString("port") == DNS_PORT.toString()
     }
 
     /// Copies the geodata shipped as assets into filesDir, once per install.
@@ -1235,9 +953,6 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         /// The document the core is started from, and the log this start reads.
         private const val CONFIG_NAME = "xray-tun.json"
 
-        /// The direct outbound this class adds when a document needs one and has none.
-        private const val DIRECT_OUTBOUND_TAG = "portal-direct"
-
         /// The measurement core's own document: a different file, so a sweep can never be
         /// mistaken for the tunnel's configuration or overwrite it.
         private const val MEASURE_CONFIG_NAME = "xray-measure.json"
@@ -1262,15 +977,6 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         private const val ACK_LOG_LEVEL = "info"
 
         private const val TUN_NAME = "portal0"
-        private const val TUN_INBOUND_TAG = "tun-in"
-
-        /// The outbound that answers the tunnel's own DNS queries, and the port they arrive on.
-        private const val DNS_OUTBOUND_TAG = "portal-dns"
-        private const val DNS_PORT = 53
-
-        /// Used only when the document has no resolver of its own to query.
-        private const val FALLBACK_DNS_1 = "1.1.1.1"
-        private const val FALLBACK_DNS_2 = "8.8.8.8"
 
         val CHANNEL = "${Components.PACKAGE_NAME}/xray"
     }

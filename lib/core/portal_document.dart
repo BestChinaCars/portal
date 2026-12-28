@@ -1,9 +1,5 @@
-/// The document the simple portal runs: the selected panel configuration when
-/// that configuration owns a reserve balancer, otherwise Portal's own list.
-///
-/// The panel's reserve route and its observatory clock must not be replaced by
-/// an app-generated selector. For ordinary nodes without that policy, Portal's
-/// own document keeps the core's node list and automatic measurements available.
+/// Simple runs the selected panel policy intact. Only node-only subscriptions
+/// and documents without a usable default proxy need an app-owned selector.
 /// Notification measurements use a separate catalog, never injected into the
 /// active panel configuration.
 library;
@@ -22,13 +18,8 @@ const portalSelectedTag = 'portal-selected';
 
 /// The document for [servers] with [selected] as the node the tunnel uses.
 ///
-/// The panel's own element is passed through per node: its first real outbound is the node, and
-/// anything it declares about that node (transport, tls, headers) is kept untouched. What the
-/// document adds is a tag, a rule, and the observatory.
-///
-/// [probeInterval] is how often the core re-times every node. mihomo's own url-test groups use
-/// the same order of magnitude; the value comes from the owner's switch, not from a constant
-/// buried here.
+/// Panel routing, DNS, transports and observatories belong to this server.
+/// [probeInterval] and [probeUrl] apply only to app-generated documents.
 String portalChildDocument(
   List<XrayServerConfig> servers, {
   required String selected,
@@ -40,10 +31,7 @@ String portalChildDocument(
   PingAlgorithm pingAlgorithm = PingAlgorithm.native,
 }) {
   final chosen = xrayServerFor(servers, selected);
-  // The panel's fallback and observatory are one routing policy. Passing its
-  // selected document through unchanged keeps both its reserve chain and its
-  // own probe clock, independent of Portal's separate AUTO setting.
-  if (chosen != null && xrayHasPanelFallback(chosen.config)) {
+  if (chosen != null && xrayHasPanelRoute(chosen.config)) {
     return const JsonEncoder.withIndent(' ').convert(chosen.config);
   }
   if (pingAlgorithm == PingAlgorithm.native || probeInterval == null) {
@@ -54,29 +42,7 @@ String portalChildDocument(
       probeUrl: probeUrl,
     );
   }
-  final selectedBalancer = chosen == null
-      ? null
-      : xrayBalancerTag(chosen.config);
-  final document = selectedBalancer != null
-      ? Map<String, Object?>.from(chosen!.config)
-      : <String, Object?>{
-          'log': {'loglevel': 'warning'},
-          'routing': {
-            'domainStrategy': 'AsIs',
-            'rules': [
-              {
-                'type': 'field',
-                'network': 'tcp,udp',
-                'outboundTag': portalSelectedTag,
-              },
-            ],
-          },
-        };
-  final outbounds = <Map<String, Object?>>[
-    if (selectedBalancer != null)
-      for (final node in (document['outbounds'] as List? ?? const []))
-        if (node is Map) Map<String, Object?>.from(node),
-  ];
+  final outbounds = <Map<String, Object?>>[];
   final names = <String, int>{};
   for (final server in servers) {
     names.update(server.name, (n) => n + 1, ifAbsent: () => 1);
@@ -94,40 +60,45 @@ String portalChildDocument(
       // HTTPing uses the real outbound, including its transport and mux.
       outbounds.add({...members[i], 'tag': tag});
     }
-    if (selectedBalancer == null && server.name == selected && node != null) {
+    if (server.name == selected && node != null) {
       outbounds.add({...node, 'tag': portalSelectedTag});
     }
   }
-  if (selectedBalancer == null) {
-    if (!outbounds.any((item) => item['tag'] == portalSelectedTag) &&
-        outbounds.isNotEmpty) {
-      outbounds.add({...outbounds.first, 'tag': portalSelectedTag});
-    }
-    outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
-    outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
-  }
-  document['outbounds'] = outbounds;
-  final previous = document['burstObservatory'] ?? document['observatory'];
-  final selectors = <Object?>[
-    portalNodeTagPrefix,
-    if (previous is Map && previous['subjectSelector'] is List)
-      ...(previous['subjectSelector'] as List),
-  ];
-  final previousPing = previous is Map ? previous['pingConfig'] : null;
-  document.remove('observatory');
-  document.remove('burstObservatory');
+  final document = _selectedDocument(outbounds);
   document['burstObservatory'] = {
-    'subjectSelector': selectors,
+    'subjectSelector': [portalNodeTagPrefix],
     'pingConfig': {
-      if (previousPing is Map) ...Map<String, Object?>.from(previousPing),
       'destination': xrayPingUrl(pingAlgorithm, probeUrl, outbounds),
       'interval': '${probeInterval.inSeconds}s',
-      'timeout': previousPing is Map ? previousPing['timeout'] ?? '5s' : '5s',
+      'timeout': '5s',
       'sampling': 1,
       'httpMethod': 'HEAD',
     },
   };
   return const JsonEncoder.withIndent(' ').convert(document);
+}
+
+Map<String, Object?> _selectedDocument(List<Map<String, Object?>> outbounds) {
+  if (outbounds.isNotEmpty &&
+      !outbounds.any((item) => item['tag'] == portalSelectedTag)) {
+    outbounds.add({...outbounds.first, 'tag': portalSelectedTag});
+  }
+  outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
+  outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
+  return {
+    'log': {'loglevel': 'warning'},
+    'outbounds': outbounds,
+    'routing': {
+      'domainStrategy': 'AsIs',
+      'rules': [
+        {
+          'type': 'field',
+          'network': 'tcp,udp',
+          'outboundTag': portalSelectedTag,
+        },
+      ],
+    },
+  };
 }
 
 /// The restart path requires the current probe URL explicitly. Keeping it required prevents
@@ -196,12 +167,7 @@ Map<String, Object?>? _nodeOutbound(Object? config) {
   final outbounds = document['outbounds'];
   if (outbounds is! List) return null;
   for (final item in outbounds) {
-    if (item is! Map) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    if (protocol.isEmpty || protocol == 'blackhole' || protocol == 'freedom') {
-      continue;
-    }
-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
+    if (item is! Map || !xrayProxyOutbound(item)) continue;
     return Map<String, Object?>.from(item);
   }
   return null;
@@ -216,33 +182,6 @@ String _nativePortalChildDocument(
   Duration? probeInterval,
   String probeUrl = 'https://www.gstatic.com/generate_204',
 }) {
-  final chosen = xrayServerFor(servers, selected);
-  if (chosen != null && xrayBalancerTag(chosen.config) != null) {
-    // Auto is a routing policy, not an alias for its first proxy. Keep the panel's
-    // selectors, strategy, fallback and observatory together.
-    final document = Map<String, Object?>.from(chosen.config);
-    // The panel times its own balancer with its own probe. A panel that probes plain http on
-    // port 80 gets no answer on a network that filters it, and then leastLoad never receives a
-    // single RTT sample: the group keeps its first member and the dashboard calls the group
-    // dead while the tunnel carries traffic. The mechanism stays the panel's; the destination
-    // becomes the url this app already measures its rows with.
-    final burst = document['burstObservatory'];
-    if (burst is Map) {
-      final ping = burst['pingConfig'];
-      if (ping is Map) {
-        document['burstObservatory'] = <String, Object?>{
-          ...Map<String, Object?>.from(burst),
-          'pingConfig': <String, Object?>{
-            ...Map<String, Object?>.from(ping),
-            'destination': probeUrl,
-            if (probeInterval != null)
-              'interval': '${probeInterval.inSeconds}s',
-          },
-        };
-      }
-    }
-    return const JsonEncoder.withIndent(' ').convert(document);
-  }
   final outbounds = <Map<String, Object?>>[];
   final seen = <String, int>{};
   for (var index = 0; index < servers.length; index++) {
@@ -268,31 +207,7 @@ String _nativePortalChildDocument(
       outbounds.add({...node, 'tag': portalSelectedTag});
     }
   }
-  // A selected name that is not in the list (a stale pick) falls back to the first node: the
-  // portal must come up on something rather than refuse.
-  if (!outbounds.any((item) => item['tag'] == portalSelectedTag) &&
-      outbounds.isNotEmpty) {
-    final first = outbounds.first;
-    outbounds.add({...first, 'tag': portalSelectedTag});
-  }
-  outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
-  outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
-
-  final document = <String, Object?>{
-    'log': {'loglevel': 'warning'},
-    'outbounds': outbounds,
-    // The tunnel's traffic goes to the node the owner picked; the observatory does the rest.
-    'routing': {
-      'domainStrategy': 'AsIs',
-      'rules': [
-        {
-          'type': 'field',
-          'network': 'tcp,udp',
-          'outboundTag': portalSelectedTag,
-        },
-      ],
-    },
-  };
+  final document = _selectedDocument(outbounds);
   if (probeInterval != null) {
     // The core times every node itself, on this period, and keeps the results. Nothing of the
     // app runs for this: no sweep, no second core, no map to fill.

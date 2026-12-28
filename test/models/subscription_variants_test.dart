@@ -256,6 +256,99 @@ void main() {
     expect(fresh.subscriptionInfo?.expireDate, isNull);
   });
 
+  test('a SOCKS listener alone does not outrank a routed answer', () async {
+    final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
+    final plain = jsonDecode(routed) as Map
+      ..remove('routing')
+      ..remove('burstObservatory');
+    final fetch = _Fetcher(
+      simple: {'Incy/3.9.9': routed, 'Happ/3.9.9': jsonEncode(plain)},
+    );
+    final saved = await profile().update(validate: _ok, fetch: fetch.call);
+    expect(saved.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
+  });
+
+  test('an unchanged refresh backfills routing for older profiles', () async {
+    final fetch = _Fetcher(
+      simple: {
+        'Incy/3.9.9': File('test/fixtures/xray_happ.json').readAsStringSync(),
+        'Happ/3.9.9': _vless('b.example', 'B'),
+      },
+    );
+    final saved = await profile().update(validate: _ok, fetch: fetch.call);
+    final old = saved.copyWith(
+      subscriptionVariants: [
+        for (final item in saved.subscriptionVariants)
+          item.copyWithServerCount(item.serverCount, hasPanelRouting: false),
+      ],
+    );
+    final updated = await old.update(validate: _ok, fetch: fetch.call);
+    expect(updated.lastUpdateDate, old.lastUpdateDate);
+    expect(updated.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
+  });
+
+  test('legacy refresh prefers routing over the first raw list', () async {
+    final legacy = profile().copyWith(lastUpdateDate: DateTime.now());
+    final body = File('test/fixtures/xray_happ.json').readAsStringSync();
+    final routed = jsonEncode((jsonDecode(body) as Map)..remove('meta'));
+    final fetch = _Fetcher(
+      simple: {'Incy/3.9.9': _vless('b.example', 'B'), 'Happ/3.9.9': routed},
+    );
+    final updated = await legacy.update(validate: _ok, fetch: fetch.call);
+    expect(updated.subscriptionVariants, isEmpty);
+    expect(await updated.readXrayFormat(), routed);
+  });
+
+  test('a failed primary refresh keeps its own policy', () async {
+    final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
+    final links = _vless('b.example', 'B');
+    final first = _Fetcher(simple: {'Incy/3.9.9': routed, 'Happ/3.9.9': links});
+    final saved = await profile().update(validate: _ok, fetch: first.call);
+    expect(await saved.readXrayFormat(), routed);
+    final refresh = _Fetcher(simple: {'Happ/3.9.9': links});
+    final refreshed = await saved.update(validate: _ok, fetch: refresh.call);
+    expect(await refreshed.readXrayFormat(), routed);
+    expect(refreshed.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
+  });
+
+  test(
+    'a routed response outranks a longer share-link list after reload',
+    () async {
+      final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
+      final links = _vless('a.example', 'A') + _vless('b.example', 'B');
+      final fetch = _Fetcher(
+        simple: {
+          'Happ/3.9.9': links,
+          'Incy/3.9.9': routed,
+          'v2rayNG/1.8.5': links + _vless('c.example', 'C'),
+        },
+      );
+      final saved = await profile().update(validate: _ok, fetch: fetch.call);
+      final reloaded = saved.copyWith(
+        subscriptionVariants: [
+          for (final item in saved.subscriptionVariants)
+            SubscriptionVariant.fromJson(
+              jsonDecode(jsonEncode(item)) as Map<String, dynamic>,
+            ),
+        ],
+      );
+      final selected = reloaded.bestSimpleVariant()!;
+      expect(selected.userAgent, 'Incy/3.9.9');
+      expect(reloaded.simpleVariantFor(null), selected);
+      expect(await reloaded.readVariantFormat(selected), routed);
+      final refresh = _Fetcher(
+        simple: {'Happ/3.9.9': routed, 'Incy/3.9.9': links},
+      );
+      final refreshed = await reloaded.update(
+        validate: _ok,
+        fetch: refresh.call,
+      );
+      expect(refreshed.bestSimpleVariant()?.userAgent, 'Happ/3.9.9');
+      expect(refreshed.simpleVariantFor(selected.id)?.userAgent, 'Incy/3.9.9');
+      expect(await refreshed.readVariantFormat(selected), links);
+    },
+  );
+
   test(
     'first import discovers two distinct simple variants, each pinned to its agent',
     () async {

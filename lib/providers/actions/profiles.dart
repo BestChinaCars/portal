@@ -289,8 +289,8 @@ class ProfilesAction extends _$ProfilesAction {
     ref.read(currentProfileIdProvider.notifier).value = profile.id;
   }
 
-  /// First import of a URL subscription: the valid Simple variant with the
-  /// most runnable servers becomes the default. A manual choice already made
+  /// First import prefers the panel's routing document within Xray, not
+  /// simply the longest list. A manual choice already made
   /// (for this or another subscription) is never overridden, and a legacy
   /// profile without discovered variants is left on its historical path.
   void _selectDefaultSimpleVariant(Profile profile) {
@@ -302,7 +302,7 @@ class ProfilesAction extends _$ProfilesAction {
         .selectSimple(profile.id, variant.format, variantId: variant.id);
   }
 
-  /// A test seam for the first-import default: [profile]'s most-runnable
+  /// A test seam for the first-import default: [profile]'s preferred
   /// Simple variant becomes the slot choice unless a manual one exists.
   @visibleForTesting
   void selectDefaultSimpleVariantForTesting(Profile profile) =>
