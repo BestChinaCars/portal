@@ -20,6 +20,16 @@ import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
 class _ProfilesActionWithoutDatabase extends ProfilesAction {
+  final refreshed = <int>[];
+
+  @override
+  Future<void> updateProfile(
+    Profile profile, {
+    bool showLoading = false,
+  }) async {
+    refreshed.add(profile.id);
+  }
+
   @override
   Future<List<Profile>> providerUsers(Profile profile) async => [];
 
@@ -147,12 +157,7 @@ void main() {
     });
   }
 
-  for (final size in const [
-    Size(320, 900),
-    Size(411, 900),
-    Size(900, 900),
-    Size(1400, 900),
-  ]) {
+  for (final size in const [Size(320, 900), Size(411, 900), Size(740, 900)]) {
     testWidgets(
       'subscriptions fill one full-width column at ${size.width.toInt()} dp',
       (tester) async {
@@ -198,6 +203,41 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  for (final (width, columns, count) in [
+    (900.0, 2, 5),
+    (1400.0, 3, 7),
+    (1400.0, 3, 31),
+  ]) {
+    testWidgets('$count tickets flow into $columns columns at $width dp', (
+      tester,
+    ) async {
+      final profiles = List.generate(count, _subscription);
+      await _pumpProfiles(tester, profiles: profiles, size: Size(width, 1200));
+      final first = _cardRects(tester, profiles.take(columns + 1).toList());
+      expect(first.first.left, closeTo(_contentPadding, .5));
+      expect(first[columns - 1].right, closeTo(width - _contentPadding, .5));
+      for (var i = 1; i < columns; i++) {
+        expect(first[i].top, first.first.top);
+        expect(first[i].width, closeTo(first.first.width, .5));
+        expect(first[i].left, greaterThan(first[i - 1].right));
+      }
+      expect(first.last.top, greaterThan(first.first.bottom));
+      expect(first.last.left, first.first.left);
+      await tester.scrollUntilVisible(
+        find.text(profiles.last.label),
+        350,
+        scrollable: find.descendant(
+          of: find.byKey(profilesStoreKey),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final last = _cardRects(tester, [profiles.last]).single;
+      expect(last.left, first.first.left);
+      expect(last.width, closeTo(first.first.width, .5));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('a short list rests against the bottom inset', (tester) async {
@@ -270,17 +310,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'resizing reflows variable-height tickets without covering another row',
+    (tester) async {
+      final profiles = List.generate(4, _subscription);
+      await _pumpProfiles(
+        tester,
+        profiles: profiles,
+        size: const Size(900, 1200),
+      );
+      final qr = find.byKey(Key('profile-qr-${profiles.first.id}'));
+      await tester.tap(qr);
+      await tester.pumpAndSettle();
+      final wide = _cardRects(tester, profiles);
+      expect(wide.first.top, wide[1].top);
+      expect(wide[2].top, greaterThan(wide.first.bottom));
+      expect(wide[2].top, greaterThan(wide[1].bottom));
+      await tester.tap(qr);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(411, 1200);
+      await tester.pumpAndSettle();
+      final narrow = _cardRects(tester, profiles);
+      for (var i = 1; i < narrow.length; i++) {
+        expect(narrow[i].top, greaterThan(narrow[i - 1].bottom));
+        expect(narrow[i].left, narrow.first.left);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('rail and timestamp refresh only their own ticket', (
+    tester,
+  ) async {
+    final profiles = [
+      _subscription(0),
+      _subscription(1).copyWith(lastUpdateDate: DateTime.now()),
+    ];
+    final container = await _pumpProfiles(
+      tester,
+      profiles: profiles,
+      size: const Size(900, 900),
+    );
+    final action =
+        container.read(profilesActionProvider.notifier)
+            as _ProfilesActionWithoutDatabase;
+    for (final name in ['refresh', 'updated']) {
+      await tester.tap(find.byKey(Key('profile-$name-${profiles.last.id}')));
+      await tester.pump();
+      // Loading.stop holds the tag for one second after the refresh.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+    expect(action.refreshed, [profiles.last.id, profiles.last.id]);
+  });
+
   Future<void> choose(
     WidgetTester tester,
     Profile profile,
     String label,
   ) async {
-    final menu = find.byKey(Key('profile-menu-${profile.id}'));
-    await tester.ensureVisible(menu);
+    final button = find.byKey(
+      Key('profile-${label.toLowerCase()}-${profile.id}'),
+    );
+    await tester.ensureVisible(button);
     await tester.pumpAndSettle();
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(label).last);
+    await tester.tap(button);
     await tester.pumpAndSettle();
   }
 
@@ -313,7 +407,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('update disables QR, refresh and menu', (tester) async {
+  testWidgets('update disables QR and all five actions', (tester) async {
     final item = _subscription(1);
     await _pumpProfiles(
       tester,
@@ -321,20 +415,18 @@ void main() {
       size: const Size(411, 900),
       updating: true,
     );
-    for (final name in ['qr', 'refresh']) {
+    expect(
+      tester.widget<InkWell>(find.byKey(Key('profile-qr-${item.id}'))).onTap,
+      isNull,
+    );
+    for (final name in ['refresh', 'edit', 'details', 'delete', 'restore']) {
       expect(
         tester
-            .widget<InkWell>(find.byKey(Key('profile-$name-${item.id}')))
-            .onTap,
+            .widget<IconButton>(find.byKey(Key('profile-$name-${item.id}')))
+            .onPressed,
         isNull,
       );
     }
-    expect(
-      tester
-          .widget<IconButton>(find.byKey(Key('profile-menu-${item.id}')))
-          .onPressed,
-      isNull,
-    );
     expect(find.byType(QrCodeView), findsNothing);
   });
   testWidgets('details belong to the chosen ticket, not the current profile', (

@@ -64,7 +64,7 @@ Future<ProviderContainer> _pumpCard(
 
 void main() {
   testWidgets(
-    'format options fill the right column next to the full-height QR',
+    'format options fill the space between the QR stub and action rail',
     (tester) async {
       await _pumpCard(
         tester,
@@ -88,7 +88,9 @@ void main() {
           tester.getRect(find.byKey(Key(key))).left,
           greaterThanOrEqualTo(qr.right),
         );
-        expect(row.width, greaterThanOrEqualTo(card.right - qr.right - 20));
+        final rail = tester.getRect(find.byKey(const Key('profile-rail-1')));
+        expect(row.width, greaterThanOrEqualTo(rail.left - qr.right - 20));
+        expect(tester.getRect(find.byKey(Key(key))).right, lessThan(rail.left));
         final rect = tester.getRect(find.byKey(Key(key)));
         expect(rect.right, lessThanOrEqualTo(card.right), reason: '$key right');
         expect(

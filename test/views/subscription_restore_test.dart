@@ -178,11 +178,9 @@ void main() {
       });
       await tester.pump();
       expect(find.textContaining('Xray, '), findsOneWidget);
-      await tester.tap(find.byKey(Key('profile-menu-${profile.id}')));
-      await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        await tester.tap(find.text('Restore').last);
-        // Keep file I/O in the real async zone through popup dismissal.
+        await tester.tap(find.byKey(Key('profile-restore-${profile.id}')));
+        // Keep the per-row backup reads in the real async zone.
         for (var frame = 0; frame < 8; frame++) {
           await tester.pump(const Duration(milliseconds: 100));
           await Future<void>.delayed(const Duration(milliseconds: 10));

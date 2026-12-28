@@ -284,6 +284,9 @@ class _ReceiveSubscriptionPanelState
     // Reserve the QR and countdown while binding. Otherwise scrolling back
     // to a folded header could immediately clip its shorter loading state.
     final pending = _active && _available && session == null;
+    // Leave room for a full ticket on short displays without shrinking the
+    // scan target (in particular the 280 dp TV code) or its quiet zone.
+    final compact = MediaQuery.sizeOf(context).height < 800;
     final size = system.isTV ? 280.0 : widget.qrSize;
     return Card(
       margin: EdgeInsets.zero,
@@ -291,7 +294,7 @@ class _ReceiveSubscriptionPanelState
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: system.isTV ? 8 : 16,
+          vertical: system.isTV ? (compact ? 4 : 8) : (compact ? 12 : 16),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -302,7 +305,7 @@ class _ReceiveSubscriptionPanelState
               style: AppTextStyle.headline.of(context),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: compact ? (system.isTV ? 4 : 8) : 12),
             if (pending)
               SizedBox(height: size + 8)
             else if (session != null && _received == null)
@@ -389,7 +392,7 @@ class _ReceiveSubscriptionPanelState
               ),
             ],
             if (pending || session != null && _received == null) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: compact ? 4 : 8),
               Text(
                 l10n.pairingReceiveNote,
                 textAlign: TextAlign.center,
