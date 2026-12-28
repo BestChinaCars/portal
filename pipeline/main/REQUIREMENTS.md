@@ -957,3 +957,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-181: Advance the release driver to patch 362
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-182: Ticket feedback 362: v0.8.01 welcome layout and brand colours restored, animated QR expand/collapse with the eye toggle and compact downward expansion on phones, name/email header back, deduplicated info, globe/П mode icons, themed Add-profile background, Happ-compatible plain link imports and parser
+
+- Source: owner 28 Dec 23:41-23:57 — ticket feedback: animation/eye, top-line email, brand colours, icons, tautology, black background, QR defaults, vanilla 0.8.01 welcome layout, Happ-compatible QR parser.
+- Status: patch 201; merge 3fae21ba.
+
+## R-MAIN-183: Advance the release driver to patch 363
+
+- Status: pipeline-only; VERSION 0.8.03.

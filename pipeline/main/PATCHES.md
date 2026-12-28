@@ -925,3 +925,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 362 (pipeline-only)
 
 - Requirement: R-MAIN-181. PATCH 361 -> 362; VERSION 0.8.03.
+
+## 201-ticket-362-feedback.patch
+
+- Requirement: R-MAIN-182 — owner 28 Dec 23:41-23:57 — ticket feedback: animation/eye, top-line email, brand colours, icons, tautology, black background, QR defaults, vanilla 0.8.01 welcome layout, Happ-compatible QR parser.
+- Title: Ticket feedback 362: v0.8.01 welcome layout and brand colours restored, animated QR expand/collapse with the eye toggle and compact downward expansion on phones, name/email header back, deduplicated info, globe/П mode icons, themed Add-profile background, Happ-compatible plain link imports and parser.
+
+## Release driver patch 363 (pipeline-only)
+
+- Requirement: R-MAIN-183. PATCH 362 -> 363; VERSION 0.8.03.

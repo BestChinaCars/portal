@@ -1,0 +1,2939 @@
+diff --git a/lib/common/picker.dart b/lib/common/picker.dart
+index ea8b4dc2..c0041ae7 100644
+--- a/lib/common/picker.dart
++++ b/lib/common/picker.dart
+@@ -46,9 +46,7 @@ class Picker {
+       return null;
+     }
+     final values = await _qrCodesIn(xFile.path);
+-    final url = acceptPairing
+-        ? SubscriptionQr.first(values)
+-        : profileUrlFromQrCodes(values);
++    final url = SubscriptionQr.first(values, acceptPairing: acceptPairing);
+     if (url == null) {
+       throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
+     }
+diff --git a/lib/common/subscription_pairing.dart b/lib/common/subscription_pairing.dart
+index 4c752b5e..a6a87a63 100644
+--- a/lib/common/subscription_pairing.dart
++++ b/lib/common/subscription_pairing.dart
+@@ -1,31 +1,72 @@
++import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'link.dart';
+ import 'link_receiver.dart';
+ 
+-/// A separate scheme prevents a pairing invitation being imported as a profile.
++/// Only an unwrapped invitation can start a LAN pairing. A scanner result is
++/// otherwise a newline-separated list, shared by camera, image and paste.
+ class SubscriptionQr {
+-  const SubscriptionQr._({this.link, this.pairing});
++  const SubscriptionQr._({this.links = const [], this.pairing});
+ 
+-  final String? link;
++  final List<String> links;
++  String? get link => links.length == 1 ? links.single : null;
+   final PairingInvitation? pairing;
+-  String get value => pairing?.payload ?? link!;
++  String get value => pairing?.payload ?? links.join('\n');
++
++  static final _happAdd = RegExp(
++    r'^happ://add(?:/?\?url=|/)',
++    caseSensitive: false,
++  );
+ 
+   static SubscriptionQr? parse(String value, {DateTime? now}) {
+-    final text = value.trim();
++    if (value.length > 64 * 1024) return null;
++    var text = value.trim();
+     if (text.toLowerCase().startsWith('portal-pair:')) {
+       final pairing = PairingInvitation.parse(text, now: now);
+       return pairing == null ? null : SubscriptionQr._(pairing: pairing);
+     }
+-    final link = profileUrlFromQrCodes([text]);
+-    return link == null ? null : SubscriptionQr._(link: link);
++    try {
++      // Happ's add link can wrap an intact signed URL or a percent-encoded
++      // payload. Never decode an already intact URL's query or fragment.
++      final wrapper = _happAdd.firstMatch(text);
++      if (wrapper != null) {
++        text = text.substring(wrapper.end);
++        if (!text.contains('://')) text = Uri.decodeComponent(text);
++      }
++      // Unwrap at most one standard or URL-safe subscription container.
++      // In particular, leave vmess:// and ss:// node data for the core.
++      if (!text.contains('://')) {
++        if (text.startsWith('base64:')) text = text.substring('base64:'.length);
++        final body = text.replaceAll(RegExp(r'\s+'), '');
++        text = utf8.decode(base64.decode(base64.normalize(body)));
++      }
++      final links = <String>{};
++      for (final line in const LineSplitter().convert(text)) {
++        final input = line.trim();
++        if (input.isEmpty || input.startsWith('#')) continue;
++        final link = profileUrlFromQrCodes([input]);
++        if (link == null || link.contains(RegExp(r'[\r\n\x00]'))) return null;
++        links.add(link);
++        if (links.length > 128) return null;
++      }
++      return links.isEmpty
++          ? null
++          : SubscriptionQr._(links: List.unmodifiable(links));
++    } on FormatException {
++      return null;
++    } on ArgumentError {
++      return null;
++    }
+   }
+ 
+-  static String? first(Iterable<String?> values) {
++  static String? first(Iterable<String?> values, {bool acceptPairing = true}) {
+     for (final value in values) {
+       if (value == null) continue;
+       final code = parse(value);
+-      if (code != null) return code.value;
++      if (code != null && (acceptPairing || code.pairing == null)) {
++        return code.value;
++      }
+     }
+     return null;
+   }
+diff --git a/lib/models/provider_headers.dart b/lib/models/provider_headers.dart
+index 3c2fa336..092577ec 100644
+--- a/lib/models/provider_headers.dart
++++ b/lib/models/provider_headers.dart
+@@ -68,13 +68,12 @@ class ProviderHeaders {
+       'x-subscription-email',
+       'flclashx-email',
+     ]);
+-    if (value == null ||
+-        !RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(value)) {
+-      return null;
+-    }
+-    return value;
++    return value != null && isEmail(value) ? value : null;
+   }
+ 
++  static bool isEmail(String value) =>
++      RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(value);
++
+   String? get accountStatus {
+     final explicit = _identity(const ['subscription-status']);
+     if (explicit != null) return explicit;
+@@ -99,10 +98,13 @@ class ProviderHeaders {
+   ///
+   /// Panels pack `portal-connect Статус Active 163.70 GiB | 0` into profile-title, and that
+   /// whole line is not a name. The part before the first marker is.
+-  String? get displayName {
++  String? get displayName => nameFromTitle(title);
++
++  // A saved label can still be the original title with yesterday's counters.
++  static String? nameFromTitle(String? title) {
+     final raw = title?.trim();
+     if (raw == null || raw.isEmpty) return null;
+-    const markers = [' Статус', ' Статус:', ' Status', ' ·', ' |'];
++    const markers = [' Статус', ' Статус:', ' Status', ' ·', ' |', ' •'];
+     var cut = raw.length;
+     for (final marker in markers) {
+       final index = raw.indexOf(marker);
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 1e4d220f..1e608d5c 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -949,7 +949,17 @@ class ProfilesAction extends _$ProfilesAction {
+ 
+   /// Ids are taken up front so the list keeps the order of [links]; the share
+   /// links among them make up one profile, in the place of the first.
+-  Future<void> addProfilesFromLinks(List<String> links) async {
++  Future<bool> addProfilesFromLinks(
++    List<String> links, {
++    bool navigateToProfiles = true,
++  }) async {
++    if (links.length == 1) {
++      final profile = await addProfileFromLink(
++        links.single,
++        navigateToProfiles: navigateToProfiles,
++      );
++      return profile != null;
++    }
+     final known = {
+       for (final profile in ref.read(profilesProvider))
+         if (profile.type == ProfileType.url) _subscriptionUrlKey(profile.url),
+@@ -958,8 +968,9 @@ class ProfilesAction extends _$ProfilesAction {
+       for (final link in links)
+         if (link.isShareLink || known.add(_subscriptionUrlKey(link))) link,
+     ];
+-    if (uniqueLinks.isEmpty) return;
+-    _showProfiles();
++    if (uniqueLinks.isEmpty) return false;
++    if (navigateToProfiles) _showProfiles();
++    var imported = false;
+     // Read before any of the batch is put: only a batch imported into an empty
+     // library may claim the free Network slot.
+     final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
+@@ -980,6 +991,7 @@ class ProfilesAction extends _$ProfilesAction {
+             ? download(item.profile)
+             : _fromShareLinks(item.profile, item.shareLinks));
+         putProfile(profile);
++        imported = true;
+         _selectDefaultSimpleVariant(profile);
+         if (item.shareLinks.isEmpty) {
+           await _selectDefaultNetworkProfile(
+@@ -988,10 +1000,12 @@ class ProfilesAction extends _$ProfilesAction {
+           );
+         }
+       },
+-      label: (item) => item.shareLinks.firstOrNull ?? item.profile.url,
++      // Batch errors also appear in logs. Never include a scanned credential.
++      label: (item) => item.profile.url.webUri?.host ?? currentAppLocalizations.link,
+       concurrency: maxConcurrentImports,
+       tag: LoadingTag.profiles,
+     );
++    return imported;
+   }
+ 
+   @protected
+@@ -1165,7 +1179,7 @@ class ProfilesAction extends _$ProfilesAction {
+         throw MessageException(
+           links.length == 1
+               ? appLocalizations.shareLinksInvalid
+-              : appLocalizations.shareLinkUnreadable(links[index]),
++              : appLocalizations.shareLinkUnreadable('#${index + 1}'),
+         );
+       }
+       for (final definition in definitions) {
+@@ -1189,7 +1203,7 @@ class ProfilesAction extends _$ProfilesAction {
+   Future<void> addProfileFormQrCode() async {
+     final url = await globalState.safeRun(picker.pickerConfigQRCode);
+     if (url == null) return;
+-    unawaited(addProfileFromLink(url));
++    await addProfilesFromLinks(url.split('\n'));
+   }
+ 
+   /// Restores the stored previous version of [id] — files and metadata as one
+diff --git a/lib/ui/icons/app_glyphs.dart b/lib/ui/icons/app_glyphs.dart
+index 764442fc..06b5f311 100644
+--- a/lib/ui/icons/app_glyphs.dart
++++ b/lib/ui/icons/app_glyphs.dart
+@@ -467,7 +467,16 @@ abstract final class AppGlyphs {
+ 
+   static const stop = Glyph([GlyphBox(6, 6, 18, 18, 2.5)]);
+ 
+-  /// A headset: the band, two cups and a mic boom.
++  /// Portal Network: the Cyrillic capital Pe, open at the bottom like the tile.
++  static const portalLetter = Glyph([
++    GlyphPolyline([
++      GlyphVertex(5, 20),
++      GlyphVertex(5, 4),
++      GlyphVertex(19, 4),
++      GlyphVertex(19, 20),
++    ], role: GlyphRole.line),
++  ]);
++
+   static const globe = Glyph([
+     GlyphCircle(12, 12, 8.8),
+     GlyphOval(8.4, 3.2, 15.6, 20.8, role: GlyphRole.detail),
+diff --git a/lib/ui/portal_palette.dart b/lib/ui/portal_palette.dart
+index db4a9c0b..e0ace424 100644
+--- a/lib/ui/portal_palette.dart
++++ b/lib/ui/portal_palette.dart
+@@ -128,35 +128,3 @@ abstract final class PortalPalette {
+         outlineVariant: const Color(0xff614385),
+       );
+ }
+-
+-/// The ticket has its own paper, tear-off band and two state surfaces. Its
+-/// accents are inks on light paper, not the luminous dark-theme swatches.
+-class TicketPalette {
+-  const TicketPalette._(this._dark);
+-
+-  factory TicketPalette.of(BuildContext context) =>
+-      TicketPalette._(Theme.of(context).brightness == Brightness.dark);
+-
+-  final bool _dark;
+-  Color get base => _dark ? const Color(0xff10102e) : const Color(0xfff3f5fc);
+-  Color get card => _dark ? const Color(0xff1c2045) : Colors.white;
+-  Color get band => _dark ? const Color(0xff252954) : const Color(0xffedf0fa);
+-  Color get line => _dark ? const Color(0xff393d65) : const Color(0xffced6ea);
+-  Color get tear => _dark ? const Color(0xff677099) : const Color(0xff929ebc);
+-  Color get ink => _dark ? const Color(0xfff7f8ff) : const Color(0xff1c2045);
+-  Color get muted => _dark ? const Color(0xffa9b5d8) : const Color(0xff526182);
+-  Color get cyan => _dark ? const Color(0xff57ddff) : const Color(0xff00647b);
+-  Color get violet => _dark ? const Color(0xffba9aff) : const Color(0xff6343a6);
+-  Color get green => _dark ? const Color(0xff62e5bb) : const Color(0xff08775e);
+-  Color get coral => _dark ? const Color(0xffff9f93) : const Color(0xffac3934);
+-  Color get traffic =>
+-      _dark ? const Color(0xff121735) : const Color(0xffeff3fc);
+-  Color get track => _dark ? const Color(0xff353959) : const Color(0xffd5ddf0);
+-  Color get expiry => _dark ? const Color(0xff302b57) : const Color(0xfff1edfc);
+-  Color get active => _dark ? const Color(0xff213d60) : const Color(0xffe1f4fb);
+-  Color get activeLine =>
+-      _dark ? const Color(0xff398baa) : const Color(0xff4492a9);
+-  Color get quiet => _dark ? const Color(0xff171c3d) : const Color(0xfff4f6fb);
+-  LinearGradient get usage =>
+-      LinearGradient(colors: [const Color(0xff846aff), cyan]);
+-}
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 3524bc93..199291b6 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -1109,61 +1109,105 @@ class _MiniPortal extends StatelessWidget {
+   }
+ }
+ 
+-class _EmptyHero extends StatelessWidget {
++class _EmptyHero extends StatefulWidget {
+   const _EmptyHero();
+ 
++  @override
++  State<_EmptyHero> createState() => _EmptyHeroState();
++}
++
++class _EmptyHeroState extends State<_EmptyHero> {
++  bool _expanded = false;
++  double? _restingHeight;
++
+   @override
+   Widget build(BuildContext context) {
+-    // Keep the receiver and links together at the foot of tall screens. The
+-    // entire page scrolls as one when the keyboard or text scale needs room.
++    // Pin the centred form while the panel unfolds below it. Recentring
++    // the whole stack each frame would move the button under the finger.
++    return LayoutBuilder(builder: (context, viewport) {
++      final height = _restingHeight;
++      final inset = height == null
++          ? 0.0
++          : ((viewport.minHeight - height) / 2).clamp(0.0, viewport.minHeight);
++      return Align(
++        alignment: height == null ? Alignment.center : Alignment.topCenter,
++        child: Padding(
++          padding: EdgeInsets.only(top: inset),
++          child: Builder(builder: _content),
++        ),
++      );
++    });
++  }
++
++  Widget _content(BuildContext context) {
++    // Keep the original centred welcome stack. On a TV the open invitation
++    // is the input method; elsewhere QR is an opt-in beside paste and file.
++    final strings = context.appLocalizations;
+     return Column(
+-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
++      mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+-        Column(
+-          crossAxisAlignment: CrossAxisAlignment.stretch,
+-          children: [
+-            LayoutBuilder(
+-              builder: (context, constraints) {
+-                final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
+-                final space = PortalSpaceScope.of(context);
+-                return Center(
+-                  child: PortalGatewayCore(
+-                    isStart: false,
+-                    suspended: false,
+-                    runTime: null,
+-                    size: side,
+-                    wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
+-                    spaceHeight: space ? side : null,
++        LayoutBuilder(
++          builder: (context, constraints) {
++            final side = (constraints.maxWidth * 0.62).clamp(150.0, 300.0);
++            final space = PortalSpaceScope.of(context);
++            return Center(
++              child: PortalGatewayCore(
++                isStart: false,
++                suspended: false,
++                runTime: null,
++                size: side,
++                wallInset: (MediaQuery.sizeOf(context).width - side) / 2,
++                spaceHeight: space ? side : null,
++              ),
++            );
++          },
++        ),
++        const SizedBox(height: 18),
++        Text(
++          appName,
++          textAlign: TextAlign.center,
++          style: AppTextStyle.title2.of(context, emphasized: true),
++        ),
++        const SizedBox(height: 24),
++        AddProfileForm(
++          qrButton: system.isTV
++              ? null
++              : Semantics(
++                  expanded: _expanded,
++                  child: IconButton.filledTonal(
++                    key: const Key('receive-qr-toggle'),
++                    tooltip: strings.qrcode,
++                    isSelected: _expanded,
++                    onPressed: () {
++                      final reduced = MediaQuery.disableAnimationsOf(context);
++                      setState(() {
++                        _restingHeight ??= context.size?.height;
++                        _expanded = !_expanded;
++                        if (!_expanded && reduced) _restingHeight = null;
++                      });
++                    },
++                    icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
+                   ),
+-                );
+-              },
+-            ),
+-            const SizedBox(height: 18),
+-            Text(
+-              appName,
+-              textAlign: TextAlign.center,
+-              style: AppTextStyle.title2.of(context, emphasized: true),
+-            ),
+-            const SizedBox(height: 16),
+-            const AddProfileForm(),
+-            const SizedBox(height: 16),
+-          ],
++                ),
+         ),
+-        const Column(
+-          crossAxisAlignment: CrossAxisAlignment.stretch,
+-          children: [
+-            ReceiveSubscriptionPanel(),
+-            SizedBox(height: 8),
+-            _GetSubscriptionLink(),
+-          ],
++        SubscriptionReceiver(
++          expanded: system.isTV || _expanded,
++          qrSize: 144,
++          onEnd: () {
++            if (!_expanded && _restingHeight != null) {
++              setState(() => _restingHeight = null);
++            }
++          },
+         ),
++        const SizedBox(height: 40),
++        const _GetSubscriptionLink(),
+       ],
+     );
+   }
+ }
+ 
+-/// The quiet way to get a subscription, below the receiver.
++/// The quiet way to get a subscription, under the form.
+ ///
+ /// It is deliberately small and low-contrast: the screen's job is to take the link a person
+ /// already has, and only to mention where one comes from.
+diff --git a/lib/views/dashboard/widgets/outbound_mode.dart b/lib/views/dashboard/widgets/outbound_mode.dart
+index 6c2e0d17..c39e1d95 100644
+--- a/lib/views/dashboard/widgets/outbound_mode.dart
++++ b/lib/views/dashboard/widgets/outbound_mode.dart
+@@ -14,8 +14,8 @@ import 'package:material_ui/material_ui.dart';
+ import 'card.dart';
+ 
+ Glyph _glyphOf(Mode mode) => switch (mode) {
+-  Mode.rule => AppGlyphs.rules,
+-  Mode.global => AppGlyphs.proxies,
++  Mode.rule => AppGlyphs.portalLetter,
++  Mode.global => AppGlyphs.globe,
+   Mode.direct => AppGlyphs.target,
+ };
+ 
+diff --git a/lib/views/profiles/add.dart b/lib/views/profiles/add.dart
+index 77a1621c..fccc538e 100644
+--- a/lib/views/profiles/add.dart
++++ b/lib/views/profiles/add.dart
+@@ -1,6 +1,7 @@
+ import 'dart:async';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/subscription_pairing.dart';
+ import 'package:fl_clash/core/wireguard_import.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/providers/providers.dart';
+@@ -29,8 +30,11 @@ class AddProfileMenu extends ConsumerWidget {
+ }
+ 
+ Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
++  final colors = Theme.of(context).colorScheme;
+   await showModalBottomSheet<void>(
+     context: context,
++    // The global sheet default is the page itself (pure black on OLED).
++    backgroundColor: SurfaceLevel.floatingOf(colors).colorOf(colors),
+     isScrollControlled: true,
+     useSafeArea: true,
+     builder: (_) => const _AddProfileSheet(),
+@@ -67,12 +71,14 @@ class AddProfileForm extends ConsumerStatefulWidget {
+     super.key,
+     this.padding = const EdgeInsets.symmetric(horizontal: 4),
+     this.showTitle = false,
++    this.qrButton,
+     this.hint,
+     this.onDone,
+   });
+ 
+   final EdgeInsets padding;
+   final bool showTitle;
++  final Widget? qrButton;
+ 
+   /// A line above the field, used on the start screen to say what the field wants.
+   final String? hint;
+@@ -131,7 +137,8 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+           multiLine: true,
+           caseSensitive: false,
+         ).hasMatch(value);
+-    if (!value.isUrl && !value.isShareLink && !wireGuard) {
++    final links = wireGuard ? null : SubscriptionQr.parse(value)?.links;
++    if (!wireGuard && (links == null || links.isEmpty)) {
+       setState(() => _error = appLocalizations.invalidLinkTip);
+       return;
+     }
+@@ -155,10 +162,10 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+           .read(profilesActionProvider.notifier)
+           .addProfileFromWireGuardText(value);
+     } else {
+-      final profile = await ref
++      final imported = await ref
+           .read(profilesActionProvider.notifier)
+-          .addProfileFromLink(value, navigateToProfiles: false);
+-      if (profile == null) {
++          .addProfilesFromLinks(links!, navigateToProfiles: false);
++      if (!imported) {
+         if (mounted) setState(() => _busy = false);
+         return;
+       }
+@@ -228,6 +235,7 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+                 onPressed: _busy ? null : _pickFile,
+                 icon: const GlyphIcon(AppGlyphs.importFile, fill: 1),
+               ),
++              ?widget.qrButton,
+             ],
+           ),
+           const SizedBox(height: 16),
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 9166dbb5..cdc74e58 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -64,6 +64,7 @@ class ProfilesView extends ConsumerStatefulWidget {
+ }
+ 
+ class _ProfilesViewState extends ConsumerState<ProfilesView> {
++  bool? _receiverExpanded;
+   bool _isUpdating = false;
+   bool _isApplying = false;
+   bool _queued = false;
+@@ -476,6 +477,12 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+         final state = ref.watch(profilesStateProvider);
+         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
+         final picker = widget.picker;
++        // A first import or removal of the last profile changes the default;
++        // refreshes, route changes and edits must not override a manual toggle.
++        ref.listen(profilesProvider.select((items) => items.isEmpty), (_, _) {
++          _receiverExpanded = null;
++        });
++        final expanded = _receiverExpanded ?? state.profiles.isEmpty;
+         ref.watch(portalProfileSlotsProvider);
+         if (PageActivityScope.isActiveOf(context)) {
+           void onChoice() {
+@@ -515,6 +522,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+             currentProfileId: state.currentProfileId,
+             spacing: spacing,
+             revealsSelected: !picker,
++            receiverExpanded: expanded,
+             readHealth: widget.readHealth,
+             onSelect: _selectLocal,
+           ),
+@@ -537,20 +545,35 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
+                 ? null
+                 : SurfaceLevel.page.colorOf(context.colorScheme),
+             iconActions: picker ? const [] : _buildActions(state.profiles),
+-            actions: state.profiles.isEmpty || picker
++            actions: picker
+                 ? null
+                 : [
+-                    AddProfileMenu(
+-                      builder: (open) => IconButton(
+-                        tooltip: appLocalizations.addProfile,
+-                        onPressed: open,
+-                        icon: const GlyphIcon(AppGlyphs.addCircle),
++                    Semantics(
++                      expanded: expanded,
++                      child: IconButton(
++                        key: const Key('receive-qr-toggle'),
++                        tooltip: expanded
++                            ? '${appLocalizations.close} ${appLocalizations.qrcode}'
++                            : appLocalizations.pairingReceive,
++                        isSelected: expanded,
++                        color: expanded ? context.colorScheme.primary : null,
++                        icon: const GlyphIcon(AppGlyphs.qrCode),
++                        onPressed: () =>
++                            setState(() => _receiverExpanded = !expanded),
+                       ),
+                     ),
++                    if (state.profiles.isNotEmpty)
++                      AddProfileMenu(
++                        builder: (open) => IconButton(
++                          tooltip: appLocalizations.addProfile,
++                          onPressed: open,
++                          icon: const GlyphIcon(AppGlyphs.addCircle),
++                        ),
++                      ),
+                   ],
+             body: picker || state.profiles.isNotEmpty
+                 ? list
+-                : SubscriptionShareLayout(child: list),
++                : SubscriptionShareLayout(expanded: expanded, child: list),
+           ),
+         );
+       },
+@@ -576,6 +599,7 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
+     required this.currentProfileId,
+     required this.spacing,
+     required this.revealsSelected,
++    required this.receiverExpanded,
+     required this.readHealth,
+     required this.onSelect,
+   });
+@@ -584,6 +608,7 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
+   final int? currentProfileId;
+   final double spacing;
+   final bool revealsSelected;
++  final bool receiverExpanded;
+   final SubscriptionHealthReader readHealth;
+   final ValueChanged<Profile> onSelect;
+ 
+@@ -605,6 +630,16 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+     _controller = sheetScrollController(context);
+   }
+ 
++  @override
++  void didUpdateWidget(_ProfilesGrid oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (widget.receiverExpanded &&
++        !oldWidget.receiverExpanded &&
++        _controller.hasClients) {
++      _controller.jumpTo(0);
++    }
++  }
++
+   @override
+   void didChangeDependencies() {
+     super.didChangeDependencies();
+@@ -755,9 +790,8 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+             spacing: widget.spacing,
+             children: [for (var i = 0; i < rowCount; i++) row(i)],
+           );
+-    // One scroll position clips the receiver progressively with the drag and
+-    // reveals it on the return trip. No independent animation or snap (also
+-    // safe with reduced motion), and no permanently reserved QR height.
++    // The toolbar toggles the invitation. While open it scrolls with the
++    // tickets and releases the session once fully clipped.
+     return Padding(
+       padding: EdgeInsets.only(
+         top: widget.revealsSelected ? context.contentTopPadding : 0,
+@@ -778,7 +812,8 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+                 final extent = receiver is RenderSliver
+                     ? receiver.geometry?.scrollExtent
+                     : null;
+-                if (extent != null &&
++                if (widget.receiverExpanded &&
++                    extent != null &&
+                     extent > 0 &&
+                     constraints.scrollOffset >= extent) {
+                   return SliverToBoxAdapter(
+@@ -788,11 +823,9 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
+                 }
+                 return SliverToBoxAdapter(
+                   key: _receiverKey,
+-                  child: Padding(
+-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+-                    child: ReceiveSubscriptionPanel(
+-                      qrSize: (height * .65 - 224).clamp(144.0, 200.0),
+-                    ),
++                  child: SubscriptionReceiver(
++                    expanded: widget.receiverExpanded,
++                    qrSize: (height * .65 - 224).clamp(144.0, 200.0),
+                   ),
+                 );
+               },
+@@ -1175,64 +1208,31 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+       showProfileDetailSheet(context);
+       return;
+     }
+-    final l10n = context.appLocalizations;
+-    showDialog<void>(
+-      context: context,
+-      builder: (dialogContext) => AlertDialog(
+-        title: Text(profile.headers.displayName ?? profile.realLabel),
+-        content: Column(
+-          mainAxisSize: MainAxisSize.min,
+-          crossAxisAlignment: CrossAxisAlignment.start,
+-          children: [
+-            for (final line in _subtitle(dialogContext)) Text(line),
+-            if (profile.lastUpdateDate case final date?)
+-              Text(
+-                '${l10n.lastUpdated}: '
+-                '${MaterialLocalizations.of(dialogContext).formatMediumDate(date.toLocal())} '
+-                '${TimeOfDay.fromDateTime(date.toLocal()).format(dialogContext)}',
+-              ),
+-          ],
+-        ),
+-        actions: [
+-          TextButton.icon(
+-            key: Key('profile-extend-${profile.id}'),
+-            onPressed: () {
+-              Navigator.of(dialogContext).pop();
+-              _handlePushGenProfilePage(context, profile.id);
+-            },
+-            icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
+-            label: Text(l10n.extend),
+-          ),
+-          TextButton(
+-            onPressed: () => Navigator.of(dialogContext).pop(),
+-            child: Text(l10n.confirm),
+-          ),
+-        ],
+-      ),
+-    );
++    _passport(context, allowExtend: true);
+   }
+ 
+-  void _passport(BuildContext context) {
++  void _passport(BuildContext context, {bool allowExtend = false}) {
+     final strings = context.appLocalizations;
++    final identity = SubscriptionIdentity.of(profile);
+     showDialog<void>(
+       context: context,
+       builder: (dialog) => AlertDialog(
+-        title: Text(profile.headers.subscriptionName ?? profile.realLabel),
+-        content: SingleChildScrollView(
+-          child: Column(
+-            mainAxisSize: MainAxisSize.min,
+-            crossAxisAlignment: CrossAxisAlignment.start,
+-            children: [
+-              Text(profile.realLabel),
+-              for (final line in _subtitle(dialog)) Text(line),
+-              _ticketAccount(dialog),
+-            ],
+-          ),
+-        ),
++        title: Text(identity.title),
++        content: SingleChildScrollView(child: _ticketAccount(dialog, identity)),
+         actions: [
++          if (allowExtend)
++            TextButton.icon(
++              key: Key('profile-extend-${profile.id}'),
++              onPressed: () {
++                Navigator.pop(dialog);
++                _handlePushGenProfilePage(context, profile.id);
++              },
++              icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
++              label: Text(strings.extend),
++            ),
+           TextButton(
+             onPressed: () => Navigator.pop(dialog),
+-            child: Text(strings.close),
++            child: Text(allowExtend ? strings.confirm : strings.close),
+           ),
+         ],
+       ),
+@@ -1241,7 +1241,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+ 
+   Widget _ticketQr(BuildContext context, double side, bool busy) {
+     final strings = context.appLocalizations;
+-    final colors = TicketPalette.of(context);
++    final colors = context.colorScheme;
+     final visible = _qrVisible && !busy;
+     final tooLong = visible && !QrCodeView.fits(profile.url);
+     return InkWell(
+@@ -1267,32 +1267,42 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+                     strings.qrcodeTooLongTip,
+                     style: AppTextStyle.footnote
+                         .of(context)
+-                        .copyWith(color: colors.ink),
++                        .copyWith(color: colors.onSurface),
+                   )
+                 else if (visible)
+                   QrCodeView(data: profile.url, size: side - 8)
+                 else
+-                  GlyphIcon(
+-                    AppGlyphs.qrCode,
+-                    size: side * .68,
+-                    color: busy ? colors.muted : colors.cyan,
++                  LayoutBuilder(
++                    builder: (_, box) => GlyphIcon(
++                      AppGlyphs.qrCode,
++                      size: box.maxWidth * .72,
++                      color: busy ? colors.onSurfaceVariant : colors.primary,
++                    ),
+                   ),
+                 const SizedBox(height: 4),
+-                Wrap(
+-                  alignment: WrapAlignment.center,
+-                  crossAxisAlignment: WrapCrossAlignment.center,
+-                  spacing: 3,
+-                  children: [
+-                    if (!visible)
+-                      GlyphIcon(AppGlyphs.lock, size: 13, color: colors.muted),
+-                    Text(
+-                      visible ? strings.close : strings.qrcode,
+-                      style: AppTextStyle.caption2
+-                          .of(context)
+-                          .copyWith(color: colors.ink),
+-                      textAlign: TextAlign.center,
++                if (tooLong) Text(strings.close),
++                SizedBox.square(
++                  key: const Key('profile-qr-toggle'),
++                  dimension: visible ? 24 : 48,
++                  child: DecoratedBox(
++                    decoration: BoxDecoration(
++                      shape: BoxShape.circle,
++                      color: visible
++                          ? Colors.transparent
++                          : colors.primaryContainer,
+                     ),
+-                  ],
++                    child: Center(
++                      child: GlyphIcon(
++                        visible ? AppGlyphs.eyeOff : AppGlyphs.eye,
++                        size: visible ? 18 : 26,
++                        color: busy
++                            ? Theme.of(context).disabledColor
++                            : visible
++                            ? colors.primary
++                            : colors.onPrimaryContainer,
++                      ),
++                    ),
++                  ),
+                 ),
+               ],
+             ),
+@@ -1306,7 +1316,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+ 
+   Widget _ticketActions(BuildContext context, bool busy) {
+     final strings = context.appLocalizations;
+-    final colors = TicketPalette.of(context);
++    final colors = context.colorScheme;
+     Widget action(String name, Glyph glyph, String label, VoidCallback run) {
+       final restoring = name == 'restore' && _restoreMode;
+       return IconButton(
+@@ -1319,12 +1329,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+         visualDensity: VisualDensity.standard,
+         style: IconButton.styleFrom(
+           foregroundColor: restoring
+-              ? colors.cyan
++              ? colors.primary
+               : name == 'delete'
+-              ? colors.coral
+-              : colors.muted,
+-          backgroundColor: restoring ? colors.active : null,
+-          disabledForegroundColor: colors.muted.withValues(alpha: .5),
++              ? colors.error
++              : colors.onSurfaceVariant,
++          backgroundColor: restoring ? colors.primaryContainer : null,
++          disabledForegroundColor: colors.onSurfaceVariant.withValues(
++            alpha: .5,
++          ),
+         ),
+         onPressed: busy
+             ? null
+@@ -1378,15 +1390,13 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+ 
+   Widget _ticket(BuildContext context, bool busy, bool failed) {
+     final strings = context.appLocalizations;
+-    final colors = TicketPalette.of(context);
++    final colors = context.colorScheme;
+     final headers = profile.headers;
+     final facts = SubscriptionFacts.of(profile);
+     final info = profile.subscriptionInfo;
+-    final title =
+-        headers.subscriptionName ?? headers.displayName ?? profile.realLabel;
+-    final provider = headers.serviceName;
+-    final service = headers.displayName;
+-    final contact = headers.email ?? headers.username;
++    final identity = SubscriptionIdentity.of(profile);
++    final title = identity.title;
++    final contact = identity.email ?? identity.username;
+     final account = Uri.tryParse(headers.webPageUrl ?? '');
+     final showAccount =
+         account != null &&
+@@ -1400,10 +1410,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+     final expired = info?.expireDate?.isBefore(DateTime.now()) ?? false;
+     final meta = AppTextStyle.caption2
+         .of(context)
+-        .copyWith(color: colors.muted);
++        .copyWith(color: colors.onSurfaceVariant);
+     final strong = AppTextStyle.footnote
+         .of(context, emphasized: true)
+-        .copyWith(color: colors.ink);
++        .copyWith(color: colors.onSurface);
+     int? count(String key) {
+       final n = int.tryParse(headers.text(key) ?? '');
+       return n != null && n >= 0 ? n : null;
+@@ -1432,7 +1442,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+     );
+     final traffic = cell(
+       'summary',
+-      colors.traffic,
++      SurfaceLevel.block.colorOf(colors),
+       Column(
+         crossAxisAlignment: CrossAxisAlignment.stretch,
+         mainAxisAlignment: MainAxisAlignment.center,
+@@ -1447,7 +1457,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+               if (ratio != null)
+                 Text(
+                   '${(ratio * 100).round()}%',
+-                  style: meta.copyWith(color: colors.cyan),
++                  style: meta.copyWith(color: colors.primary),
+                 ),
+             ],
+           ),
+@@ -1458,7 +1468,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+               child: Container(
+                 height: 5,
+                 decoration: ShapeDecoration(
+-                  color: colors.track,
++                  color: colors.outlineVariant,
+                   shape: AppShape.full,
+                 ),
+                 child: FractionallySizedBox(
+@@ -1466,7 +1476,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+                   widthFactor: ratio,
+                   child: DecoratedBox(
+                     decoration: ShapeDecoration(
+-                      gradient: colors.usage,
++                      gradient: LinearGradient(
++                        colors: [colors.secondary, colors.primary],
++                      ),
+                       shape: AppShape.full,
+                     ),
+                   ),
+@@ -1479,7 +1491,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+     );
+     final expiry = cell(
+       'expiry',
+-      colors.expiry,
++      colors.secondary.withValues(alpha: .10),
+       Column(
+         mainAxisAlignment: MainAxisAlignment.center,
+         mainAxisSize: MainAxisSize.min,
+@@ -1489,7 +1501,9 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+             expired
+                 ? strings.profileExpired
+                 : strings.expiresUntil('').trim().toUpperCase(),
+-            style: meta.copyWith(color: expired ? colors.coral : colors.violet),
++            style: meta.copyWith(
++              color: expired ? colors.error : colors.secondary,
++            ),
+           ),
+           Text(facts.expiry, style: strong),
+         ],
+@@ -1520,10 +1534,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+                       decoration: BoxDecoration(
+                         shape: BoxShape.circle,
+                         color: expired || failed
+-                            ? colors.coral
++                            ? colors.error
+                             : info?.expireDate == null
+-                            ? colors.muted
+-                            : colors.green,
++                            ? colors.onSurfaceVariant
++                            : const Color(0xFF00CFA8),
+                       ),
+                     ),
+                   ),
+@@ -1533,14 +1547,14 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+                       title,
+                       style: AppTextStyle.headline
+                           .of(context)
+-                          .copyWith(color: colors.ink),
++                          .copyWith(color: colors.onSurface),
+                       maxLines: 2,
+                       overflow: TextOverflow.ellipsis,
+                     ),
+                   ),
+                 ],
+               ),
+-              if (contact != null && contact != title)
++              if (contact != null)
+                 Row(
+                   mainAxisSize: MainAxisSize.min,
+                   children: [
+@@ -1551,9 +1565,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+                         contact,
+                         style: AppTextStyle.caption1
+                             .of(context)
+-                            .copyWith(color: colors.muted),
+-                        maxLines: 1,
+-                        overflow: TextOverflow.ellipsis,
++                            .copyWith(color: colors.onSurfaceVariant),
+                       ),
+                     ),
+                   ],
+@@ -1578,7 +1590,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+         child: failed
+             ? Text(
+                 strings.subscriptionUpdateFailed,
+-                style: meta.copyWith(color: colors.coral),
++                style: meta.copyWith(color: colors.error),
+               )
+             : profile.lastUpdateDate == null
+             ? Text(strings.sync, style: meta)
+@@ -1607,355 +1619,387 @@ class _ProfileItemState extends ConsumerState<ProfileItem>
+         final expanded = _qrVisible && !busy;
+         // On compact phones put a revealed code above the selectors rather
+         // than squeezing them into a sliver. Keep the same subtree and focus.
+-        final stacked = expanded && width < 324 * math.max(1.0, scale);
+-        final side = expanded
+-            ? (stacked ? math.min(200.0, width) : math.min(192.0, width - 170))
+-            : (width * .235).clamp(68.0, 100.0);
+-        final bodyWidth = stacked ? width : width - side;
+-        final room = bodyWidth - 16;
+-        final stub = Column(
+-          key: Key('profile-stub-${profile.id}'),
+-          crossAxisAlignment: CrossAxisAlignment.stretch,
+-          mainAxisSize: MainAxisSize.min,
+-          children: [
+-            if (!expanded &&
+-                ((provider != null && provider != title) ||
+-                    (service != null && service != title)))
+-              InkWell(
+-                mouseCursor: clickableCursor,
+-                onTap: details,
+-                customBorder: AppShape.sm,
+-                child: Padding(
+-                  padding: const EdgeInsets.symmetric(
+-                    vertical: 6,
+-                    horizontal: 3,
++        final narrow = width < 324 * math.max(1.0, scale);
++        final closedSide = (width * .235).clamp(68.0, 100.0);
++        final openSide = narrow
++            ? math.min(200.0, width)
++            : math.min(192.0, width - 170);
++        final duration = MediaQuery.disableAnimationsOf(context)
++            ? Duration.zero
++            : const Duration(milliseconds: 220);
++        // Animate the band, not the credential. Encode once per reveal and
++        // remove immediately on close, even while the paper is shrinking.
++        Widget layout(BuildContext context, double progress, Widget? qr) {
++          final side = closedSide + (openSide - closedSide) * progress;
++          final stacked = narrow && progress > 0;
++          final bodyWidth = stacked ? width : width - side;
++          final room = bodyWidth - 16;
++          final stub = Column(
++            key: Key('profile-stub-${profile.id}'),
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            mainAxisSize: MainAxisSize.min,
++            children: [
++              if (!expanded && identity.providers.isNotEmpty)
++                InkWell(
++                  mouseCursor: clickableCursor,
++                  onTap: details,
++                  customBorder: AppShape.sm,
++                  child: Padding(
++                    padding: const EdgeInsets.symmetric(
++                      vertical: 6,
++                      horizontal: 3,
++                    ),
++                    child: Column(
++                      children: [
++                        for (final service in identity.providers)
++                          Text(
++                            service,
++                            style: meta,
++                            textAlign: TextAlign.center,
++                            maxLines: 2,
++                            overflow: TextOverflow.ellipsis,
++                          ),
++                      ],
++                    ),
+                   ),
+-                  child: Column(
+-                    children: [
+-                      if (provider != null && provider != title)
+-                        Text(
+-                          provider,
+-                          style: strong.copyWith(color: colors.cyan),
+-                          textAlign: TextAlign.center,
+-                          maxLines: 2,
+-                          overflow: TextOverflow.ellipsis,
++                ),
++              Center(
++                child: SizedBox(width: side, child: qr),
++              ),
++              if (!expanded && (used != null || limit != null))
++                InkWell(
++                  mouseCursor: clickableCursor,
++                  onTap: details,
++                  customBorder: AppShape.sm,
++                  child: Padding(
++                    padding: const EdgeInsets.symmetric(
++                      horizontal: 4,
++                      vertical: 6,
++                    ),
++                    child: Column(
++                      children: [
++                        Divider(height: 12, color: colors.outlineVariant),
++                        Wrap(
++                          alignment: WrapAlignment.center,
++                          crossAxisAlignment: WrapCrossAlignment.center,
++                          spacing: 3,
++                          children: [
++                            GlyphIcon(
++                              AppGlyphs.devices,
++                              size: 17,
++                              color: colors.primary,
++                            ),
++                            Text(
++                              [
++                                if (used != null) '$used',
++                                if (limit != null) '$limit',
++                              ].join(' / '),
++                              style: strong,
++                              textAlign: TextAlign.center,
++                            ),
++                          ],
+                         ),
+-                      if (service != null &&
+-                          service != title &&
+-                          service != provider)
+                         Text(
+-                          service,
++                          used == null
++                              ? strings.ticketDeviceLimit
++                              : strings.ticketDevices,
+                           style: meta,
+                           textAlign: TextAlign.center,
+-                          maxLines: 2,
+-                          overflow: TextOverflow.ellipsis,
+                         ),
+-                    ],
++                      ],
++                    ),
+                   ),
+                 ),
+-              ),
+-            _ticketQr(context, side, busy),
+-            if (!expanded && (used != null || limit != null))
+-              InkWell(
+-                mouseCursor: clickableCursor,
+-                onTap: details,
+-                customBorder: AppShape.sm,
+-                child: Padding(
+-                  padding: const EdgeInsets.symmetric(
+-                    horizontal: 4,
+-                    vertical: 6,
+-                  ),
+-                  child: Column(
++            ],
++          );
++          final compact = room < 216 * scale;
++          final main = Column(
++            mainAxisSize: MainAxisSize.min,
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              if (contact == null) header,
++              if (compact && (ratio != null || info?.expireDate != null)) ...[
++                traffic,
++                const SizedBox(height: 4),
++                expiry,
++              ] else
++                IntrinsicHeight(
++                  child: Row(
++                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                     children: [
+-                      Divider(height: 12, color: colors.line),
+-                      Wrap(
+-                        alignment: WrapAlignment.center,
+-                        crossAxisAlignment: WrapCrossAlignment.center,
+-                        spacing: 3,
+-                        children: [
+-                          GlyphIcon(
+-                            AppGlyphs.devices,
+-                            size: 17,
+-                            color: colors.cyan,
+-                          ),
+-                          Text(
+-                            [
+-                              if (used != null) '$used',
+-                              if (limit != null) '$limit',
+-                            ].join(' / '),
+-                            style: strong,
+-                            textAlign: TextAlign.center,
+-                          ),
+-                        ],
+-                      ),
+-                      Text(
+-                        used == null
+-                            ? strings.ticketDeviceLimit
+-                            : strings.ticketDevices,
+-                        style: meta,
+-                        textAlign: TextAlign.center,
+-                      ),
++                      Expanded(flex: 63, child: traffic),
++                      const SizedBox(width: 5),
++                      Expanded(flex: 37, child: expiry),
+                     ],
+                   ),
+                 ),
++              const SizedBox(height: 3),
++              modes,
++              Row(
++                children: [
++                  Expanded(child: updated),
++                  if (showAccount)
++                    if (compact)
++                      IconButton(
++                        key: Key('profile-account-${profile.id}'),
++                        onPressed: () => dialogs.openUrl(account.toString()),
++                        tooltip: strings.account,
++                        color: colors.primary,
++                        icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
++                      )
++                    else
++                      TextButton.icon(
++                        key: Key('profile-account-${profile.id}'),
++                        onPressed: () => dialogs.openUrl(account.toString()),
++                        style: TextButton.styleFrom(
++                          foregroundColor: colors.primary,
++                          padding: const EdgeInsets.symmetric(horizontal: 4),
++                        ),
++                        iconAlignment: IconAlignment.end,
++                        icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
++                        label: Text(
++                          strings.account,
++                          style: strong.copyWith(color: colors.primary),
++                        ),
++                      ),
++                ],
+               ),
+-          ],
+-        );
+-        final compact = room < 216 * scale;
+-        final main = Column(
+-          mainAxisSize: MainAxisSize.min,
+-          crossAxisAlignment: CrossAxisAlignment.stretch,
+-          children: [
+-            header,
+-            if (compact && (ratio != null || info?.expireDate != null)) ...[
+-              traffic,
+-              const SizedBox(height: 4),
+-              expiry,
+-            ] else
+-              IntrinsicHeight(
+-                child: Row(
+-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+-                  children: [
+-                    Expanded(flex: 63, child: traffic),
+-                    const SizedBox(width: 5),
+-                    Expanded(flex: 37, child: expiry),
+-                  ],
+-                ),
++            ],
++          );
++          return TapRegion(
++            onTapOutside: _restoreMode || expanded
++                ? (_) => _dismissTicket()
++                : null,
++            child: Material(
++              color: SurfaceLevel.card.colorOf(colors),
++              shape: AppShape.xl.copyWith(
++                side: BorderSide(color: colors.outlineVariant),
+               ),
+-            const SizedBox(height: 3),
+-            modes,
+-            Row(
+-              children: [
+-                Expanded(child: updated),
+-                if (showAccount)
+-                  if (compact)
+-                    IconButton(
+-                      key: Key('profile-account-${profile.id}'),
+-                      onPressed: () => dialogs.openUrl(account.toString()),
+-                      tooltip: strings.account,
+-                      color: colors.cyan,
+-                      icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
+-                    )
+-                  else
+-                    TextButton.icon(
+-                      key: Key('profile-account-${profile.id}'),
+-                      onPressed: () => dialogs.openUrl(account.toString()),
+-                      style: TextButton.styleFrom(
+-                        foregroundColor: colors.cyan,
+-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+-                      ),
+-                      iconAlignment: IconAlignment.end,
+-                      icon: const GlyphIcon(AppGlyphs.openExternal, size: 16),
+-                      label: Text(
+-                        strings.account,
+-                        style: strong.copyWith(color: colors.cyan),
+-                      ),
+-                    ),
+-              ],
+-            ),
+-          ],
+-        );
+-        return TapRegion(
+-          onTapOutside: _restoreMode || expanded
+-              ? (_) => _dismissTicket()
+-              : null,
+-          child: Material(
+-            color: colors.card,
+-            shape: AppShape.xl.copyWith(side: BorderSide(color: colors.line)),
+-            clipBehavior: Clip.antiAlias,
+-            child: Stack(
+-              children: [
+-                if (!stacked)
++              clipBehavior: Clip.antiAlias,
++              child: Stack(
++                children: [
+                   Positioned(
+-                    left: 0,
+-                    top: 0,
+-                    bottom: 0,
+-                    width: side,
+-                    child: CustomPaint(
+-                      painter: _StubPaint(
+-                        colors.band,
+-                        colors.tear,
+-                        colors.base,
+-                      ),
+-                    ),
++                    right: _actionSize,
++                    top: 12,
++                    bottom: 12,
++                    width: 1,
++                    child: ColoredBox(color: colors.outlineVariant),
+                   ),
+-                Positioned(
+-                  right: _actionSize,
+-                  top: 12,
+-                  bottom: 12,
+-                  width: 1,
+-                  child: ColoredBox(color: colors.line),
+-                ),
+-                Row(
+-                  children: [
+-                    Expanded(
+-                      child: Wrap(
+-                        alignment: WrapAlignment.center,
+-                        crossAxisAlignment: WrapCrossAlignment.center,
+-                        children: [
+-                          SizedBox(width: stacked ? width : side, child: stub),
+-                          SizedBox(
+-                            width: bodyWidth,
+-                            child: Padding(
+-                              padding: const EdgeInsets.symmetric(
+-                                horizontal: 8,
++                  Row(
++                    children: [
++                      Expanded(
++                        child: Column(
++                          mainAxisSize: MainAxisSize.min,
++                          crossAxisAlignment: CrossAxisAlignment.stretch,
++                          children: [
++                            // An account gets the entire top line, not just
++                            // the gap between the QR and the action rail.
++                            if (contact != null)
++                              Padding(
++                                padding: const EdgeInsets.symmetric(
++                                  horizontal: 8,
++                                ),
++                                child: header,
+                               ),
+-                              child: main,
++                            Stack(
++                              children: [
++                                if (!stacked)
++                                  Positioned(
++                                    left: 0,
++                                    top: 0,
++                                    bottom: 0,
++                                    width: side,
++                                    child: CustomPaint(
++                                      painter: _StubPaint(
++                                        colors.primary.withValues(alpha: .08),
++                                        colors.outline,
++                                        SurfaceLevel.page.colorOf(colors),
++                                      ),
++                                    ),
++                                  ),
++                                Wrap(
++                                  alignment: WrapAlignment.center,
++                                  crossAxisAlignment: WrapCrossAlignment.center,
++                                  children: [
++                                    SizedBox(
++                                      width: stacked ? width : side,
++                                      child: ClipRect(
++                                        child: Align(
++                                          heightFactor: stacked ? progress : 1,
++                                          child: stub,
++                                        ),
++                                      ),
++                                    ),
++                                    SizedBox(
++                                      width: bodyWidth,
++                                      child: Padding(
++                                        padding: const EdgeInsets.symmetric(
++                                          horizontal: 8,
++                                        ),
++                                        child: main,
++                                      ),
++                                    ),
++                                  ],
++                                ),
++                              ],
+                             ),
+-                          ),
+-                        ],
++                          ],
++                        ),
+                       ),
+-                    ),
+-                    _ticketActions(context, busy),
+-                  ],
+-                ),
+-              ],
++                      _ticketActions(context, busy),
++                    ],
++                  ),
++                ],
++              ),
+             ),
+-          ),
++          );
++        }
++
++        final qr = _ticketQr(context, openSide, busy);
++        final target = expanded ? 1.0 : 0.0;
++        if (duration == Duration.zero) return layout(context, target, qr);
++        return TweenAnimationBuilder<double>(
++          duration: duration,
++          curve: Curves.easeInOut,
++          tween: Tween(end: target),
++          builder: layout,
++          child: qr,
+         );
+       },
+     );
+   }
+ 
+-  Widget _ticketAccount(BuildContext context) {
++  Widget _ticketAccount(BuildContext context, SubscriptionIdentity identity) {
+     final l10n = context.appLocalizations;
+     final headers = profile.headers;
+     final info = profile.subscriptionInfo;
+-    final seen = {profile.realLabel, headers.title, profile.defaultLabel};
+-    final fields = <String>[];
+-    void identity(String caption, String? value) {
+-      if (value == null ||
+-          value.trim().isEmpty ||
+-          value.contains('://') ||
+-          !seen.add(value.trim())) {
+-        return;
+-      }
+-      fields.add('$caption: ${value.trim()}');
+-    }
+-
+-    identity(l10n.name, profile.label);
+-    identity(l10n.ticketPlan, headers.subscriptionName);
+-    identity(l10n.account, headers.username);
+-    identity(l10n.ticketEmail, headers.email);
+-    identity(l10n.status, headers.accountStatus);
+-    identity(l10n.ticketProvider, headers.serviceName);
++    final facts = SubscriptionFacts.of(profile);
++    final dates = MaterialLocalizations.of(context);
+     int? count(String name) {
+       final value = int.tryParse(headers.text(name) ?? '');
+       return value != null && value >= 0 ? value : null;
+     }
+ 
+-    final devices = count('subscription-devices');
+-    final limit =
+-        count('subscription-device-limit') ?? count('x-hwid-device-limit');
+-    if (devices != null) {
+-      fields.add(
+-        '${l10n.ticketDevices}: $devices${limit == null ? '' : ' / $limit'}',
+-      );
+-    } else if (limit != null) {
+-      fields.add('${l10n.ticketDeviceLimit}: $limit');
+-    }
+-    if (headers.deviceLimitReached) fields.add(l10n.deviceLimitReached);
+-    if (headers.deviceIdUnsupported) fields.add(l10n.deviceIdUnsupported);
+-    // A single aggregate is already on the main traffic line. Do not label
+-    // a panel's combined counter as a download or invent a zero upload.
+-    if (info != null &&
+-        (info.upload > 0 && info.download > 0 ||
+-            headers.text('subscription-directional-usage') == 'true')) {
+-      fields.add('${l10n.upload}: ${info.upload.traffic.show}');
+-      fields.add('${l10n.download}: ${info.download.traffic.show}');
+-    }
+-    if (headers.text('subscription-unlimited-traffic') == 'true') {
+-      fields.add(l10n.trafficLine(l10n.profileTrafficUnlimited));
+-    }
+-    if (count('subscription-lifetime-used') case final used?) {
+-      fields.add('${l10n.ticketLifetimeTraffic}: ${used.traffic.show}');
+-    }
+-    if (headers.updateInterval case final interval?) {
+-      fields.add(
+-        '${l10n.autoUpdateInterval}: ${l10n.profileHoursFigure(interval.inHours)}',
+-      );
+-    }
+-    identity(l10n.filterTrafficReset, headers.text('subscription-reset'));
+-    for (final (label, key) in [
+-      (l10n.filterTrafficReset, 'subscription-reset-at'),
+-      (l10n.ticketLastReset, 'subscription-last-reset'),
+-      (l10n.ticketCreated, 'subscription-created'),
+-    ]) {
++    String? dateOf(String key) {
+       final raw = headers.text(key);
+-      if (raw == null) continue;
++      if (raw == null) return null;
+       final number = int.tryParse(raw);
+       final date = number == null
+           ? DateTime.tryParse(raw)
+           : SubscriptionInfo.fromJson({'expire': number}).expireDate;
+-      if (date != null) {
+-        fields.add(
+-          '$label: ${MaterialLocalizations.of(context).formatMediumDate(date.toLocal())}',
+-        );
+-      }
++      return date == null ? null : dates.formatMediumDate(date.toLocal());
+     }
++
++    final devices = count('subscription-devices');
++    final limit =
++        count('subscription-device-limit') ?? count('x-hwid-device-limit');
++    final account = [
++      if (identity.alias case final alias?) '${l10n.name}: $alias',
++      if (identity.providers.isNotEmpty)
++        '${l10n.ticketProvider}: ${identity.providers.join(' · ')}',
++      if (identity.email case final email?) '${l10n.ticketEmail}: $email',
++      if (identity.username case final username?) '${l10n.account}: $username',
++      if (headers.accountStatus case final status? when !status.contains('://'))
++        '${l10n.status}: $status',
++      if (devices != null)
++        '${l10n.ticketDevices}: $devices${limit == null ? '' : ' / $limit'}'
++      else if (limit != null)
++        '${l10n.ticketDeviceLimit}: $limit',
++      if (headers.deviceLimitReached) l10n.deviceLimitReached,
++      if (headers.deviceIdUnsupported) l10n.deviceIdUnsupported,
++    ];
++    final unlimited = headers.text('subscription-unlimited-traffic') == 'true';
++    final reset = [
++      if (headers.text('subscription-reset') case final policy?
++          when !policy.contains('://'))
++        policy,
++      ?dateOf('subscription-reset-at'),
++    ];
++    final usage = [
++      if (profile.subscriptionTrafficText case final traffic?)
++        l10n.trafficLine(
++          unlimited ? '$traffic / ${l10n.profileTrafficUnlimited}' : traffic,
++        )
++      else if (unlimited)
++        l10n.trafficLine(l10n.profileTrafficUnlimited),
++      // A combined counter is not evidence of separate transfers.
++      if (info != null &&
++          (info.upload > 0 && info.download > 0 ||
++              headers.text('subscription-directional-usage') == 'true')) ...[
++        '${l10n.upload}: ${info.upload.traffic.show}',
++        '${l10n.download}: ${info.download.traffic.show}',
++      ],
++      if (count('subscription-lifetime-used') case final used?)
++        '${l10n.ticketLifetimeTraffic}: ${used.traffic.show}',
++      if (reset.isNotEmpty) '${l10n.filterTrafficReset}: ${reset.join(' · ')}',
++      if (dateOf('subscription-last-reset') case final date?)
++        '${l10n.ticketLastReset}: $date',
++    ];
++    final updated = profile.lastUpdateDate?.toLocal();
++    final schedule = [
++      if (dateOf('subscription-created') case final date?)
++        '${l10n.ticketCreated}: $date',
++      if (info?.expireDate != null) l10n.expiresLine(facts.expiry),
++      if (updated != null)
++        '${l10n.lastUpdated}: ${dates.formatMediumDate(updated)} ${TimeOfDay.fromDateTime(updated).format(context)}',
++      if (headers.updateInterval case final interval?)
++        '${l10n.autoUpdateInterval}: ${l10n.profileHoursFigure(interval.inHours)}',
++    ];
++
++    // Prefer named actions. Strip URLs from the news instead of printing
++    // the same host in the announcement and again on a link button.
+     final links = <Widget>[];
+-    final seenUrls = <String>{};
+-    final announcement = headers.fullAnnouncement?.replaceAllMapped(
+-      RegExp(r'[a-zA-Z][a-zA-Z0-9+.-]*://\S+'),
+-      (match) {
+-        final url = match[0]!;
+-        final uri = Uri.tryParse(url);
+-        if (uri == null ||
+-            !uri.isScheme('https') ||
+-            uri.host.isEmpty ||
+-            uri.userInfo.isNotEmpty ||
+-            url == profile.url) {
+-          return '…';
+-        }
+-        if (seenUrls.add(url)) {
+-          links.add(
+-            TextButton(
+-              onPressed: () => dialogs.openUrl(url),
+-              child: Text(uri.host),
+-            ),
+-          );
+-        }
+-        return uri.host;
+-      },
+-    );
+-    for (final (label, url) in [
+-      (l10n.website, headers.webPageUrl),
+-      (l10n.support, headers.supportUrl),
+-      (l10n.buyPlan, headers.buyPlan?.url),
+-      (l10n.buyTraffic, headers.buyTraffic?.url),
+-    ]) {
+-      if (url == null) continue;
++    final seen = {Uri.tryParse(profile.url)};
++    void addLink(String? url, {String? label}) {
++      if (url == null) return;
+       final uri = Uri.tryParse(url);
+       if (uri == null ||
+           !uri.isScheme('https') ||
+           uri.host.isEmpty ||
+-          uri.userInfo.isNotEmpty) {
+-        continue;
++          uri.userInfo.isNotEmpty ||
++          !seen.add(uri)) {
++        return;
+       }
+       links.add(
+-        TextButton(onPressed: () => dialogs.openUrl(url), child: Text(label)),
++        TextButton(
++          onPressed: () => dialogs.openUrl(url),
++          child: Text(label ?? uri.host),
++        ),
+       );
+     }
+-    if (fields.isEmpty && links.isEmpty && announcement == null) {
+-      return const SizedBox.shrink();
+-    }
++
++    addLink(headers.webPageUrl, label: l10n.website);
++    addLink(headers.supportUrl, label: l10n.support);
++    addLink(headers.buyPlan?.url, label: l10n.buyPlan);
++    addLink(headers.buyTraffic?.url, label: l10n.buyTraffic);
++    final announcement = headers.fullAnnouncement?.replaceAllMapped(
++      RegExp(r'[a-zA-Z][a-zA-Z0-9+.-]*://\S+'),
++      (match) {
++        addLink(match[0]);
++        return '';
++      },
++    ).trim();
+     final style = AppTextStyle.footnote.of(context);
+-    return Padding(
+-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+-      child: Column(
+-        crossAxisAlignment: CrossAxisAlignment.start,
+-        spacing: 4,
+-        children: [
+-          if (fields.isNotEmpty)
+-            Wrap(
+-              spacing: 14,
+-              runSpacing: 4,
+-              children: [for (final field in fields) Text(field, style: style)],
+-            ),
+-          if (announcement != null) Text(announcement, style: style.toLighter),
+-          if (links.isNotEmpty) Wrap(children: links),
++    final sections = [
++      for (final fields in [account, usage, schedule])
++        if (fields.isNotEmpty)
++          [for (final field in fields) Text(field, style: style)],
++      if (announcement != null &&
++          announcement.isNotEmpty &&
++          announcement.toLowerCase() != identity.title.toLowerCase())
++        [Text(announcement, style: style.toLighter)],
++    ];
++    return Column(
++      mainAxisSize: MainAxisSize.min,
++      crossAxisAlignment: CrossAxisAlignment.start,
++      spacing: 4,
++      children: [
++        for (final (index, section) in sections.indexed) ...[
++          if (index > 0) const Divider(height: 16),
++          ...section,
+         ],
+-      ),
++        if (links.isNotEmpty) Wrap(children: links),
++      ],
+     );
+   }
+ 
+diff --git a/lib/views/profiles/subscription_facts.dart b/lib/views/profiles/subscription_facts.dart
+index 75100f70..52f8c114 100644
+--- a/lib/views/profiles/subscription_facts.dart
++++ b/lib/views/profiles/subscription_facts.dart
+@@ -1,6 +1,74 @@
+ import 'package:fl_clash/models/profile.dart';
+ import 'package:fl_clash/models/provider_headers.dart';
+ 
++/// The same identity is used on the ticket and in its passport. A panel name,
++/// a local label and the plan are often three copies of the same string.
++class SubscriptionIdentity {
++  SubscriptionIdentity.of(Profile profile) {
++    final headers = profile.headers;
++    final seen = <String>{};
++    String? safe(String? raw) {
++      final value = raw?.trim();
++      if (value == null ||
++          value.isEmpty ||
++          value.contains('://') ||
++          value.contains(RegExp(r'[\r\n]'))) {
++        return null;
++      }
++      return value;
++    }
++
++    String? unique(String? raw) {
++      final value = safe(raw);
++      return value != null && seen.add(value.toLowerCase()) ? value : null;
++    }
++
++    final label = safe(profile.label);
++    final plan = safe(headers.subscriptionName);
++    final service = safe(headers.title);
++    // Legacy profiles may only have a saved email or a "name | email"
++    // title. Never look through a URL, announcement, or node credentials.
++    String? address(String? text) {
++      if (text == null) return null;
++      final parts = text.split(RegExp(r'\s+[|·•]\s+'));
++      if (parts.length > 2) return null;
++      return ProviderHeaders.isEmail(parts.last) ? parts.last : null;
++    }
++
++    final contact =
++        headers.email ??
++        address(headers.username) ??
++        address(label) ??
++        address(plan) ??
++        address(service);
++    String? name(String? text) {
++      final value = ProviderHeaders.nameFromTitle(text);
++      return value == null || ProviderHeaders.isEmail(value) ? null : value;
++    }
++
++    final local = label == profile.defaultLabel ? null : name(label);
++    final provider = safe(headers.serviceName);
++    title =
++        unique(
++          name(plan) ??
++              local ??
++              name(service) ??
++              provider ??
++              contact ??
++              profile.defaultLabel,
++        ) ??
++        profile.id.toString();
++    email = unique(contact);
++    username = unique(headers.username);
++    alias = unique(local);
++    providers = [?unique(provider), ?unique(name(service))];
++  }
++
++  late final String title;
++  late final String? email, username, alias;
++  late final List<String> providers;
++}
++
+ /// The two facts every subscription shows, in one place.
+ ///
+ /// The list and the working screen must say the same thing, and a panel that sends no usage
+@@ -19,9 +87,13 @@ class SubscriptionFacts {
+     final mark = expire == null
+         ? '⏳'
+         : expire.isAfter(DateTime.now())
+-            ? '✅'
+-            : '❌';
+-    return SubscriptionFacts._(traffic, expire == null ? '—' : _dayMonthYear(expire), mark);
++        ? '✅'
++        : '❌';
++    return SubscriptionFacts._(
++      traffic,
++      expire == null ? '—' : _dayMonthYear(expire),
++      mark,
++    );
+   }
+ 
+   /// Words for the two facts live in the ARB files, not here: a hardcoded Russian label
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index 4fb80df8..3188c348 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -11,7 +11,6 @@ import 'package:fl_clash/models/provider_headers.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/haptics.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+-import 'package:fl_clash/ui/portal_palette.dart';
+ import 'package:fl_clash/ui/shape.dart';
+ import 'package:fl_clash/ui/typography.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -422,17 +421,14 @@ class _SubscriptionFormatsLightsState
+ 
+     final ticket = widget.ticketMode;
+     final failed = verdict == LaunchVerdict.failed;
+-    final colors = TicketPalette.of(context);
+-    final accent = ticket
+-        ? (failed ? colors.coral : colors.cyan)
+-        : (failed ? _failedModeColor : _selectedModeColor);
++    final colors = Theme.of(context).colorScheme;
++    final accent = failed ? _failedModeColor : _selectedModeColor;
+     final check = Checkbox(
+       value: selected,
+       onChanged: canToggle ? (_) => toggle() : null,
+       activeColor: accent,
+-      checkColor: ticket ? colors.traffic : null,
+       side: ticket && !selected
+-          ? BorderSide(color: colors.muted, width: 1.5)
++          ? BorderSide(color: colors.onSurfaceVariant, width: 1.5)
+           : null,
+       materialTapTargetSize: ticket
+           ? MaterialTapTargetSize.padded
+@@ -730,7 +726,7 @@ class _SubscriptionFormatsLightsState
+           l10n.ticketBackupHint,
+           style: AppTextStyle.footnote
+               .of(context)
+-              .copyWith(color: TicketPalette.of(context).muted),
++              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+         ),
+       );
+     }
+@@ -784,31 +780,37 @@ class _TicketRow extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final colors = TicketPalette.of(context);
+-    final accent = failed ? colors.coral : colors.cyan;
++    final colors = Theme.of(context).colorScheme;
++    final accent = failed ? _failedModeColor : _selectedModeColor;
+     final caption = AppTextStyle.caption2
+         .of(context)
+-        .copyWith(color: colors.muted, height: 1.1);
++        .copyWith(color: colors.onSurfaceVariant, height: 1.1);
+     return Ink(
+       decoration: ShapeDecoration(
+         shape: AppShape.sm.copyWith(
+           side: selected
+               ? BorderSide(
+-                  color: failed ? colors.coral : colors.activeLine,
++                  color: accent,
+                   strokeAlign: BorderSide.strokeAlignOutside,
+                 )
+               : BorderSide.none,
+         ),
+-        color: selected ? colors.active : colors.quiet,
++        color: selected ? accent.withValues(alpha: .12) : Colors.transparent,
+       ),
+       child: Row(
+         children: [
+           Padding(
+             padding: const EdgeInsets.symmetric(horizontal: 8),
+             child: GlyphIcon(
+-              kind == FormatKind.mihomo ? AppGlyphs.proxies : AppGlyphs.vpn,
++              kind == FormatKind.mihomo
++                  ? AppGlyphs.portalLetter
++                  : AppGlyphs.globe,
+               size: 17,
+-              color: selected || failed ? accent : colors.muted,
++              color: failed
++                  ? colors.error
++                  : selected
++                  ? colors.primary
++                  : colors.onSurfaceVariant,
+             ),
+           ),
+           Expanded(
+@@ -823,7 +825,9 @@ class _TicketRow extends StatelessWidget {
+                     style: AppTextStyle.caption1
+                         .of(context, emphasized: true)
+                         .copyWith(
+-                          color: enabled ? colors.ink : colors.muted,
++                          color: enabled
++                              ? colors.onSurface
++                              : colors.onSurfaceVariant,
+                           height: 1.1,
+                         ),
+                   ),
+@@ -831,7 +835,7 @@ class _TicketRow extends StatelessWidget {
+                   if (failed)
+                     Text(
+                       context.appLocalizations.subscriptionFormatStartFailed,
+-                      style: caption.copyWith(color: colors.coral),
++                      style: caption.copyWith(color: colors.error),
+                     ),
+                 ],
+               ),
+@@ -879,7 +883,7 @@ class _BackupRow extends StatelessWidget {
+         : value == null
+         ? strings.ticketNoBackup
+         : '${strings.ticketLastBackup}\n${date == null ? '—' : stamp(date)}';
+-    final colors = TicketPalette.of(context);
++    final colors = Theme.of(context).colorScheme;
+     return Padding(
+       padding: const EdgeInsets.symmetric(vertical: 2),
+       child: _TicketRow(
+@@ -892,8 +896,10 @@ class _BackupRow extends StatelessWidget {
+               ? strings.subscriptionRestoreUnavailable
+               : strings.restore,
+           style: IconButton.styleFrom(
+-            foregroundColor: colors.cyan,
+-            disabledForegroundColor: colors.muted.withValues(alpha: .6),
++            foregroundColor: colors.primary,
++            disabledForegroundColor: colors.onSurfaceVariant.withValues(
++              alpha: .6,
++            ),
+           ),
+           icon: const GlyphIcon(AppGlyphs.undo, size: 19),
+           onPressed: value == null || restore == null
+diff --git a/lib/views/profiles/subscription_share.dart b/lib/views/profiles/subscription_share.dart
+index a5a496bd..cfeae1ac 100644
+--- a/lib/views/profiles/subscription_share.dart
++++ b/lib/views/profiles/subscription_share.dart
+@@ -70,10 +70,10 @@ Future<void> scanSubscription(
+     );
+     return;
+   }
+-  final profile = await ref
++  final imported = await ref
+       .read(profilesActionProvider.notifier)
+-      .addProfileFromLink(code.link!, navigateToProfiles: false);
+-  if (context.mounted && profile != null) {
++      .addProfilesFromLinks(code.links, navigateToProfiles: false);
++  if (context.mounted && imported) {
+     ScaffoldMessenger.of(
+       context,
+     ).showSnackBar(SnackBar(content: Text(l10n.pairingReceived)));
+@@ -284,17 +284,26 @@ class _ReceiveSubscriptionPanelState
+     // Reserve the QR and countdown while binding. Otherwise scrolling back
+     // to a folded header could immediately clip its shorter loading state.
+     final pending = _active && _available && session == null;
+-    // Leave room for a full ticket on short displays without shrinking the
+-    // scan target (in particular the 280 dp TV code) or its quiet zone.
+-    final compact = MediaQuery.sizeOf(context).height < 800;
+-    final size = system.isTV ? 280.0 : widget.qrSize;
++    final viewport = MediaQuery.sizeOf(context);
++    final phone = !system.isTV && viewport.shortestSide < 600;
++    final compact = phone || viewport.height < 800;
++    // Shrink the phone panel, not the quiet zone or TV scan target.
++    final size = system.isTV
++        ? 280.0
++        : phone
++        ? widget.qrSize.clamp(0.0, 132.0)
++        : widget.qrSize;
+     return Card(
+       margin: EdgeInsets.zero,
+       shape: AppShape.lg,
+       child: Padding(
+         padding: EdgeInsets.symmetric(
+-          horizontal: 16,
+-          vertical: system.isTV ? (compact ? 4 : 8) : (compact ? 12 : 16),
++          horizontal: phone ? 8 : 16,
++          vertical: system.isTV
++              ? (compact ? 4 : 8)
++              : phone
++              ? 6
++              : (compact ? 12 : 16),
+         ),
+         child: Column(
+           mainAxisSize: MainAxisSize.min,
+@@ -302,10 +311,12 @@ class _ReceiveSubscriptionPanelState
+           children: [
+             Text(
+               l10n.pairingReceiveHint,
+-              style: AppTextStyle.headline.of(context),
++              style: phone
++                  ? AppTextStyle.footnote.of(context, emphasized: true)
++                  : AppTextStyle.headline.of(context),
+               textAlign: TextAlign.center,
+             ),
+-            SizedBox(height: compact ? (system.isTV ? 4 : 8) : 12),
++            SizedBox(height: compact ? 4 : 12),
+             if (pending)
+               SizedBox(height: size + 8)
+             else if (session != null && _received == null)
+@@ -378,7 +389,7 @@ class _ReceiveSubscriptionPanelState
+                 },
+               ),
+             if (!system.isTV) ...[
+-              const SizedBox(height: 12),
++              SizedBox(height: phone ? 4 : 12),
+               Center(
+                 child: ConstrainedBox(
+                   constraints: const BoxConstraints(maxWidth: 320),
+@@ -406,10 +417,49 @@ class _ReceiveSubscriptionPanelState
+   }
+ }
+ 
++/// Shrink the available space, never keep an outgoing credential, socket or
++/// countdown alive just for the animation.
++class SubscriptionReceiver extends StatelessWidget {
++  const SubscriptionReceiver({
++    super.key,
++    required this.expanded,
++    required this.qrSize,
++    this.onEnd,
++  });
++
++  final bool expanded;
++  final double qrSize;
++  final VoidCallback? onEnd;
++
++  @override
++  Widget build(BuildContext context) {
++    final content = expanded
++        ? Padding(
++            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
++            child: ReceiveSubscriptionPanel(qrSize: qrSize),
++          )
++        : const SizedBox(width: double.infinity, height: 0);
++    if (MediaQuery.disableAnimationsOf(context)) return content;
++    return AnimatedSize(
++      duration: const Duration(milliseconds: 220),
++      curve: Curves.easeInOut,
++      alignment: Alignment.topCenter,
++      onEnd: onEnd,
++      child: content,
++    );
++  }
++}
++
+ /// The empty-library layout has no ticket list to host the receiver sliver.
+ /// Keep it scrollable on short screens or with enlarged text.
+ class SubscriptionShareLayout extends StatelessWidget {
+-  const SubscriptionShareLayout({super.key, required this.child});
++  const SubscriptionShareLayout({
++    super.key,
++    required this.child,
++    this.expanded = true,
++  });
++
++  final bool expanded;
+ 
+   final Widget child;
+ 
+@@ -424,8 +474,8 @@ class SubscriptionShareLayout extends StatelessWidget {
+             ConstrainedBox(
+               constraints: BoxConstraints(maxHeight: maxPanelHeight),
+               child: SingleChildScrollView(
+-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+-                child: ReceiveSubscriptionPanel(
++                child: SubscriptionReceiver(
++                  expanded: expanded,
+                   // Leave room for the scan action and the Wi-Fi note on
+                   // shorter phones without shrinking the TV code.
+                   qrSize: (maxPanelHeight - 224).clamp(144.0, 200.0),
+diff --git a/test/common/qr_image_test.dart b/test/common/qr_image_test.dart
+index a5033a97..74bf06c7 100644
+--- a/test/common/qr_image_test.dart
++++ b/test/common/qr_image_test.dart
+@@ -1,4 +1,5 @@
+ import 'dart:async';
++import 'dart:convert';
+ import 'dart:io';
+ 
+ import '../helpers/scratch_temp.dart';
+@@ -6,6 +7,7 @@ import 'dart:typed_data';
+ import 'dart:ui' as ui;
+ 
+ import 'package:fl_clash/common/qr_image.dart';
++import 'package:fl_clash/common/subscription_pairing.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:qr/qr.dart';
+ 
+@@ -42,6 +44,18 @@ RgbaImage _render(
+ }
+ 
+ void main() {
++  test('Happ subscription and node bundle survive QR image decoding', () {
++    const links =
++        'https://example.net/sub?x=a%2Fb&y=c+d\n'
++        'vless://11111111-2222-4333-8444-555555555555@example.org:443#Москва';
++    final data = base64.encode(utf8.encode(links));
++    for (final payload in ['happ://add/$data', 'base64:$data']) {
++      final codes = qrCodesInRgba(_render(payload));
++      expect(codes, [payload]);
++      expect(SubscriptionQr.first(codes, acceptPairing: false), links);
++    }
++  });
++
+   test('reads a QR code from raw pixels', () {
+     expect(qrCodesInRgba(_render(_link)), [_link]);
+   });
+diff --git a/test/common/subscription_pairing_test.dart b/test/common/subscription_pairing_test.dart
+index eef06843..caf2ec19 100644
+--- a/test/common/subscription_pairing_test.dart
++++ b/test/common/subscription_pairing_test.dart
+@@ -1,3 +1,5 @@
++import 'dart:convert';
++
+ import 'package:fl_clash/common/subscription_pairing.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+@@ -8,6 +10,75 @@ void main() {
+       'portal-pair://192.168.1.20:12345/v1'
+       '?token=abcdefghijklmnopqrstuvwxyz012345&expires=$expires';
+ 
++  const url = 'https://example.net/sub/a%2Fb?sig=a+b%3D&x=3#name';
++  const nodes = [
++    'vless://0d8c399a-8988-4af4-9897-9fc44ec48d56@example.net:443#Москва',
++    'vmess://eyJhZGQiOiJleGFtcGxlLm5ldCJ9',
++    'ss://YWVzLTI1Ni1nY206ZXhhbXBsZQ@example.net:8388#test',
++  ];
++  String encode(String data) => base64.encode(utf8.encode(data));
++
++  test(
++    'Happ add links preserve nested signatures, fragments and node data',
++    () {
++      for (final link in [url, ...nodes]) {
++        for (final input in [
++          link,
++          'happ://add/$link',
++          'happ://add/${Uri.encodeComponent(link)}',
++          'happ://add?url=${Uri.encodeComponent(link)}',
++          'happ://add/${encode(link)}',
++          encode(link),
++        ]) {
++          expect(SubscriptionQr.parse(input)?.link, link, reason: input);
++        }
++      }
++    },
++  );
++
++  test(
++    'Happ scanner returns complete ordered bundles, never just the first link',
++    () {
++      final bundle =
++          '#profile-title: test\r\n$url\r\n${nodes.join('\n')}\n\n$url';
++      final b64 = encode(bundle);
++      for (final input in [
++        bundle,
++        b64,
++        '${b64.substring(0, 60)}\n${b64.substring(60)}',
++        'happ://add/$b64',
++        'happ://add/${Uri.encodeComponent(bundle)}',
++        base64Url.encode(utf8.encode(bundle)).replaceAll('=', ''),
++      ]) {
++        final scanned = SubscriptionQr.first([null, 'unrelated', input]);
++        expect(scanned, [url, ...nodes].join('\n'));
++        expect(SubscriptionQr.parse(scanned!)!.link, isNull);
++      }
++    },
++  );
++
++  test(
++    'Happ containers never bypass pairing or partly import invalid data',
++    () {
++      for (final input in [
++        'happ://add/',
++        'happ://add/%GG',
++        'happ://routing/onadd/$url',
++        'happ://crypt5/${encode(url)}',
++        encode('not a link'),
++        encode(payload),
++        'happ://add/$payload',
++        '$url\n$payload',
++        '$url\nnot a link',
++        encode('${nodes.first}\nfile:///tmp/x'),
++        encode(encode(url)),
++        'A' * 70000,
++      ]) {
++        expect(SubscriptionQr.parse(input, now: now), isNull);
++      }
++    },
++  );
++
+   test('pairing is distinct from an ordinary subscription', () {
+     final code = SubscriptionQr.parse(payload, now: now)!;
+     expect(code.pairing, isNotNull);
+@@ -27,6 +98,10 @@ void main() {
+       token: 'abcdefghijklmnopqrstuvwxyz012345',
+       expires: current.add(const Duration(minutes: 4)),
+     ).payload;
++    expect(
++      SubscriptionQr.first([livePayload, encode(url)], acceptPairing: false),
++      url,
++    );
+     final code = SubscriptionQr.first([
+       '{"links":["https://example.com/one","https://example.com/two"]}',
+       livePayload,
+diff --git a/test/providers/profiles_action_test.dart b/test/providers/profiles_action_test.dart
+index 912fdc5d..4c380dbb 100644
+--- a/test/providers/profiles_action_test.dart
++++ b/test/providers/profiles_action_test.dart
+@@ -843,7 +843,7 @@ void main() {
+       verify(() => core.decodeShareLinks(links)).called(1);
+     });
+ 
+-    testWidgets('names the link no proxy can be read from and adds nothing', (
++    testWidgets('names an unreadable node by index without leaking its credentials', (
+       tester,
+     ) async {
+       when(() => core.decodeShareLinks(links)).thenAnswer(
+@@ -868,7 +868,7 @@ void main() {
+       final l10n = currentAppLocalizations;
+       expect(
+         find.text(
+-          l10n.failedItem(links.first, l10n.shareLinkUnreadable(links[1])),
++          l10n.failedItem(l10n.link, l10n.shareLinkUnreadable('#2')),
+         ),
+         findsOne,
+       );
+diff --git a/test/views/add_profile_view_test.dart b/test/views/add_profile_view_test.dart
+index 8cf91c59..8ff6d879 100644
+--- a/test/views/add_profile_view_test.dart
++++ b/test/views/add_profile_view_test.dart
+@@ -4,6 +4,7 @@ import 'package:fl_clash/providers/action.dart';
+ import 'package:fl_clash/providers/app.dart';
+ import 'package:fl_clash/providers/database.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/surface.dart';
+ import 'package:fl_clash/views/profiles/add.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -56,11 +57,16 @@ ProviderContainer _containerFor(
+   return container;
+ }
+ 
+-Future<void> _openMenu(WidgetTester tester, ProviderContainer container) async {
++Future<void> _openMenu(
++  WidgetTester tester,
++  ProviderContainer container, {
++  ThemeData? theme,
++}) async {
+   await tester.pumpWidget(
+     UncontrolledProviderScope(
+       container: container,
+       child: TestApp(
++        theme: theme,
+         child: Scaffold(
+           body: Center(
+             child: AddProfileMenu(
+@@ -84,22 +90,64 @@ Future<void> _submitLink(WidgetTester tester, String link) async {
+ }
+ 
+ void main() {
+-  testWidgets('add sheet offers link, paste, file and custom without receive QR', (tester) async {
+-    final container = _containerFor(tester);
+-    await _openMenu(tester, container);
++  for (final brightness in Brightness.values) {
++    testWidgets(
++      'add sheet uses the raised theme surface instead of the page in $brightness',
++      (tester) async {
++        final scheme = ColorScheme.fromSeed(
++          seedColor: Colors.deepPurple,
++          brightness: brightness,
++        ).copyWith(surface: Colors.black);
++        final theme = ThemeData(colorScheme: scheme).withAppSurfaces;
++        await _openMenu(tester, _containerFor(tester), theme: theme);
++        final sheet = tester.widget<Material>(
++          find
++              .descendant(
++                of: find.byType(BottomSheet),
++                matching: find.byType(Material),
++              )
++              .first,
++        );
++        expect(sheet.color, SurfaceLevel.floatingOf(scheme).colorOf(scheme));
++        expect(sheet.color, isNot(Colors.black));
++      },
++    );
++  }
+ 
+-    final l10n = currentAppLocalizations;
+-    expect(find.byType(TextField), findsOneWidget);
+-    expect(find.byTooltip(l10n.paste), findsOne);
+-    expect(find.byTooltip(l10n.file), findsOne);
+-    expect(find.text(l10n.pairingScan), findsNothing);
+-    expect(find.text(l10n.getSubscriptionHere), findsNothing);
+-    expect(find.byTooltip(l10n.aboutSubscribe), findsNothing);
+-    expect(find.byKey(const ValueKey('receive-subscription-qr')), findsNothing);
+-    expect(find.text(l10n.add), findsOne);
+-    expect(find.text(l10n.customProfile), findsOne);
+-    expect(tester.takeException(), null);
+-  });
++  testWidgets(
++    'add sheet offers link, paste, file and custom without receive QR',
++    (tester) async {
++      final container = _containerFor(tester);
++      await _openMenu(tester, container);
++
++      final l10n = currentAppLocalizations;
++      expect(find.byType(TextField), findsOneWidget);
++      expect(find.byTooltip(l10n.paste), findsOne);
++      expect(find.byTooltip(l10n.file), findsOne);
++      expect(find.text(l10n.pairingScan), findsNothing);
++      expect(find.text(l10n.getSubscriptionHere), findsNothing);
++      expect(find.byTooltip(l10n.aboutSubscribe), findsNothing);
++      expect(
++        find.byKey(const ValueKey('receive-subscription-qr')),
++        findsNothing,
++      );
++      expect(find.text(l10n.add), findsOne);
++      expect(find.text(l10n.customProfile), findsOne);
++      expect(tester.takeException(), null);
++    },
++  );
++
++  testWidgets(
++    'the link field imports a Happ add URL without altering its token',
++    (tester) async {
++      final action = _RecordingProfilesAction();
++      final container = _containerFor(tester, profilesAction: action);
++      await _openMenu(tester, container);
++      const link = 'https://example.net/sub?x=a%2Bb&sig=c+d';
++      await _submitLink(tester, 'happ://add/${Uri.encodeComponent(link)}');
++      expect(action.singles, [link]);
++    },
++  );
+ 
+   testWidgets('the link field takes a proxy share link', (tester) async {
+     final action = _RecordingProfilesAction();
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 8a0acea4..2c7c3a21 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -281,8 +281,9 @@ void main() {
+     child: Scaffold(body: HeroDashboard(space: true)),
+   );
+ 
+-  testWidgets('first phone screen keeps logo at top and receive QR after form', (tester) async {
+-    setUp_(pairing: FakeTransport());
++  testWidgets('first phone screen keeps vanilla order and unfolds a compact QR below the form', (tester) async {
++    final transport = FakeTransport();
++    setUp_(pairing: transport);
+     await pump(tester, child: spaceDashboard, size: const Size(360, 640));
+     await tester.pump();
+     await tester.pump();
+@@ -290,9 +291,15 @@ void main() {
+     final form = find.byType(AddProfileForm);
+     final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+     final scan = find.byKey(const ValueKey('scan-subscription-qr'));
++    final toggle = find.byKey(const Key('receive-qr-toggle'));
++    final getLink = find.text('No subscription? Get one here');
+     expect(brand, findsOneWidget);
+-    expect(qr, findsOneWidget);
+-    expect(scan, findsOneWidget);
++    expect(toggle.hitTestable(), findsOneWidget);
++    expect(qr, findsNothing);
++    expect(scan, findsNothing);
++    expect(transport.session, isNull);
++    expect(tester.getRect(form).contains(tester.getCenter(toggle)), isTrue);
++    expect(tester.getRect(getLink).top - tester.getRect(form).bottom, inInclusiveRange(40, 75));
+     final portal = tester.widget<PortalGatewayCore>(brand);
+     expect(portal.isStart, isFalse);
+     expect(portal.suspended, isFalse);
+@@ -307,7 +314,17 @@ void main() {
+     expect(wall.right, closeTo(360, .01));
+     final name = tester.getRect(find.text(appName));
+     expect(tester.getRect(brand).bottom, lessThan(name.top));
+-    expect(name.bottom, lessThan(tester.getRect(form).top));
++    expect(tester.getRect(form).top - name.bottom, closeTo(24, .5));
++    final anchor = tester.getRect(form).bottom;
++    await tester.tap(toggle);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 80));
++    final opening = tester.getSize(find.byType(SubscriptionReceiver)).height;
++    expect(tester.getRect(form).bottom, closeTo(anchor, .5));
++    await tester.pumpAndSettle();
++    expect(tester.getRect(form).bottom, closeTo(anchor, .5));
++    expect(opening, inExclusiveRange(0, tester.getSize(find.byType(SubscriptionReceiver)).height));
++    expect(tester.getSize(qr).width, lessThanOrEqualTo(144));
+     expect(tester.getRect(form).bottom, lessThan(tester.getRect(qr).top));
+     expect(tester.getRect(qr).bottom, lessThan(tester.getRect(scan).top));
+     final panel = tester.getRect(find.byType(ReceiveSubscriptionPanel));
+@@ -321,6 +338,12 @@ void main() {
+     await tester.ensureVisible(scan);
+     await tester.pumpAndSettle();
+     expect(scan.hitTestable(), findsOneWidget);
++    await tester.ensureVisible(toggle);
++    await tester.pumpAndSettle();
++    await tester.tap(toggle);
++    await tester.pumpAndSettle();
++    expect(qr, findsNothing);
++    expect(transport.session!.closed, isTrue);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+@@ -354,7 +377,9 @@ void main() {
+     expect(tester.getSize(brand).width, 300);
+     final link = find.text('Если подписки нет — можно взять тут');
+     expect(link.hitTestable(), findsOneWidget);
+-    expect(tester.getRect(link).bottom, greaterThan(1100));
++    expect(tester.getRect(link).top - tester.getRect(form).bottom, inInclusiveRange(40, 75));
++    expect(tester.getRect(brand).top, greaterThan(150));
++    expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+@@ -402,7 +427,8 @@ void main() {
+       expect(find.text(appName), findsOneWidget);
+       expect(find.byTooltip('Open portal'), findsNothing);
+       expect(find.byType(PortalGatewayCore), findsOneWidget);
+-      expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
++      expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
++      expect(find.byKey(const Key('receive-qr-toggle')).hitTestable(), findsOneWidget);
+       expect(tester.takeException(), isNull);
+       await tester.pumpWidget(const SizedBox.shrink());
+       await tester.pump(const Duration(milliseconds: 1));
+diff --git a/test/views/dashboard/outbound_mode_test.dart b/test/views/dashboard/outbound_mode_test.dart
+index cf44b0af..c6748b26 100644
+--- a/test/views/dashboard/outbound_mode_test.dart
++++ b/test/views/dashboard/outbound_mode_test.dart
+@@ -76,8 +76,8 @@ void main() {
+     await pump(tester, const OutboundModeCard());
+ 
+     for (final (mode, glyph) in [
+-      (Mode.rule, AppGlyphs.rules),
+-      (Mode.global, AppGlyphs.proxies),
++      (Mode.rule, AppGlyphs.portalLetter),
++      (Mode.global, AppGlyphs.globe),
+     ]) {
+       expect(
+         find.descendant(of: buttonOf(mode), matching: find.byGlyph(glyph)),
+diff --git a/test/views/profiles/profiles_single_column_test.dart b/test/views/profiles/profiles_single_column_test.dart
+index 86e418a4..4b5c35d9 100644
+--- a/test/views/profiles/profiles_single_column_test.dart
++++ b/test/views/profiles/profiles_single_column_test.dart
+@@ -59,6 +59,7 @@ Future<ProviderContainer> _pumpProfiles(
+   required Size size,
+   bool mobile = false,
+   bool updating = false,
++  bool reduceMotion = false,
+   FakeTransport? transport,
+ }) async {
+   tester.view.physicalSize = size;
+@@ -94,7 +95,12 @@ Future<ProviderContainer> _pumpProfiles(
+           ...GlobalMaterialLocalizations.delegates,
+         ],
+         supportedLocales: AppLocalizations.delegate.supportedLocales,
+-        builder: (context, child) => wrapAppScopes(context, child!),
++        builder: (context, child) => MediaQuery(
++          data: MediaQuery.of(
++            context,
++          ).copyWith(disableAnimations: reduceMotion),
++          child: wrapAppScopes(context, child!),
++        ),
+         home: const ProfilesView(readHealth: _bothFormats),
+       ),
+     ),
+@@ -115,6 +121,58 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
+ ];
+ 
+ void main() {
++  for (final reduced in [false, true]) {
++    testWidgets(
++      'receive button toggles and releases the session (reduced: $reduced)',
++      (tester) async {
++        final transport = FakeTransport();
++        tester.binding.handleAppLifecycleStateChanged(
++          AppLifecycleState.resumed,
++        );
++        await _pumpProfiles(
++          tester,
++          profiles: List.generate(5, _subscription),
++          size: const Size(411, 800),
++          reduceMotion: reduced,
++          transport: transport,
++        );
++        final toggle = find.byKey(const Key('receive-qr-toggle'));
++        final qr = find.byKey(const ValueKey('receive-subscription-qr'));
++        double position() => tester.getTopLeft(find.text('profile 0')).dy;
++        expect(qr, findsNothing);
++        expect(transport.session, isNull);
++        final closed = position();
++        await tester.tap(toggle);
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 80));
++        final opening = position();
++        await tester.pumpAndSettle();
++        final open = position();
++        expect(open, greaterThan(closed));
++        expect(
++          opening,
++          reduced ? equals(open) : inExclusiveRange(closed, open),
++        );
++        expect(qr.hitTestable(), findsOneWidget);
++        final session = transport.session!;
++        await tester.tap(toggle);
++        await tester.pump();
++        expect(session.closed, isTrue);
++        expect(qr, findsNothing);
++        await tester.pump(const Duration(milliseconds: 80));
++        expect(
++          position(),
++          reduced ? equals(closed) : inExclusiveRange(closed, open),
++        );
++        await tester.pumpAndSettle();
++        expect(position(), closed);
++        await tester.pump(const Duration(minutes: 5));
++        expect(transport.session, same(session));
++        await tester.pumpWidget(const SizedBox.shrink());
++      },
++    );
++  }
++
+   for (final count in [6, 30]) {
+     testWidgets('receive header folds and returns with $count tickets', (
+       tester,
+@@ -129,6 +187,9 @@ void main() {
+         transport: transport,
+       );
+       await tester.pumpAndSettle();
++      expect(transport.session, isNull);
++      await tester.tap(find.byKey(const Key('receive-qr-toggle')));
++      await tester.pumpAndSettle();
+       final first = transport.session!;
+       expect(find.textContaining('05:00'), findsOneWidget);
+       final header = find.byKey(const ValueKey('scan-subscription-qr'));
+@@ -335,6 +396,13 @@ void main() {
+         expect(narrow[i].top, greaterThan(narrow[i - 1].bottom));
+         expect(narrow[i].left, narrow.first.left);
+       }
++      // A width change is not a reveal: the closed stub must not briefly
++      // stack above the ticket or animate from the previous width.
++      tester.view.physicalSize = const Size(320, 1200);
++      await tester.pump();
++      final resized = tester.getSize(qr);
++      await tester.pumpAndSettle();
++      expect(tester.getSize(qr), resized);
+       expect(tester.takeException(), isNull);
+     },
+   );
+diff --git a/test/views/profiles/subscription_owner_card_test.dart b/test/views/profiles/subscription_owner_card_test.dart
+index 9f19cc08..420ebe15 100644
+--- a/test/views/profiles/subscription_owner_card_test.dart
++++ b/test/views/profiles/subscription_owner_card_test.dart
+@@ -160,6 +160,38 @@ void main() {
+     },
+   );
+ 
++  testWidgets('ticket eye animates QR size both ways and stays below it', (
++    tester,
++  ) async {
++    await _pumpCard(tester, 411);
++    final code = find.byKey(const Key('profile-qr-42'));
++    final eye = find.byKey(const Key('profile-qr-toggle'));
++    final closed = tester.getSize(code).width;
++    expect(
++      find.descendant(of: eye, matching: find.byGlyph(AppGlyphs.eye)),
++      findsOneWidget,
++    );
++    await tester.tap(eye);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 80));
++    final opening = tester.getSize(code).width;
++    await tester.pumpAndSettle();
++    final open = tester.getSize(code).width;
++    expect(opening, inExclusiveRange(closed, open));
++    expect(find.byGlyph(AppGlyphs.eyeOff), findsOneWidget);
++    expect(
++      tester.getRect(eye).top,
++      greaterThanOrEqualTo(tester.getRect(find.byType(QrCodeView)).bottom),
++    );
++    await tester.tap(eye);
++    await tester.pump();
++    expect(find.byType(QrCodeView), findsNothing);
++    await tester.pump(const Duration(milliseconds: 80));
++    expect(tester.getSize(code).width, inExclusiveRange(closed, open));
++    await tester.pumpAndSettle();
++    expect(tester.getSize(code).width, closed);
++  });
++
+   testWidgets('only a revealed ticket decodes, in place, until covered', (
+     tester,
+   ) async {
+@@ -273,17 +305,26 @@ void main() {
+         find.descendant(of: option, matching: find.byType(Checkbox)),
+       );
+       expect(check.value, isTrue);
+-      final dark = brightness == Brightness.dark;
+-      expect(
+-        check.activeColor,
+-        dark ? const Color(0xff57ddff) : const Color(0xff00647b),
+-      );
++      final colors = Theme.of(tester.element(option)).colorScheme;
++      expect(check.activeColor, const Color(0xff00cfa8));
+       final title = tester.widget<Text>(find.text('Example subscription'));
++      expect(title.style!.color, colors.onSurface);
++      final qr = find.byKey(const Key('profile-qr-42'));
++      final hidden = tester.getSize(qr);
++      final icon = tester.widget<GlyphIcon>(
++        find.descendant(of: qr, matching: find.byGlyph(AppGlyphs.qrCode)),
++      );
++      expect(icon.color, colors.primary);
++      await tester.tap(qr);
++      await tester.pump();
+       expect(
+-        title.style!.color,
+-        dark ? const Color(0xfff7f8ff) : const Color(0xff1c2045),
++        tester.getSize(find.byType(QrCodeView)).width,
++        greaterThanOrEqualTo(144),
+       );
+-      await tester.tap(find.byKey(const Key('profile-qr-42')));
++      await tester.tap(qr);
++      await tester.pump();
++      expect(tester.getSize(qr), hidden);
++      await tester.tap(qr);
+       await tester.pump();
+       expect(find.byType(QrCodeView), findsOneWidget);
+       expect(find.bySemanticsLabel(_profile().url), findsNothing);
+@@ -335,6 +376,129 @@ void main() {
+     },
+   );
+ 
++  testWidgets(
++    'a saved name and email use the top line, not a generic service title',
++    (tester) async {
++      await _pumpCard(
++        tester,
++        435,
++        profile: _profile().copyWith(
++          label: 'Annual',
++          providerHeaders: {
++            'profile-title': 'portal-connect Status Active 12.35 GiB | 0',
++            'flclashx-servicename': 'Portal-Connect',
++            'profile-email': 'member@example.io',
++          },
++        ),
++      );
++      final name = tester.getRect(find.text('Annual'));
++      final email = tester.getRect(find.text('member@example.io'));
++      expect(email.center.dy, closeTo(name.center.dy, 1));
++      expect(email.left, greaterThan(name.right));
++      expect(
++        email.bottom,
++        lessThan(tester.getRect(find.byKey(const Key('profile-qr-42'))).top),
++      );
++      expect(
++        find.textContaining(RegExp('portal-connect', caseSensitive: false)),
++        findsOneWidget,
++      );
++      expect(tester.takeException(), isNull);
++    },
++  );
++
++  testWidgets(
++    'legacy subscriber labels survive a packed title without mining URLs or announcements',
++    (tester) async {
++      for (final (label, title) in [
++        ('member@example.io', 'portal-connect Status Active 42 GiB | 0'),
++        (
++          'portal-connect Status Active 1 GiB | 0',
++          'portal-connect | member@example.io',
++        ),
++      ]) {
++        await _pumpCard(
++          tester,
++          360,
++          profile: _profile().copyWith(
++            label: label,
++            url: 'https://example.invalid/private@example.io',
++            providerHeaders: {
++              'profile-title': title,
++              'announce': 'support@example.io',
++            },
++          ),
++        );
++        final heading = find.byKey(const Key('profile-passport-42'));
++        expect(
++          find.descendant(of: heading, matching: find.text('portal-connect')),
++          findsOneWidget,
++        );
++        expect(
++          find.descendant(
++            of: heading,
++            matching: find.text('member@example.io'),
++          ),
++          findsOneWidget,
++        );
++        expect(find.textContaining('private@example.io'), findsNothing);
++        expect(find.textContaining('support@example.io'), findsNothing);
++        await tester.pumpWidget(const SizedBox.shrink());
++      }
++    },
++  );
++
++  testWidgets('ticket and passport show each identity and fact only once', (
++    tester,
++  ) async {
++    await _pumpCard(
++      tester,
++      411,
++      profile: _profile().copyWith(
++        label: 'portal-connect Status Active 1 GiB | 0',
++        providerHeaders: {
++          'profile-title': 'portal-connect Status Active 2 GiB | 0',
++          'subscription-name': 'portal-connect',
++          'flclashx-servicename': 'Portal-Connect',
++          'subscription-username': 'MEMBER@example.io',
++          'profile-email': 'member@example.io',
++          'subscription-devices': '2',
++          'subscription-device-limit': '5',
++          'profile-web-page-url': 'https://account.invalid/view',
++          'support-url': 'https://account.invalid/view',
++          'announce': 'News https://account.invalid/view',
++        },
++      ),
++    );
++    final name = find.textContaining(
++      RegExp('portal-connect', caseSensitive: false),
++    );
++    expect(name, findsOneWidget);
++    await tester.tap(find.byKey(const Key('profile-passport-42')));
++    await tester.pumpAndSettle();
++    final dialog = find.byType(AlertDialog);
++    for (final match in [
++      name,
++      find.textContaining(RegExp('member@example.io', caseSensitive: false)),
++      find.textContaining('2 / 5'),
++      find.textContaining('Traffic:'),
++      find.textContaining('Expires:'),
++      find.textContaining('Active'),
++    ]) {
++      expect(
++        find.descendant(of: dialog, matching: match),
++        findsOneWidget,
++        reason: '$match',
++      );
++    }
++    expect(
++      find.descendant(of: dialog, matching: find.byType(TextButton)),
++      findsNWidgets(2),
++    );
++    expect(find.textContaining('account.invalid'), findsNothing);
++    expect(tester.takeException(), isNull);
++  });
++
+   testWidgets('ticket pairs the plan and email with a bullet when they fit', (
+     tester,
+   ) async {
+@@ -472,6 +636,27 @@ void main() {
+     },
+   );
+ 
++  testWidgets(
++    'ticket uses the globe for Simple and the Portal letter for Network',
++    (tester) async {
++      await _pumpCard(tester, 411);
++      expect(
++        find.descendant(
++          of: find.byKey(const Key('format-option-xray')),
++          matching: find.byGlyph(AppGlyphs.globe),
++        ),
++        findsOneWidget,
++      );
++      expect(
++        find.descendant(
++          of: find.byKey(const Key('format-option-mihomo')),
++          matching: find.byGlyph(AppGlyphs.portalLetter),
++        ),
++        findsOneWidget,
++      );
++    },
++  );
++
+   testWidgets('release selectors keep each checkbox after the mode and core', (
+     tester,
+   ) async {
+diff --git a/test/views/profiles/subscription_share_render_test.dart b/test/views/profiles/subscription_share_render_test.dart
+index 294eb10e..d3abc6e6 100644
+--- a/test/views/profiles/subscription_share_render_test.dart
++++ b/test/views/profiles/subscription_share_render_test.dart
+@@ -99,6 +99,10 @@ void main() {
+         await tester.pump();
+         final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+         final scan = find.byKey(const ValueKey('scan-subscription-qr'));
++        expect(qr, findsNothing);
++        expect(transport.session, isNull);
++        await tester.tap(find.byKey(const Key('receive-qr-toggle')));
++        await tester.pumpAndSettle();
+         expect(qr.hitTestable(), findsOneWidget);
+         if (tv) {
+           expect(scan, findsNothing);
+@@ -112,6 +116,10 @@ void main() {
+         }
+         expect(find.text(appName), findsNothing);
+         final panel = tester.getRect(find.byType(ReceiveSubscriptionPanel));
++        if (!tv) {
++          expect(tester.getSize(qr).width, lessThanOrEqualTo(144));
++          expect(panel.height, lessThanOrEqualTo(320));
++        }
+         expect(
+           panel.top,
+           greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+diff --git a/test/views/profiles/subscription_share_test.dart b/test/views/profiles/subscription_share_test.dart
+index 165f822c..be3633cd 100644
+--- a/test/views/profiles/subscription_share_test.dart
++++ b/test/views/profiles/subscription_share_test.dart
+@@ -1,7 +1,9 @@
+ import 'dart:async';
++import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/subscription_pairing.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+@@ -25,6 +27,19 @@ class RecordingImports extends ProfilesAction {
+   final Future<void>? pending;
+   final links = <String>[];
+   final interactiveCalls = <bool>[];
++  @override
++  Future<bool> addProfilesFromLinks(
++    List<String> links, {
++    bool navigateToProfiles = true,
++  }) async {
++    expect(navigateToProfiles, isFalse);
++    if (links.length == 1) {
++      return super.addProfilesFromLinks(links, navigateToProfiles: false);
++    }
++    this.links.addAll(links);
++    return true;
++  }
++
+   @override
+   Future<Profile?> addProfileFromLink(
+     String link, {
+@@ -95,6 +110,38 @@ void main() {
+     await useAppPaths(root);
+   });
+   tearDownAll(() => trashDir(root));
++  testWidgets('a scanned Happ bundle imports all nodes locally in one batch', (
++    tester,
++  ) async {
++    const nodes = ['ss://example@one.example:123', 'vmess://ZXhhbXBsZQ=='];
++    final code = 'happ://add/${base64.encode(utf8.encode(nodes.join('\n')))}';
++    final transport = FakeTransport();
++    final action = RecordingImports();
++    final container = ProviderContainer(
++      overrides: [
++        pairingTransportProvider.overrideWithValue(transport),
++        subscriptionScannerProvider.overrideWithValue(
++          (_) async => SubscriptionQr.first([code]),
++        ),
++        profilesActionProvider.overrideWith(() => action),
++      ],
++    );
++    addTearDown(container.dispose);
++    globalState.container = container;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(child: Scaffold(body: ReceiveSubscriptionPanel())),
++      ),
++    );
++    await tester.pump();
++    await tester.tap(find.byKey(const ValueKey('scan-subscription-qr')));
++    await tester.pumpAndSettle();
++    expect(action.links, nodes);
++    expect(action.interactiveCalls, isEmpty);
++    expect(transport.sent, isEmpty);
++  });
++
+   for (final pairing in [false, true]) {
+     testWidgets(
+       'wide scan button routes ${pairing ? 'pairing to remote' : 'subscription locally'}',
+@@ -417,7 +464,15 @@ void main() {
+       }
+       final qr = find.byKey(const ValueKey('receive-subscription-qr'));
+       final scan = find.byKey(const ValueKey('scan-subscription-qr'));
++      final toggle = find.byKey(const Key('receive-qr-toggle'));
+       if (page == 'empty' || page == 'list') {
++        expect(toggle.hitTestable(), findsOneWidget);
++        if (page == 'list') {
++          expect(qr, findsNothing);
++          expect(transport.session, isNull);
++          await tester.tap(toggle);
++          await tester.pumpAndSettle();
++        }
+         expect(qr, findsOneWidget);
+         expect(scan, findsOneWidget);
+         expect(find.text(appName), findsNothing);
+@@ -425,7 +480,10 @@ void main() {
+         if (page == 'list') {
+           final ticket = tester.getRect(find.byType(ProfileItem));
+           expect(ticket.top, greaterThan(tester.getRect(scan).bottom));
+-          expect(ticket.bottom, closeTo(tester.view.physicalSize.height - 16, 1));
++          expect(
++            ticket.bottom,
++            closeTo(tester.view.physicalSize.height - 16, 1),
++          );
+         }
+         expect(tester.getRect(scan).width, lessThanOrEqualTo(320));
+         expect(
+@@ -437,6 +495,7 @@ void main() {
+           greaterThan(tester.getRect(qr).bottom),
+         );
+       } else {
++        expect(toggle, findsNothing);
+         expect(qr, findsNothing);
+         expect(scan, findsNothing);
+         expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
+@@ -451,6 +510,51 @@ void main() {
+     });
+   }
+ 
++  testWidgets(
++    'empty library shows a receiver until the first profile arrives',
++    (tester) async {
++      final transport = FakeTransport();
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(TestProfiles.new),
++          pairingTransportProvider.overrideWithValue(transport),
++          setupActionProvider.overrideWith(NoopSetup.new),
++        ],
++      );
++      globalState.container = container;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(child: ProfilesView()),
++        ),
++      );
++      await tester.pumpAndSettle();
++      final qr = find.byKey(const ValueKey('receive-subscription-qr'));
++      final toggle = find.byKey(const Key('receive-qr-toggle'));
++      expect(qr, findsOneWidget);
++      await tester.tap(toggle);
++      await tester.pumpAndSettle();
++      expect(qr, findsNothing);
++      await tester.tap(toggle);
++      await tester.pumpAndSettle();
++      final session = transport.session!;
++      final profile = Profile.normal(
++        label: 'Saved',
++        url: 'https://example.invalid/sub',
++      );
++      container.read(profilesProvider.notifier).put(profile);
++      await tester.pumpAndSettle();
++      expect(session.closed, isTrue);
++      expect(qr, findsNothing);
++      await container.read(profilesProvider.notifier).del(profile.id);
++      await tester.pumpAndSettle();
++      expect(qr, findsOneWidget);
++      expect(transport.session, isNot(same(session)));
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++    },
++  );
++
+   testWidgets('add sheet over the list does not mount a second receive panel', (
+     tester,
+   ) async {
+@@ -474,6 +578,8 @@ void main() {
+     );
+     await tester.pump();
+     await tester.pump();
++    await tester.tap(find.byKey(const Key('receive-qr-toggle')));
++    await tester.pumpAndSettle();
+     expect(find.byType(ReceiveSubscriptionPanel), findsOneWidget);
+     await tester.tap(find.byTooltip(currentAppLocalizations.addProfile));
+     await tester.pumpAndSettle();
