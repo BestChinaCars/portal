@@ -844,3 +844,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 353 (pipeline-only)
 
 - Requirement: R-MAIN-163. PATCH 352 -> 353; VERSION 0.8.03.
+
+## 192-agent-access-simple-ux.patch
+
+- Requirement: R-MAIN-164 — owner 28 Dec 18:39 — make agent access simpler and clearer: explain what and why, copy this text into your agent, then choose permissions with Все first.
+- Title: Agent access dialog redesigned for a naive user: plain explanation, a copy-the-instructions block for the user agent, permissions with an All checkbox first; 7 locales, docs and tests updated.
+
+## Release driver patch 354 (pipeline-only)
+
+- Requirement: R-MAIN-165. PATCH 353 -> 354; VERSION 0.8.03.

@@ -876,3 +876,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-163: Advance the release driver to patch 353
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-164: Agent access dialog redesigned for a naive user: plain explanation, a copy-the-instructions block for the user agent, permissions with an All checkbox first; 7 locales, docs and tests updated
+
+- Source: owner 28 Dec 18:39 — make agent access simpler and clearer: explain what and why, copy this text into your agent, then choose permissions with Все first.
+- Status: patch 192; merge 19bff04d.
+
+## R-MAIN-165: Advance the release driver to patch 354
+
+- Status: pipeline-only; VERSION 0.8.03.

@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "4e489e281624572d802b3d6899ea28a27472df88",
+ "product_tree": "675fa57b94fd7c04cbacc944338b240d773e51b3",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4133,6 +4133,38 @@
    ],
    "sha256": "0017b0379dbd47458f921205187fc5c85f1fa4abd8ad2fed8fbb4c746e708027",
    "bytes": 647371
+  },
+  {
+   "id": "agent-access-simple-ux",
+   "file": "192-agent-access-simple-ux.patch",
+   "title": "Agent access dialog redesigned for a naive user: plain explanation, a copy-the-instructions block for the user agent, permissions with an All checkbox first; 7 locales, docs and tests updated",
+   "requirement": "R-MAIN-164: owner 28 Dec 18:39 — make agent access simpler and clearer: explain what and why, copy this text into your agent, then choose permissions with Все first.",
+   "paths": [
+    "arb/intl_en.arb",
+    "arb/intl_es.arb",
+    "arb/intl_fr.arb",
+    "arb/intl_ja.arb",
+    "arb/intl_ko.arb",
+    "arb/intl_ru.arb",
+    "arb/intl_zh_CN.arb",
+    "docs/PORTAL_AGENT_API.md",
+    "lib/agent/access.dart",
+    "lib/agent/gateway.dart",
+    "lib/l10n/intl/messages_en.dart",
+    "lib/l10n/intl/messages_es.dart",
+    "lib/l10n/intl/messages_fr.dart",
+    "lib/l10n/intl/messages_ja.dart",
+    "lib/l10n/intl/messages_ko.dart",
+    "lib/l10n/intl/messages_ru.dart",
+    "lib/l10n/intl/messages_zh_CN.dart",
+    "lib/l10n/l10n.dart",
+    "lib/views/tools.dart",
+    "test/agent_access_test.dart",
+    "test/helpers/agent_process.dart",
+    "test/views/agent_access_test.dart"
+   ],
+   "sha256": "9414b1c554f077a0ab1b146a69e3aeaf99de414ceca773b40e5878d813cc779e",
+   "bytes": 158301
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
