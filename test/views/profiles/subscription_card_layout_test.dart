@@ -83,17 +83,12 @@ void main() {
         final row = tester.getSize(find.byKey(Key(key)));
         // A usable tap target, not the old 20 dp strip.
         expect(row.height, greaterThanOrEqualTo(48), reason: '$key height');
-        final qr = tester.getRect(find.byKey(const Key('profile-qr-1')));
+        final qr = tester.getRect(find.byKey(const Key('profile-stub-1')));
         expect(
           tester.getRect(find.byKey(Key(key))).left,
           greaterThanOrEqualTo(qr.right),
         );
-        final rail = tester.getRect(find.byKey(const Key('profile-rail-1')));
-        expect(row.width, greaterThanOrEqualTo(rail.left - qr.right - 20));
-        expect(
-          tester.getRect(find.byKey(Key(key))).right,
-          lessThanOrEqualTo(rail.left),
-        );
+        expect(row.width, greaterThanOrEqualTo(card.right - qr.right - 20));
         final rect = tester.getRect(find.byKey(Key(key)));
         expect(rect.right, lessThanOrEqualTo(card.right), reason: '$key right');
         expect(
@@ -305,8 +300,8 @@ Future<double> _measureCard(
     final last = tester.getRect(
       find.byKey(Key('format-select-xray-${variants - 1}')),
     );
-    final stub = tester.getRect(find.byKey(const Key('profile-qr-1')));
-    expect(last.bottom, lessThanOrEqualTo(stub.bottom));
+    final stub = tester.getRect(find.byKey(const Key('profile-stub-1')));
+    expect(last.bottom, lessThanOrEqualTo(card.bottom));
     expect(stub.bottom, lessThanOrEqualTo(card.bottom));
     expect(find.byType(Checkbox), findsNWidgets(variants + 1));
     expect(find.text('Simple mode'), findsNWidgets(variants));

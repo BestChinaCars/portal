@@ -160,10 +160,10 @@ void main() {
       );
       final container = await pumpProfiles(tester, profiles: [url, file]);
 
-      expect(find.byKey(Key('profile-edit-${url.id}')), findsOneWidget);
+      expect(find.byKey(Key('profile-menu-${url.id}')), findsOneWidget);
       expect(find.textContaining('3KB / 4KB'), findsOneWidget);
       expect(
-        find.text(currentAppLocalizations.minutesAgoShort(5)),
+        find.textContaining(currentAppLocalizations.minutesAgoShort(5)),
         findsOneWidget,
       );
       expect(find.byKey(Key('profile-refresh-${url.id}')), findsOneWidget);
@@ -327,7 +327,9 @@ void main() {
       overrides: [profilesActionProvider.overrideWith(() => action)],
     );
 
-    await tester.tap(find.byKey(Key('profile-delete-${home.id}')));
+    await tester.tap(find.byKey(Key('profile-menu-${home.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(currentAppLocalizations.delete).last);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Home is still used'), findsOneWidget);

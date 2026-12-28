@@ -6,6 +6,7 @@
   "ticketCreated": "作成日",
   "ticketLifetimeTraffic": "累計通信量",
   "ticketProvider": "プロバイダー",
+  "ticketUpdated": "更新",
   "ticketPlan": "プラン",
   "pairingCountdown": "コード更新まで",
   "pairingReceive": "サブスクリプションを受信",

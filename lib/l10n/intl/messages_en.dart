@@ -2400,6 +2400,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
       "No backup available",
     ),
+    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Updated"),
     "ticketPlan": MessageLookupByLibrary.simpleMessage("Plan"),
     "ticketProvider": MessageLookupByLibrary.simpleMessage("Provider"),
     "tight": MessageLookupByLibrary.simpleMessage("Tight"),

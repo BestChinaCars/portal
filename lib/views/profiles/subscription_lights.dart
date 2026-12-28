@@ -419,6 +419,19 @@ class _SubscriptionFormatsLightsState
       onToggle(!selected);
     }
 
+    final check = Checkbox(
+      value: selected,
+      onChanged: canToggle ? (_) => toggle() : null,
+      activeColor: verdict == LaunchVerdict.failed
+          ? _failedModeColor
+          : _selectedModeColor,
+      materialTapTargetSize: widget.ticketMode
+          ? MaterialTapTargetSize.padded
+          : MaterialTapTargetSize.shrinkWrap,
+      visualDensity: widget.ticketMode
+          ? VisualDensity.standard
+          : VisualDensity.compact,
+    );
     final selector = Semantics(
       key: Key('format-option-$keySuffix'),
       container: true,
@@ -441,6 +454,8 @@ class _SubscriptionFormatsLightsState
                           ? _failedModeColor
                           : _selectedModeColor)
                       .withValues(alpha: 0.12)
+                : widget.ticketMode
+                ? theme.colorScheme.surfaceContainerLow
                 : Colors.transparent,
             shape: AppShape.md,
           ),
@@ -453,24 +468,27 @@ class _SubscriptionFormatsLightsState
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding: widget.ticketMode
-                    ? const EdgeInsets.symmetric(vertical: 2)
+                    ? EdgeInsets.zero
                     : const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(
                   children: [
-                    Checkbox(
-                      value: selected,
-                      onChanged: canToggle ? (_) => toggle() : null,
-                      activeColor: verdict == LaunchVerdict.failed
-                          ? _failedModeColor
-                          : _selectedModeColor,
-                      materialTapTargetSize: widget.ticketMode
-                          ? MaterialTapTargetSize.padded
-                          : MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: widget.ticketMode
-                          ? VisualDensity.standard
-                          : VisualDensity.compact,
-                    ),
-                    if (!widget.ticketMode) const SizedBox(width: 6),
+                    if (widget.ticketMode)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: GlyphIcon(
+                          kind == FormatKind.mihomo
+                              ? AppGlyphs.proxies
+                              : AppGlyphs.vpn,
+                          size: 17,
+                          color: selected
+                              ? theme.colorScheme.primary
+                              : labelColor,
+                        ),
+                      ),
+                    if (!widget.ticketMode) ...[
+                      check,
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -529,6 +547,7 @@ class _SubscriptionFormatsLightsState
                         ],
                       ),
                     ),
+                    if (widget.ticketMode) check,
                   ],
                 ),
               ),
@@ -537,7 +556,12 @@ class _SubscriptionFormatsLightsState
         ),
       ),
     );
-    if (widget.ticketMode) return selector;
+    if (widget.ticketMode) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: selector,
+      );
+    }
     const actionSize = BoxConstraints(minWidth: 44, minHeight: 44);
     final actions = Row(
       mainAxisSize: MainAxisSize.min,

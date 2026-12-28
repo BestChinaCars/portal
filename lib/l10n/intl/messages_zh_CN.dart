@@ -1864,6 +1864,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketLastReset": MessageLookupByLibrary.simpleMessage("上次流量重置"),
     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累计流量"),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
+    "ticketUpdated": MessageLookupByLibrary.simpleMessage("已更新"),
     "ticketPlan": MessageLookupByLibrary.simpleMessage("套餐"),
     "ticketProvider": MessageLookupByLibrary.simpleMessage("服务商"),
     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),

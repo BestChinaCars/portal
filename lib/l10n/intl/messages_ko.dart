@@ -2031,6 +2031,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketLastReset": MessageLookupByLibrary.simpleMessage("마지막 트래픽 초기화"),
     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("누적 트래픽"),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
+    "ticketUpdated": MessageLookupByLibrary.simpleMessage("업데이트"),
     "ticketPlan": MessageLookupByLibrary.simpleMessage("요금제"),
     "ticketProvider": MessageLookupByLibrary.simpleMessage("제공업체"),
     "tight": MessageLookupByLibrary.simpleMessage("좁게"),

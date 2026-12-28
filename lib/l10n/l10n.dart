@@ -105,6 +105,8 @@ class AppLocalizations {
     return Intl.message('Provider', name: 'ticketProvider', desc: '', args: []);
   }
 
+  String get ticketUpdated => Intl.message('Updated', name: 'ticketUpdated');
+
   /// `Plan`
   String get ticketPlan {
     return Intl.message('Plan', name: 'ticketPlan', desc: '', args: []);
