@@ -916,3 +916,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 361 (pipeline-only)
 
 - Requirement: R-MAIN-179. PATCH 360 -> 361; VERSION 0.8.03.
+
+## 200-ticket-361-polish.patch
+
+- Requirement: R-MAIN-180 — owner 28 Dec 23:01-23:04 — ticket polish per feedback and the Astra mock colour palette.
+- Title: Ticket after owner review: QR expands in place, email next to the name via bullet, five-button right rail back instead of three dots, restore transforms selectors in place, Astra palette with light theme, responsive columns at 900/1400 dp.
+
+## Release driver patch 362 (pipeline-only)
+
+- Requirement: R-MAIN-181. PATCH 361 -> 362; VERSION 0.8.03.

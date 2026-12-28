@@ -948,3 +948,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-179: Advance the release driver to patch 361
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-180: Ticket after owner review: QR expands in place, email next to the name via bullet, five-button right rail back instead of three dots, restore transforms selectors in place, Astra palette with light theme, responsive columns at 900/1400 dp
+
+- Source: owner 28 Dec 23:01-23:04 — ticket polish per feedback and the Astra mock colour palette.
+- Status: patch 200; merge 8b7e1e0b.
+
+## R-MAIN-181: Advance the release driver to patch 362
+
+- Status: pipeline-only; VERSION 0.8.03.
