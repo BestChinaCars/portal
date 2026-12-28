@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/preview.dart';
+import 'package:fl_clash/views/profiles/extend/extend.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/proxies/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -222,13 +223,23 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                             lastUpdateDate: profile.lastUpdateDate,
                           ),
                         ),
-                        if (profile.type != ProfileType.custom)
+                        if (profile.type != ProfileType.custom) ...[
                           _InfoRow(
                             label: appLocalizations.extendMode,
                             value: Text(
                               _extendLabel(context, profile.extendType),
                             ),
                           ),
+                          TextButton.icon(
+                            key: Key('profile-extend-${profile.id}'),
+                            onPressed: () => BaseNavigator.push(
+                              context,
+                              ExtendView(profileId: profile.id),
+                            ),
+                            icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
+                            label: Text(appLocalizations.extend),
+                          ),
+                        ],
                       ],
                     ),
                   ],

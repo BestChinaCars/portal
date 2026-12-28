@@ -788,6 +788,15 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           ],
         ),
         actions: [
+          TextButton.icon(
+            key: Key('profile-extend-${profile.id}'),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _handlePushGenProfilePage(context, profile.id);
+            },
+            icon: const GlyphIcon(AppGlyphs.puzzle, size: 18),
+            label: Text(l10n.extend),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(l10n.confirm),
@@ -838,7 +847,8 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                 run();
               },
       );
-      return Expanded(
+      return SizedBox(
+        height: _buttonSize,
         child: Align(
           alignment: Alignment.centerRight,
           child: _TicketAction(button: button, expanded: _labelsExpanded),
@@ -867,22 +877,10 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               () => _showTicketDetails(context),
             ),
             action(
-              'edit',
-              AppGlyphs.edit,
-              l10n.edit,
-              () => _handleEdit(context),
-            ),
-            action(
               'delete',
               AppGlyphs.delete,
               l10n.delete,
               () => _handleDeleteProfile(context, ref),
-            ),
-            action(
-              'extend',
-              AppGlyphs.puzzle,
-              l10n.extend,
-              () => _handlePushGenProfilePage(context, profile.id),
             ),
             action('restore', AppGlyphs.undo, l10n.restore, _toggleRestore),
             action(
@@ -892,6 +890,25 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
               () => updateProfile(ref),
             ),
           ],
+        ),
+        Positioned(
+          top: 0,
+          right: _railWidth,
+          child: IconButton(
+            key: Key('profile-edit-${profile.id}'),
+            tooltip: l10n.edit,
+            constraints: const BoxConstraints.tightFor(
+              width: _buttonSize,
+              height: _buttonSize,
+            ),
+            icon: const GlyphIcon(AppGlyphs.edit, size: 19),
+            onPressed: busy
+                ? null
+                : () {
+                    _dismissTicket();
+                    _handleEdit(context);
+                  },
+          ),
         ),
       ],
     );
@@ -913,25 +930,28 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    profile.headers.displayName ?? profile.realLabel,
-                    style: AppTextStyle.headline.of(context),
-                  ),
-                ),
-                Text(facts.mark, style: meta),
-                if (failed)
-                  Tooltip(
-                    message: l10n.subscriptionUpdateFailed,
-                    child: GlyphIcon(
-                      AppGlyphs.warning,
-                      size: 16,
-                      color: context.colorScheme.error,
+            Padding(
+              padding: const EdgeInsets.only(right: _buttonSize),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      profile.headers.displayName ?? profile.realLabel,
+                      style: AppTextStyle.headline.of(context),
                     ),
                   ),
-              ],
+                  Text(facts.mark, style: meta),
+                  if (failed)
+                    Tooltip(
+                      message: l10n.subscriptionUpdateFailed,
+                      child: GlyphIcon(
+                        AppGlyphs.warning,
+                        size: 16,
+                        color: context.colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
             ),
             Text(
               '${facts.traffic}\n${facts.expiry == '—' ? '—' : l10n.expiresUntil(facts.expiry)}',
@@ -972,7 +992,7 @@ class _ProfileItemState extends ConsumerState<ProfileItem> {
                 children: [
                   ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minHeight: 6 * _buttonSize,
+                      minHeight: 4 * _buttonSize,
                     ),
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(

@@ -1514,7 +1514,7 @@ void main() {
 
       final betaChip = find.text('Beta');
       expect(betaChip, findsOneWidget);
-      await tester.tap(betaChip);
+      await tester.tapAt(tester.getCenter(betaChip));
       // onDoubleTap delays the single-tap recognizer until the double-tap timeout.
       await tester.pump(const Duration(milliseconds: 400));
       expect(container.read(portalFilterFocusProvider), 'Beta');
@@ -1915,6 +1915,102 @@ void main() {
     });
 
   }
+
+  testWidgets('filter tiles keep their narrow-screen left edge at the wide breakpoint', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      for (var i = 0; i < 12; i++)
+        _group('Filter $i', ['Node $i'], now: 'Node $i'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, size: const Size(687, 800));
+    await tester.pump(const Duration(milliseconds: 400));
+    final strip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+    final stripElement = tester.element(find.byType(PortalFilterStrip));
+    final narrow = tester.getRect(strip);
+    await tester.drag(strip, const Offset(-160, 0));
+    await tester.pump(const Duration(milliseconds: 600));
+    final scroller = find.descendant(of: strip, matching: find.byType(Scrollable));
+    final scrollState = tester.state<ScrollableState>(scroller);
+    final offset = scrollState.position.pixels;
+    expect(offset, greaterThan(0));
+    tester.view.physicalSize = const Size(688, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(688, 800);
+    await tester.pump();
+    final wide = tester.getRect(strip);
+    expect(tester.element(find.byType(PortalFilterStrip)), same(stripElement));
+    expect(wide.left, closeTo(narrow.left, .1));
+    expect(wide.width, closeTo(narrow.width + 1, .1));
+    expect(tester.state<ScrollableState>(scroller), same(scrollState));
+    expect(scrollState.position.pixels, closeTo(offset, 1),
+        reason: 'pinning must not restart the tiles');
+    expect(find.byType(PinnedHeaderSliver), findsNothing);
+    tester.view.physicalSize = const Size(687, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(687, 800);
+    await tester.pump();
+    expect(tester.element(find.byType(PortalFilterStrip)), same(stripElement));
+    expect(tester.getRect(strip), narrow);
+    expect(scrollState.position.pixels, closeTo(offset, 1));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('floating power control vanishes on the pinned hero frame', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester, size: const Size(687, 800));
+    await tester.pump(const Duration(milliseconds: 400));
+    heroScroll.jumpTo(650);
+    await tester.pump(const Duration(milliseconds: 300));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(fab, findsOneWidget);
+    expect(find.byType(PinnedHeaderSliver), findsWidgets);
+    tester.view.physicalSize = const Size(688, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(688, 800);
+    await tester.pump();
+    expect(fab, findsNothing);
+    expect(find.byType(PinnedHeaderSliver), findsNothing);
+    tester.view.physicalSize = const Size(687, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(687, 800);
+    await tester.pump();
+    expect(find.byType(PinnedHeaderSliver), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('nested hero uses its actual width for both pinning and FAB', (tester) async {
+    setUp_(profiles: [_profile()], running: true, groups: [
+      _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+    ]);
+    container.read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    var width = 687.0;
+    late StateSetter resize;
+    await pump(tester, size: const Size(800, 800), child: Scaffold(
+      body: StatefulBuilder(builder: (context, setState) {
+        resize = setState;
+        return Align(alignment: Alignment.topLeft, child: SizedBox(
+          width: width, child: const PortalVisualFocusScope(child: HeroDashboard()),
+        ));
+      }),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    heroScroll.jumpTo(650);
+    await tester.pump(const Duration(milliseconds: 300));
+    final fab = find.byKey(const ValueKey('portal-scroll-toggle'));
+    expect(find.byType(PinnedHeaderSliver), findsWidgets);
+    expect(fab, findsOneWidget);
+    resize(() => width = 688);
+    await tester.pump();
+    expect(find.byType(PinnedHeaderSliver), findsNothing);
+    expect(fab, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
 
   testWidgets('wide filter entrance stays in its own row below the mode selector', (tester) async {
     setUp_(profiles: [_profile()], running: true, size: const Size(1280, 800), groups: [
@@ -2598,6 +2694,8 @@ void main() {
     tester.view.physicalSize = const Size(1280, 800);
     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
     await tester.pump();
+    // Let the strip's initial entrance finish before measuring scroll stability.
+    await tester.pump(const Duration(milliseconds: 400));
     final control = find.byType(PortalPlanCard);
     final mode = tester.getRect(find.byType(PortalModeSwitch));
     final list = tester.getRect(find.byType(PortalServerList));
