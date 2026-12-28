@@ -773,7 +773,7 @@ class SetupAction extends _$SetupAction {
       );
       return null;
     }
-    // A selected panel reserve config stays intact. The notification's separate
+    // A selected panel routing policy stays intact. The notification's separate
     // catalog holds the full list and shares the dashboard's member probes.
     // Ordinary nodes without that policy retain Portal's own multi-node document.
     // Off is no app schedule at all, independent of any panel-owned clock.

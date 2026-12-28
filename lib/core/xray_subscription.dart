@@ -447,18 +447,8 @@ List<XrayServerConfig> _vlessLinkConfigs(String body) {
 (String, int) _endpointOf(Map<String, dynamic> config) {
   final outbounds = config['outbounds'];
   if (outbounds is! List) return ('', 0);
-  const routers = {
-    'freedom',
-    'blackhole',
-    'dns',
-    'selector',
-    'urltest',
-    'fallback',
-  };
   for (final item in outbounds) {
-    if (item is! Map) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    if (protocol.isEmpty || routers.contains(protocol)) continue;
+    if (item is! Map || !xrayProxyOutbound(item)) continue;
     final settings = item['settings'];
     if (settings is! Map) continue;
     final vnext = settings['vnext'];
@@ -493,23 +483,94 @@ bool _isFullConfig(Map item) =>
 String? _firstProxyTag(Map<String, dynamic> config) {
   final outbounds = config['outbounds'];
   if (outbounds is! List) return null;
-  const routers = {
-    'freedom',
-    'blackhole',
-    'dns',
-    'selector',
-    'urltest',
-    'fallback',
-  };
   for (final item in outbounds) {
-    if (item is! Map) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+    if (item is! Map || !xrayProxyOutbound(item)) continue;
     final tag = '${item['tag'] ?? ''}'.trim();
     if (tag.isEmpty) continue;
-    if (routers.contains(protocol)) continue;
     return tag;
   }
   return null;
+}
+
+/// Non-transport helpers must not become the implicit route or a generated node.
+bool xrayProxyOutbound(Map item) {
+  final protocol = '${item['protocol'] ?? ''}'.trim().toLowerCase();
+  return !const {
+        '',
+        'blackhole',
+        'block',
+        'direct',
+        'freedom',
+        'dns',
+        'loopback',
+        'selector',
+        'urltest',
+        'fallback',
+      }.contains(protocol) &&
+      !item.containsKey('balancers') &&
+      !item.containsKey('selector');
+}
+
+/// The user-traffic listener replaced by the app. Do not copy a DNS/API
+/// listener's sniffing or accidentally route app traffic as a reserve loop.
+/// Keep the same preference in Android's XrayTunDocument.
+Map? xrayTrafficInbound(Map config) {
+  final inbounds = config['inbounds'];
+  if (inbounds is! List) return null;
+  for (final protocol in const ['tun', 'socks', 'mixed', 'http']) {
+    for (final inbound in inbounds.whereType<Map>()) {
+      if ('${inbound['protocol']}'.toLowerCase() == protocol) return inbound;
+    }
+  }
+  return null;
+}
+
+/// The default is the first unrestricted route, not necessarily the last rule.
+/// If no rule matches, Xray uses the first outbound. A bare share-link node has
+/// no panel policy and still needs Portal's generated selector and probe tags.
+bool xrayHasPanelRoute(Map<String, dynamic> config) {
+  final outbounds = config['outbounds'];
+  if (outbounds is! List || outbounds.isEmpty) return false;
+  final routing = config['routing'];
+  final rules = routing is Map ? routing['rules'] : null;
+  if (!(routing is Map && routing.isNotEmpty ||
+      config['dns'] is Map ||
+      config['inbounds'] is List)) {
+    return false;
+  }
+
+  final inlet = xrayTrafficInbound(config)?['tag'];
+  // Some panels spell the default as separate TCP and UDP rules. Keep an
+  // intentional UDP block, but never let unmatched traffic escape via freedom.
+  var hasProxy = false;
+  for (final network in const ['tcp', 'udp']) {
+    Object? target = outbounds.first;
+    if (rules is List) {
+      for (final rule in rules.whereType<Map>()) {
+        if (!_isDefaultTrafficRule(rule, inlet: inlet, transport: network)) {
+          continue;
+        }
+        final tag = rule['outboundTag'];
+        final balancer = rule['balancerTag'];
+        if (tag is String && tag.isNotEmpty) {
+          target = outbounds
+              .whereType<Map>()
+              .where((node) => node['tag'] == tag)
+              .firstOrNull;
+        } else if (balancer is String && balancer.isNotEmpty) {
+          target = balancerMembers(config, balancer).firstOrNull;
+        } else {
+          return false;
+        }
+        break;
+      }
+    }
+    if (target is! Map) return false;
+    if (const {'block', 'blackhole'}.contains(target['protocol'])) continue;
+    if (!xrayProxyOutbound(target)) return false;
+    hasProxy = true;
+  }
+  return hasProxy;
 }
 
 /// Whether the selected document owns a working fallback route. This is separate
@@ -610,7 +671,7 @@ String? xrayBalancerTag(Map<String, dynamic> config) {
   return null;
 }
 
-bool _isDefaultTrafficRule(Map rule) {
+bool _isDefaultTrafficRule(Map rule, {Object? inlet, String? transport}) {
   const routingFields = {
     'type',
     'ruleTag',
@@ -622,6 +683,15 @@ bool _isDefaultTrafficRule(Map rule) {
   for (final entry in rule.entries) {
     if (routingFields.contains(entry.key)) continue;
     final value = entry.value;
+    if (entry.key == 'port' && const {'1-65535', '0-65535'}.contains(value)) {
+      continue;
+    }
+    if (entry.key == 'inboundTag' &&
+        inlet is String &&
+        inlet.isNotEmpty &&
+        (value == inlet || (value is List && value.contains(inlet)))) {
+      continue;
+    }
     if (value == null ||
         value == '' ||
         (value is List && value.isEmpty) ||
@@ -634,8 +704,10 @@ bool _isDefaultTrafficRule(Map rule) {
   }
   final network = rule['network'];
   if (network == null || network == '') return true;
-  if (network is! String) return false;
-  final networks = network.split(',').map((value) => value.trim()).toSet();
+  final parts = network is String ? network.split(',') : network;
+  if (parts is! List) return false;
+  final networks = parts.map((value) => '$value'.trim().toLowerCase()).toSet();
+  if (transport != null) return networks.contains(transport);
   return networks.length == 2 && networks.containsAll({'tcp', 'udp'});
 }
 
@@ -671,12 +743,7 @@ List<Map<String, Object?>> balancerMembers(
     final tag = '${item['tag'] ?? ''}';
     if (tag.isEmpty) continue;
     if (!selectors.any(tag.startsWith)) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    if (protocol.isEmpty ||
-        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
-      continue;
-    }
-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
+    if (!xrayProxyOutbound(item)) continue;
     members.add(Map<String, Object?>.from(item));
   }
   return members;
@@ -707,18 +774,9 @@ XrayServerConfig? xrayServerFor(
 String _protocolOf(Map<String, dynamic> config) {
   final outbounds = config['outbounds'];
   if (outbounds is! List) return 'xray';
-  const routers = {
-    'freedom',
-    'blackhole',
-    'dns',
-    'selector',
-    'urltest',
-    'fallback',
-  };
   for (final item in outbounds) {
-    if (item is! Map) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    if (protocol.isEmpty || routers.contains(protocol)) continue;
+    if (item is! Map || !xrayProxyOutbound(item)) continue;
+    final protocol = '${item['protocol']}'.toLowerCase();
     final stream = item['streamSettings'];
     final network = stream is Map
         ? '${stream['network'] ?? ''}'.trim().toLowerCase()

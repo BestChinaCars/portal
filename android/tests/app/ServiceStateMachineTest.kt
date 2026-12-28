@@ -373,8 +373,12 @@ class ServiceStateMachineTest {
         machine.syncSharedState(configuredState())
         assertTrue(machine.beginPing())
         val old = machine.currentPingToken()
+        machine.reportPingResult(ok = true, deferred = true)
         machine.resetNativeFreshness()
         assertTrue(machine.beginPing())
+        // Both completions must be for real app handoffs, or the deferred
+        // guard rejects both tokens before we exercise the generation fence.
+        machine.reportPingResult(ok = true, deferred = true)
         machine.finishDeferredPing(old)
         assertTrue(host.notificationParams.last().pingInFlight)
         machine.finishDeferredPing(machine.currentPingToken())

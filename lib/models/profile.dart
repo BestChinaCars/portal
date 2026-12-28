@@ -223,6 +223,7 @@ class SubscriptionVariant {
     required this.format,
     required this.userAgent,
     required this.serverCount,
+    this.hasPanelRouting = false,
   });
 
   /// Stable within one profile; the primary xray variant is
@@ -238,11 +239,36 @@ class SubscriptionVariant {
   /// How many runnable servers this variant carries, for default selection.
   final int serverCount;
 
+  /// Measured from the answer, not guessed from its user agent. Old records
+  /// acquire this bit the next time their pinned body refreshes successfully.
+  final bool hasPanelRouting;
+
+  int get _clientPreference =>
+      switch (userAgent.split('/').first.toLowerCase()) {
+        'happ' => 3,
+        'incy' => 2,
+        'renoar' => 1,
+        _ => 0,
+      };
+
+  bool _preferredTo(SubscriptionVariant other) {
+    if (format == SimplePortalFormat.xray &&
+        serverCount > 0 &&
+        other.serverCount > 0) {
+      if (hasPanelRouting != other.hasPanelRouting) return hasPanelRouting;
+      if (_clientPreference != other._clientPreference) {
+        return _clientPreference > other._clientPreference;
+      }
+    }
+    return serverCount > other.serverCount;
+  }
+
   Map<String, Object?> toJson() => {
     'id': id,
     'format': format.name,
     'userAgent': userAgent,
     'serverCount': serverCount,
+    if (hasPanelRouting) 'hasPanelRouting': true,
   };
 
   /// Json serialization entry point; throws on a record this build cannot read.
@@ -267,6 +293,7 @@ class SubscriptionVariant {
       format: format,
       userAgent: userAgent is String ? userAgent : '',
       serverCount: (json['serverCount'] as num?)?.toInt() ?? 0,
+      hasPanelRouting: json['hasPanelRouting'] == true,
     );
   }
 
@@ -276,18 +303,22 @@ class SubscriptionVariant {
       other.id == id &&
       other.format == format &&
       other.userAgent == userAgent &&
-      other.serverCount == serverCount;
+      other.serverCount == serverCount &&
+      other.hasPanelRouting == hasPanelRouting;
 
   /// The same variant with a freshly counted [count] of runnable servers.
-  SubscriptionVariant copyWithServerCount(int count) => SubscriptionVariant(
-    id: id,
-    format: format,
-    userAgent: userAgent,
-    serverCount: count,
-  );
+  SubscriptionVariant copyWithServerCount(int count, {bool? hasPanelRouting}) =>
+      SubscriptionVariant(
+        id: id,
+        format: format,
+        userAgent: userAgent,
+        serverCount: count,
+        hasPanelRouting: hasPanelRouting ?? this.hasPanelRouting,
+      );
 
   @override
-  int get hashCode => Object.hash(id, format, userAgent, serverCount);
+  int get hashCode =>
+      Object.hash(id, format, userAgent, serverCount, hasPanelRouting);
 
   @override
   String toString() =>
@@ -638,7 +669,12 @@ extension ProfileExtension on Profile {
     final statusOk = status >= 200 && status < 300;
     final xrayOnly =
         xrayHealth(utf8.decode(mainBody, allowMalformed: true)).usable &&
-        (_primaryXrayBody(variants) != null || legacyXray != null);
+        (legacyXray != null ||
+            variants.any(
+              (item) =>
+                  item.variant.format == SimplePortalFormat.xray &&
+                  item.body != null,
+            ));
     // An Xray-only answer is a valid Simple subscription, not a malformed
     // Mihomo document. Preserve a previously usable Network body on refresh.
     var retainedMihomo = false;
@@ -768,16 +804,20 @@ extension ProfileExtension on Profile {
       }
       final changed = mainChanged || xrayChanged || variantWrites.isNotEmpty;
       final now = DateTime.now();
-      savedProfile = changed
-          ? copyWith(
-              lastUpdateDate: now == lastUpdateDate
+      // An unchanged body can still teach an older record which UA serves
+      // the routing policy. This is metadata, not a new file generation.
+      savedProfile = !changed && variants.isEmpty
+          ? this
+          : copyWith(
+              lastUpdateDate: !changed
+                  ? lastUpdateDate
+                  : now == lastUpdateDate
                   ? now.add(const Duration(microseconds: 1))
                   : now,
               subscriptionVariants: [
                 for (final (variant, _) in variants) variant,
               ],
-            )
-          : this;
+            );
       Future<void> backupDownload() async {
         final savedVariants = await liveRollbackVariants(target.path);
         for (final (variant, body) in variants) {
@@ -812,7 +852,7 @@ extension ProfileExtension on Profile {
         await backupDownload();
         await _quarantine(staging);
         onUnchanged?.call();
-        return this;
+        return savedProfile;
       }
       final endpoints = parseProxyEndpoints(
         utf8.decode(accepted, allowMalformed: true),
@@ -1047,8 +1087,8 @@ extension ProfileExtension on Profile {
     return file.readAsString();
   }
 
-  /// The Simple (xray) variant a chosen [variantId] names, or the most
-  /// runnable variant when there is no explicit choice ([variantId] null).
+  /// The chosen variant, or prefer routing policy, then the reference client,
+  /// then node count for Xray when there is no explicit choice.
   ///
   /// A manually chosen id that no longer exists resolves to null — the choice
   /// is never silently replaced by another variant. Resolving always stays
@@ -1069,7 +1109,7 @@ extension ProfileExtension on Profile {
     }
     var best = candidates.first;
     for (final variant in candidates.skip(1)) {
-      if (variant.serverCount > best.serverCount) best = variant;
+      if (variant._preferredTo(best)) best = variant;
     }
     return best;
   }
@@ -1086,7 +1126,11 @@ extension ProfileExtension on Profile {
         best = variant;
       }
     }
-    return best;
+    // Retain the existing cross-protocol choice. Within Xray a larger list
+    // of bare links must not displace the panel's split-routing document.
+    return best?.format == SimplePortalFormat.xray
+        ? simpleVariantFor(null)
+        : best;
   }
 
   /// Asks the same link for every Simple-mode variant it serves.
@@ -1139,7 +1183,8 @@ extension ProfileExtension on Profile {
     _SubscriptionMetadata metadata,
   ) async {
     var note = 'no client name was answered';
-    Uint8List? withoutNotes;
+    Uint8List? fallback;
+    String? notesAgent;
     final host = Uri.tryParse(url)?.host ?? '';
     final remembered = _legacyNotesAgents[host];
     final agents = [
@@ -1180,21 +1225,28 @@ extension ProfileExtension on Profile {
         );
         if (body != null && format == SubscriptionFormat.xray && servers > 0) {
           metadata.read(response.headers, body);
-          if (parseXraySubscription(text).any((server) => server.described)) {
+          final configs = parseXraySubscription(text);
+          if (configs.any(_hasPanelRouting)) {
             _legacyNotesAgents[host] = agent;
             portalFeeds.note(PortalFeed.xray, ok: true);
             return body;
           }
-          withoutNotes ??= body;
+          // Descriptions are useful, but never at the cost of a panel route.
+          if (notesAgent == null && configs.any((server) => server.described)) {
+            notesAgent = agent;
+            fallback = body;
+          }
+          fallback ??= body;
         }
       } catch (error) {
         note = _attemptReason(error);
         commonPrint.log('xray probe [$agent]: ${compactError(error)}');
       }
     }
-    if (withoutNotes != null) {
+    if (fallback != null) {
+      if (notesAgent != null) _legacyNotesAgents[host] = notesAgent;
       portalFeeds.note(PortalFeed.xray, ok: true);
-      return withoutNotes;
+      return fallback;
     }
     portalFeeds.note(PortalFeed.xray, ok: false, reason: note);
     return null;
@@ -1243,6 +1295,7 @@ extension ProfileExtension on Profile {
           format: answer.format,
           userAgent: agent,
           serverCount: answer.serverCount,
+          hasPanelRouting: answer.hasPanelRouting,
         ),
         body: answer.body,
       );
@@ -1262,6 +1315,7 @@ extension ProfileExtension on Profile {
             format: item.variant.format,
             userAgent: item.variant.userAgent,
             serverCount: item.variant.serverCount,
+            hasPanelRouting: item.variant.hasPanelRouting,
           ),
           body: item.body,
         ),
@@ -1291,7 +1345,10 @@ extension ProfileExtension on Profile {
         answer == null || answer.format != variant.format
             ? _SimpleVariantBody(variant: variant)
             : _SimpleVariantBody(
-                variant: variant.copyWithServerCount(answer.serverCount),
+                variant: variant.copyWithServerCount(
+                  answer.serverCount,
+                  hasPanelRouting: answer.hasPanelRouting,
+                ),
                 body: answer.body,
               ),
       );
@@ -1339,11 +1396,27 @@ extension ProfileExtension on Profile {
     return null;
   }
 
+  // An implicit first proxy is enough to run a complete JSON document, but
+  // just having a listener does not give it priority over actual panel rules.
+  static bool _hasPanelRouting(XrayServerConfig server) {
+    final routing = server.config['routing'];
+    final rules = routing is Map ? routing['rules'] : null;
+    return rules is List && rules.isNotEmpty && xrayHasPanelRoute(server.config);
+  }
+
   static _ParsedSimpleBody? _parseSimpleBody(Uint8List body, String text) {
     if (detectFormat(text) == SubscriptionFormat.xray) {
-      final count = _xrayServerCount(body);
+      final servers = parseXraySubscription(text);
+      final count = servers.isEmpty
+          ? parseShareLinks(text).length
+          : servers.length;
       if (count > 0) {
-        return _ParsedSimpleBody(SimplePortalFormat.xray, body, count);
+        return _ParsedSimpleBody(
+          SimplePortalFormat.xray,
+          body,
+          count,
+          hasPanelRouting: servers.any(_hasPanelRouting),
+        );
       }
     }
     try {
@@ -1369,9 +1442,9 @@ extension ProfileExtension on Profile {
   /// The body of the first xray variant, the one `.xray.txt` stores.
   static Uint8List? _primaryXrayBody(List<_SimpleVariantBody> variants) {
     for (final item in variants) {
-      if (item.variant.format == SimplePortalFormat.xray && item.body != null) {
-        return item.body;
-      }
+      // A failed refresh must keep this UA's last good routing document.
+      // Alternates have their own files and never own the primary sibling.
+      if (item.variant.id == primaryXrayVariantId) return item.body;
     }
     return null;
   }
@@ -1466,6 +1539,7 @@ extension ProfileExtension on Profile {
         userAgent: owner.body != null
             ? owner.variant.userAgent
             : a.variant.userAgent,
+        hasPanelRouting: owner.variant.hasPanelRouting,
         serverCount: owner.body != null
             ? owner.variant.serverCount
             : a.variant.serverCount,
@@ -1538,7 +1612,14 @@ class _SimpleVariantBody {
 }
 
 class _ParsedSimpleBody {
-  const _ParsedSimpleBody(this.format, this.body, this.serverCount);
+  const _ParsedSimpleBody(
+    this.format,
+    this.body,
+    this.serverCount, {
+    this.hasPanelRouting = false,
+  });
+
+  final bool hasPanelRouting;
 
   final SimplePortalFormat format;
   final Uint8List body;

@@ -120,7 +120,10 @@ bool _xrayConfigReady(Map config) {
       if (settings is! Map || !_filled(settings['inboundTag'])) return false;
       continue;
     }
-    if (const {'freedom', 'blackhole', 'dns'}.contains(protocol)) continue;
+    if (const {'direct', 'freedom', 'block', 'blackhole', 'dns'}
+        .contains(protocol)) {
+      continue;
+    }
     final settings = outbound['settings'];
     if (settings is! Map) return false;
     if (protocol == 'hysteria') {

@@ -26,6 +26,38 @@ void main() {
     expect(profile.simpleVariantFor(null)?.id, 'xray-1');
   });
 
+  test('prefer a runnable Happ answer over a larger generic Xray list', () {
+    final profile = Profile.normal(url: 'https://example.invalid/sub').copyWith(
+      subscriptionVariants: [
+        _variant('xray-0', 42),
+        const SubscriptionVariant(
+          id: 'xray-1',
+          format: SimplePortalFormat.xray,
+          userAgent: 'Incy/3.9.9',
+          serverCount: 6,
+        ),
+        const SubscriptionVariant(
+          id: 'xray-2',
+          format: SimplePortalFormat.xray,
+          userAgent: 'Happ/2.9.1',
+          serverCount: 2,
+        ),
+      ],
+    );
+    expect(profile.bestSimpleVariant()?.id, 'xray-2');
+    expect(profile.simpleVariantFor(null)?.id, 'xray-2');
+    expect(profile.simpleVariantFor('xray-0')?.id, 'xray-0');
+    expect(
+      profile
+          .copyWith(
+            subscriptionVariants: profile.subscriptionVariants.take(2).toList(),
+          )
+          .simpleVariantFor(null)
+          ?.id,
+      'xray-1',
+    );
+  });
+
   test('a chosen variant id resolves to that variant', () {
     final profile = Profile.normal(url: 'https://example.invalid/sub').copyWith(
       subscriptionVariants: [_variant('xray-0', 3), _variant('xray-1', 9)],

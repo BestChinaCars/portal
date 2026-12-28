@@ -128,14 +128,7 @@ Map<String, Object?>? _nodeOutbound(Object? config) {
   final outbounds = document['outbounds'];
   if (outbounds is! List) return null;
   for (final item in outbounds) {
-    if (item is! Map) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    // A blackhole, a freedom outbound or a balancer is not a node; the first real proxy is.
-    if (protocol.isEmpty ||
-        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
-      continue;
-    }
-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
+    if (item is! Map || !xrayProxyOutbound(item)) continue;
     return Map<String, Object?>.from(item);
   }
   return null;
