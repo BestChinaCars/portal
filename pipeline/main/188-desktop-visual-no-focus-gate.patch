@@ -1,0 +1,199 @@
+diff --git a/lib/providers/portal_window_visual.dart b/lib/providers/portal_window_visual.dart
+index 5cc86c09..4805117c 100644
+--- a/lib/providers/portal_window_visual.dart
++++ b/lib/providers/portal_window_visual.dart
+@@ -1,3 +1,4 @@
++import 'package:flutter/foundation.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+ /// Native window visibility and focus without any desktop plugin types.
+@@ -7,6 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ /// gate is tracked separately and requires `resumed`.
+ typedef PortalWindowVisual = ({bool visible, bool focused});
+ 
++/// True on desktop targets (macOS, Windows, Linux), read through
++/// [defaultTargetPlatform] so widget tests can simulate a mobile platform.
++bool get isDesktopTargetPlatform => switch (defaultTargetPlatform) {
++  TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => true,
++  _ => false,
++};
++
+ class PortalWindowVisualNotifier extends Notifier<PortalWindowVisual> {
+   @override
+   PortalWindowVisual build() => (visible: true, focused: true);
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 482fb525..fadd57fe 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -3939,10 +3939,14 @@ class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog>
+     onBattery: _power.onBattery,
+   );
+ 
+-  bool get _powerPollVisible =>
+-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+-      ref.read(portalWindowVisualProvider).visible &&
+-      ref.read(portalWindowVisualProvider).focused;
++  bool get _powerPollVisible {
++    final visual = ref.read(portalWindowVisualProvider);
++    if (!visual.visible) return false;
++    if (isDesktopTargetPlatform) return true;
++    return WidgetsBinding.instance.lifecycleState ==
++            AppLifecycleState.resumed &&
++        visual.focused;
++  }
+ 
+   void _syncPowerPoll() {
+     if (!mounted) return;
+diff --git a/lib/views/dashboard/portal_visual_focus.dart b/lib/views/dashboard/portal_visual_focus.dart
+index 083a8881..d915f3fe 100644
+--- a/lib/views/dashboard/portal_visual_focus.dart
++++ b/lib/views/dashboard/portal_visual_focus.dart
+@@ -389,19 +389,14 @@ class _PortalVisualFocusScopeState extends ConsumerState<PortalVisualFocusScope>
+   AppLifecycleState? _lifecycleState;
+   bool _appForeground = false;
+ 
+-  // Desktop Flutter can report `inactive` when another visible window gains
+-  // focus. Only a hidden/paused/detached lifecycle or native window hide /
+-  // minimize makes that desktop dashboard ineligible. Android (including TV)
+-  // still requires `resumed`, so screen-off/background behavior is unchanged.
++  // Desktop Flutter reports lifecycle per focus: a visible unfocused window
++  // can be `inactive`, and the first report may not match the window at all.
++  // Desktop visuals therefore follow the native window visibility snapshot
++  // only — they run while the window is visible (focused or not) and pause
++  // when it is hidden/minimized. Android (including TV) still requires
++  // `resumed`, so screen-off/background behavior is unchanged.
+   bool _foregroundFor(AppLifecycleState? state) =>
+-      state == AppLifecycleState.resumed ||
+-      (state == AppLifecycleState.inactive &&
+-          switch (defaultTargetPlatform) {
+-            TargetPlatform.macOS ||
+-            TargetPlatform.windows ||
+-            TargetPlatform.linux => true,
+-            _ => false,
+-          });
++      isDesktopTargetPlatform || state == AppLifecycleState.resumed;
+ 
+   /// Dashboard-local conditions at the scope's own position, re-read with
+   /// dependency registration on every [didChangeDependencies].
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index f634bcef..21baec78 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -493,7 +493,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   }
+ 
+   void _syncFollowTimer(AppLifecycleState? state) {
+-    final foreground = state == null || state == AppLifecycleState.resumed;
++    final foreground =
++        state == null || isDesktopTargetPlatform || state == AppLifecycleState.resumed;
+     if (!foreground || !_windowActive) {
+       _follow?.cancel();
+       _follow = null;
+@@ -532,7 +533,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     WidgetsBinding.instance.addObserver(this);
+     GestureBinding.instance.pointerRouter.addGlobalRoute(_onScreenPointer);
+     final visual = ref.read(portalWindowVisualProvider);
+-    _windowActive = visual.visible && visual.focused;
++    _windowActive = visual.visible && (isDesktopTargetPlatform || visual.focused);
+     _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
+     TutorialBus.last.addListener(_onAction);
+     tutorialTilePicked.addListener(_onTilePicked);
+@@ -1508,7 +1509,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   @override
+   Widget build(BuildContext context) {
+     ref.listen(portalWindowVisualProvider, (_, next) {
+-      final active = next.visible && next.focused;
++      final active = next.visible && (isDesktopTargetPlatform || next.focused);
+       if (active == _windowActive) return;
+       _windowActive = active;
+       _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
+diff --git a/lib/views/tutorial/quick_settings_guide.dart b/lib/views/tutorial/quick_settings_guide.dart
+index 8a409f0e..dfaece80 100644
+--- a/lib/views/tutorial/quick_settings_guide.dart
++++ b/lib/views/tutorial/quick_settings_guide.dart
+@@ -56,7 +56,9 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
+     super.initState();
+     final lifecycleState = WidgetsBinding.instance.lifecycleState;
+     _lifecycleResumed =
+-        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
++        isDesktopTargetPlatform ||
++        lifecycleState == null ||
++        lifecycleState == AppLifecycleState.resumed;
+     _controller = AnimationController(
+       vsync: this,
+       duration: QuickSettingsGuide.period,
+@@ -92,11 +94,11 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
+       return;
+     }
+     final visual = container.read(portalWindowVisualProvider);
+-    _windowActive = visual.visible && visual.focused;
++    _windowActive = visual.visible && (isDesktopTargetPlatform || visual.focused);
+     _windowSubscription = container.listen(
+       portalWindowVisualProvider,
+       (_, next) {
+-        final active = next.visible && next.focused;
++        final active = next.visible && (isDesktopTargetPlatform || next.focused);
+         if (active == _windowActive) return;
+         _windowActive = active;
+         _syncTicker();
+@@ -106,7 +108,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
+ 
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+-    _lifecycleResumed = state == AppLifecycleState.resumed;
++    _lifecycleResumed = isDesktopTargetPlatform || state == AppLifecycleState.resumed;
+     _syncTicker();
+   }
+ 
+diff --git a/lib/widgets/active_polling.dart b/lib/widgets/active_polling.dart
+index 057c7c8d..81eff67a 100644
+--- a/lib/widgets/active_polling.dart
++++ b/lib/widgets/active_polling.dart
+@@ -37,9 +37,12 @@ mixin ActivePollingMixin<T extends StatefulWidget>
+     super.initState();
+     WidgetsBinding.instance.addObserver(this);
+     final lifecycleState = WidgetsBinding.instance.lifecycleState;
+-    _isForeground = system.isAndroid
+-        ? lifecycleState == AppLifecycleState.resumed
+-        : lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
++    _isForeground =
++        isDesktopTargetPlatform ||
++        (system.isAndroid
++            ? lifecycleState == AppLifecycleState.resumed
++            : lifecycleState == null ||
++                  lifecycleState == AppLifecycleState.resumed);
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+       if (mounted) {
+         _syncPolling();
+@@ -102,7 +105,8 @@ mixin ActivePollingMixin<T extends StatefulWidget>
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     super.didChangeAppLifecycleState(state);
+-    final isForeground = state == AppLifecycleState.resumed;
++    final isForeground =
++        isDesktopTargetPlatform || state == AppLifecycleState.resumed;
+     if (_isForeground == isForeground) {
+       return;
+     }
+diff --git a/test/views/dashboard/portal_visual_focus_test.dart b/test/views/dashboard/portal_visual_focus_test.dart
+index 4880200c..87b459eb 100644
+--- a/test/views/dashboard/portal_visual_focus_test.dart
++++ b/test/views/dashboard/portal_visual_focus_test.dart
+@@ -391,8 +391,17 @@ void main() {
+       _show(container); // still inactive and unfocused, but visible again
+       await tester.pump();
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
++      // Desktop follows the window visibility snapshot: a lifecycle report
++      // alone neither pauses nor resumes a visible window's visuals.
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
++      await tester.pump();
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++      _hide(container);
++      await tester.pump();
+       expect(tester.binding.transientCallbackCount, 0);
++      _show(container);
++      await tester.pump();
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
+     } finally {
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+       await tester.pumpWidget(const SizedBox.shrink());

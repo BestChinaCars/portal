@@ -816,3 +816,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 351 (pipeline-only)
 
 - Requirement: R-MAIN-157. PATCH 350 -> 351; VERSION 0.8.03.
+
+## 188-desktop-visual-no-focus-gate.patch
+
+- Requirement: R-MAIN-158 — owner 28 Dec 18:06 — desktop animations must work unfocused like vanilla FlClashX and stop only when minimized.
+- Title: Desktop visuals and polling follow only the window visibility snapshot: animations and polls run focused or not and stop only when the window is hidden/minimized; Android keeps the resumed lifecycle requirement.
+
+## Release driver patch 352 (pipeline-only)
+
+- Requirement: R-MAIN-159. PATCH 351 -> 352; VERSION 0.8.03.

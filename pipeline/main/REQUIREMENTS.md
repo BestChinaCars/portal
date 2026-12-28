@@ -848,3 +848,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-157: Advance the release driver to patch 351
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-158: Desktop visuals and polling follow only the window visibility snapshot: animations and polls run focused or not and stop only when the window is hidden/minimized; Android keeps the resumed lifecycle requirement
+
+- Source: owner 28 Dec 18:06 — desktop animations must work unfocused like vanilla FlClashX and stop only when minimized.
+- Status: patch 188; merge babdbbee.
+
+## R-MAIN-159: Advance the release driver to patch 352
+
+- Status: pipeline-only; VERSION 0.8.03.
