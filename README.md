@@ -52,17 +52,20 @@ Compatibility depends on the actual configuration, not just its filename or the 
 
 ## Download and install
 
-The current stable-beta release is **[0.7.84](https://github.com/saved-j/portal/releases/tag/v0.7.84)**.
+The current stable-beta release is **[0.8.04](https://github.com/saved-j/portal/releases/tag/v0.8.04)**.
 Choose the package for your operating system and CPU architecture:
 
-- **Android ARM64:** [Portal.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal.apk.sha256).
-- **Android ARM32:** [Portal_legacy.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_legacy.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_legacy.apk.sha256).
-- **Android x86-64:** [Portal_x86-64.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_x86-64.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_x86-64.apk.sha256).
-- **Android universal:** [Portal_universal.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_universal.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_universal.apk.sha256).
-- **macOS Apple Silicon:** [Portal_Mac_ARM.dmg](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_ARM.dmg) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_ARM.dmg.sha256).
-- **macOS Intel:** [Portal_Mac_X86.dmg](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_X86.dmg) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_X86.dmg.sha256).
-- **Windows x64 installer:** [Portal_Win_x64.exe](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.exe) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.exe.sha256).
-- **Windows x64 portable:** [Portal_Win_x64.zip](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.zip) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.zip.sha256).
+- **Android ARM64:** [Portal.apk](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal.apk.sha256).
+- **Android ARM32:** [Portal_legacy.apk](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_legacy.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_legacy.apk.sha256).
+- **Android x86-64:** [Portal_x86-64.apk](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_x86-64.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_x86-64.apk.sha256).
+- **Android universal:** [Portal_universal.apk](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_universal.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_universal.apk.sha256).
+- **macOS Apple Silicon:** [Portal_Mac_ARM.dmg](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Mac_ARM.dmg) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Mac_ARM.dmg.sha256).
+- **macOS Intel:** [Portal_Mac_X86.dmg](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Mac_X86.dmg) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Mac_X86.dmg.sha256).
+- **Windows x64 installer:** [Portal_Win_x64.exe](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Win_x64.exe) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Win_x64.exe.sha256).
+- **Windows x64 portable:** [Portal_Win_x64.zip](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Win_x64.zip) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Win_x64.zip.sha256).
+- **Linux x64 AppImage:** [Portal_Linux_x64.AppImage](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Linux_x64.AppImage) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Linux_x64.AppImage.sha256).
+- **Linux x64 deb:** [Portal_Linux_x64.deb](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Linux_x64.deb) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Linux_x64.deb.sha256).
+- **Linux x64 rpm:** [Portal_Linux_x64.rpm](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Linux_x64.rpm) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.8.04/Portal_Linux_x64.rpm.sha256).
 
 On Android, install the APK for your architecture, or use the universal APK if you
 are unsure. On macOS, open the DMG and copy Portal to Applications. On Windows,
@@ -73,7 +76,7 @@ The macOS packages are ad-hoc signed, not Developer ID notarized. Do not assume
 Windows packages have a verified publisher signature. Read system security
 prompts before proceeding and check the download's SHA-256 against its sidecar.
 
-Linux source/build support exists, but **0.7.84 has no published Linux package**.
+Linux packages are published as an AppImage, a deb and an rpm.
 iOS is planned; no iOS release is available. Archived packages are not the current
 recommended downloads. See [all releases](https://github.com/saved-j/portal/releases)
 for earlier builds and release notes.
