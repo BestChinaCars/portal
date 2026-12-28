@@ -1,0 +1,70 @@
+diff --git a/setup.dart b/setup.dart
+index 615dba5f..2c7c0a92 100755
+--- a/setup.dart
++++ b/setup.dart
+@@ -1115,15 +1115,30 @@ Future<void> _signMacosApp(_Build build, String app, String identity) async {
+   ]);
+ }
+ 
++/// Ad-hoc signing must restore the file picker grant on the outer app.
++/// Xcode supplies it initially, but a plain `codesign --force` drops it.
++List<String> macosAdhocSignArguments(String app, String code, String rootDir) => [
++  '--force',
++  '--sign',
++  '-',
++  if (code == app) ...[
++    '--entitlements',
++    p.join(rootDir, 'macos', 'Runner', 'Release.entitlements'),
++  ],
++  code,
++];
++
+ /// Signs the bundle with the ad-hoc identity, inside out.
+ ///
+ /// The order matters for the same reason it does with a real identity: a nested binary signed
+ /// after its bundle invalidates the bundle's seal.
+ Future<void> _adhocSignMacosApp(_Build build, String app) async {
+   for (final code in macosSigningOrder(app)) {
+-    await build.mustRun('codesign', ['--force', '--sign', '-', code]);
++    await build.mustRun(
++      'codesign',
++      macosAdhocSignArguments(app, code, build.rootDir),
++    );
+   }
+-  await build.mustRun('codesign', ['--force', '--sign', '-', app]);
+   await build.mustRun('codesign', [
+     '--verify',
+     '--deep',
+diff --git a/test/setup_test.dart b/test/setup_test.dart
+index 4bb1862e..8676a656 100644
+--- a/test/setup_test.dart
++++ b/test/setup_test.dart
+@@ -307,6 +307,28 @@ hooks:
+       ]);
+     });
+ 
++    test('unsigned macOS bundle retains the file picker entitlement', () {
++      final entitlements = File('macos/Runner/Release.entitlements').readAsStringSync();
++      expect(entitlements, contains('com.apple.security.files.user-selected.read-write'));
++      const root = '/portal';
++      const app = '/portal/build/Portal.app';
++      expect(setup.macosAdhocSignArguments(app, app, root), [
++        '--force',
++        '--sign',
++        '-',
++        '--entitlements',
++        p.join(root, 'macos', 'Runner', 'Release.entitlements'),
++        app,
++      ]);
++      const core = '$app/Contents/MacOS/FlClashCore';
++      expect(setup.macosAdhocSignArguments(app, core, root), [
++        '--force',
++        '--sign',
++        '-',
++        core,
++      ]);
++    });
++
+     test('a release tag is the app version, else the pubspec one', () {
+       expect(
+         setup.appVersionOf(

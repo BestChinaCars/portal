@@ -943,3 +943,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 364 (pipeline-only)
 
 - Requirement: R-MAIN-185. PATCH 363 -> 364; VERSION 0.8.03.
+
+## 203-macos-file-import.patch
+
+- Requirement: R-MAIN-186 — owner 29 Dec 00:23 — file-import button on macOS broke (regression vs FlClashX).
+- Title: macOS file import: ad-hoc signing preserves the Release.entitlements file-access entitlement so the picker no longer fails before opening the dialog; setup test covers signing args.
+
+## Release driver patch 365 (pipeline-only)
+
+- Requirement: R-MAIN-187. PATCH 364 -> 365; VERSION 0.8.03.

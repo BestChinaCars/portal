@@ -975,3 +975,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-185: Advance the release driver to patch 364
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-186: macOS file import: ad-hoc signing preserves the Release.entitlements file-access entitlement so the picker no longer fails before opening the dialog; setup test covers signing args
+
+- Source: owner 29 Dec 00:23 — file-import button on macOS broke (regression vs FlClashX).
+- Status: patch 203; merge d296ad2f.
+
+## R-MAIN-187: Advance the release driver to patch 365
+
+- Status: pipeline-only; VERSION 0.8.03.
