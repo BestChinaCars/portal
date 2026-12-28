@@ -930,3 +930,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-175: Advance the release driver to patch 359
 
 - Status: pipeline-only; VERSION 0.8.03.
+
+## R-MAIN-176: Subscriptions apply the chosen config immediately on change, coalesce further toggles with a 2s debounce and serial queue (returning to the applied config is a no-op), tap haptics per toggle, block exit with a top progress bar while applying, and keep exit reconciliation as fallback
+
+- Source: owner 28 Dec 22:08 — apply the selected config at once, then 2s after the last action, queue toggles, vibrate, hold on screen with a top progress bar until applied.
+- Status: patch 198; merge 1a13ee0e.
+
+## R-MAIN-177: Advance the release driver to patch 360
+
+- Status: pipeline-only; VERSION 0.8.03.

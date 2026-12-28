@@ -898,3 +898,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 359 (pipeline-only)
 
 - Requirement: R-MAIN-175. PATCH 358 -> 359; VERSION 0.8.03.
+
+## 198-apply-subscription-on-change.patch
+
+- Requirement: R-MAIN-176 — owner 28 Dec 22:08 — apply the selected config at once, then 2s after the last action, queue toggles, vibrate, hold on screen with a top progress bar until applied.
+- Title: Subscriptions apply the chosen config immediately on change, coalesce further toggles with a 2s debounce and serial queue (returning to the applied config is a no-op), tap haptics per toggle, block exit with a top progress bar while applying, and keep exit reconciliation as fallback.
+
+## Release driver patch 360 (pipeline-only)
+
+- Requirement: R-MAIN-177. PATCH 359 -> 360; VERSION 0.8.03.
