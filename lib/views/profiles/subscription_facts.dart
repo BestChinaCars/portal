@@ -1,5 +1,3 @@
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/models/provider_headers.dart';
 
@@ -16,17 +14,7 @@ class SubscriptionFacts {
 
   static SubscriptionFacts of(Profile profile) {
     final info = profile.subscriptionInfo;
-    final used = (info?.upload ?? 0) + (info?.download ?? 0);
-    final total = info?.total ?? 0;
-    final spendable = info != null && (used > 0 || total > 0);
-    // The panel states usage only in its own title for this account; that text stands in
-    // when there is no usage header. The total is unknown there, shown as unlimited.
-    final stated = profile.headers.trafficText;
-    final traffic = spendable
-        ? '${used.traffic.show} / ${total > 0 ? total.traffic.show : '♾️'}'
-        : stated != null
-            ? '$stated / ♾️'
-            : '— / —';
+    final traffic = profile.subscriptionTrafficText ?? '— / —';
     final expire = info?.expireDate;
     final mark = expire == null
         ? '⏳'

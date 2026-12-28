@@ -22,6 +22,10 @@ import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
 void main() {
+  setUp(
+    () => TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+  );
   late Directory root;
   setUpAll(() async {
     root = scratchTempDir('pairing_render');

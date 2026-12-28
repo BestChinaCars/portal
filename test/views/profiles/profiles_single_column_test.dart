@@ -11,10 +11,12 @@ import 'package:fl_clash/views/profiles/edit.dart';
 import 'package:fl_clash/views/profiles/extend/extend.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/profiles/subscription_lights.dart';
+import 'package:fl_clash/views/profiles/subscription_share.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/pairing.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
@@ -48,6 +50,7 @@ Future<ProviderContainer> _pumpProfiles(
   required Size size,
   bool mobile = false,
   bool updating = false,
+  FakeTransport? transport,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -56,6 +59,8 @@ Future<ProviderContainer> _pumpProfiles(
 
   final container = ProviderContainer(
     overrides: [
+      if (transport != null)
+        pairingTransportProvider.overrideWithValue(transport),
       profilesProvider.overrideWith(() => TestProfiles(profiles)),
       profilesActionProvider.overrideWith(_ProfilesActionWithoutDatabase.new),
       if (mobile) isMobileViewProvider.overrideWith((_) => true),
@@ -101,6 +106,48 @@ List<Rect> _cardRects(WidgetTester tester, List<Profile> profiles) => [
 ];
 
 void main() {
+  for (final count in [6, 30]) {
+    testWidgets('receive header folds and returns with $count tickets', (
+      tester,
+    ) async {
+      final profiles = List.generate(count, _subscription);
+      final transport = FakeTransport();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _pumpProfiles(
+        tester,
+        profiles: profiles,
+        size: const Size(411, 800),
+        transport: transport,
+      );
+      await tester.pumpAndSettle();
+      final first = transport.session!;
+      expect(find.textContaining('05:00'), findsOneWidget);
+      final header = find.byKey(const ValueKey('scan-subscription-qr'));
+      expect(header.hitTestable(), findsOneWidget);
+      final list = find.byKey(profilesStoreKey);
+      await tester.dragFrom(const Offset(100, 690), const Offset(0, -505));
+      await tester.pumpAndSettle();
+      expect(header.hitTestable(), findsNothing);
+      expect(first.closed, isTrue);
+      await tester.pump(const Duration(minutes: 5));
+      expect(transport.session, same(first));
+      expect(tester.getRect(list).top, lessThan(150));
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)),
+      );
+      scroll.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(header.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(header).bottom,
+        lessThan(tester.getRect(find.text(profiles.first.label)).top),
+      );
+      expect(transport.session, isNot(same(first)));
+      expect(find.textContaining('05:00'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   const names = ['details', 'delete', 'restore', 'refresh'];
 
   for (final size in const [

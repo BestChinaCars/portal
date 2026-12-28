@@ -25,6 +25,10 @@ void main() {
       final imported = Profile(
         id: 25,
         type: ProfileType.url,
+        providerHeaders: const {
+          'profile-email': 'account@example.invalid',
+          'subscription-name': 'Annual',
+        },
         autoUpdateDuration: const Duration(hours: 12),
         subscriptionInfo: SubscriptionInfo.formHString(
           'upload=1; download=2; total=100; expire=$seconds',
@@ -33,6 +37,7 @@ void main() {
       await database.profilesDao.putAll([imported.toCompanion()]);
 
       final stored = await database.profilesDao.get(imported.id);
+      expect(stored?.providerHeaders, imported.providerHeaders);
       expect(stored?.subscriptionInfo?.expire, seconds);
       expect(stored?.subscriptionInfo?.expireDate, isA<DateTime>());
       expect(SubscriptionFacts.of(stored!).mark, '✅');

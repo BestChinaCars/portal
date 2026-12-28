@@ -1655,11 +1655,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "overrideEntries": MessageLookupByLibrary.simpleMessage(
       "Entrées de remplacement",
     ),
+    "pairingCountdown": MessageLookupByLibrary.simpleMessage(
+      "Nouveau code dans",
+    ),
     "pairingExpired": MessageLookupByLibrary.simpleMessage(
-      "Code expiré. Créez un nouveau code.",
+      "Code expiré. En attente d’un nouveau code…",
     ),
     "pairingFailed": MessageLookupByLibrary.simpleMessage(
-      "Échec du transfert. Vérifiez le Wi-Fi et créez un nouveau code.",
+      "Échec du transfert. Vérifiez le Wi-Fi et scannez le nouveau code.",
     ),
     "pairingReceive": MessageLookupByLibrary.simpleMessage(
       "Recevoir un abonnement",
@@ -1668,7 +1671,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Scannez avec le smartphone qui possède l’abonnement",
     ),
     "pairingReceiveNote": MessageLookupByLibrary.simpleMessage(
-      "Utilisez le même Wi-Fi de confiance. Ce code expire dans 5 minutes.",
+      "Utilisez le même réseau Wi-Fi de confiance. Le code se renouvelle automatiquement toutes les 5 minutes.",
     ),
     "pairingReceived": MessageLookupByLibrary.simpleMessage(
       "Abonnement ajouté",
@@ -2555,12 +2558,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketBackupHint": MessageLookupByLibrary.simpleMessage(
       "Connectez-vous une fois avec la configuration choisie pour que le système crée une sauvegarde.",
     ),
+    "ticketCreated": MessageLookupByLibrary.simpleMessage("Création"),
+    "ticketDeviceLimit": MessageLookupByLibrary.simpleMessage(
+      "Nombre maximal d’appareils",
+    ),
+    "ticketDevices": MessageLookupByLibrary.simpleMessage("Appareils"),
+    "ticketEmail": MessageLookupByLibrary.simpleMessage("E-mail"),
     "ticketLastBackup": MessageLookupByLibrary.simpleMessage(
       "Dernière sauvegarde :",
+    ),
+    "ticketLastReset": MessageLookupByLibrary.simpleMessage(
+      "Dernière remise à zéro du trafic",
+    ),
+    "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage(
+      "Trafic cumulé",
     ),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
       "Aucune sauvegarde disponible",
     ),
+    "ticketPlan": MessageLookupByLibrary.simpleMessage("Forfait"),
+    "ticketProvider": MessageLookupByLibrary.simpleMessage("Fournisseur"),
     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
     "time": MessageLookupByLibrary.simpleMessage("Heure"),

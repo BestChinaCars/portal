@@ -5,6 +5,7 @@ import 'package:fl_clash/common/pairing_transport.dart';
 import 'package:fl_clash/common/subscription_pairing.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/scan.dart';
+import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -113,6 +114,17 @@ class _ReceiveSubscriptionPanelState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (isDesktopTargetPlatform) {
+      _windowVisible = ref.read(portalWindowVisualProvider).visible;
+      ref.listenManual(portalWindowVisualProvider.select((s) => s.visible), (
+        _,
+        visible,
+      ) {
+        _windowVisible = visible;
+        _sync();
+        setState(() {});
+      });
+    }
   }
 
   @override
@@ -121,12 +133,13 @@ class _ReceiveSubscriptionPanelState
     _sync();
   }
 
-  bool get _foreground {
-    final state = WidgetsBinding.instance.lifecycleState;
-    return state == null ||
-        state == AppLifecycleState.resumed ||
-        (system.isDesktop && state == AppLifecycleState.inactive);
-  }
+  Timer? _timer;
+  final _remaining = ValueNotifier<int>(0);
+  bool _windowVisible = true;
+
+  bool get _foreground => isDesktopTargetPlatform
+      ? _windowVisible
+      : WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   void _sync() {
     final active =
@@ -144,16 +157,46 @@ class _ReceiveSubscriptionPanelState
 
   void _stop() {
     _generation++;
+    _timer?.cancel();
     final session = _session;
     _session = null;
     unawaited(session?.close());
   }
 
+  void _retry(Duration delay) {
+    _timer?.cancel();
+    if (!_active) return;
+    _timer = Timer(delay, () {
+      if (mounted && _active && !_importing) unawaited(_start());
+    });
+  }
+
+  void _countDown(PairingSession session) {
+    final expires = session.invitation.expires;
+    int secondsLeft() =>
+        (expires.difference(DateTime.now()).inMilliseconds / 1000).ceil();
+    final initial = secondsLeft();
+    _remaining.value = initial;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      // Both an expired wall clock and a delayed timer can end the cycle.
+      final elapsed = initial - timer.tick;
+      _remaining.value = elapsed <= 0 ? 0 : secondsLeft().clamp(0, elapsed);
+      if (_remaining.value > 0) return;
+      timer.cancel();
+      // A claimed multi-link transfer owns its HTTP acknowledgement. Its
+      // completion, not the clock, starts the next session in that case.
+      if (!_importing) unawaited(_start());
+    });
+  }
+
   Future<void> _start() async {
+    // Remove an expired image even if opening the next socket takes time.
+    final replacing = _session != null || !_available;
     _stop();
     final generation = _generation;
     _received = null;
     _available = true;
+    if (replacing) setState(() {});
     PairingSession? session;
     try {
       session = await ref.read(pairingTransportProvider).receive((link) async {
@@ -185,11 +228,25 @@ class _ReceiveSubscriptionPanelState
       _session = session;
       _available = session != null;
     });
-    if (session == null) return;
+    if (session == null) {
+      _retry(const Duration(seconds: 15));
+      return;
+    }
+    _countDown(session);
     final received = await session.completed;
     if (!mounted || generation != _generation) return;
+    _timer?.cancel();
+    if (!_active) {
+      _stop();
+      return;
+    }
+    if (!received && !DateTime.now().isBefore(session.invitation.expires)) {
+      unawaited(_start());
+      return;
+    }
     setState(() => _received = received);
-    if (received && _active) widget.onImported?.call();
+    _retry(const Duration(seconds: 3));
+    if (received) widget.onImported?.call();
   }
 
   @override
@@ -216,6 +273,7 @@ class _ReceiveSubscriptionPanelState
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stop();
+    _remaining.dispose();
     super.dispose();
   }
 
@@ -223,11 +281,18 @@ class _ReceiveSubscriptionPanelState
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final session = _session;
+    // Reserve the QR and countdown while binding. Otherwise scrolling back
+    // to a folded header could immediately clip its shorter loading state.
+    final pending = _active && _available && session == null;
+    final size = system.isTV ? 280.0 : widget.qrSize;
     return Card(
       margin: EdgeInsets.zero,
       shape: AppShape.lg,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: system.isTV ? 8 : 16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,7 +303,9 @@ class _ReceiveSubscriptionPanelState
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
-            if (session != null && _received == null)
+            if (pending)
+              SizedBox(height: size + 8)
+            else if (session != null && _received == null)
               Center(
                 child: Focus(
                   onFocusChange: (value) => setState(() => _focused = value),
@@ -262,7 +329,7 @@ class _ReceiveSubscriptionPanelState
                           child: QrCodeView(
                             key: const ValueKey('receive-subscription-qr'),
                             data: session.invitation.payload,
-                            size: system.isTV ? 280 : widget.qrSize,
+                            size: size,
                           ),
                         ),
                       ),
@@ -287,6 +354,26 @@ class _ReceiveSubscriptionPanelState
                 textAlign: TextAlign.center,
                 style: AppTextStyle.footnote.of(context),
               ),
+            if (pending)
+              Text(
+                '—',
+                textAlign: TextAlign.center,
+                style: AppTextStyle.footnote.of(context, emphasized: true),
+              )
+            else if (session != null && _received == null)
+              ValueListenableBuilder<int>(
+                valueListenable: _remaining,
+                builder: (context, seconds, _) {
+                  final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+                  final rest = (seconds % 60).toString().padLeft(2, '0');
+                  return Text(
+                    '${l10n.pairingCountdown} $minutes:$rest',
+                    key: const ValueKey('pairing-countdown'),
+                    style: AppTextStyle.footnote.of(context, emphasized: true),
+                    textAlign: TextAlign.center,
+                  );
+                },
+              ),
             if (!system.isTV) ...[
               const SizedBox(height: 12),
               Center(
@@ -301,7 +388,7 @@ class _ReceiveSubscriptionPanelState
                 ),
               ),
             ],
-            if (session != null && _received == null) ...[
+            if (pending || session != null && _received == null) ...[
               const SizedBox(height: 8),
               Text(
                 l10n.pairingReceiveNote,
@@ -309,8 +396,6 @@ class _ReceiveSubscriptionPanelState
                 style: AppTextStyle.footnote.of(context),
               ),
             ],
-            if (!_available || _received != null)
-              TextButton(onPressed: _start, child: Text(l10n.pairingRenew)),
           ],
         ),
       ),
@@ -318,9 +403,8 @@ class _ReceiveSubscriptionPanelState
   }
 }
 
-/// The list has its own scroll controller for revealing the selected ticket.
-/// Keep the receiver clear of the floating toolbar, and let it scroll
-/// independently on short screens or with enlarged text.
+/// The empty-library layout has no ticket list to host the receiver sliver.
+/// Keep it scrollable on short screens or with enlarged text.
 class SubscriptionShareLayout extends StatelessWidget {
   const SubscriptionShareLayout({super.key, required this.child});
 

@@ -109,6 +109,19 @@ void main() {
     },
   );
 
+  test('a new receiver cycle generates a fresh one-use token', () async {
+    final transport = LanPairingTransport();
+    final first = await transport.receive((_) async => true, host: '127.0.0.1');
+    await first!.close();
+    final second = await transport.receive(
+      (_) async => true,
+      host: '127.0.0.1',
+    );
+    addTearDown(second!.close);
+    expect(first.invitation.token == second.invitation.token, isFalse);
+    expect(await first.completed, isFalse);
+  });
+
   test('one exchange imports multiple links before acknowledging', () async {
     final received = <String>[];
     final session = await LanPairingTransport().receive((link) async {

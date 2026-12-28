@@ -84,6 +84,85 @@ Future<ProviderContainer> _pumpCard(
 }
 
 void main() {
+  testWidgets(
+    'ticket distinguishes account, plan, email, traffic and expiry without exposing link credentials',
+    (tester) async {
+      final profile = _profile().copyWith(
+        label: 'Personal',
+        providerHeaders: {
+          'profile-title': 'Service',
+          'subscription-name': 'Yearly',
+          'subscription-username': 'subscriber',
+          'profile-email': 'member@example.invalid',
+          'subscription-devices': '2',
+          'subscription-device-limit': '4',
+          'subscription-status': 'ACTIVE',
+          'subscription-reset-at': '2030-01-01T10:00:00Z',
+          'profile-update-interval': '6',
+          'announce': 'Some news https://panel.invalid/secret',
+          'support-url': 'https://help.invalid/path',
+          'profile-web-page-url': 'https://panel.invalid/secret',
+          'authorization': 'hidden-value',
+          'x-hwid': 'hidden-device',
+        },
+        subscriptionInfo: const SubscriptionInfo(
+          download: 1024,
+          total: 0,
+          expire: 1893456000,
+        ),
+      );
+      await _pumpCard(tester, 320, profile: profile);
+      expect(find.text('Service'), findsOneWidget);
+      for (final text in [
+        'Personal',
+        'Yearly',
+        'subscriber',
+        'member@example.invalid',
+        '2 / 4',
+        'ACTIVE',
+        '2030',
+        '6 hours',
+        'Some news',
+        'Support',
+        'Website',
+      ]) {
+        expect(find.textContaining(text), findsWidgets, reason: text);
+      }
+      for (final text in [
+        'hidden-value',
+        'hidden-device',
+        'https://',
+        'secret',
+        '♾',
+        '∞',
+      ]) {
+        expect(find.textContaining(text), findsNothing, reason: text);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a title with usage alone does not assert unlimited traffic or time',
+    (tester) async {
+      await _pumpCard(
+        tester,
+        360,
+        profile: _profile().copyWith(
+          label: 'Service',
+          providerHeaders: {
+            'profile-title': 'Service Status Active 12.35 GiB | 0',
+          },
+          subscriptionInfo: null,
+        ),
+      );
+      expect(find.textContaining('12.35 GiB'), findsOneWidget);
+      expect(find.textContaining('♾'), findsNothing);
+      expect(find.textContaining('Email'), findsNothing);
+      expect(find.textContaining('Never expires'), findsNothing);
+    },
+  );
+
   const actions = ['details', 'delete', 'restore', 'refresh'];
 
   testWidgets(

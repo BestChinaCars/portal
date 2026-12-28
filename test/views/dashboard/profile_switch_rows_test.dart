@@ -31,6 +31,72 @@ Profile _profile(int id) => Profile(
 );
 
 void main() {
+  testWidgets(
+    'a different variant of the same ticket replaces held Simple rows',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([_profile(1)])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => 1),
+          xrayServersProvider.overrideWith((ref) async {
+            final id = ref
+                .watch(portalProfileSlotsProvider)
+                .simpleProfileVariantId;
+            return [
+              XrayServerConfig(
+                name: id == 'xray-0' ? 'First node' : 'Second node',
+                protocol: 'vless',
+                address: 'example.invalid',
+                port: 443,
+                config: const {},
+              ),
+            ];
+          }),
+          profilePortalRowsProvider.overrideWith((ref) async => const []),
+          profilePortalGroupsProvider.overrideWith((ref) async => const []),
+          portalNoteIndexProvider.overrideWith(
+            (ref) async => const PortalNoteIndex.empty(),
+          ),
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      final previous = portalRuntime.status.value;
+      addTearDown(() => portalRuntime.status.value = previous);
+      portalRuntime.status.value = const PortalRuntimeStatus(
+        generation: 1,
+        phase: 'Active',
+        owner: PortalOwner.xray,
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.global));
+      final slots = container.read(portalProfileSlotsProvider.notifier);
+      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-0');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: Scaffold(body: PortalServerList(showFilterStrip: false)),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('First node'), findsOneWidget);
+      portalRuntime.status.value = previous;
+      await tester.pump();
+      slots.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
+      await tester.pump();
+      expect(find.text('First node'), findsNothing);
+      await tester.pump();
+      expect(find.text('First node'), findsNothing);
+      expect(find.text('Second node'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('a hidden selection cannot feed the dashboard from live or saved rows', (
     tester,
   ) async {

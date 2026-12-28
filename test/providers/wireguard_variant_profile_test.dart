@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,7 +67,9 @@ void main() {
       );
       final main = await appPath.getProfilePath('5');
       await File(main).parent.create(recursive: true);
-      await File(main).writeAsString('proxies:\n  - name: MIHOMO_ONLY\n');
+      await File(main).writeAsString(
+        'proxies:\n  - name: MIHOMO_ONLY\nproxy-groups:\n  - name: Network only\n',
+      );
       await File('$main.simple.wireguard-0.txt').writeAsString(document);
       final profile = Profile.normal(url: 'https://example.invalid/sub')
           .copyWith(
@@ -114,6 +117,15 @@ void main() {
             SimplePortalFormat.wireguard,
             variantId: 'wireguard-0',
           );
+      container.listen(currentProfileIdProvider, (_, _) {});
+      container.read(currentProfileIdProvider.notifier).value = profile.id;
+      final rows = await container.read(profilePortalRowsProvider.future);
+      expect(rows.map((row) => row.name), ['WireGuard']);
+      final groups = await container.read(profilePortalGroupsProvider.future);
+      expect(
+        groups.map((group) => group.name),
+        isNot(contains('Network only')),
+      );
       final built = await container
           .read(setupActionProvider.notifier)
           .getProfile(

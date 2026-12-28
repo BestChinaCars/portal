@@ -967,31 +967,42 @@ PortalShown _portalShown(
   final status = ref.watch(portalStatusProvider);
   final profileKey = '${ref.watch(currentProfileIdProvider) ?? ''}';
   final mode = simple ? RowsOwner.child : RowsOwner.engine;
-  final servers = simple
-      ? (ref.watch(xrayServersProvider).value ?? const <XrayServerConfig>[])
+  final answer = simple ? ref.watch(xrayServersProvider) : null;
+  final servers = answer != null && !answer.isLoading
+      ? answer.value ?? const <XrayServerConfig>[]
       : const <XrayServerConfig>[];
-  final cachedRows = simple
+  // WireGuard also runs on the engine, but its document is the selected
+  // Simple variant. A Network group/cache is not a fallback for that file.
+  final wireGuard = !simple && ref.watch(selectedWireGuardProvider);
+  final cachedRows = simple || wireGuard
       ? const <PortalRow>[]
       : (ref.watch(portalEngineRowsProvider)['$profileKey:$groupName'] ??
             const <PortalRow>[]);
-  final savedRows = simple
+  final savedRows = simple || wireGuard
       ? const <PortalRow>[]
       : (ref.watch(portalSavedRowsProvider)['$profileKey:$groupName'] ??
             const <PortalRow>[]);
-  final hidden = simple ? const <String>{} : ref.watch(portalFiltersProvider).hidden;
+  final hidden = simple || wireGuard
+      ? const <String>{}
+      : ref.watch(portalFiltersProvider).hidden;
   // The unscoped boot cache represents the first group, which may be off.
   // Wait for the named projection instead of flashing its rows on restart.
   if (hidden.isNotEmpty && groupName == null) {
     return (group: null, source: 'none', owner: mode);
   }
   final profile = simple ? null : ref.watch(profilePortalRowsProvider);
-  final profileRows = hidden.isNotEmpty && profile?.isLoading == true
+  final profileRows =
+      (wireGuard || hidden.isNotEmpty) && profile?.isLoading == true
       ? const <PortalRow>[]
       : profile?.value ?? const <PortalRow>[];
   // Each mode reads its own cache and no other: the child's remembered servers for the simple
   // portal, the engine's remembered groups for the network mode.
   final childCacheRows = simple
-      ? (ref.watch(portalChildRowsProvider)[profileKey] ?? const <PortalRow>[])
+      ? (ref.watch(portalChildRowsProvider)[portalChildRowsKey(
+              ref.watch(currentProfileIdProvider),
+              ref.watch(portalProfileSlotsProvider),
+            )] ??
+            const <PortalRow>[])
       : const <PortalRow>[];
   // Whose rows are on offer: only a core that is reading the tunnel now answers for itself.
   // A live answer is the named group and nothing else. Substituting another group here is how
@@ -1020,7 +1031,9 @@ PortalShown _portalShown(
     live: live,
     held: simple
         ? heldChild
-        : heldEngine?.group.name == groupName ? heldEngine : null,
+        : !wireGuard && heldEngine?.group.name == groupName
+        ? heldEngine
+        : null,
     fallbacks: simple
         ? [
             (
@@ -1526,6 +1539,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
   OwnedGroup? _heldEngine;
 
   OwnedGroup? _heldChild;
+  String? _heldVariant;
 
   int? _seenProfileId;
 
@@ -1568,17 +1582,21 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
         ref.watch(portalProfileSlotsProvider).simpleProfileFormat ==
             SimplePortalFormat.xray;
     // The owner that answers now wins; until it does, this mode's own rows do.
+    final variant = ref
+        .watch(portalProfileSlotsProvider)
+        .simpleProfileVariantId;
     final shown = _portalShown(
       ref,
       simple: childFormat,
       groups: groups,
       groupName: groupName,
       heldEngine: _heldEngine,
-      heldChild: _heldChild,
+      heldChild: _heldVariant == variant ? _heldChild : null,
       remember: (value) {
         if (value.owner == RowsOwner.engine) {
-          _heldEngine = value;
+          _heldEngine = mode == Mode.rule ? value : null;
         } else {
+          _heldVariant = variant;
           _heldChild = value;
         }
       },
@@ -2018,6 +2036,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
   OwnedGroup? _heldEngine;
 
   OwnedGroup? _heldChild;
+  String? _heldVariant;
 
   int? _seenProfileId;
   Mode? _seenMode;
@@ -2034,13 +2053,16 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
     ref
         .read(portalChildRowsProvider.notifier)
         .remember(
-          profileId: '${ref.read(currentProfileIdProvider) ?? ''}',
+          profileId: portalChildRowsKey(
+            ref.read(currentProfileIdProvider),
+            ref.read(portalProfileSlotsProvider),
+          ),
           servers: servers,
         );
   }
 
   void _rememberGroups(List<Group> groups) {
-    if (groups.isEmpty) return;
+    if (groups.isEmpty || ref.read(selectedWireGuardProvider)) return;
     final profileId = '${ref.read(currentProfileIdProvider) ?? ''}';
     final notifier = ref.read(portalEngineRowsProvider.notifier);
     for (final group in groups) {
@@ -2064,7 +2086,8 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
       ref.read(tcpDelayProvider.notifier).cancelSweep();
       commonPrint.log('portal test: sweep cancelled, mode is now ${mode.name}');
     }
-    _rememberServers(ref.read(xrayServersProvider).value ?? const []);
+    final answer = ref.read(xrayServersProvider);
+    if (!answer.isLoading) _rememberServers(answer.value ?? const []);
     _rememberGroups(ref.read(groupsProvider));
     setState(() {});
   }
@@ -2108,7 +2131,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
       ref.read(tcpDelayProvider.notifier).resetForProfile();
     });
     ref.listen(xrayServersProvider, (previous, next) {
-      if (!portalGateOpen) return;
+      if (!portalGateOpen || next.isLoading) return;
       final servers = next.value;
       if (servers == null || servers.isEmpty) return;
       _rememberServers(servers);
@@ -2131,17 +2154,21 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
     final xrayServers = childFormat
         ? (ref.watch(xrayServersProvider).value ?? const <XrayServerConfig>[])
         : const <XrayServerConfig>[];
+    final variant = ref
+        .watch(portalProfileSlotsProvider)
+        .simpleProfileVariantId;
     final shown = _portalShown(
       ref,
       simple: childFormat,
       groups: groups,
       groupName: groupName,
       heldEngine: _heldEngine,
-      heldChild: _heldChild,
+      heldChild: _heldVariant == variant ? _heldChild : null,
       remember: (value) {
         if (value.owner == RowsOwner.engine) {
-          _heldEngine = value;
+          _heldEngine = mode == Mode.rule ? value : null;
         } else {
+          _heldVariant = variant;
           _heldChild = value;
         }
       },
@@ -4109,9 +4136,11 @@ const _sweepDeadline = Duration(seconds: 120);
 /// scroll position — and this only records how many of them the owner could see.
 List<String> _visibleServerNames(ProviderReader read) {
   final filters = read(portalFiltersProvider);
-  final group = read(
-    portalChildRowsProvider,
-  )['${read(currentProfileIdProvider) ?? ''}'];
+  final group =
+      read(portalChildRowsProvider)[portalChildRowsKey(
+        read(currentProfileIdProvider),
+        read(portalProfileSlotsProvider),
+      )];
   final visible = portalGroupOfRows(group ?? const <PortalRow>[]);
   return [
     for (final proxy in visible.all)
