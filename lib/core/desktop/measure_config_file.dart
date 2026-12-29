@@ -1,58 +1,19 @@
 import 'dart:io';
 
-/// Moves the complete per-measurement directory to the OS Trash or Recycle Bin.
-/// A failed move is an error: the caller must tell the user that the config remains.
-Future<void> trashMeasureDirectory(
-  String path, {
-  Future<ProcessResult> Function(
-    String,
-    List<String>, {
-    Map<String, String>? environment,
-  })?
-  run,
-  String? platform,
-}) async {
-  final execute =
-      run ??
-      (String command, List<String> args, {Map<String, String>? environment}) =>
-          Process.run(command, args, environment: environment);
-  final os = platform ?? Platform.operatingSystem;
-  late final ProcessResult result;
-  if (os == 'macos') {
-    result = await execute('/usr/bin/trash', [path]);
-  } else if (os == 'windows') {
-    result = await execute(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        r'Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:PORTAL_MEASURE_TRASH_PATH, [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs, [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin)',
-      ],
-      environment: {'PORTAL_MEASURE_TRASH_PATH': path},
-    );
-  } else if (os == 'linux') {
-    result = await execute('gio', ['trash', path]);
-  } else {
-    throw const MeasureCleanupException();
-  }
-  if (result.exitCode != 0 || await Directory(path).exists()) {
-    throw const MeasureCleanupException();
-  }
-}
-
 class MeasureCleanupException implements Exception {
   const MeasureCleanupException();
 }
 
-/// Owns a unique config directory and attempts to trash it on every exit path.
-/// The callbacks permit tests to exercise both exits without writing credentials.
+/// Owns a unique temporary config directory under [Directory.systemTemp] and
+/// deletes its config file and empty directory directly on every exit path
+/// (without sending ephemeral files to the OS Trash / Recycle Bin).
 Future<T> withTemporaryMeasureConfig<T>(
   String config,
   Future<T> Function(String configPath) work, {
   Future<Directory> Function()? createDirectory,
   Future<void> Function(String path, String contents)? writeConfig,
-  Future<void> Function(String path)? trashDirectory,
+  Future<void> Function(Directory directory, String configPath)?
+  cleanupDirectory,
 }) async {
   final create =
       createDirectory ??
@@ -62,15 +23,25 @@ Future<T> withTemporaryMeasureConfig<T>(
       (String path, String contents) async {
         await File(path).writeAsString(contents);
       };
-  final trash = trashDirectory ?? trashMeasureDirectory;
+  final cleanup =
+      cleanupDirectory ??
+      (Directory dir, String configPath) async {
+        final file = File(configPath);
+        if (await file.exists()) {
+          await file.delete();
+        }
+        if (await dir.exists()) {
+          await dir.delete();
+        }
+      };
   final directory = await create();
+  final configPath = '${directory.path}${Platform.pathSeparator}config.json';
   try {
-    final path = '${directory.path}${Platform.pathSeparator}config.json';
-    await write(path, config);
-    return await work(path);
+    await write(configPath, config);
+    return await work(configPath);
   } finally {
     try {
-      await trash(directory.path);
+      await cleanup(directory, configPath);
     } catch (_) {
       throw const MeasureCleanupException();
     }
