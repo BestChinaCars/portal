@@ -1,0 +1,204 @@
+diff --git a/lib/common/system.dart b/lib/common/system.dart
+index 23df12d7..232e6b87 100644
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -46,6 +46,33 @@ class System {
+ 
+   bool get isLinux => Platform.isLinux;
+ 
++  /// Reads Windows taskbar theme (`SystemUsesLightTheme`): `0` (or missing) means
++  /// a dark taskbar requiring light/bright tray icons, `1` means a light taskbar.
++  bool isWindowsTaskbarDark({int? Function()? readSystemUsesLightTheme}) {
++    if (!isWindows && readSystemUsesLightTheme == null) {
++      return true;
++    }
++    try {
++      final value = readSystemUsesLightTheme != null
++          ? readSystemUsesLightTheme()
++          : _readWindowsSystemUsesLightTheme();
++      return value != 1;
++    } catch (_) {
++      return true;
++    }
++  }
++
++  static int? _readWindowsSystemUsesLightTheme() {
++    final key = CURRENT_USER.open(
++      r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
++    );
++    try {
++      return key.getInt('SystemUsesLightTheme');
++    } finally {
++      key.close();
++    }
++  }
++
+   bool get isTV => _isTV;
+ 
+   @visibleForTesting
+@@ -515,9 +542,9 @@ Future<AuthorizeCode> registerHelperService(
+ }
+ 
+ Future<bool> _waitForHelperService({
+-  Duration timeout = const Duration(seconds: 6),
++  Duration timeout = const Duration(seconds: 15),
+ }) async {
+-  const interval = Duration(seconds: 1);
++  const interval = Duration(milliseconds: 400);
+   final stopwatch = Stopwatch()..start();
+   while (true) {
+     final remaining = timeout - stopwatch.elapsed;
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index aa36de6d..be99af7f 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -95,7 +95,9 @@ TrayState trayState(Ref ref) {
+     safeMode: safeMode,
+     hotKeys: hotKeys,
+     globalModeAllowed: ref.watch(globalModeAllowedProvider),
+-    darkTheme: ref.watch(currentBrightnessProvider) == Brightness.dark,
++    darkTheme: system.isWindows
++        ? system.isWindowsTaskbarDark()
++        : ref.watch(currentBrightnessProvider) == Brightness.dark,
+   );
+ }
+ 
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 5a11e5c9..0ffae05f 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1553,12 +1553,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
+       });
+     }
+     final profile = ref.read(currentProfileIdProvider);
+-    if (profile == _seenProfileId) return;
+-    _seenProfileId = profile;
+-    setState(() {
++    if (profile != _seenProfileId) {
++      _seenProfileId = profile;
+       _heldEngine = null;
+       _heldChild = null;
+-    });
++    }
++    setState(() {});
+   }
+ 
+   @override
+diff --git a/test/common/tray_test.dart b/test/common/tray_test.dart
+index 586d86a7..c5154b31 100644
+--- a/test/common/tray_test.dart
++++ b/test/common/tray_test.dart
+@@ -1,3 +1,4 @@
++import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/common/tray.dart';
+ import 'package:test/test.dart';
+ 
+@@ -131,5 +132,17 @@ void main() {
+         );
+       }
+     });
++
++    test('Windows taskbar theme follows SystemUsesLightTheme', () {
++      expect(system.isWindowsTaskbarDark(readSystemUsesLightTheme: () => 0), isTrue);
++      expect(system.isWindowsTaskbarDark(readSystemUsesLightTheme: () => null), isTrue);
++      expect(system.isWindowsTaskbarDark(readSystemUsesLightTheme: () => 1), isFalse);
++      expect(
++        system.isWindowsTaskbarDark(
++          readSystemUsesLightTheme: () => throw StateError('registry unavailable'),
++        ),
++        isTrue,
++      );
++    });
+   });
+ }
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 126164ba..8e0f0a0b 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -1749,4 +1749,86 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
++
++  testWidgets(
++    'PortalModeSwitch rehydrates availability when visual gate resumes on the same profile',
++    (tester) async {
++      final available = ValueNotifier<bool>(false);
++      addTearDown(available.dispose);
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles(const [_profile])),
++          currentProfileIdProvider.overrideWithBuild((_, _) => 1),
++          setupActionProvider.overrideWith(_RecordingSetupAction.new),
++          portalAvailabilityProvider.overrideWith((ref) {
++            final ok = available.value;
++            return (
++              engine: (
++                available: ok,
++                strikes: const FeedStrikes(),
++                reason: ok ? '' : 'portal-format-pending',
++              ),
++              xray: (
++                available: ok,
++                strikes: const FeedStrikes(),
++                reason: ok ? '' : 'portal-format-pending',
++              ),
++            );
++          }),
++        ],
++      );
++      addTearDown(container.dispose);
++      globalState.container = container;
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 1,
++        simpleProfileId: 1,
++        simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
++      ));
++      container
++          .read(appSettingProvider.notifier)
++          .update(
++            (state) => state.copyWith(
++              portalPingRulesEnabled: false,
++              portalPingXrayEnabled: false,
++              portalSimpleIntroSeen: true,
++            ),
++          );
++
++      await _pump(tester, container, locale: const Locale('en'));
++      await tester.pump(const Duration(milliseconds: 50));
++      final tooltipBefore = tester
++          .widgetList<Tooltip>(find.byType(Tooltip))
++          .map((t) => t.message ?? '')
++          .join('\n');
++      expect(tooltipBefore, contains('portal-format-pending'));
++
++      // Pause the visual gate (TickerMode(false)) and flip availability while paused.
++      final pause = PortalOverlayPause.instance.acquire();
++      await tester.pump();
++      available.value = true;
++      container.invalidate(portalAvailabilityProvider);
++      await tester.pump();
++
++      // Resume the visual gate without changing currentProfileIdProvider.
++      pause.release();
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 50));
++
++      final tooltipAfter = tester
++          .widgetList<Tooltip>(find.byType(Tooltip))
++          .map((t) => t.message ?? '')
++          .join('\n');
++      expect(tooltipAfter, isNot(contains('portal-format-pending')));
++      await tester.tap(find.text('Simple\nmode'));
++      await tester.pump(const Duration(milliseconds: 50));
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
+ }

@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "09faa6348898402a15d52cab8b45f2fd4af1f3f5",
+ "product_tree": "52e2d84522735da6a08506648e38b0f16ba76c32",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4501,6 +4501,21 @@
    ],
    "sha256": "77c100541a6cbdb7306b3b06ecccc49280c97e456ef9d527cc8363e3ca258f72",
    "bytes": 375
+  },
+  {
+   "id": "windows-taskbar-tray-and-mode-rehydrate",
+   "file": "208-windows-taskbar-tray-and-mode-rehydrate.patch",
+   "title": "Windows taskbar tray theme, helper wait timeout, and mode switch visual gate rehydration",
+   "requirement": "PR #14 rebased onto 0.8.04: read Windows SystemUsesLightTheme for tray icon brightness, extend default helper wait timeout to 15s, and rehydrate PortalModeSwitch availability when visual gate resumes on the same profile.",
+   "paths": [
+    "lib/common/system.dart",
+    "lib/providers/state/system.dart",
+    "lib/views/dashboard/portal_controls.dart",
+    "test/common/tray_test.dart",
+    "test/views/dashboard/portal_mode_control_test.dart"
+   ],
+   "sha256": "8302b29cc3f59d571125f32eceeda3143dbe9707cdd962716b38ba13b2bd0294",
+   "bytes": 7279
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
