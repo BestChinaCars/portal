@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "09faa6348898402a15d52cab8b45f2fd4af1f3f5",
+ "product_tree": "9943657dfbee5c1761446a365b6a63b04c2adefa",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4501,6 +4501,18 @@
    ],
    "sha256": "77c100541a6cbdb7306b3b06ecccc49280c97e456ef9d527cc8363e3ca258f72",
    "bytes": 375
+  },
+  {
+   "id": "desktop-keep-preset-exclusions",
+   "file": "209-desktop-keep-preset-exclusions.patch",
+   "title": "Keep desktop preset exclusions when saving AccessView",
+   "requirement": "PR #13 rebased onto 0.8.04: preserve uninstalled desktop preset exclusions when saving AccessControlProps in rejectSelected mode.",
+   "paths": [
+    "lib/views/access.dart",
+    "test/views/access_test.dart"
+   ],
+   "sha256": "4d765c09c811d6aa877d734b7e6823d45aad80b04e4cfc17cfe3c22effed52c4",
+   "bytes": 2451
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
